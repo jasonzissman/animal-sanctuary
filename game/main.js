@@ -238,6 +238,11 @@
       // Insignias board (AS-0239): the card the front-wall badges board opens (source 'badges'); the missions card hides for it.
       if (stationMenu && stationMenu.body && SA.badgesBoardView) SA.badgesBoardView.create(root.document, { body: stationMenu.body });
     } catch (e) { report('station.menu', e); }
+    // The wardrobe (AS-0431): the cabinet in the station's armario corner opens a full-screen icon-only overlay; ✓ saves and repaints the in-game kid.
+    try {
+      if (SA.wardrobeView) SA.wardrobeView.create(root.document, { THREE: root.THREE, onToggle: function (on) { SA.picking.setPaused(on); },
+        onSave: function (avatar) { if (stage.avatar && stage.avatar.setLook) stage.avatar.setLook(avatar); } });
+    } catch (e) { report('wardrobe.start', e); }
     // The scientist's hello (AS-0213): on every load, one card with two short lines; closes on ✕ / Enter / E / a tap / walking.
     // It starts no mission: missions are chosen at the board in the station.
     var greeting = null;

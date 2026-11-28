@@ -65,7 +65,9 @@ test('armario: a reachable floor corner inside the walls, clear of collision box
   assert.equal(Math.hypot(a.facing.x, a.facing.z), 1);
   assert.ok((L.cx - a.x) * a.facing.x + (L.cz - a.z) * a.facing.z > 0, 'faces into the room');
   const R = SA.player.RADIUS, boxes = S.collisionBoxes();
-  for (const c of boxes) assert.ok(!overlap(b, c), 'clear of every collision box');
+  const own = (c) => Math.abs(c.x0 - b.x0) < 1e-9 && Math.abs(c.z0 - b.z0) < 1e-9 && Math.abs(c.x1 - b.x1) < 1e-9 && Math.abs(c.z1 - b.z1) < 1e-9;   // the cabinet's own solid (AS-0431)
+  assert.ok(boxes.some(own), 'the cabinet is solid');
+  for (const c of boxes) if (!own(c)) assert.ok(!overlap(b, c), 'clear of every other collision box');
   // Standing room: the stand point and a player-sized margin around it are free and inside the room, in front of the cabinet.
   const p = a.stand;
   assert.ok(p.z < b.z0 && p.x > b.x0 && p.x < b.x1, 'in front of the cabinet');

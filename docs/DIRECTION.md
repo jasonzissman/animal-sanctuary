@@ -27,6 +27,14 @@ current; when your change sets or changes something future tickets must follow, 
   **Photo step hint (AS-0423):** while a photo/census step is current and la cámara is NOT equipped, the step pill adds a small
   "⏎ / tap" chip and the camera hotbar slot glows green (pulsing; static under reduced motion). Both vanish once it is in hand.
   The decision is the pure `SA.photoHint.state({ step, equipped, slots })` (`game/photo-hint.js`); the pill and `hotbar-view.js` only apply it.
+- **The wardrobe (AS-0431, slice 2 of AS-0144).** A cabinet with a tall mirror stands in the station's back-west `armario` corner
+  (`game/render/station-wardrobe.js`; its footprint is in `SA.station.collisionBoxes()`). It is a `board`-kind Use target with `source: 'armario'`
+  (`SA.station.armarioTarget()`, in `boardTargets()`; a tap on it works too): `scene.js openBoard` calls `SA.wardrobe.open()` instead of the station card.
+  `SA.wardrobe` (`game/wardrobe.js`, pure) holds a DRAFT avatar: `rows()` (gender, skin, hairColor, topColor, bottomColor), `choose(cat, id)` (returns the
+  `{ es, keys }` to speak), `save()` (writes `SA.save` `avatar`, closes) and `cancel()`; events `wardrobe.open` / `wardrobe.pick` / `wardrobe.save` / `wardrobe.cancel`.
+  `ui/wardrobe-view.js` is the full-screen, icon-only overlay (swatches and 👦 / 👧, a big ✓ to save, ✕ / Escape to leave; no visible text) with a live
+  turntable (`render/wardrobe-preview.js`, its own small WebGL renderer). ✓ calls `stage.avatar.setLook`, so the in-game kid repaints. Model styles
+  (hair/top/bottom shapes) are not drawn yet: only colours and, for a girl, two hair bunches. New avatar options belong in `game/data/avatar-options.js`.
 - **One camera: the chase camera.** Everything happens from behind the player: finding animals, care, reveals. No
   overhead, close-up or focus views, and no camera that leaves the player. To draw attention to something, turn the
   player and chase camera toward it. In code: `SA.render.createCameraRig` is chase-only (the classic top-down mode,

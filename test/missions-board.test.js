@@ -108,7 +108,7 @@ const shown = (n) => !/display:none/.test(n.style.cssText);
 test('tapping the next card shows ONE start card; one press of ¡Vamos! starts it and closes the menu', () => {
   const { SA, said, menu, view, cards } = board(3);
   SA.station.open('use');   // the scientist's panels are siblings of the grid inside the menu body
-  const body = menu.element.children[0].children[2];
+  const body = menu.element.children[0].children[1];
   const panel = body.children[1];
   cards()[0].listeners.click();
   assert.equal(SA.missions.active(), null, 'does not start straight away');
@@ -169,7 +169,7 @@ test('after ¡Vamos! or closing the station, E / Enter in the world are left alo
 test('✕ on the start card goes back to the board without starting', () => {
   const { SA, menu, view, cards } = board(3);
   SA.station.open('use');
-  const panel = menu.element.children[0].children[2].children[1];
+  const panel = menu.element.children[0].children[1].children[1];
   cards()[0].listeners.click();
   clickText(panel, /✕/);
   assert.equal(SA.missions.active(), null);
@@ -184,7 +184,7 @@ test('opening the station again drops a half-heard intro and shows the board', (
   SA.station.close();
   SA.station.open('use');
   assert.equal(shown(view.element), true);
-  assert.equal(shown(menu.element.children[0].children[2].children[1]), false);
+  assert.equal(shown(menu.element.children[0].children[1].children[1]), false);
 });
 
 test('after finishing a mission the next visit celebrates once and points at the new card', () => {
@@ -214,7 +214,7 @@ test('pointAndStartFirst opens the board, points at mission 1 and runs its intro
   assert.deepEqual(plain(r), { ok: true, id: 'm1' });
   assert.equal(menu.isOpen(), true);
   assert.deepEqual(said, ['Hola 1.']);
-  const panel = menu.element.children[0].children[2].children[1];
+  const panel = menu.element.children[0].children[1].children[1];
   clickText(panel, /¡Vamos!/);
   assert.equal(SA.missions.active().id, 'm1');
   assert.deepEqual(plain(SA.missionsBoard.pointAndStartFirst()), { ok: false, reason: 'busy' });
@@ -290,7 +290,7 @@ test('AS-0376: the station card is capped at 90vh and only the tile grid scrolls
     SA.missions.start('m1');
     SA.station.open('use');
     const card = menu.element.children[0];
-    const body = card.children[2];
+    const body = card.children[1];
     assert.match(card.style.cssText, /max-height:90vh/, 'the station card fits the viewport');
     assert.match(card.style.cssText, /max-width:96vw/);
     assert.match(body.style.cssText, /min-height:0/, 'the body may shrink inside the card');
@@ -302,8 +302,26 @@ test('AS-0376: the station card is capped at 90vh and only the tile grid scrolls
     assert.ok(texts(view.current).includes('En curso'), 'the running mission card is outside the grid, so it stays visible');
     assert.equal(view.current.children.length, 1);
     assert.ok(body.children.includes(view.current) && !body.children.includes(view.current.children[0]));
-    assert.match(card.children[3].style.cssText, /position:absolute/, 'the ✕ sits on the card corner, outside the scroll area');
+    assert.match(card.children[2].style.cssText, /position:absolute/, 'the ✕ sits on the card corner, outside the scroll area');
   }
+});
+
+test('AS-0444: the Misiones board shows only a small "Misiones" title on the ✕ row, no ⚛️ and no "La estación"', () => {
+  const { SA } = setup(3);
+  const { doc } = fakeDom();
+  const menu = SA.stationMenuView.create(doc, {});
+  SA.missionsBoardView.create(doc, { body: menu.body, setTitle: menu.setTitle });
+  const card = menu.element.children[0], title = card.children[0];
+  assert.equal(title.style.display, 'none', 'no title until a board opens');
+  SA.station.open('use');
+  assert.equal(title.textContent, 'Misiones');
+  assert.equal(title.style.display, 'block');
+  assert.match(title.style.cssText, /font-size:clamp\(\.9rem/, 'small');
+  const all = texts(card).concat(card.children.map((c) => c.textContent));
+  assert.ok(!all.some((t) => /⚛|estaci/i.test(t)), 'no icon or header phrase anywhere on the card');
+  assert.equal(card.children.length, 3, 'title, body, ✕ only');
+  SA.station.close();
+  assert.equal(title.textContent, '', 'cleared on close');
 });
 
 test('AS-0376: tiles keep tap targets of at least 64px and the grid stays inside the screen at any size', () => {

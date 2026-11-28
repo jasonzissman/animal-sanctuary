@@ -1,17 +1,16 @@
-/* SA.stationMenuView.create(doc, o) -> { element, body, isOpen() }: the placeholder station menu (DOM only; state is SA.station).
+/* SA.stationMenuView.create(doc, o) -> { element, body, setTitle(text), isOpen() }: the station menu card (DOM only; state is SA.station).
  *   o.onToggle(isOpen)  optional, e.g. main.js pauses picking while the card is open.
  * Opens when SA.station.open() fires (E / Enter on the outlined door, or a tap on it) and closes with the big ✕ button, a tap
- * outside the card, Escape, or SA.station.close(). Just an atom icon and a short Spanish phrase for now. The character
- * customizer (AS-0144) renders into `body` (or replaces this view) by listening to SA.station.onOpen. No-op without a DOM.
+ * outside the card, Escape, or SA.station.close(). No icon or header phrase (AS-0444): only an optional small title on the ✕ row,
+ * set by the board that owns the card with setTitle('Misiones' | 'Insignias'); it is cleared on every open and close, so a board
+ * with no title shows none. The boards render into `body`. No-op without a DOM.
  */
 (function (root) {
   'use strict';
   var SA = root.SA;
 
-  var PHRASE = 'La estación';
-
   function create(doc, o) {
-    var none = { element: null, body: null, isOpen: function () { return false; } };
+    var none = { element: null, body: null, setTitle: function () {}, isOpen: function () { return false; } };
     if (!doc || typeof doc.createElement !== 'function' || !doc.body || !SA.station || !SA.station.onOpen) return none;
     o = o || {};
     function el(tag, css, text) {
@@ -25,14 +24,19 @@
     var card = el('div', 'position:relative;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:.3em;min-width:min(70vw,320px);' +
       'max-width:96vw;max-height:90vh;padding:1.2em 1.6em;background:#fff8d6;border:.18em solid #24543a;border-radius:1em;' +
       'font:700 clamp(1.2rem,4.5vh,2rem) system-ui,sans-serif;color:#24543a;');
-    var icon = el('div', 'flex:0 0 auto;font-size:clamp(2rem,8vh,4rem);line-height:1;', '⚛️');
-    var phrase = el('div', 'flex:0 0 auto;', PHRASE);
+    // the small title shares the ✕ row (the ✕ is pinned to the card's corner, so the title keeps clear of it); hidden when empty
+    var title = el('div', 'display:none;flex:0 0 auto;align-self:flex-start;margin-right:40px;font-size:clamp(.9rem,2.6vh,1.15rem);line-height:1.1;opacity:.85;', '');
+    function setTitle(text) {
+      title.textContent = text || '';
+      title.style.display = text ? 'block' : 'none';
+    }
+    setTitle('');
     var body = el('div', 'display:flex;flex-direction:column;align-items:center;flex:1 1 auto;min-height:0;max-width:100%;overflow-y:auto;');   // the customizer's room
     var close = el('button', 'position:absolute;top:-.6em;right:-.6em;width:64px;height:64px;font:700 1.8rem system-ui,sans-serif;color:#24543a;' +
       'background:#fff;border:.12em solid #24543a;border-radius:50%;cursor:pointer;touch-action:manipulation;padding:0;', '✕');
     close.type = 'button';
     close.setAttribute('aria-label', 'Cerrar');
-    card.appendChild(icon); card.appendChild(phrase); card.appendChild(body); card.appendChild(close);
+    card.appendChild(title); card.appendChild(body); card.appendChild(close);
     shade.appendChild(card);
     doc.body.appendChild(shade);
 
@@ -40,11 +44,12 @@
     function show(on) {
       if (on === opened) return;
       opened = on;
+      if (!on) setTitle('');
       shade.style.display = on ? 'flex' : 'none';
       if (on && SA.audio && SA.audio.sfx) { try { SA.audio.sfx('pop'); } catch (e) { /* silent */ } }
       if (o.onToggle) o.onToggle(on);
     }
-    SA.station.onOpen(function () { show(true); });
+    SA.station.onOpen(function () { setTitle(''); show(true); });   // registered first: the boards' own onOpen listeners then set theirs
     if (SA.station.onClose) SA.station.onClose(function () { show(false); });
 
     close.addEventListener('click', function () { SA.station.close(); });
@@ -53,8 +58,8 @@
     if (typeof doc.addEventListener === 'function') {
       doc.addEventListener('keydown', function (e) { if (opened && e.key === 'Escape') SA.station.close(); });
     }
-    return { element: shade, body: body, isOpen: function () { return opened; } };
+    return { element: shade, body: body, setTitle: setTitle, isOpen: function () { return opened; } };
   }
 
-  SA.stationMenuView = { create: create, PHRASE: PHRASE };
+  SA.stationMenuView = { create: create };
 })(typeof window !== 'undefined' ? window : globalThis);

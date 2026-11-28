@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
+import { shutterShot } from './helpers/shutter-shot.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
   'game/data/foods.js', 'game/data/items.js', 'game/save.js', 'game/map.js', 'game/station.js', 'game/surfaces.js', 'game/player.js', 'game/inventory.js', 'game/photo.js',
   'game/data/step-kinds.js', 'game/mission-run.js', 'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js',
   'game/carry.js', 'game/mission-carry.js', 'game/mission-log.js', 'game/mission-runtime.js',
-  'game/data/badges.js', 'game/badges.js', 'game/rescue-log.js'];
+  'game/data/badges.js', 'game/badges.js', 'game/rescue-log.js', 'game/photo-frame.js', 'game/photo-missions.js'];
 
 function setup() {
   const SA = loadGame(FILES);
@@ -316,6 +317,25 @@ test('finale: a photo of the dry puppy completes the mission once, pays the star
   assert.equal(thing.snap(p).status, 'none', 'one photo only');
   assert.equal(thing.current().phase, 'locked', 'the bridge stays after the mission');
   assert.ok(thing.sync(), 'and stays after sync with no mission');
+});
+
+// AS-0417: the shutter rule. The dry puppy on the towel framed in range completes the finale photo.
+test('shutter: the dry puppy framed in range completes the finale photo (sticker, album, mission)', () => {
+  const ctx = toPhoto();
+  const { SA, thing, missions, cheers } = ctx;
+  const pm = SA.photoMissions.create({ modules: [thing] });
+  const stickers = [];
+  thing.onSticker = (e) => stickers.push(e);
+  SA.inventory.equip('camara');
+  assert.deepEqual(Array.from(pm.ids()), ['perrito']);
+  assert.equal(shutterShot(SA, pm, { back: 40 }).result.status, 'far');
+  assert.equal(missions.active().stepData.kind, 'photo', 'too far loses nothing');
+  assert.equal(shutterShot(SA, pm, { back: 7 }).result.status, 'hit');
+  assert.equal(missions.active(), null, 'the mission is complete');
+  assert.equal(cheers.length, 1);
+  assert.equal(SA.save.get().photos.perrito, 1, 'one album photo');
+  assert.ok(Array.from(stickers[0].badges.map((b) => b.id)).includes('perrito-feliz'));
+  assert.equal(pm.ids().length, 0);
 });
 
 test('finale: the mission is replayable and the sticker is never earned a second time; the photo needs the dry puppy and the photo step', () => {

@@ -161,6 +161,15 @@
     }
 
     // The family photo (a tap on the mice with la cámara in hand, from near the tree). Never punishing: a far or camera-less tap just returns a status.
+    // AS-0417: the mouse family at the hollow tree while the photo step is current (SA.photoMissions frames them, then calls snap()).
+    function photoSubjects() {
+      sync();
+      var s = stepOf(), f = cur && cur.spec.family;
+      if (!cur || !f || !s || s.kind !== 'photo' || s.target !== cur.spec.place || cur.snapped) return [];
+      return [f.mama, f.papa, f.baby].filter(function (id, i, a) { return typeof id === 'string' && a.indexOf(id) === i; })
+        .map(function (id) { return { id: id, x: cur.tree.x, z: cur.tree.z, y: cur.tree.y }; });
+    }
+
     function snap(player) {
       sync();
       var s = stepOf();
@@ -191,7 +200,7 @@
       return { photo: !!(s && s.kind === 'photo'), share: isShare(s), arrived: !!cur.said.arrive, cheer: cheer != null && cheer < CHEER_S ? cheer : null };
     }
 
-    var api = { sync: sync, update: update, locate: locate, target: target, snap: snap, give: give, view: view, onSticker: null, current: function () { return cur; },
+    var api = { sync: sync, update: update, locate: locate, target: target, snap: snap, photoSubjects: photoSubjects, give: give, view: view, onSticker: null, current: function () { return cur; },
       setSolids: function (s) { solidsSrc = s; },
       onChange: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
       create: create, TREE_R: TREE_R, PHOTO_REACH: PHOTO_REACH };

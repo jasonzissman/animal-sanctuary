@@ -199,6 +199,7 @@ globalThis.SA_MANIFEST = {
     'game/data/constellations.js',
     'game/constellations.js',
     'game/mission-sky.js',
+    'game/photo-missions.js',
     'game/mission-gather.js',
     'game/trail-route.js',
     'game/mission-trail.js',

@@ -190,6 +190,15 @@
     }
 
     // The family photo (a tap on the rabbits with la cámara in hand, from near the spot). Never punishing: a far or camera-less tap just returns a status.
+    // AS-0417: the rabbit family at the new home while the photo step is current (SA.photoMissions frames them, then calls snap()).
+    function photoSubjects() {
+      sync();
+      var f = cur && cur.spec.family;
+      if (!isPhoto(stepOf()) || cur.snapped || !f) return [];
+      return [f.adult, f.baby].filter(function (id, i, a) { return typeof id === 'string' && a.indexOf(id) === i; })
+        .map(function (id) { return { id: id, x: cur.spot.x, z: cur.spot.z, y: cur.spot.y }; });
+    }
+
     function snap(player) {
       sync();
       var s = stepOf();
@@ -219,7 +228,7 @@
         built: ly.all.length > 0 && ly.on.length >= ly.all.length, wobbles: cur.wobbles };
     }
 
-    var api = { sync: sync, update: update, locate: locate, target: target, snap: snap, put: put, view: view, onSticker: null, current: function () { return cur; },
+    var api = { sync: sync, update: update, locate: locate, target: target, snap: snap, photoSubjects: photoSubjects, put: put, view: view, onSticker: null, current: function () { return cur; },
       setSolids: function (s) { solidsSrc = s; },
       onChange: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
       create: create, SPOT_R: SPOT_R, PHOTO_REACH: PHOTO_REACH };

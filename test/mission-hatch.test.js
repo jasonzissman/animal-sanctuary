@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
+import { shutterShot } from './helpers/shutter-shot.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
   'game/data/foods.js', 'game/data/items.js', 'game/data/badges.js', 'game/save.js', 'game/map.js', 'game/station.js', 'game/inventory.js', 'game/photo.js',
   'game/badges.js', 'game/rescue-log.js', 'game/data/step-kinds.js', 'game/mission-run.js', 'game/data/missions.js', 'game/missions.js',
-  'game/focus.js', 'game/mission-pill.js', 'game/carry.js', 'game/mission-carry.js', 'game/mission-runtime.js', 'game/mission-hatch.js'];
+  'game/focus.js', 'game/mission-pill.js', 'game/carry.js', 'game/mission-carry.js', 'game/mission-runtime.js', 'game/mission-hatch.js', 'game/photo-frame.js', 'game/photo-missions.js'];
 
 const at = (p, dx = 0, dz = 0) => ({ x: p.x + dx, z: p.z + dz, heading: 0, y: 0 });
 
@@ -206,4 +207,25 @@ test('a mission with no hatch row (or none running) is ignored', () => {
   assert.equal(ctx.hatch.update(1), 'none');
   assert.equal(ctx.hatch.view(), null);
   assert.equal(ctx.hatch.snap({ x: 0, z: 0 }).status, 'none');
+});
+
+// AS-0417: the shutter rule. The family at the nest framed in range completes the photo step with the sticker.
+test('shutter: the duckling or mamá framed in range completes the family photo', () => {
+  const ctx = placed(setup());
+  const pm = ctx.SA.photoMissions.create({ modules: [ctx.hatch] });
+  ctx.hatch.update(0);
+  assert.equal(pm.ids().length, 0, 'no subject before the hatch');
+  ctx.hatch.update(10);
+  equipCamera(ctx.SA);
+  const spec = ctx.hatch.view().spec;
+  assert.deepEqual(Array.from(pm.ids()).sort(), [spec.baby, spec.mama].sort());
+  const far = shutterShot(ctx.SA, pm, { back: 40 });
+  assert.equal(far.result.status, 'far');
+  assert.equal(ctx.missions.active().stepData.kind, 'photo');
+  const shot = shutterShot(ctx.SA, pm, { back: 5 });
+  assert.equal(shot.result.status, 'hit');
+  assert.equal(ctx.missions.active(), null, 'the mission is complete');
+  assert.ok(ctx.sticker.badges.length > 0);
+  assert.equal(ctx.cheers.length, 1);
+  assert.equal(pm.ids().length, 0);
 });

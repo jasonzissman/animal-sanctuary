@@ -191,6 +191,13 @@
       return null;
     }
 
+    // AS-0417: the mailbox on top of the lookout (a place: id 'place:<place>') while the photo step is current (SA.photoMissions frames it, then calls snap()).
+    function photoSubjects() {
+      sync();
+      if (!isPhoto(stepOf()) || cur.snapped) return [];
+      return [{ id: 'place:' + cur.spec.place, x: cur.box.x, z: cur.box.z, y: cur.box.y }];
+    }
+
     function snap(player) {
       sync();
       var s = stepOf();
@@ -218,7 +225,7 @@
       return { box: { x: cur.box.x, y: cur.box.y, z: cur.box.z }, give: isGive(s), photo: isPhoto(s), given: cur.given };
     }
 
-    var api = { sync: sync, update: update, locate: locate, hintTarget: hintTarget, snap: snap, view: view, onSticker: null, current: function () { return cur; }, create: create,
+    var api = { sync: sync, update: update, locate: locate, hintTarget: hintTarget, snap: snap, photoSubjects: photoSubjects, view: view, onSticker: null, current: function () { return cur; }, create: create,
       GIVE_REACH: GIVE_REACH, PHOTO_REACH: PHOTO_REACH, LEG_R: LEG_R };
     return api;
   }

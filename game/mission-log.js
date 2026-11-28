@@ -233,6 +233,13 @@
 
     // The finale (AS-0321): a tap on the dry, wagging puppy with la cámara in hand while the 'photo' step is current takes its photo.
     // It goes into the album (SA.photo.record), completes the mission (stars) and logs the mission sticker (rescue kind 'river').
+    // AS-0417: the dry puppy on the towel while the photo step is current (SA.photoMissions frames it, then calls snap()).
+    function photoSubjects() {
+      var a = active(), s = a && a.stepData, ps = cur && cur.pupState;
+      if (!cur || !cur.bank || !s || s.kind !== 'photo' || ps.phase !== 'bank' || ps.wet || ps.snapped) return [];
+      return [{ id: cur.spec.animal, x: cur.bank.x, z: cur.bank.z, y: cur.bank.y }];
+    }
+
     function snap(player) {
       var a = active(), s = a && a.stepData, ps = cur && cur.pupState;
       if (!cur || !cur.bank || !s || s.kind !== 'photo' || ps.phase !== 'bank' || ps.wet || ps.snapped) return { status: 'none' };
@@ -279,7 +286,7 @@
       return null;
     }
 
-    var api = { sync: sync, update: update, rub: rub, snap: snap, onSticker: null, solids: solids, locate: locate, target: target, current: function () { return cur; }, logX: logX,
+    var api = { sync: sync, update: update, rub: rub, snap: snap, photoSubjects: photoSubjects, onSticker: null, solids: solids, locate: locate, target: target, current: function () { return cur; }, logX: logX,
       logSpan: function () { return cur ? [logX() - HALF, logX() + HALF] : null; },
       setSolids: function (s) { solidsSrc = s; },
       onChange: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },

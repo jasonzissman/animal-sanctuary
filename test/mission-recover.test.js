@@ -3,12 +3,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
+import { shutterShot } from './helpers/shutter-shot.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/props.js', 'game/data/foods.js', 'game/data/items.js', 'game/data/badges.js', 'game/save.js', 'game/map.js', 'game/peaks.js',
   'game/station.js', 'game/player.js', 'game/jump.js', 'game/npc.js', 'game/inventory.js', 'game/photo.js', 'game/album.js', 'game/badges.js', 'game/rescue-log.js',
   'game/desert-plan.js', 'game/data/step-kinds.js', 'game/mission-run.js', 'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js',
-  'game/carry.js', 'game/mission-doctor.js', 'game/mission-runtime.js', 'game/scientist-talk.js'];
+  'game/carry.js', 'game/mission-doctor.js', 'game/mission-runtime.js', 'game/scientist-talk.js', 'game/photo-frame.js', 'game/photo-missions.js'];
 
 // One "session": its own missions / doctor / runtime instances over the shared save (a reload keeps the save and gets a new session id).
 function boot(SA, session, ctx) {
@@ -160,6 +161,26 @@ test('photo: only a healthy camel with la cámara in hand and close; completes t
   assert.ok(next.doctor.current(), 'the healthy camel lingers a moment after the mission');
   assert.ok(next.tracked.some(([t]) => t === 'doctor.photo'));
   assert.ok(SA.save.get().stars >= stars);
+});
+
+// AS-0417: the shutter rule. The healthy camel framed in range completes the photo step.
+test('shutter: the healthy camel framed in range completes the photo (sticker, album, mission); a sick camel is no subject', () => {
+  const ctx = resting();
+  const { SA } = ctx;
+  assert.equal(SA.photoMissions.create({ modules: [ctx.doctor] }).ids().length, 0, 'still resting: nothing to photograph');
+  const next = boot(SA, 'two', ctx);
+  next.doctor.update({ x: 0, z: 0 });
+  const pm = SA.photoMissions.create({ modules: [next.doctor] });
+  assert.equal(step(next), 'photo');
+  assert.equal(SA.inventory.equip('camara'), true);
+  assert.deepEqual(Array.from(pm.ids()), ['camello']);
+  assert.equal(shutterShot(SA, pm, { back: 40 }).result.status, 'far');
+  assert.equal(step(next), 'photo', 'too far loses nothing');
+  assert.equal(shutterShot(SA, pm, { back: 8 }).result.status, 'hit');
+  assert.equal(next.missions.status('doctor'), 'done');
+  assert.equal(next.sticker.badges[next.sticker.badges.length - 1].id, 'camello-sano');
+  assert.deepEqual(next.photos, ['camello']);
+  assert.equal(pm.ids().length, 0);
 });
 
 test('a reload on the photo step shows the healthy camel again; a reload while resting shows it resting under the umbrella', () => {

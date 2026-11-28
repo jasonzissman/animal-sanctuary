@@ -7,7 +7,7 @@ import { loadGame } from './helpers/vm.js';
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/props.js', 'game/data/foods.js', 'game/data/items.js', 'game/save.js', 'game/album.js', 'game/photo.js',
   'game/data/step-kinds.js', 'game/mission-run.js', 'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/data/badges.js', 'game/badges.js',
-  'game/rescue-log.js', 'game/census.js', 'game/mission-census.js', 'game/mission-runtime.js'];
+  'game/rescue-log.js', 'game/census.js', 'game/mission-census.js', 'game/mission-runtime.js', 'game/photo-frame.js', 'game/photo-shutter.js'];
 
 function setup(seed = 7) {
   const SA = loadGame(FILES);
@@ -161,6 +161,35 @@ test('replaying Mission 7 generates a new list and does not pay or re-award', ()
   assert.equal(ctx.SA.save.get().stars, stars);
   assert.equal(ctx.log.count('census'), 1, 'the sticker is earned once');
   assert.equal(ctx.sticker.badges.length, 0, 'no new badge on the replay');
+});
+
+// AS-0417: one shutter photo ticks every listed animal that is in the frame, not only the nearest one.
+test('shutter: one photo of two listed animals ticks both; one far away or off to the side does not tick', () => {
+  const ctx = setup();
+  startCensus(ctx);
+  const { SA, census } = ctx;
+  assert.equal(SA.photoShutter.census(ctx.missions), true, 'the census step is the many-animals photo');
+  const list = census.view().list;
+  // two animals that each tick something on a fresh list, plus a third that is only there to be too far away
+  const sim = SA.census.newState(list), cands = animals(SA).filter((a) => list.entries.some((e) => SA.census.matches(a, e)));
+  const a1 = cands.find((a) => SA.census.tick(sim, a));
+  const a2 = cands.find((a) => a !== a1 && SA.census.tick(sim, a));
+  const a3 = animals(SA).find((a) => a !== a1 && a !== a2);
+  assert.ok(a1 && a2 && a3);
+  // the camera at the origin looks along +z: a1 dead ahead, a2 beside it, a3 far beyond the photo range
+  const cam = { position: { x: 0, y: 0.6, z: 0 }, forward: { x: 0, y: 0, z: 1 }, fov: 60, aspect: 16 / 9 };
+  const world = [{ id: a2.id, position: { x: 2, y: 0.6, z: 9 } }, { id: a1.id, position: { x: 0, y: 0.6, z: 8 } }, { id: a3.id, position: { x: 0, y: 0.6, z: 60 } }];
+  const emitted = [];
+  const res = SA.photo.shoot({ many: true, record: () => {}, emit: (p) => { emitted.push(p.animalId); census.photo(p.animalId, { recorded: p.recorded === true }); } },
+    SA.photo.subjects(cam, world));
+  assert.equal(res.status, 'shot');
+  assert.deepEqual(Array.from(emitted), [a1.id, a2.id], 'nearest the centre first, the far one is out of range');
+  assert.deepEqual(Array.from(res.animalIds), [a1.id, a2.id]);
+  assert.ok(ctx.ticks.length >= 2, 'both animals ticked');
+  assert.deepEqual(Array.from(new Set(ctx.ticks.map((t) => t.animal))), [a1.id, a2.id]);
+  assert.deepEqual(ctx.photos, [a2.id], 'the album keeps the centre animal through the shutter, the other through the census');
+  const one = SA.photo.shoot({ record: () => {}, emit: (p) => emitted.push(p.animalId) }, SA.photo.subjects(cam, world));
+  assert.deepEqual(Array.from(one.animalIds || []), [], 'without `many` only the nearest one is delivered');
 });
 
 test('the runtime asks the census piece to sync each frame (update hook)', () => {

@@ -123,7 +123,8 @@
         if (SA.missionCensus) {
           SA.missionCensus.onTick = function (r) { if (ctl && ctl.celebrate && r && r.entry) ctl.celebrate(r.entry.icon + ' ' + r.entry.value); };
           SA.missionCensus.onSticker = function (r) { var b = r && r.badges && r.badges[r.badges.length - 1]; if (b && ctl && ctl.celebrate) ctl.celebrate(b.icon + ' ' + b.es); };
-          SA.picking.onPick(function (p) { if (SA.photo && SA.photo.isShot(p)) SA.missionCensus.photo(p.animalId); });
+          // AS-0417: the shutter emits one pick per listed animal in the frame, so one photo can tick several entries.
+          SA.picking.onPick(function (p) { if (SA.photo && SA.photo.isShot(p)) SA.missionCensus.photo(p.animalId, { recorded: p.recorded === true }); });
         }
         rt.onGive = function (id) { if (id === 'corona' && ctl && ctl.celebrate) ctl.celebrate('👑 ¡La corona!'); };
         SA.picking.onPick(rt.onPick);
@@ -183,7 +184,11 @@
             stage.camera.getWorldPosition(camPos); stage.camera.getWorldDirection(camDir);
             return { position: { x: camPos.x, y: camPos.y, z: camPos.z }, forward: { x: camDir.x, y: camDir.y, z: camDir.z }, fov: stage.camera.fov, aspect: stage.camera.aspect };
           },
-          animals: function () { var out = []; listed(out, stage.animals); listed(out, stage.missionGroup && stage.missionGroup()); return out; },
+          // AS-0417: a photo step's subjects (the family at the nest, the big tree...) come from SA.photoMissions at their own spots.
+          animals: function () {
+            var out = []; listed(out, stage.animals); listed(out, stage.missionGroup && stage.missionGroup());
+            return SA.photoMissions ? SA.photoMissions.merge(out) : out;
+          },
           obstacles: stage.obstacles,
           sfx: function (n) { if (SA.audio && SA.audio.sfx) SA.audio.sfx(n); },
           flash: function (s) {

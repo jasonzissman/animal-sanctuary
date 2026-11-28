@@ -1,0 +1,133 @@
+/* SA.render.createAvatarStyles(THREE, c) -> { apply(look) }: the hair, top, bottom, shoe, accessory and boy/girl-build variants of the kid avatar
+ * (AS-0432, slice 3 of AS-0144). Boxes and squashed spheres with flat materials only. The data's option ids pick the part (SA.avatar.style(look)):
+ *   hair: short | long | curly | ponytail | braids | buzz     top: camisa | camiseta | sudadera     bottom: shorts | trousers | skirt
+ *   shoes: sneaker | boot     accessory: nada | sombrero | gafas     gender: boy (broader) | girl (slimmer, eyelashes)
+ * A variant is built the first time it is shown, then only hidden or shown (the model is never rebuilt, so setLook stays cheap).
+ * c = the avatar's helpers, from game/render/avatar.js: { mat, box, ball, body, torso (a Group in body), legs [L, R], shorts [meshL, meshR] (the
+ * default shorts, child 0 of each leg), arms [L, R], arm0 [x of the left arm for a boy, for a girl] }. Colour roles ('hair', 'top', 'bottom',
+ * 'shoes', 'skin') are repainted by the avatar's setLook, so this file never touches colours after building.
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA;
+  SA.render = SA.render || {};
+
+  var HAIR = 'hair', TOP = 'top', BOTTOM = 'bottom', SHOES = 'shoes', SKIN = 'skin', WHITE = 0xffffff, DARK = 0x222222;
+
+  SA.render.createAvatarStyles = function (THREE, c) {
+    var built = { hair: {}, top: {}, bottom: {}, shoes: {}, accessory: {}, gender: {} };
+    function grp(parent) { var g = new THREE.Group(); parent.add(g); return g; }
+    function eachLeg(fn) { return c.legs.map(function (l) { var g = grp(l); fn(g); return g; }); }
+    function eachArm(fn) { return c.arms.map(function (a) { var g = grp(a); fn(g); return g; }); }
+    function cap(g) {   // the soft cap over the top and back, a fringe and two tufts (kept clear of the face)
+      c.ball(0.28, 0.24, 0.29, HAIR, 0, 1.43, -0.05, g);
+      c.ball(0.2, 0.07, 0.1, HAIR, 0, 1.55, 0.12, g);
+      c.ball(0.07, 0.1, 0.07, HAIR, -0.2, 1.52, -0.02, g); c.ball(0.07, 0.1, 0.07, HAIR, 0.2, 1.52, -0.02, g);
+      return g;
+    }
+    function hair(fn) { return function () { var g = grp(c.body); fn(g); return [g]; }; }
+    function torso(fn) { return function () { var g = grp(c.torso); fn(g); return [g]; }; }
+
+    var BUILD = {
+      hair: {
+        short: hair(cap),
+        long: hair(function (g) {   // a curtain down the back and a lock at each side
+          cap(g);
+          c.box(0.5, 0.36, 0.1, HAIR, 0, 1.27, -0.27, g);
+          c.box(0.07, 0.3, 0.14, HAIR, -0.25, 1.22, 0, g); c.box(0.07, 0.3, 0.14, HAIR, 0.25, 1.22, 0, g);
+        }),
+        curly: hair(function (g) {   // a smaller cap under a fluffy ring of curls
+          c.ball(0.27, 0.2, 0.28, HAIR, 0, 1.43, -0.05, g);
+          for (var i = 0; i < 9; i++) {
+            var a = Math.PI * (0.55 + 1.9 * i / 8);   // all round the head except straight ahead
+            c.ball(0.1, 0.1, 0.1, HAIR, Math.sin(a) * 0.27, 1.5 + (i % 2) * 0.05, Math.cos(a) * 0.27 - 0.03, g);
+          }
+          c.ball(0.1, 0.1, 0.1, HAIR, -0.08, 1.64, 0, g); c.ball(0.1, 0.1, 0.1, HAIR, 0.1, 1.63, -0.07, g);
+        }),
+        ponytail: hair(function (g) {   // a pink tie high at the back and a tail that hangs behind
+          cap(g);
+          c.ball(0.06, 0.06, 0.06, 0xf08bb0, 0, 1.52, -0.33, g);
+          c.ball(0.09, 0.2, 0.09, HAIR, 0, 1.36, -0.38, g);
+        }),
+        braids: hair(function (g) {   // two plaits down from the sides, each a chain of knots with a bow
+          cap(g);
+          [-1, 1].forEach(function (s) {
+            [1.26, 1.14, 1.02].forEach(function (y) { c.ball(0.065, 0.075, 0.065, HAIR, s * 0.27, y, -0.02, g); });
+            c.ball(0.05, 0.05, 0.05, 0xf08bb0, s * 0.27, 0.93, -0.02, g);
+          });
+        }),
+        buzz: hair(function (g) { c.ball(0.265, 0.15, 0.265, HAIR, 0, 1.48, -0.03, g); })   // a thin shell on top, no fringe
+      },
+      top: {
+        camisa: torso(function (g) {   // collar and a chest badge
+          c.ball(0.27, 0.3, 0.19, TOP, 0, 0.82, 0, g);
+          c.ball(0.16, 0.06, 0.16, WHITE, 0, 1.09, 0.02, g);
+          c.box(0.13, 0.13, 0.03, 0xffd447, 0, 0.9, 0.175, g).rotation.z = Math.PI / 4;
+        }),
+        camiseta: torso(function (g) {   // a round neck and a big yellow star-spot
+          c.ball(0.27, 0.3, 0.19, TOP, 0, 0.82, 0, g);
+          c.ball(0.12, 0.04, 0.12, WHITE, 0, 1.1, 0.03, g);
+          c.ball(0.1, 0.1, 0.03, 0xffd447, 0, 0.88, 0.18, g);
+        }),
+        sudadera: function () {   // a longer, rounder hoodie: hood behind the neck, pocket, strings and long sleeves with cuffs
+          var g = grp(c.torso);
+          c.ball(0.29, 0.34, 0.21, TOP, 0, 0.79, 0, g);
+          c.ball(0.2, 0.1, 0.12, TOP, 0, 1.12, -0.14, g);
+          c.ball(0.16, 0.07, 0.04, TOP, 0, 0.66, 0.2, g);
+          c.box(0.02, 0.12, 0.02, 0xf5f0e6, -0.045, 1.02, 0.19, g); c.box(0.02, 0.12, 0.02, 0xf5f0e6, 0.045, 1.02, 0.19, g);
+          return [g].concat(eachArm(function (a) { c.box(0.12, 0.26, 0.13, TOP, 0, -0.19, 0, a); c.ball(0.07, 0.04, 0.07, 0xf5f0e6, 0, -0.33, 0, a); }));
+        }
+      },
+      bottom: {
+        shorts: function () { return []; },   // the legs already carry them
+        trousers: function () { return eachLeg(function (g) { c.box(0.2, 0.36, 0.22, BOTTOM, 0, -0.17, 0, g); }); },
+        skirt: function () {   // a flared skirt on the hips (it does not swing with the legs); bare thighs show below it
+          var g = grp(c.body);
+          c.ball(0.27, 0.1, 0.21, BOTTOM, 0, 0.53, 0, g); c.ball(0.33, 0.1, 0.26, BOTTOM, 0, 0.42, 0, g);
+          return [g].concat(eachLeg(function (l) { c.box(0.12, 0.2, 0.13, SKIN, 0, -0.1, 0, l); }));
+        }
+      },
+      shoes: {
+        sneaker: function () { return eachLeg(function (g) { c.box(0.08, 0.02, 0.1, WHITE, 0, -0.39, 0.07, g); }); },   // laces over the toe
+        boot: function () { return eachLeg(function (g) { c.box(0.14, 0.2, 0.15, SHOES, 0, -0.34, 0, g); c.box(0.16, 0.04, 0.17, 0xd9c7a0, 0, -0.25, 0, g); }); }
+      },
+      accessory: {
+        nada: function () { return []; },
+        sombrero: hair(function (g) { c.ball(0.4, 0.035, 0.4, 0xc8913a, 0, 1.56, 0, g); c.ball(0.23, 0.14, 0.23, 0xd9a64a, 0, 1.64, 0, g); c.ball(0.235, 0.03, 0.235, 0xb4423a, 0, 1.58, 0, g); }),
+        gafas: hair(function (g) {   // square dark frames round each eye, a bridge and arms to the ears
+          [-0.09, 0.09].forEach(function (x) {
+            c.box(0.16, 0.018, 0.02, DARK, x, 1.435, 0.245, g); c.box(0.16, 0.018, 0.02, DARK, x, 1.325, 0.245, g);
+            c.box(0.018, 0.12, 0.02, DARK, x - 0.075, 1.38, 0.245, g); c.box(0.018, 0.12, 0.02, DARK, x + 0.075, 1.38, 0.245, g);
+          });
+          c.box(0.06, 0.018, 0.02, DARK, 0, 1.39, 0.25, g);
+          c.box(0.02, 0.018, 0.2, DARK, -0.25, 1.39, 0.13, g); c.box(0.02, 0.018, 0.2, DARK, 0.25, 1.39, 0.13, g);
+        })
+      },
+      gender: {
+        boy: function () { return []; },
+        girl: hair(function (g) {   // eyelashes at the outer corner of each eye
+          [-1, 1].forEach(function (s) { [0, 1].forEach(function (i) { c.box(0.035, 0.012, 0.02, DARK, s * (0.12 + i * 0.01), 1.41 + i * 0.025, 0.24, g).rotation.z = s * (0.5 + i * 0.4); }); });
+        })
+      }
+    };
+
+    function show(slot, id) {
+      var cur = built[slot];
+      Object.keys(cur).forEach(function (k) { cur[k].forEach(function (n) { n.visible = k === id; }); });
+      if (!cur[id] && BUILD[slot][id]) cur[id] = BUILD[slot][id]();
+    }
+    function apply(s) {
+      if (!s) return;
+      show('hair', s.hair); show('top', s.top); show('bottom', s.bottom); show('shoes', s.shoes); show('accessory', s.accessory); show('gender', s.gender);
+      var girl = s.gender === 'girl';
+      c.torso.scale.set(girl ? 0.86 : 1, 1, girl ? 0.92 : 1);   // the build: a boy is broader through the chest and shoulders, a girl slimmer
+      c.arms[0].position.x = -(girl ? c.arm0[1] : c.arm0[0]); c.arms[1].position.x = girl ? c.arm0[1] : c.arm0[0];
+      c.shorts.forEach(function (m) { m.visible = s.bottom !== 'skirt'; });
+    }
+    return { apply: apply };
+  };
+  SA.render.createAvatarStyles.OPTIONS = {   // the ids that have a model part (a test checks every id in the data is here)
+    hair: ['short', 'long', 'curly', 'ponytail', 'braids', 'buzz'], top: ['camisa', 'camiseta', 'sudadera'], bottom: ['shorts', 'trousers', 'skirt'],
+    shoes: ['sneaker', 'boot'], accessory: ['nada', 'sombrero', 'gafas'], gender: ['boy', 'girl']
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

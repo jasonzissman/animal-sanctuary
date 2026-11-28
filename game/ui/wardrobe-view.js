@@ -3,7 +3,7 @@
  *   o.onToggle(isOpen) optional, e.g. main.js pauses picking while it is open
  *   o.onSave(avatar)   optional, called after ✓ with the saved avatar (main.js repaints the in-game kid)
  * No reading: the left side is the avatar on a slowly turning disc (render/wardrobe-preview.js); the right side is one row per choice, each a
- * row icon then big round buttons (a coloured swatch, or 👦 / 👧 for gender). Tapping a button changes the preview at once and says its Spanish
+ * row icon then big round buttons (a coloured swatch, 👦 / 👧 for gender, or an emoji for a hair/top/bottom style, shoes (on their colour) or accessory; AS-0432). Tapping a button changes the preview at once and says its Spanish
  * word or phrase (SA.audio.say per vocab key; colours as "camisa roja"). A big ✓ saves and returns to the game; a smaller ✕ or Escape leaves
  * without saving. The aria-label of every button carries the Spanish phrase. Rows wrap and the panel scrolls on short screens, so nothing overflows.
  */
@@ -11,7 +11,7 @@
   'use strict';
   var SA = root.SA;
 
-  var ROW_ICON = { gender: '🧒', skin: '🖐️', hairColor: '💇', topColor: '👕', bottomColor: '👖' };
+  var ROW_ICON = { gender: '🧒', skin: '🖐️', hairStyle: '💇', hairColor: '🎨', topStyle: '👕', topColor: '🎨', bottomStyle: '👖', bottomColor: '🎨', shoes: '👟', accessory: '🎩' };
   var GENDER_ICON = { boy: '👦', girl: '👧' };
   var BTN = 'clamp(48px,11vmin,76px)';
 
@@ -64,6 +64,7 @@
           b.style.outline = op.picked ? '.14em solid #1c6b3b' : '.06em solid rgba(36,84,58,.35)';
           b.style.transform = op.picked ? 'scale(1.1)' : 'none';
           b.setAttribute('aria-pressed', op.picked ? 'true' : 'false');
+          b.setAttribute('aria-label', op.es);   // a colour's phrase follows its garment's style (camisa azul, then sudadera azul)
         });
       });
       if (preview) preview.setLook(SA.wardrobe.draft());
@@ -78,6 +79,7 @@
           var b = el('button', 'box-sizing:border-box;width:' + BTN + ';height:' + BTN + ';border-radius:50%;border:.1em solid #fff;padding:0;cursor:pointer;' +
             'touch-action:manipulation;overflow:hidden;line-height:1;font-size:clamp(1.4rem,5.4vmin,2.4rem);background:' + (op.hex !== undefined ? hexCss(op.hex) : '#fff') + ';');
           if (r.id === 'gender') b.textContent = GENDER_ICON[op.id] || '';
+          else if (op.icon) b.textContent = op.icon;   // styles, shoes (on their colour) and accessories show an emoji
           b.type = 'button';
           b.setAttribute('aria-label', op.es);
           b.addEventListener('click', function () {

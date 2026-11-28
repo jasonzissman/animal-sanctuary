@@ -17,7 +17,7 @@
   var FALLBACK = { skin: 0xf2c9a0, hair: 0x5a3a22, top: 0xe8553d, bottom: 0x3a5fa8, shoes: 0xf5f0e6 };
 
   // look: the saved avatar object (SA.avatar, AS-0430). Its skin, hair, top, bottom and shoe colours paint the model;
-  // setLook(avatar) repaints it live (the styles themselves stay as they are for now).
+  // setLook(avatar) repaints it live and swaps its styles (hair, top, bottom, shoe shape, accessory, build: avatar-styles.js, AS-0432).
   function paletteOf(look) {
     var c = SA.avatar ? SA.avatar.colors(look) : FALLBACK;
     return { skin: c.skin, hair: c.hair, top: c.top, bottom: c.bottom, shoes: c.shoes };
@@ -28,14 +28,14 @@
     group.name = 'avatar';
     var mats = [];   // every material, so a cactus prick (player.hurt) can flash them red (AS-0156)
     var cache = {};   // one flat material per colour, or per paintable role ('skin', 'hair', 'top', 'bottom', 'shoes')
-    var palette = paletteOf(look), tails = null;
+    var palette = paletteOf(look), styles = null;
     function mat(c) {
       if (!cache[c]) { cache[c] = new THREE.MeshLambertMaterial({ color: typeof c === 'string' ? palette[c] : c }); mats.push(cache[c]); }
       return cache[c];
     }
     function setLook(next) {
       palette = paletteOf(next);
-      if (tails) tails.visible = !!next && next.gender === 'girl';   // niña: two hair bunches (the one gender cue in the model for now)
+      if (styles) styles.apply(SA.avatar ? SA.avatar.style(next) : STANDARD);   // hair, top, bottom, shoes, accessory and the boy/girl build
       Object.keys(palette).forEach(function (role) {
         var m = cache[role];
         if (!m) return;
@@ -58,11 +58,11 @@
     var SKIN = 'skin', SHIRT = 'top', SHORTS = 'bottom', HAIR = 'hair', SHOE = 'shoes', SOLE = 0x8a2f2f, PACK = 0x3fa56b;
     var body = new THREE.Group();   // everything that bobs
     group.add(body);
-    // Torso: a rounded shirt with a collar and a chest badge; a neck joins it to the head.
-    ball(0.27, 0.3, 0.19, SHIRT, 0, 0.82, 0);
-    ball(0.16, 0.06, 0.16, 0xffffff, 0, 1.09, 0.02);                  // collar
+    // Torso: the top itself (shirt, t-shirt or hoodie, with its collar/badge) comes from avatar-styles.js into `torso`, which a boy
+    // keeps broad and a girl slims; a neck joins it to the head.
+    var torso = new THREE.Group();
+    body.add(torso);
     box(0.1, 0.1, 0.1, SKIN, 0, 1.13, 0);                             // neck
-    box(0.13, 0.13, 0.03, 0xffd447, 0, 0.9, 0.175).rotation.z = Math.PI / 4;   // chest badge
     box(0.46, 0.06, 0.34, SHORTS, 0, 0.58, 0);                        // waistband under the shirt
     // Head: round, with ears, nose, cheeks, eyes with sparkles, eyebrows and a smile.
     var head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), mat(SKIN));
@@ -78,15 +78,7 @@
     box(0.06, 0.02, 0.03, 0xb4423a, 0, 1.22, 0.245);                  // smile: a low middle and two lifted corners
     box(0.03, 0.02, 0.03, 0xb4423a, -0.05, 1.235, 0.24).rotation.z = -0.5;
     box(0.03, 0.02, 0.03, 0xb4423a, 0.05, 1.235, 0.24).rotation.z = 0.5;
-    // Hair: a soft cap over the top and back, a fringe and two tufts (kept clear of the face).
-    ball(0.28, 0.24, 0.29, HAIR, 0, 1.43, -0.05);
-    ball(0.2, 0.07, 0.1, HAIR, 0, 1.55, 0.12);
-    ball(0.07, 0.1, 0.07, HAIR, -0.2, 1.52, -0.02); ball(0.07, 0.1, 0.07, HAIR, 0.2, 1.52, -0.02);
-    // Girl: two hair bunches either side of the head, shown by setLook({ gender: 'girl' }) (hidden for the default boy).
-    tails = new THREE.Group();
-    body.add(tails);
-    ball(0.1, 0.13, 0.1, HAIR, -0.3, 1.33, -0.02, tails); ball(0.1, 0.13, 0.1, HAIR, 0.3, 1.33, -0.02, tails);
-    tails.visible = !!look && look.gender === 'girl';
+    // (The hair, hat or glasses and the girl's lashes come from avatar-styles.js too.)
     // Small backpack with a pocket and shoulder straps.
     box(0.32, 0.38, 0.14, PACK, 0, 0.85, -0.22);
     box(0.2, 0.14, 0.05, 0x2f8556, 0, 0.74, -0.31);
@@ -102,6 +94,7 @@
       return l;
     }
     var legL = leg(-0.13), legR = leg(0.13);
+    var STANDARD = { gender: 'boy', hair: 'short', top: 'camisa', bottom: 'shorts', shoes: 'sneaker', accessory: 'nada' };   // = SA.avatar.style(defaults)
     // Arms: short sleeve, bare arm and a round hand (the fist is ~0.45 below the shoulder; hand items attach to the pivot, hand-item.js).
     function arm(x) {
       var a = limb(x, 1.04, 0);
@@ -111,6 +104,11 @@
       return a;
     }
     var armL = arm(-0.34), armR = arm(0.34);
+    if (SA.render.createAvatarStyles) {
+      styles = SA.render.createAvatarStyles(THREE, { mat: mat, box: box, ball: ball, body: body, torso: torso, legs: [legL, legR],
+        shorts: [legL.children[0], legR.children[0]], arms: [armL, armR], arm0: [0.34, 0.31] });
+      styles.apply(SA.avatar ? SA.avatar.style(look) : STANDARD);
+    }
     var squash = 0, squashV = 0, prevAir = false, prevLift = 0;   // squash < 0 = squashed flat, > 0 = stretched tall (a spring toward 0)
     var phase = 0, amount = 0, climbPhase = 0, lift = 0;   // amount eases 0..1 so the swing blends in and out
 

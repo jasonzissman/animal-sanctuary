@@ -8,7 +8,8 @@
  *   SA.avatar.apply(avatar, cat, id)   a NEW valid avatar with that one choice changed; an unknown category or option changes nothing
  *   SA.avatar.colors(avatar)           { skin, hair, top, bottom, shoes } as 0xRRGGBB numbers, for the renderer
  *   SA.avatar.phrase(avatar, cat)      { es, keys } the Spanish phrase for the choice ("camisa roja") and the vocab keys to say it in order
- *   SA.avatar.categories()             category ids in picker order; SA.avatar.options(cat) its options
+ *   SA.avatar.style(avatar)            { gender, hair, top, bottom, shoes: 'sneaker'|'boot', accessory }: which model parts to show (render/avatar-styles.js)
+ *   SA.avatar.categories()            category ids in picker order; SA.avatar.options(cat) its options
  * Load after game/data/avatar-options.js and before game/save.js (the save runs every avatar through normalize()).
  */
 (function (root) {
@@ -62,8 +63,17 @@
     return { es: noun.es + ' ' + word, keys: [noun.key, 'adj:' + word] };
   }
 
+  // The model's shape choices (AS-0432), for the renderer: { gender, hair, top, bottom, shoes, accessory }. The ids are the data's own
+  // (hair: short|long|curly|ponytail|braids|buzz, top: camisa|camiseta|sudadera, bottom: shorts|trousers|skirt, accessory: nada|sombrero|gafas);
+  // shoes is the option's `shape` ('sneaker' | 'boot'), because the shoe colours are painted separately (colors()).
+  function style(avatar) {
+    var a = normalize(avatar);
+    return { gender: a.gender, hair: a.hairStyle, top: a.topStyle, bottom: a.bottomStyle, shoes: option('shoes', a.shoes).shape, accessory: a.accessory };
+  }
+
   SA.avatar = {
     VERSION: VERSION,
+    style: style,
     defaults: defaults,
     normalize: normalize,
     apply: apply,

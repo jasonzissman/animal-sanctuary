@@ -30,11 +30,15 @@ current; when your change sets or changes something future tickets must follow, 
 - **The wardrobe (AS-0431, slice 2 of AS-0144).** A cabinet with a tall mirror stands in the station's back-west `armario` corner
   (`game/render/station-wardrobe.js`; its footprint is in `SA.station.collisionBoxes()`). It is a `board`-kind Use target with `source: 'armario'`
   (`SA.station.armarioTarget()`, in `boardTargets()`; a tap on it works too): `scene.js openBoard` calls `SA.wardrobe.open()` instead of the station card.
-  `SA.wardrobe` (`game/wardrobe.js`, pure) holds a DRAFT avatar: `rows()` (gender, skin, hairColor, topColor, bottomColor), `choose(cat, id)` (returns the
+  `SA.wardrobe` (`game/wardrobe.js`, pure) holds a DRAFT avatar: `rows()` (gender, skin, hairStyle, hairColor, topStyle, topColor, bottomStyle, bottomColor, shoes, accessory), `choose(cat, id)` (returns the
   `{ es, keys }` to speak), `save()` (writes `SA.save` `avatar`, closes) and `cancel()`; events `wardrobe.open` / `wardrobe.pick` / `wardrobe.save` / `wardrobe.cancel`.
   `ui/wardrobe-view.js` is the full-screen, icon-only overlay (swatches and 👦 / 👧, a big ✓ to save, ✕ / Escape to leave; no visible text) with a live
   turntable (`render/wardrobe-preview.js`, its own small WebGL renderer). ✓ calls `stage.avatar.setLook`, so the in-game kid repaints. Model styles
-  (hair/top/bottom shapes) are not drawn yet: only colours and, for a girl, two hair bunches. New avatar options belong in `game/data/avatar-options.js`.
+  (AS-0432, slice 3): style buttons show an emoji `icon` from the data (shoes show it on their colour) and say their phrase (`pelo largo`, `falda`).
+  The model shapes live in `game/render/avatar-styles.js` (`SA.render.createAvatarStyles`): hair short/long/curly/ponytail/braids/buzz, tops
+  camisa/camiseta/sudadera, bottoms shorts/trousers/skirt, shoes sneaker/boot (`shape` in the data), accessory sombrero/gafas, and the boy (broader) / girl
+  (slimmer, lashes) build. `SA.avatar.style(avatar)` is the pure option→part mapping; variants are built lazily and then only shown/hidden by `setLook`.
+  **Adding an avatar option = a data entry (with `icon`, and `shape` for shoes) plus its builder in `avatar-styles.js`** (a test fails if one is missing).
 - **One camera: the chase camera.** Everything happens from behind the player: finding animals, care, reveals. No
   overhead, close-up or focus views, and no camera that leaves the player. To draw attention to something, turn the
   player and chase camera toward it. In code: `SA.render.createCameraRig` is chase-only (the classic top-down mode,

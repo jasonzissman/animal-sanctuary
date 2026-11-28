@@ -35,9 +35,9 @@ test('first load returns defaults and writes nothing', () => {
   const { save, storage } = setup();
   const s = save.load();
   assert.deepEqual(plain(s), {
-    version: 6, stars: 0, unlockedAnimals: [], placedProps: [],
+    version: 7, stars: 0, unlockedAnimals: [], placedProps: [],
     rounds: { completed: 0, streak: 0 },
-    settings: { muted: false, english: false, scaffold: 1 }, stats: { unlocks: {} },
+    settings: { muted: false, english: false, scaffold: 1, quality: 'auto' }, stats: { unlocks: {} },
     inventory: { items: KIT, equipped: null },
   });
   assert.equal('introSeen' in s, false, 'the retired intro flag is not written for new saves');
@@ -60,7 +60,7 @@ test('update() is debounced ~500ms, deep-merges, and survives a reload', () => {
   fire();
   const saved = JSON.parse(storage.getItem(KEY));
   assert.equal(saved.stars, 3);
-  assert.deepEqual(plain(saved.settings), { muted: true, english: false, scaffold: 1 });
+  assert.deepEqual(plain(saved.settings), { muted: true, english: false, scaffold: 1, quality: 'auto' });
   assert.deepEqual(plain(saved.rounds), { completed: 2, streak: 0 });
 
   const again = setup({ storage });
@@ -99,7 +99,7 @@ test('corrupt JSON is preserved under the _corrupt key and defaults are used', (
   assert.equal(storage.getItem(CORRUPT), '{not json');
   fire();
   assert.equal(storage.getItem(CORRUPT), '{not json');
-  assert.equal(JSON.parse(storage.getItem(KEY)).version, 6);
+  assert.equal(JSON.parse(storage.getItem(KEY)).version, 7);
 });
 
 test('non-object, unknown or future versions are kept as corrupt copies', () => {
@@ -117,12 +117,24 @@ test('unversioned legacy save is migrated, keeping data and filling defaults', (
   const storage = fakeStorage({ [KEY]: JSON.stringify({ stars: 4, extra: 'keep', rounds: { completed: 3 } }) });
   const { save } = setup({ storage });
   const s = save.load();
-  assert.equal(s.version, 6);
+  assert.equal(s.version, 7);
   assert.equal(s.stars, 4);
   assert.equal(s.extra, 'keep');
   assert.deepEqual(plain(s.rounds), { completed: 3, streak: 0 });
-  assert.deepEqual(plain(s.settings), { muted: false, english: false, scaffold: 1 });
+  assert.deepEqual(plain(s.settings), { muted: false, english: false, scaffold: 1, quality: 'auto' });
   assert.equal(storage.getItem(CORRUPT), null);
+});
+
+test('v6 save migrates to v7 (AS-0414): settings.quality defaults to auto, a valid choice is kept, junk is replaced, nothing else changes', () => {
+  const { save } = setup();
+  const a = plain(save.migrate({ version: 6, stars: 3, settings: { muted: true, english: false, scaffold: 2 } }));
+  assert.equal(a.version, 7);
+  assert.deepEqual(a.settings, { muted: true, english: false, scaffold: 2, quality: 'auto' });
+  assert.equal(a.stars, 3);
+  assert.equal(plain(save.migrate({ version: 6, settings: { quality: 'low' } })).settings.quality, 'low');
+  assert.equal(plain(save.migrate({ version: 6, settings: { quality: 'ultra' } })).settings.quality, 'auto');
+  assert.equal(plain(save.migrate({ version: 6, settings: 'x' })).settings.quality, 'auto');
+  assert.equal(plain(save.migrate({ version: 7, settings: { quality: 7 } })).settings.quality, 'auto', 'normalize also repairs a bad value');
 });
 
 test('migrate() chains hooks keyed by version and refuses gaps', () => {
@@ -181,11 +193,12 @@ test('v1 save migrates to v2: stats.unlocks added, everything else kept', () => 
     settings: { muted: true, english: true, scaffold: 2 }, stats: { parts: { orejas: { taps: 3, misses: 1 } } }, extra: 'keep' };
   const storage = fakeStorage({ [KEY]: JSON.stringify(old) });
   const s = plain(setup({ storage }).save.load());
-  assert.equal(s.version, 6);
+  assert.equal(s.version, 7);
   assert.deepEqual(s.stats, { parts: { orejas: { taps: 3, misses: 1 } }, unlocks: {} });
   assert.deepEqual(s.inventory, { items: KIT, equipped: null });
   const { inventory, ...rest } = s;
-  assert.deepEqual({ ...rest, version: 1, stats: old.stats }, old);
+  assert.equal(rest.settings.quality, 'auto', 'old saves default the graphics choice to Auto');
+  assert.deepEqual({ ...rest, version: 1, stats: old.stats, settings: { ...rest.settings, quality: undefined } }, { ...old, settings: { ...old.settings, quality: undefined } });
   assert.equal(storage.getItem(CORRUPT), null);
 });
 
@@ -196,7 +209,7 @@ test('introSeen (retired, AS-0213): saves that have it load unchanged, older sav
   const falseToo = plain(setup({ storage: fakeStorage({ [KEY]: JSON.stringify({ version: 4, introSeen: false }) }) }).save.load());
   assert.equal(falseToo.introSeen, false);
   const v3 = plain(setup({ storage: fakeStorage({ [KEY]: JSON.stringify({ version: 3, stars: 5 }) }) }).save.load());
-  assert.equal(v3.version, 6);
+  assert.equal(v3.version, 7);
   assert.equal(v3.stars, 5);
   assert.equal('introSeen' in v3, false);
   const junk = plain(setup({ storage: fakeStorage({ [KEY]: JSON.stringify({ version: 4, introSeen: 'yes', stars: 2 }) }) }).save.load());

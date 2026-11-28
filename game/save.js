@@ -1,7 +1,7 @@
 /* SA.save: persistent progress under localStorage key `santuario_save_v1` (see CLAUDE.md "Persistence").
  *
  * Shape: { version, stars, unlockedAnimals, placedProps, rounds: {completed, streak},
- *          settings: {muted, english, scaffold}, stats, inventory }.
+ *          settings: {muted, english, scaffold, quality}, stats, inventory }.
  *          introSeen: retired (AS-0202 added it, AS-0213 replaced the first-run intro with a hello on every load). New saves do not
  *          have it; a save that already has it keeps it unchanged (a harmless boolean nothing reads).
  *          missions = { done: [id], active: null | { id, step, seed, replay, wait? }, celebrated?: [id], waiting?, completions? } (AS-0177, SA.missions;
@@ -35,7 +35,8 @@
 
   var KEY = 'santuario_save_v1';
   var CORRUPT_KEY = 'santuario_save_v1_corrupt';
-  var VERSION = 6;
+  var VERSION = 7;
+  var QUALITIES = ['auto', 'low', 'medium', 'high'];   // settings.quality (AS-0414): 'auto' = fps-driven SA.quality, else pinned
   var STARTING_KIT = ['camara', 'cepillo', 'esponja', 'venda'];
   var DEBOUNCE_MS = 500;
   var RETIRED_ITEMS = { flor: true, platano: true, zanahoria: true, pez: true };   // removed items (AS-0154 flor, AS-0155 other foods): dropped from saved inventories. (AS-0351: 'hoja' is a real item again, Mission 9's leaves.)
@@ -53,7 +54,7 @@
       unlockedAnimals: [],
       placedProps: [],
       rounds: { completed: 0, streak: 0 },
-      settings: { muted: false, english: false, scaffold: 1 },
+      settings: { muted: false, english: false, scaffold: 1, quality: 'auto' },
       stats: { unlocks: {} },
       inventory: startingInventory()
     };
@@ -99,6 +100,13 @@
       if (old.proofs !== undefined) old.proofs = normalizeProofs(old.proofs);
       old.version = 6;
       return old;
+    },
+    // v7 (AS-0414): settings.quality = 'auto' | 'low' | 'medium' | 'high' (graphics quality). Old saves default to 'auto'; nothing is dropped.
+    6: function (old) {
+      if (!isObj(old.settings)) old.settings = {};
+      if (QUALITIES.indexOf(old.settings.quality) < 0) old.settings.quality = 'auto';
+      old.version = 7;
+      return old;
     }
   };
 
@@ -133,7 +141,8 @@
     out.settings = Object.assign({}, st, {
       muted: typeof st.muted === 'boolean' ? st.muted : d.settings.muted,
       english: typeof st.english === 'boolean' ? st.english : d.settings.english,
-      scaffold: count(st.scaffold, d.settings.scaffold)
+      scaffold: count(st.scaffold, d.settings.scaffold),
+      quality: QUALITIES.indexOf(st.quality) >= 0 ? st.quality : d.settings.quality
     });
     out.stats = isObj(s.stats) ? clone(s.stats) : {};
     var un = isObj(out.stats.unlocks) ? out.stats.unlocks : {};

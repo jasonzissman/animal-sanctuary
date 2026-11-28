@@ -253,6 +253,8 @@
     } catch (e) { report('friend.start', e); }
     // Grown-up drawer (press-and-hold gear, an item of the 🎒 menu). Never blocks the main loop.
     var menuView = null;
+    try { if (SA.settings && SA.settings.applyQuality) SA.settings.applyQuality(); }   // the saved graphics choice (AS-0414): pin a level, or Auto = fps-driven
+    catch (e) { report('settings.quality', e); }
     try { if (SA.settingsView) SA.settingsView.create(root.document, { onOpen: function () { if (menuView) menuView.used('settings'); } }); }
     catch (e) { report('settings.start', e); }
     // 🎒 menu (top-right): holds sound, 🏡, 📖 and ⚙️; M toggles mute, Escape / an outside tap closes it.

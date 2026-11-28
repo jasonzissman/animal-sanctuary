@@ -89,6 +89,46 @@ test('difficulty: auto by default; fixed levels pin scaffold and stop adaptation
   assert.equal(SA.save.get().settings.scaffold, 2, 'auto adapts again');
 });
 
+test('quality (AS-0414): auto by default; Bajo/Alto pin SA.quality, Auto hands it back; persists; tracked; junk ignored', () => {
+  const pins = [], tracked = [];
+  const SA = load({ SAT: { track: (n, d) => tracked.push([n, d]) } });
+  SA.quality = { pin: (l) => pins.push(l) };
+  assert.equal(SA.settings.get().quality, 'auto');
+  assert.equal(SA.settings.setQuality('nonsense'), false);
+  assert.equal(SA.settings.setQuality('low'), true);
+  assert.equal(SA.save.get().settings.quality, 'low');
+  assert.equal(SA.settings.get().quality, 'low');
+  SA.settings.setQuality('high');
+  SA.settings.setQuality('auto');
+  assert.deepEqual(pins, ['low', 'high', null]);
+  assert.deepEqual(tracked.map((t) => t[0]), ['settings.quality', 'settings.quality', 'settings.quality']);
+  assert.deepEqual(tracked.map((t) => t[1].value), ['low', 'high', 'auto']);
+  // On boot the saved choice is applied again.
+  SA.settings.setQuality('low');
+  pins.length = 0;
+  assert.equal(SA.settings.applyQuality(), 'low');
+  assert.deepEqual(pins, ['low']);
+  SA.settings.setQuality('auto'); pins.length = 0;
+  SA.settings.applyQuality();
+  assert.deepEqual(pins, [null]);
+  // A bad saved value reads as auto; no SA.quality / SAT is fine.
+  SA.save.update({ settings: { quality: 'weird' } });
+  assert.equal(SA.settings.get().quality, 'auto');
+  delete SA.quality;
+  assert.equal(SA.settings.setQuality('high'), true);
+});
+
+test('quality pin drives the real SA.quality: Bajo holds low against fast fps, Auto resumes', () => {
+  const SA = load({}, [...BASE, 'game/quality.js']);
+  SA.settings.setQuality('low');
+  assert.equal(SA.quality.level(), 'low');
+  assert.equal(SA.quality.isPinned(), true);
+  for (let i = 0; i < 80; i++) SA.quality.sample(120, false, 1);
+  assert.equal(SA.quality.level(), 'low');
+  SA.settings.setQuality('auto');
+  assert.equal(SA.quality.isPinned(), false);
+});
+
 test('resetProgress clears progress but keeps grown-up settings, and the save stays usable', () => {
   const SA = load();
   SA.save.update({ stars: 7, unlockedAnimals: ['gato'], placedProps: [{ id: 'arbol' }], rounds: { completed: 5, streak: 2 } });
@@ -214,6 +254,20 @@ test('drawer: english, difficulty, mute and copy are wired to the save', () => {
   SA.stats.recordTap('cola', false);
   byText(/^Copy stats$/).fire('click');
   assert.match(calls.find((c) => c[0] === 'copy')[1], /Rondas: 0/);
+});
+
+test('drawer: graphics Auto / Bajo / Alto buttons write settings.quality and highlight the choice (AS-0414)', () => {
+  const { SA, view, byText } = viewSetup();
+  view.open();
+  assert.equal(byText(/^🎛️ Auto$/).style.background, '#ffe9a8');
+  byText(/Bajo$/).fire('click');
+  assert.equal(SA.save.get().settings.quality, 'low');
+  assert.equal(byText(/Bajo$/).style.background, '#ffe9a8');
+  assert.equal(byText(/^🎛️ Auto$/).style.background, '#fff');
+  byText(/Alto$/).fire('click');
+  assert.equal(SA.save.get().settings.quality, 'high');
+  byText(/^🎛️ Auto$/).fire('click');
+  assert.equal(SA.save.get().settings.quality, 'auto');
 });
 
 test('drawer: reset needs a confirm step, then clears progress and reloads', () => {

@@ -13,7 +13,10 @@
  *   SA.station.fotosTarget()           -> { id: 'station-fotos', kind: 'board', source: 'fotos', x, y, z, reach }: the "Mis fotos 📷" poster on the first free
  *                                         poster spot (AS-0439, SA.station.fotosSpot()). It opens the photo album (SA.albumView), not the station card
  *   SA.station.fotosSpot()             -> the poster spot the "Mis fotos" poster hangs on ({ id, wall, x, y, z, facing, width, height })
- *   SA.station.boardTargets()          -> [boardTarget(), badgesTarget(), bedTarget(), armarioTarget(), fotosTarget()] (the list SA.spaceUse feeds the chooser; stable array, nothing allocated)
+ *   SA.station.vistosTarget()          -> { id: 'station-vistos', kind: 'board', source: 'vistos', x, y, z, reach }: the "Animales vistos 🐾" poster on the second free
+ *                                         poster spot (AS-0440, SA.station.vistosSpot()). It opens the seen list (SA.seenView), not the station card
+ *   SA.station.vistosSpot()            -> the poster spot the "Animales vistos" poster hangs on (the one after the "Mis fotos" spot)
+ *   SA.station.boardTargets()          -> [boardTarget(), badgesTarget(), bedTarget(), armarioTarget(), fotosTarget(), vistosTarget()] (the list SA.spaceUse feeds the chooser; stable array, nothing allocated)
  *   SA.station.canTapBoard(player, target?) -> true when a tap on a board (default: the missions one) may open it (within TAP_REACH of it)
  *   SA.station.openSource()            -> the source the card was opened with ('board' | 'tap' | 'badges' | ...), null while closed
  *   SA.station.open(source?)           -> true when it newly opened, false when it already was open. Fires onOpen listeners and
@@ -31,7 +34,7 @@
 
   var BOARD_REACH = 3.0;  // the board is the Use target when the player is this close to it (SA.spaceTarget.BOARD_REACH)
   var TAP_REACH = 8;      // a tap on the board opens it from this far (generous: little hands, small screens; the room is ~11 deep, ~14 wide)
-  var board = null, badges = null, bed = null, armario = null, fotos = null, list = null, opened = false, openSource = null, openers = [], closers = [];
+  var board = null, badges = null, bed = null, armario = null, fotos = null, vistos = null, list = null, opened = false, openSource = null, openers = [], closers = [];
 
   function boardTarget() {
     if (!board) {
@@ -72,7 +75,16 @@
     }
     return fotos;
   }
-  function boardTargets() { return list || (list = [boardTarget(), badgesTarget(), bedTarget(), armarioTarget(), fotosTarget()].filter(Boolean)); }
+  // The "Animales vistos" poster (AS-0440): the second free poster spot; the same Use pattern with source 'vistos'. The scene opens the seen list.
+  function vistosSpot() { return SA.station.posterSpots()[1] || null; }
+  function vistosTarget() {
+    if (!vistos) {
+      var P = vistosSpot();
+      vistos = P ? { id: 'station-vistos', kind: 'board', source: 'vistos', x: P.x, y: P.y, z: P.z, reach: BOARD_REACH } : null;
+    }
+    return vistos;
+  }
+  function boardTargets() { return list || (list = [boardTarget(), badgesTarget(), bedTarget(), armarioTarget(), fotosTarget(), vistosTarget()].filter(Boolean)); }
 
   function canTapBoard(p, target) {
     if (!p || typeof p.x !== 'number' || typeof p.z !== 'number' || !isFinite(p.x) || !isFinite(p.z)) return false;
@@ -110,6 +122,8 @@
   SA.station.armarioTarget = armarioTarget;
   SA.station.fotosTarget = fotosTarget;
   SA.station.fotosSpot = fotosSpot;
+  SA.station.vistosTarget = vistosTarget;
+  SA.station.vistosSpot = vistosSpot;
   SA.station.boardTargets = boardTargets;
   SA.station.openSource = function () { return opened ? openSource : null; };
   SA.station.canTapBoard = canTapBoard;

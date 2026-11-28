@@ -92,10 +92,12 @@ current; when your change sets or changes something future tickets must follow, 
   conejos', 'Quita 1 espina', digits + an agreeing noun, never over ~6 words). The view adds a progress bar per row, ✅ when earned,
   grey for not-started rows, a scrolling list (title + rows only), and a tap says `row.say` = name + goal via `SA.audio.say`.
   **Misiones board (AS-0197):** `ui/missions-board-view.js` renders into that `body` (re-rendered on every open) from the pure
-  `SA.missionsBoard` (`missions-board.js`: `cards()` maps `SA.missions.list()` to done ✅ / next ⭐ / active ▶️ / locked 🔒 cards,
-  `layout()` sizes a wrapping, scrolling grid so cards never overlap each other or the ✕). Tap done = replay, next = start (the
-  scientist's intro comes in the next ticket), active = En curso + Continuar / Abandonar; locked cards are grey numbered silhouettes
-  that only say "Misión N". Every card speaks via `SA.audio.say`.
+  `SA.missionsBoard` (`missions-board.js`: `cards()` maps `SA.missions.list()` to rows). **One clean list (AS-0445, replaces the tile
+  grid):** one row per mission in order with number, icon and title: done = green ✓ + "Otra vez ↻" (restart; `restartPlan()` says
+  'confirm' when ANOTHER mission runs, then the board asks "¿Cambiar de misión?" with ✕ / ✔️ Sí before switching), running =
+  highlighted row with "En curso" + Continuar / Abandonar inline, next = "Empezar" (scientist intro, then ¡Vamos!; 🌙 while it waits
+  for night), locked = dimmed 🔒 with no title. `layout()` returns the one-column width and a ≥64px row height; the list scrolls inside
+  the station card (never outside the board). Every row speaks via `SA.audio.say`.
   **Every prompt needs at most one press; one short line per prompt (AS-0220).** No "Siguiente" steps anywhere. The mission start is
   ONE card: mission icon, title, one spoken line and a big "¡Vamos!" (tap, Enter or E) that calls `SA.missions.start` at once; 🔊
   replays, ✕ goes back to the board. The finish cheer is one strip with no button. Data: `intro: { es, icon, en? }` (one object, ≤ 4

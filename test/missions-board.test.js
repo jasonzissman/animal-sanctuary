@@ -27,17 +27,38 @@ test('cards map status to done / next / active / locked with glyphs, icons and s
   SA.missions.start('m1'); SA.missions.complete();
   const cards = SA.missionsBoard.cards(SA.missions.list());
   assert.deepEqual(cards.map((c) => c.state), ['done', 'next', 'locked', 'locked']);
-  assert.deepEqual(cards.map((c) => c.glyph), ['✅', '⭐', '🔒', '🔒']);
+  assert.deepEqual(cards.map((c) => c.glyph), ['✓', '⭐', '🔒', '🔒']);
+  assert.deepEqual(cards.map((c) => c.action), ['restart', 'start', null, null]);
+  assert.deepEqual(cards.map((c) => c.label), ['Otra vez ↻', 'Empezar', '', '']);
+  assert.deepEqual(cards.map((c) => c.n), [1, 2, 3, 4]);
   assert.equal(cards[0].icon, '🐷');
+  assert.equal(cards[0].es, 'Misión 1 nombre');
   assert.equal(cards[0].speak, 'Misión 1 nombre');
   assert.equal(cards[2].silhouette, true);
   assert.equal(cards[2].icon, '', 'a locked card hides its picture');
+  assert.equal(cards[2].es, '', 'and has no title text at all');
+  assert.equal(cards[2].tappable, false);
   assert.equal(cards[2].speak, 'Misión 3', 'a locked card says only its number: the title stays a surprise');
   assert.equal(cards[0].en, null, 'English is off by default');
   assert.equal(SA.missionsBoard.cards(SA.missions.list(), { english: true })[0].en, 'Mission 1');
   SA.missions.start('m2');
-  assert.equal(SA.missionsBoard.cards(SA.missions.list())[1].state, 'active');
+  const running = SA.missionsBoard.cards(SA.missions.list());
+  assert.equal(running[1].state, 'active');
+  assert.equal(running[1].note, 'En curso');
+  assert.equal(running[1].action, 'active');
+  assert.deepEqual(running.map((c) => c.busy), [true, false, true, true], 'every other row knows a mission is running');
   assert.deepEqual(plain(SA.missionsBoard.cards(null)), []);
+});
+
+test('restartPlan: a done mission starts at once, asks first when ANOTHER one runs, and other rows are not restartable', () => {
+  const { SA } = setup();
+  SA.missions.start('m1'); SA.missions.complete();
+  assert.equal(SA.missionsBoard.restartPlan(SA.missions.list(), 'm1'), 'start');
+  SA.missions.start('m2');
+  assert.equal(SA.missionsBoard.restartPlan(SA.missions.list(), 'm1'), 'confirm');
+  assert.equal(SA.missionsBoard.restartPlan(SA.missions.list(), 'm2'), 'none', 'the running one is not done');
+  assert.equal(SA.missionsBoard.restartPlan(SA.missions.list(), 'm3'), 'none');
+  assert.equal(SA.missionsBoard.restartPlan(null, 'm1'), 'none');
 });
 
 test('layout never overflows the width, never overlaps, and scrolls when too tall', () => {
@@ -45,10 +66,11 @@ test('layout never overflows the width, never overlaps, and scrolls when too tal
   for (const [w, h] of [[360, 640], [768, 1024], [1280, 720], [1920, 1080], [0, 0]]) {
     for (const count of [0, 1, 3, 8, 12, 30]) {
       const L = SA.missionsBoard.layout(count, w, h);
-      assert.ok(L.cols >= 1 && L.cardW >= 100, `${w}x${h}/${count}: card ${L.cardW}`);
-      assert.ok(L.cols * L.cardW + (L.cols - 1) * L.gap <= L.availW, `${w}x${h}/${count}: row fits`);
-      assert.ok(L.availW <= (w || 800), 'fits the screen');
-      assert.ok(L.scroll === (L.rows * L.cardH + Math.max(0, L.rows - 1) * L.gap > L.maxH));
+      assert.ok(L.rowH >= 64, `${w}x${h}/${count}: row ${L.rowH}`);
+      assert.ok(L.availW >= 200 && L.availW <= (w || 800), 'one column that fits the screen');
+      assert.ok(L.maxH <= (h || 600) * 0.9 || L.maxH === L.rowH, 'the list cap stays inside the screen');
+      assert.equal(L.needed, count * L.rowH + Math.max(0, count - 1) * L.gap);
+      assert.ok(L.scroll === (L.needed > L.maxH));
     }
   }
   assert.equal(SA.missionsBoard.layout(30, 360, 640).scroll, true);
@@ -73,33 +95,44 @@ function board(count) {
   const { doc, keys } = fakeDom();
   const menu = SA.stationMenuView.create(doc, {});
   const view = SA.missionsBoardView.create(doc, { body: menu.body });
-  return { SA, said, menu, view, keys, cards: () => [...view.current.children, ...view.element.children] };   // the running card sits above the grid (AS-0376)
+  return { SA, said, menu, view, keys, cards: () => view.element.children };   // one list of rows (AS-0445)
 }
+// the row's button (Empezar / Otra vez ↻ / 🌙): the first clickable child of a non-running row
+const go = (row) => find({ children: row.children, listeners: {}, textContent: '' }, (n) => n.listeners.click).listeners.click({ stopPropagation() {} });
 
-test('opening the station shows every mission in order as done, next and locked cards', () => {
+// a row's children: 0 number, 1 glyph, 2 icon, 3 text, then its button(s)
+test('AS-0445: the board is ONE list in order: ✓ + Otra vez ↻, Empezar on the next row, 🔒 with no title on locked rows', () => {
   const { SA, menu, cards } = board(4);
   SA.missions.start('m1'); SA.missions.complete(); SA.missionsDialogue.markSeen();   // (the celebration has its own test)
   SA.station.open('use');
   assert.equal(menu.isOpen(), true);
   assert.equal(cards().length, 4);
-  const glyphs = cards().map((c) => c.children[0].textContent);
-  assert.deepEqual(glyphs, ['✅', '⭐', '🔒', '🔒']);
-  assert.equal(cards()[2].children[1].textContent, '3', 'locked: its number');
-  assert.match(cards()[2].style.cssText, /grayscale/);
-  assert.match(cards()[1].style.cssText, /box-shadow/, 'the next card glows');
-  assert.equal(cards()[3].children[2].textContent, '', 'locked: no title');
-  const w = cards().map((c) => parseInt(/width:(\d+)px/.exec(c.style.cssText)[1], 10));
-  assert.ok(w.every((x) => x === w[0]), 'equal-size cards');
+  assert.deepEqual(cards().map((c) => c.children[0].textContent), ['1', '2', '3', '4'], 'numbers in order');
+  assert.deepEqual(cards().map((c) => c.children[1].textContent), ['✓', '⭐', '🔒', '🔒']);
+  assert.deepEqual(cards().map((c) => c.children[2].textContent), ['🐷', '🐷', '', ''], 'locked: no picture');
+  assert.equal(cards()[0].children[3].textContent, 'Misión 1 nombre');
+  assert.match(cards()[0].children[1].style.cssText, /color:#2f9e44/, 'a green ✓');
+  assert.ok(texts(cards()[0]).includes('Otra vez ↻'));
+  assert.ok(texts(cards()[1]).includes('⭐ Empezar'));
+  assert.match(cards()[1].style.cssText, /box-shadow/, 'the next row glows');
+  for (const i of [2, 3]) {
+    assert.equal(cards()[i].children[3].textContent, '', 'locked: no title text');
+    assert.equal(cards()[i].children.length, 4, 'and no button');
+    assert.match(cards()[i].style.cssText, /opacity:\.65/, 'dimmed');
+    assert.match(cards()[i].style.cssText, /grayscale/);
+    assert.ok(!texts(cards()[i]).some((t) => /nombre/.test(t)), 'nothing spoiled');
+  }
+  assert.ok(cards().every((c) => /min-height:7\dpx/.test(c.style.cssText)), 'rows are at least 64px tall');
 });
 
 test('it re-renders each time the station opens', () => {
   const { SA, cards } = board(3);
   SA.station.open('use');
-  assert.equal(cards()[0].children[0].textContent, '⭐');
+  assert.equal(cards()[0].children[1].textContent, '⭐');
   SA.station.close();
   SA.missions.start('m1'); SA.missions.complete();
   SA.station.open('use');
-  assert.equal(cards()[0].children[0].textContent, '✅');
+  assert.equal(cards()[0].children[1].textContent, '✓');
 });
 
 const clickText = (root, re) => find(root, (n) => re.test(n.textContent) && n.listeners.click && n.children.length === 0).listeners.click({ stopPropagation() {} });
@@ -110,7 +143,7 @@ test('tapping the next card shows ONE start card; one press of ¡Vamos! starts i
   SA.station.open('use');   // the scientist's panels are siblings of the grid inside the menu body
   const body = menu.element.children[0].children[1];
   const panel = body.children[1];
-  cards()[0].listeners.click();
+  go(cards()[0]);
   assert.equal(SA.missions.active(), null, 'does not start straight away');
   assert.equal(menu.isOpen(), true);
   assert.equal(shown(panel), true);
@@ -135,14 +168,14 @@ test('Enter and E press ¡Vamos! while the card shows; ✕ goes back to the boar
   SA.station.open('use');
   assert.equal(press('Enter'), false, 'no card showing: the key is left alone');
   assert.equal(SA.missions.active(), null);
-  cards()[0].listeners.click();
+  go(cards()[0]);
   assert.equal(press('x'), false, 'other keys are ignored');
   assert.equal(SA.missions.active(), null);
   assert.equal(press('e'), true, 'E starts it and is swallowed');
   assert.equal(SA.missions.active().id, 'm1');
   SA.missions.abandon();
   SA.station.open('use');
-  cards()[0].listeners.click();
+  go(cards()[0]);
   assert.equal(press('Enter'), true);
   assert.equal(SA.missions.active().id, 'm1');
 });
@@ -152,14 +185,14 @@ test('after ¡Vamos! or closing the station, E / Enter in the world are left alo
   const kd = keys.find((k) => k.cap);
   const press = (key) => { let stopped = false; kd.f({ key, preventDefault() { stopped = true; }, stopPropagation() { stopped = true; } }); return stopped; };
   SA.station.open('use');
-  cards()[0].listeners.click();
+  go(cards()[0]);
   assert.equal(press('e'), true, 'the card is showing: E starts it');
   assert.equal(SA.missions.active().id, 'm1');
   assert.equal(press('e'), false, 'the next E (use key in the world) is not swallowed');
   assert.equal(press('Enter'), false);
   SA.missions.abandon();
   SA.station.open('use');
-  cards()[0].listeners.click();
+  go(cards()[0]);
   SA.station.close();   // Esc / ✕ with the start card still showing
   assert.equal(press('Enter'), false, 'a closed station never starts a mission');
   assert.equal(press('e'), false);
@@ -170,7 +203,7 @@ test('✕ on the start card goes back to the board without starting', () => {
   const { SA, menu, view, cards } = board(3);
   SA.station.open('use');
   const panel = menu.element.children[0].children[1].children[1];
-  cards()[0].listeners.click();
+  go(cards()[0]);
   clickText(panel, /✕/);
   assert.equal(SA.missions.active(), null);
   assert.equal(shown(view.element), true);
@@ -180,7 +213,7 @@ test('✕ on the start card goes back to the board without starting', () => {
 test('opening the station again drops a half-heard intro and shows the board', () => {
   const { SA, view, menu } = board(3);
   SA.station.open('use');
-  view.element.children[0].listeners.click();
+  go(view.element.children[0]);
   SA.station.close();
   SA.station.open('use');
   assert.equal(shown(view.element), true);
@@ -195,15 +228,15 @@ test('after finishing a mission the next visit celebrates once and points at the
   SA.station.open('use');
   assert.deepEqual(sfx.includes('fanfare'), true);
   assert.ok(said.includes('¡Lo lograste! ¡Nueva misión!'));
-  assert.match(cards()[1].style.cssText, /scale/, 'the unlocked card is highlighted');
-  assert.match(cards()[1].children[0].textContent, /👇/);
-  assert.doesNotMatch(cards()[0].style.cssText, /scale/);
+  assert.match(cards()[1].style.cssText, /ff922b/, 'the unlocked row is highlighted');
+  assert.match(cards()[1].children[1].textContent, /👇/);
+  assert.doesNotMatch(cards()[0].style.cssText, /ff922b/);
   SA.station.close();
   sfx.length = 0; said.length = 0;
   SA.station.open('use');
   assert.deepEqual(sfx.filter((n) => n === 'fanfare'), [], 'plays only once');
   assert.deepEqual(said, []);
-  assert.doesNotMatch(cards()[1].style.cssText, /scale/);
+  assert.doesNotMatch(cards()[1].style.cssText, /ff922b/);
   assert.ok(view);
 });
 
@@ -229,7 +262,7 @@ test('tapping a done card replays it', () => {
   const { SA, said, cards } = board(3);
   SA.missions.start('m1'); SA.missions.complete(); SA.missionsDialogue.markSeen();
   SA.station.open('use');
-  cards()[0].listeners.click();
+  go(cards()[0]);
   assert.equal(SA.missions.active().id, 'm1');
   assert.equal(SA.missions.active().replay, true);
   assert.equal(said[0], 'Misión 1 nombre');
@@ -250,7 +283,9 @@ test('the active mission shows En curso with Continuar and Abandonar that work',
   SA.station.open('use');
   const act = cards()[0];
   assert.ok(texts(act).includes('En curso'));
-  assert.match(act.style.cssText, /width:\d+px/);
+  assert.match(act.style.cssText, /background:#d9f5c9/, 'highlighted');
+  assert.ok(texts(act).includes('En curso'), 'the one-line note is on the same row');
+  assert.equal(cards().length, 3, 'no separate current card: still one row per mission');
   const cont = find(act, (n) => /Continuar/.test(n.textContent) && n.listeners.click);
   const aband = find(act, (n) => /Abandonar/.test(n.textContent) && n.listeners.click);
   assert.ok(cont && aband);
@@ -267,8 +302,70 @@ test('the active mission shows En curso with Continuar and Abandonar that work',
   aband2.listeners.click({ stopPropagation() {} });
   assert.equal(SA.missions.active(), null);
   assert.equal(plain(SA.missions.list()).map((m) => m.status).join(), 'available,locked,locked');
-  assert.equal(cards()[0].children[0].textContent, '⭐', 'the board refreshes');
+  assert.equal(cards()[0].children[1].textContent, '⭐', 'the board refreshes');
   assert.deepEqual(said, ['Misión 2', 'Continuar']);
+});
+
+test('AS-0445: Otra vez ↻ restarts a done mission at once when nothing else runs', () => {
+  const { SA, said, menu, cards } = board(3);
+  SA.missions.start('m1'); SA.missions.complete(); SA.missionsDialogue.markSeen();
+  SA.station.open('use');
+  go(cards()[0]);
+  assert.equal(SA.missions.active().id, 'm1');
+  assert.equal(SA.missions.active().replay, true);
+  assert.equal(menu.isOpen(), false);
+  assert.deepEqual(said, ['Misión 1 nombre']);
+});
+
+test('AS-0445: Otra vez ↻ asks first when another mission runs; ✕ keeps it, ✔️ Sí switches', () => {
+  const { SA, said, menu, view, cards } = board(3);
+  SA.missions.start('m1'); SA.missions.complete(); SA.missionsDialogue.markSeen();
+  SA.missions.start('m2');
+  SA.station.open('use');
+  go(cards()[0]);
+  assert.equal(SA.missions.active().id, 'm2', 'nothing changed yet');
+  assert.equal(menu.isOpen(), true);
+  assert.equal(shown(view.confirm), true, 'a short question replaces the list');
+  assert.equal(shown(view.element), false);
+  assert.ok(texts(view.confirm).includes('¿Cambiar de misión?'));
+  assert.ok(texts(view.confirm).includes('🔄 🐷'), 'with icons');
+  assert.deepEqual(said, ['¿Cambiar de misión?']);
+  clickText(view.confirm, /✕/);
+  assert.equal(SA.missions.active().id, 'm2', 'No: the running mission stays');
+  assert.equal(shown(view.element), true);
+  assert.equal(shown(view.confirm), false);
+  go(cards()[0]);
+  clickText(view.confirm, /Sí/);
+  assert.equal(SA.missions.active().id, 'm1', 'Sí: the restarted mission runs');
+  assert.equal(SA.missions.active().replay, true);
+  assert.equal(menu.isOpen(), false);
+  assert.equal(plain(SA.missions.list()).find((m) => m.id === 'm2').status, 'available', 'the old one went back, not lost');
+});
+
+test('AS-0445: a pending question is dropped when the station reopens or nothing is running any more', () => {
+  const { SA, view, cards } = board(3);
+  SA.missions.start('m1'); SA.missions.complete(); SA.missionsDialogue.markSeen();
+  SA.missions.start('m2');
+  SA.station.open('use');
+  go(cards()[0]);
+  SA.station.close();
+  SA.station.open('use');
+  assert.equal(shown(view.confirm), false);
+  assert.equal(shown(view.element), true);
+  go(cards()[0]);
+  SA.missions.abandon();
+  view.render();
+  assert.equal(shown(view.confirm), false, 'no mission runs: nothing to ask');
+});
+
+test('AS-0445: a busy Empezar only says the name and starts nothing', () => {
+  const { SA, said, cards } = board(3);
+  SA.missions.start('m1'); SA.missions.complete(); SA.missionsDialogue.markSeen();
+  SA.missions.start('m1');   // replay running; m2 is next but busy
+  SA.station.open('use');
+  go(cards()[1]);
+  assert.equal(SA.missions.active().id, 'm1');
+  assert.deepEqual(said, ['Misión 2 nombre']);
 });
 
 test('English shows only when the setting is on; the board is a no-op without a DOM or body', () => {
@@ -295,13 +392,15 @@ test('AS-0376: the station card is capped at 90vh and only the tile grid scrolls
     assert.match(card.style.cssText, /max-width:96vw/);
     assert.match(body.style.cssText, /min-height:0/, 'the body may shrink inside the card');
     assert.match(body.style.cssText, /overflow-y:auto/, 'and scrolls rather than drawing past the border');
-    assert.match(view.element.style.cssText, /overflow-y:auto/, 'the tile grid scrolls');
+    assert.match(view.element.style.cssText, /overflow-y:auto/, 'the list scrolls');
+    assert.match(view.element.style.cssText, /overflow-x:hidden/);
     assert.match(view.element.style.cssText, /min-height:0/);
     assert.match(view.element.style.cssText, /padding:12px/, 'with its own padding');
-    assert.equal(view.element.children.length, count - 1, 'every other tile is in the scrolling grid');
-    assert.ok(texts(view.current).includes('En curso'), 'the running mission card is outside the grid, so it stays visible');
-    assert.equal(view.current.children.length, 1);
-    assert.ok(body.children.includes(view.current) && !body.children.includes(view.current.children[0]));
+    assert.match(view.element.style.cssText, /max-height:\d+px/);
+    assert.equal(view.element.children.length, count, 'every mission is a row in the scrolling list');
+    assert.ok(texts(view.element).includes('En curso'), 'the running mission is a row too');
+    assert.ok(view.element.children.every((r) => /flex:0 0 auto/.test(r.style.cssText) && /width:100%/.test(r.style.cssText)), 'rows keep their size and fit the list');
+    assert.ok(body.children.includes(view.element));
     assert.match(card.children[2].style.cssText, /position:absolute/, 'the ✕ sits on the card corner, outside the scroll area');
   }
 });
@@ -324,21 +423,22 @@ test('AS-0444: the Misiones board shows only a small "Misiones" title on the ✕
   assert.equal(title.textContent, '', 'cleared on close');
 });
 
-test('AS-0376: tiles keep tap targets of at least 64px and the grid stays inside the screen at any size', () => {
+test('AS-0376 / AS-0445: rows keep tap targets of at least 64px and the list stays inside the screen at desktop, tablet and phone sizes', () => {
   const { SA } = setup();
   for (const [w, h] of [[1920, 1080], [1366, 768], [1024, 768], [768, 1024], [390, 844], [667, 375], [320, 568]]) {
     for (const count of [12, 20, 40]) {
       const L = SA.missionsBoard.layout(count, w, h);
-      assert.ok(L.cardW >= 64 && L.cardH >= 64, `${w}x${h}/${count}: tap target ${L.cardW}x${L.cardH}`);
-      assert.ok(L.maxH <= h * 0.9, `${w}x${h}: grid cap ${L.maxH} stays inside 90% of the screen`);
-      assert.ok(L.cols * L.cardW + (L.cols - 1) * L.gap <= w, 'no tile sticks out sideways');
-      if (L.rows * L.cardH + (L.rows - 1) * L.gap > L.maxH) assert.equal(L.scroll, true);
+      assert.ok(L.rowH >= 64, `${w}x${h}/${count}: tap target ${L.rowH}`);
+      assert.ok(L.maxH <= h * 0.9, `${w}x${h}: list cap ${L.maxH} stays inside 90% of the screen`);
+      assert.ok(L.availW <= w, 'no row sticks out sideways');
+      assert.equal(L.scroll, true, 'a long list scrolls inside the board');
     }
   }
+  assert.equal(SA.missionsBoard.layout(2, 1280, 720).scroll, false, 'a short list does not need to');
 });
 
-test('AS-0376: with no mission running the current card is hidden and every tile is in the grid', () => {
+test('AS-0376 / AS-0445: with no mission running there is no confirm and every mission is a row in the list', () => {
   const { view } = board(12);
-  assert.match(view.current.style.cssText, /display:none/);
+  assert.match(view.confirm.style.cssText, /display:none/);
   assert.equal(view.element.children.length, 12);
 });

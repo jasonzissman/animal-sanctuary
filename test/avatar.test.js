@@ -116,3 +116,46 @@ test('running leans the body forward; walking does not', () => {
   };
   assert.ok(lean(true) > 0.08 && lean(false) === 0);
 });
+
+// AS-0430: the kid's skin, hair, shirt, shorts and shoes come from the saved avatar object, and setLook repaints it.
+const LOOKS = ['game/sa.js', 'game/data-registry.js', 'game/data/vocab.js', 'game/data/avatar-options.js', 'game/avatar.js', 'game/render/avatar.js'];
+const colorsOf = (a) => {
+  const seen = new Set();
+  (function walk(n) { if (n.material) seen.add(n.material.color); n.children.forEach(walk); })(a.group);
+  return seen;
+};
+
+test('createAvatar paints skin, hair, shirt, shorts and shoes from the avatar object', () => {
+  const S = loadGame(LOOKS);
+  const look = S.avatar.apply(S.avatar.apply(S.avatar.apply(S.avatar.defaults(), 'skin', 'piel6'), 'hairColor', 'hairrubio'), 'topColor', 'topverde');
+  const used = colorsOf(S.render.createAvatar(THREE, look));
+  for (const hex of [0x5a3422, 0xe0b84a, 0x3fa56b, 0x3a5fa8, 0xf5f0e6]) assert.ok(used.has(hex), hex.toString(16));
+  assert.equal(used.has(0xf2c9a0), false, 'the default skin is not used');
+  assert.equal(used.has(0xe8553d), false, 'the default shirt is not used');
+});
+
+test('with no avatar given the kid keeps its classic colours (with or without the avatar module)', () => {
+  for (const files of [LOOKS, ['game/sa.js', 'game/render/avatar.js']]) {
+    const used = colorsOf(loadGame(files).render.createAvatar(THREE));
+    for (const hex of [0xf2c9a0, 0x5a3a22, 0xe8553d, 0x3a5fa8, 0xf5f0e6]) assert.ok(used.has(hex), hex.toString(16));
+  }
+});
+
+test('setLook recolours the same model without rebuilding it', () => {
+  const S = loadGame(LOOKS);
+  const a = S.render.createAvatar(THREE);
+  const kids = a.group.children.length;
+  a.setLook(S.avatar.apply(S.avatar.defaults(), 'skin', 'piel1'));
+  const used = colorsOf(a);
+  assert.ok(used.has(0xfbe0c8) && !used.has(0xf2c9a0));
+  assert.equal(a.group.children.length, kids);
+});
+
+test('setLook with a real THREE colour calls color.set on the painted materials', () => {
+  const S = loadGame(LOOKS);
+  const sets = [];
+  const T = { ...THREE, MeshLambertMaterial: function (o) { return { color: { v: o.color, set(h) { sets.push(h); this.v = h; } } }; } };
+  const a = S.render.createAvatar(T);
+  a.setLook(S.avatar.apply(S.avatar.defaults(), 'hairColor', 'hairazul'));
+  assert.ok(sets.includes(0x3a6fd8));
+});

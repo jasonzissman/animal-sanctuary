@@ -13,14 +13,33 @@
   var RUN_GAIT = 2.2;   // stride speed multiplier while player.running
   var SWING = 0.9, STRIDE = 9, BOB = 0.07;   // arm/leg swing (rad), steps per second, body bob height
 
-  SA.render.createAvatar = function (THREE) {
+  // The look when no avatar object is given (the same as SA.avatar.defaults(); kept here so this file runs without the avatar module).
+  var FALLBACK = { skin: 0xf2c9a0, hair: 0x5a3a22, top: 0xe8553d, bottom: 0x3a5fa8, shoes: 0xf5f0e6 };
+
+  // look: the saved avatar object (SA.avatar, AS-0430). Its skin, hair, top, bottom and shoe colours paint the model;
+  // setLook(avatar) repaints it live (the styles themselves stay as they are for now).
+  function paletteOf(look) {
+    var c = SA.avatar ? SA.avatar.colors(look) : FALLBACK;
+    return { skin: c.skin, hair: c.hair, top: c.top, bottom: c.bottom, shoes: c.shoes };
+  }
+
+  SA.render.createAvatar = function (THREE, look) {
     var group = new THREE.Group();
     group.name = 'avatar';
     var mats = [];   // every material, so a cactus prick (player.hurt) can flash them red (AS-0156)
-    var cache = {};   // one flat material per colour
+    var cache = {};   // one flat material per colour, or per paintable role ('skin', 'hair', 'top', 'bottom', 'shoes')
+    var palette = paletteOf(look);
     function mat(c) {
-      if (!cache[c]) { cache[c] = new THREE.MeshLambertMaterial({ color: c }); mats.push(cache[c]); }
+      if (!cache[c]) { cache[c] = new THREE.MeshLambertMaterial({ color: typeof c === 'string' ? palette[c] : c }); mats.push(cache[c]); }
       return cache[c];
+    }
+    function setLook(next) {
+      palette = paletteOf(next);
+      Object.keys(palette).forEach(function (role) {
+        var m = cache[role];
+        if (!m) return;
+        if (m.color && typeof m.color.set === 'function') m.color.set(palette[role]); else m.color = palette[role];
+      });
     }
     function place(m, x, y, z, parent) { m.position.set(x, y, z); (parent || body).add(m); return m; }
     function box(w, h, d, c, x, y, z, parent) { return place(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)), x, y, z, parent); }
@@ -35,7 +54,7 @@
       body.add(pivot);
       return pivot;
     }
-    var SKIN = 0xf2c9a0, SHIRT = 0xe8553d, SHORTS = 0x3a5fa8, HAIR = 0x5a3a22, SHOE = 0xf5f0e6, SOLE = 0x8a2f2f, PACK = 0x3fa56b;
+    var SKIN = 'skin', SHIRT = 'top', SHORTS = 'bottom', HAIR = 'hair', SHOE = 'shoes', SOLE = 0x8a2f2f, PACK = 0x3fa56b;
     var body = new THREE.Group();   // everything that bobs
     group.add(body);
     // Torso: a rounded shirt with a collar and a chest badge; a neck joins it to the head.
@@ -120,6 +139,6 @@
       body.scale.set(1 - squash * 0.5, 1 + squash, 1 - squash * 0.5);
       prevAir = air; prevLift = hop;
     }
-    return { group: group, update: update, parts: { body: body, head: head, armL: armL, armR: armR, legL: legL, legR: legR, eyes: [eyeL, eyeR], hands: [armL.children[2], armR.children[2]], shoes: [legL.children[3], legR.children[3]] } };
+    return { group: group, update: update, setLook: setLook, parts: { body: body, head: head, armL: armL, armR: armR, legL: legL, legR: legR, eyes: [eyeL, eyeR], hands: [armL.children[2], armR.children[2]], shoes: [legL.children[3], legR.children[3]] } };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

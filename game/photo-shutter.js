@@ -1,0 +1,76 @@
+/* SA.photoShutter: the camera's shutter (AS-0416, slice 2 of AS-0374). Thin wiring over the pure SA.photo.subjects / SA.photo.shoot
+ * (no THREE, no DOM; loads in node:vm). While la cámara is the equipped item, Enter, E and Space take a photo at once (no aiming at a
+ * mesh), and so do a tap / click in the 3D view and the big 📷 button (game/ui/shutter-button.js). E / Enter never open the use chooser then.
+ *
+ *   SA.photoShutter.isKey(e)            true for Enter / E / Space without ctrl, meta or alt
+ *   SA.photoShutter.equipped()          true while the camera is in hand
+ *   SA.photoShutter.targets(missions?, spawn?)  animal ids the current 'photo' step is about, or null: a step with an animal `target`
+ *                                       -> [target]; a step `at: 'mama'|'baby'` (Mission 1) -> the spawned mamá AND baby (either counts)
+ *   SA.photoShutter.obstacles(solids)   [[x, z, r(, h)]] walk list -> SA.photo.subjects obstacles (boxes when tall, else a ball)
+ *   SA.photoShutter.create({ camera(), animals(), obstacles?(), flash?(subject), sfx?(name), cue?(), emit?, targets? }) -> { shoot(), onKey(e) }
+ *       camera() { position, forward, fov, aspect }   animals() [{ id, position: { x, y, z } }]   obstacles() the walk list
+ *       shoot(): shutter sound + flash, SA.photo.subjects of the view, then SA.photo.shoot; "¡Acércate!" (cue) when the subject is too far.
+ *       onKey(e): while the camera is equipped and picking is not paused, takes the photo and returns true (caller stops the event).
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA;
+
+  function isKey(e) {
+    if (!e || e.ctrlKey || e.metaKey || e.altKey) return false;
+    return e.key === 'Enter' || e.key === 'e' || e.key === 'E' || e.key === ' ' || e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter' || e.code === 'NumpadEnter';
+  }
+
+  function equipped() { return !!SA.inventory && SA.inventory.equipped() === SA.photo.CAMERA; }
+
+  function targets(missions, spawn) {
+    var a;
+    try { a = (missions || SA.missions).active(); } catch (e) { return null; }
+    var s = a && a.stepData;
+    if (!s || s.kind !== 'photo') return null;
+    if (typeof s.target === 'string') return SA.data && SA.data.get('animals', s.target) ? [s.target] : null;
+    if (s.at !== 'mama' && s.at !== 'baby') return null;
+    var cur = null;
+    try { cur = (spawn || SA.missionSpawn).current(); } catch (e) { return null; }
+    var ids = [];
+    if (cur && cur.mama && cur.mama.id) ids.push(cur.mama.id);
+    if (cur && cur.baby && cur.baby.id) ids.push(cur.baby.id);
+    return ids.length ? ids : null;
+  }
+
+  function obstacles(solids) {
+    var out = [];
+    (Array.isArray(solids) ? solids : []).forEach(function (s) {
+      if (!s || typeof s[0] !== 'number' || typeof s[1] !== 'number' || !(s[2] > 0)) return;
+      var h = typeof s[3] === 'number' && s[3] > 0 ? s[3] : 0;
+      out.push(h ? { centre: { x: s[0], y: h / 2, z: s[1] }, half: { x: s[2], y: h / 2, z: s[2] } }
+        : { centre: { x: s[0], y: s[2], z: s[1] }, radius: s[2] });
+    });
+    return out;
+  }
+
+  function create(o) {
+    o = o || {};
+    function shoot() {
+      var cam = null, animals = [];
+      try { cam = o.camera(); animals = o.animals ? o.animals() : []; } catch (e) { cam = null; }
+      var subs = [];
+      try { subs = cam ? SA.photo.subjects(cam, animals, o.obstacles ? obstacles(o.obstacles()) : []) : []; } catch (e) { subs = []; }
+      try { if (o.sfx) o.sfx('shutter'); } catch (e) { /* sound is best effort */ }
+      try { if (o.flash) o.flash(subs[0] || null); } catch (e) { /* the flash is decoration */ }
+      var tg = null;
+      try { tg = o.targets ? o.targets() : targets(); } catch (e) { tg = null; }
+      return SA.photo.shoot({ targets: tg, emit: o.emit || SA.picking.emit, far: o.cue }, subs);
+    }
+    function onKey(e) {
+      if (!isKey(e) || !equipped() || (SA.picking && SA.picking.isPaused && SA.picking.isPaused())) return false;
+      var tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return false;
+      if (!e.repeat) shoot();
+      return true;
+    }
+    return { shoot: shoot, onKey: onKey };
+  }
+
+  SA.photoShutter = { isKey: isKey, equipped: equipped, targets: targets, obstacles: obstacles, create: create };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -49,6 +49,7 @@
     var out = { animalId: pick.animalId };
     if (typeof pick.part === 'string' && pick.part) out.part = pick.part;   // a whole-animal pick (no task) carries no part
     if (typeof pick.item === 'string' && pick.item) out.item = pick.item;   // the equipped item used on the part (Space / click / tap)
+    if (pick.shutter === true) { out.shutter = true; out.recorded = pick.recorded === true; }   // a shutter shot (AS-0416): sound, flash and album are done
     listeners.slice().forEach(function (cb) {
       try { cb(out); } catch (e) { if (root.SAT && root.SAT.error) root.SAT.error(e); }
     });

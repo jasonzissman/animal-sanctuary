@@ -21,7 +21,9 @@
  * - AS-0128: parts exist as targets ONLY while a care/help task is active on that animal (SA.picking.partsActive, rule SA.aim.partsActive).
  *   Otherwise the animal is ONE target: pickAt/aim give { animalId, part: null, mesh: its body, node: the group } (the Space outline wraps
  *   `node`), nothing glows, no chip, no part speech, and SA.picking.emit carries { animalId, item? } with no part.
- * Returns { update(dt), pickAt(clientX, clientY) -> {animalId, part, ...}|null, target() -> {animalId, part, mesh}|null, useTarget() -> bool }. Call update(dt) every frame.
+ * - AS-0416: setShutter(fn): while la cámara is equipped (and picking is not paused) a click/tap anywhere and useTarget() call fn (the shutter,
+ *   SA.photoShutter) instead of picking, so a photo never depends on hitting a mesh.
+ * Returns { update(dt), setShutter(fn), pickAt(clientX, clientY) -> {animalId, part, ...}|null, target() -> {animalId, part, mesh}|null, useTarget() -> bool }. Call update(dt) every frame.
  */
 (function (root) {
   'use strict';
@@ -172,8 +174,15 @@
 
     var pv = new THREE.Vector3();
     var lastType = 'mouse';
+    // AS-0416: with la cámara in hand a tap or click anywhere in the 3D view is the shutter (no aiming at a mesh; SA.photoShutter).
+    var shutter = null;
+    function shutterOn() {
+      return !!shutter && !(SA.picking.isPaused && SA.picking.isPaused()) && !!SA.inventory && SA.inventory.equipped() === (SA.photo ? SA.photo.CAMERA : 'camara');
+    }
+
     function tap(x, y) {
       var paused = !!(SA.picking.isPaused && SA.picking.isPaused());
+      if (shutterOn()) { shutter(); return; }
       var hit = pickAt(x, y) || (paused ? null : aimedHit(x, y, lastType === 'touch'));
       if (!SA.clickOutcome) { select(hit); return; }
       // SA.clickOutcome decides the feedback; a click that picks nothing (ground, sky, the avatar) gets a ripple and,
@@ -293,6 +302,7 @@
 
     // Space / the use button: act on the highlighted part with whatever is in hand (nothing = pet / inspect).
     function useTarget() {
+      if (shutterOn()) { shutter(); return true; }   // the touch use button with la cámara in hand is the shutter too
       var hit = targetHit();
       if (!hit || !hit.mesh) return false;
       select(hit);
@@ -370,6 +380,7 @@
     return {
       pickAt: pickAt,
       useTarget: useTarget,
+      setShutter: function (fn) { shutter = typeof fn === 'function' ? fn : null; },
       target: targetHit,
       update: function (dt) {
         refreshAim();

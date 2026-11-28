@@ -162,6 +162,44 @@
     // Big icon-only "use" button for touch (shows while a part is highlighted; same path as Space / click / tap).
     var useBtn = null;
     try { if (SA.useButton) useBtn = SA.useButton.create(root.document, stage.picking, root); } catch (e) { report('useButton.start', e); }
+    // The camera's shutter (AS-0416): with la cámara equipped, Enter / E / Space, a tap in the 3D view and the big 📷 button all take a photo
+    // of what is in view (flash, sound, album, the mission); E / Enter then never open the use chooser. The capture phase runs first.
+    var shutterBtn = null;
+    try {
+      if (SA.photoShutter && SA.photo && SA.photo.subjects) {
+        var T = root.THREE, camPos = new T.Vector3(), camDir = new T.Vector3(), animalPos = new T.Vector3();
+        var listed = function (out, group, onlyIds) {
+          if (!group) return;
+          group.children.forEach(function (g) {
+            var u = g.userData || {};
+            if (g.visible === false || u.avatar || typeof u.animalId !== 'string') return;
+            g.getWorldPosition(animalPos);
+            out.push({ id: u.animalId, position: { x: animalPos.x, y: animalPos.y + 0.6, z: animalPos.z } });
+          });
+        };
+        var shutter = SA.photoShutter.create({
+          camera: function () {
+            stage.camera.updateMatrixWorld();
+            stage.camera.getWorldPosition(camPos); stage.camera.getWorldDirection(camDir);
+            return { position: { x: camPos.x, y: camPos.y, z: camPos.z }, forward: { x: camDir.x, y: camDir.y, z: camDir.z }, fov: stage.camera.fov, aspect: stage.camera.aspect };
+          },
+          animals: function () { var out = []; listed(out, stage.animals); listed(out, stage.missionGroup && stage.missionGroup()); return out; },
+          obstacles: stage.obstacles,
+          sfx: function (n) { if (SA.audio && SA.audio.sfx) SA.audio.sfx(n); },
+          flash: function (s) {
+            var a = s && SA.data.get('animals', s.id);
+            if (ctl && ctl.snapshot) ctl.snapshot({ icon: a && a.icon ? a.icon : '📷', text: a && a.name ? a.name.es : '' });
+          },
+          cue: function () { if (stage.reachCue && stage.reachCue.show) stage.reachCue.show(); }
+        });
+        // Capture phase: runs before SA.spaceUse (E / Enter) and the camera rig's Space jump, and stops them while the camera is in hand.
+        root.addEventListener('keydown', function (e) {
+          if (shutter.onKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); }
+        }, true);
+        stage.picking.setShutter(shutter.shoot);
+        if (SA.shutterButton) shutterBtn = SA.shutterButton.create(root.document, { shoot: shutter.shoot });
+      }
+    } catch (e) { report('shutter.start', e); }
     // Habitat sandbox: a big button + prop tray; saved props come back on reload. Never blocks the main loop.
     try {
       if (SA.sandbox && stage.props) {
@@ -289,6 +327,7 @@
       if (clock) { try { clock.update(dt); } catch (e) { clock = null; report('daynight.update', e); } }
       stage.render(dt);
       if (hotbar) { try { hotbar.update(); } catch (e) { hotbar = null; report('hotbar.update', e); } }
+      if (shutterBtn) { try { shutterBtn.update(); } catch (e) { shutterBtn = null; report('shutterButton.update', e); } }
       if (useBtn) { try { useBtn.update(); } catch (e) { useBtn = null; report('useButton.update', e); } }
       if (greeting && greeting.isOpen()) { try { greeting.update(stage.rig.getPlayer()); } catch (e) { greeting = null; report('greeting.update', e); } }
       if (cheer) { try { cheer.update(dt); } catch (e) { cheer = null; report('cheer.update', e); } }

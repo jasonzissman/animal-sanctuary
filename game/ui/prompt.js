@@ -502,6 +502,7 @@
       pill = SA.missionPill.create({ view: view, audio: o.audio });
       ctl.updatePill = pill.update;
     }
+    ctl.snapshot = view.snapshot;      // the white flash + framed photo card (the camera shutter, AS-0416)
     return ctl;
   }
 

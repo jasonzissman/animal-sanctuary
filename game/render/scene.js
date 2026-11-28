@@ -263,7 +263,10 @@
 
     // Graphics quality (AS-0412): the fps-driven level caps the pixel ratio and sizes the sun's shadow map; re-applied on every level change.
     if (SA.quality && SA.render.applyQuality) {
-      var applyQ = function () { SA.render.applyQuality({ renderer: renderer, sun: sun, params: SA.quality.params(), dpr: root.devicePixelRatio || 1 }); };
+      var applyQ = function () {
+        SA.render.applyQuality({ renderer: renderer, sun: sun, params: SA.quality.params(), dpr: root.devicePixelRatio || 1 });
+        if (SA.qualityDetail) { camera.far = SA.qualityDetail.cameraFar(SA.quality.params()); camera.updateProjectionMatrix(); }   // draw distance follows the level (AS-0413); fog is scaled in daynight.js
+      };
       applyQ();
       SA.quality.onChange(function (info) {
         try { applyQ(); } catch (e) { if (root.SAT && root.SAT.error) root.SAT.error('quality.apply', e); }

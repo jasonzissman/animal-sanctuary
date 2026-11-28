@@ -91,7 +91,7 @@
       sky.copy(dayC).lerp(warmC, warm * 0.9).lerp(nightC, d);
       if (scene.background && scene.background.copy) scene.background.copy(sky);
       if (renderer.setClearColor) renderer.setClearColor(sky, 1);
-      if (scene.fog) { scene.fog.color.copy(sky); scene.fog.near = 70 - 15 * d; scene.fog.far = 150 - 30 * d; }
+      if (scene.fog) { scene.fog.color.copy(sky); var fk = SA.qualityDetail && SA.quality ? SA.qualityDetail.fogScale(SA.quality.params()) : 1; scene.fog.near = (70 - 15 * d) * fk; scene.fog.far = (150 - 30 * d) * fk; }   // draw distance follows SA.quality (AS-0413)
       // Lights: the sun fades out, the hemisphere never goes below MIN_LIGHT's share and turns blue, the rim light comes up.
       hemi.intensity = 0.75 * light + 0.2 * d;
       hemi.color.copy(hsDay).lerp(hsNight, d);

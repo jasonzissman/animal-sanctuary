@@ -33,6 +33,7 @@ globalThis.SA_MANIFEST = {
     'game/scaffold.js',
     'game/telemetry.js',
     'game/quality.js',
+    'game/quality-detail.js',
     'game/audio.js',
     'game/audio-ui.js',
     'game/speech.js',

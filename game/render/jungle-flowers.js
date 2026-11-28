@@ -25,7 +25,9 @@
       var stems = mesh('jungle-flower-stems', new THREE.CylinderGeometry(0.025, 0.035, 1, 4), mat(0x3f9a45));
       var blooms = mesh('jungle-flower-blooms', new THREE.CylinderGeometry(0.2, 0.07, 0.12, 7), mat(0xffffff));   // a petal cup: colour per instance
       var hearts = mesh('jungle-flower-hearts', new THREE.SphereGeometry(0.075, 5, 4), mat(0xffc531));
-      list.forEach(function (f, i) {
+      var QD = SA.qualityDetail, ord = QD ? QD.order(n, 11) : null;
+      list.forEach(function (_, i) {
+        var f = list[ord ? ord[i] : i];   // shuffled once, so a prefix of the instances is an even random subset (AS-0413)
         used[f.color] = true;
         o.rotation.set(0, f.rot, 0);
         o.scale.set(1, f.h, 1);
@@ -43,6 +45,7 @@
       });
       meshes.forEach(function (m) { m.instanceMatrix.needsUpdate = true; });
       if (blooms.instanceColor) blooms.instanceColor.needsUpdate = true;
+      if (QD) QD.subscribe(function (q) { var k = QD.count(n, q.grass); meshes.forEach(function (m) { m.count = k; }); });   // reveal a prefix: no rebuild
     }
     if (opts && opts.scene) opts.scene.add(group);
     return { group: group, meshes: meshes, stats: function () { return { flowers: n, colors: Object.keys(used).length, drawCalls: meshes.length }; } };

@@ -204,10 +204,14 @@
       page.addEventListener(ev, function (e) { e.stopPropagation(); });
     });
     close.addEventListener('click', function () { setOpen(false); });
-    return { open: function (which) { if (which === 'pegatinas' || which === 'animales') tab = which; if (opened) build(); else setOpen(true); },
+    var api = { open: function (which) { if (which === 'pegatinas' || which === 'animales') tab = which; if (opened) build(); else setOpen(true); },
       tab: function () { return tab; }, close: function () { setOpen(false); },
       toggle: function () { setOpen(!opened); }, isOpen: function () { return opened; }, element: page };
+    current = api;
+    return api;
   }
 
-  SA.albumView = { create: create };
+  // The album the game created (main.js): the "Mis fotos" station poster opens it by name (AS-0439) without holding a reference.
+  var current = null;
+  SA.albumView = { create: create, open: function (which) { if (!current) return false; current.open(which); return true; }, current: function () { return current; } };
 })(typeof window !== 'undefined' ? window : globalThis);

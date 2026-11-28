@@ -185,11 +185,20 @@ test('placeholder menu: shows a phrase and icon on open, hides on close button, 
   const toggles = [];
   const view = SA.stationMenuView.create(doc, { onToggle: (on) => toggles.push(on) });
   const shade = body.children[0], card = shade.children[0];
-  assert.equal(card.children[0].textContent, '⚛️');
-  assert.match(card.children[1].textContent, /estación/i);
-  const close = card.children[3];
+  const title = card.children[0];
+  assert.equal(card.children.length, 3, 'title slot, body, ✕: no icon and no "La estación" header (AS-0444)');
+  assert.equal(title.textContent, '');
+  assert.equal(title.style.display, 'none', 'no title by default');
+  assert.ok(!card.children.some((c) => /⚛|estaci/i.test(c.textContent)));
+  const close = card.children[2];
   assert.equal(close.attrs['aria-label'], 'Cerrar');
-  assert.equal(view.body, card.children[2], 'a room for the customizer');
+  assert.equal(view.body, card.children[1], 'a room for the boards');
+  view.setTitle('Misiones');
+  assert.equal(title.textContent, 'Misiones');
+  assert.equal(title.style.display, 'block');
+  view.setTitle('');
+  assert.equal(title.style.display, 'none');
+  assert.equal(SA.stationMenuView.PHRASE, undefined);
 
   SA.station.open('board');
   assert.equal(shade.style.display, 'flex');
@@ -221,6 +230,7 @@ test('placeholder menu is a no-op without a DOM', () => {
   const v = SA.stationMenuView.create(null);
   assert.equal(v.isOpen(), false);
   assert.equal(v.element, null);
+  assert.doesNotThrow(() => v.setTitle('x'));
 });
 
 test('tapping the board pick volume opens the missions; misses, far taps, animals in front and paused taps do not', () => {

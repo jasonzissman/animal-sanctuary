@@ -49,7 +49,8 @@
       var en = english(), list = SA.badgesBoard.rows({ english: en }), s = SA.badgesBoard.summary(list);
       var w = root.innerWidth || 800, h = root.innerHeight || 600;
       panel.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:6px;max-width:min(92vw,720px);';
-      panel.appendChild(el('div', 'font:700 1.6rem system-ui,sans-serif;', '🏅 ' + (en ? SA.badgesBoard.TITLE_EN : SA.badgesBoard.TITLE) + ' ' + s.earned + '/' + s.total));
+      if (o.setTitle) o.setTitle(en ? SA.badgesBoard.TITLE_EN : SA.badgesBoard.TITLE);   // the small title on the ✕ row (AS-0444)
+      panel.appendChild(el('div', 'font:700 1.6rem system-ui,sans-serif;', '🏅 ' + s.earned + '/' + s.total));
       var grid = el('div', 'display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-content:flex-start;box-sizing:border-box;width:100%;' +
         'max-height:' + Math.max(160, Math.round(h * 0.55)) + 'px;overflow-y:auto;padding:6px;max-width:' + Math.round(w * 0.92) + 'px;');
       list.forEach(function (r) { grid.appendChild(rowEl(r)); });

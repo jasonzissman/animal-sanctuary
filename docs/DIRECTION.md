@@ -78,7 +78,7 @@ current; when your change sets or changes something future tickets must follow, 
   `SA.spaceUse` calls `openBoard(board)` (scene.js: `SA.station.toggle('board')`) or `talk(npc)` on E / Enter (Space jumps, it never
   opens it); the board group (`station.userData.board.group`) is what the one outline glows; `render/station-board-tap.js` raycasts the
   board's invisible pick volume (`userData.stationBoardPick`) so a tap/click on it calls `SA.station.open('tap')` too. `ui/station-menu-view.js` is only a
-  placeholder card (⚛️ + "La estación" + ✕); the customizer (AS-0144) attaches via `SA.station.onOpen` and renders into the view's `body`.
+  card shell (✕ plus an optional small title on the ✕ row via `setTitle`: "Misiones" / "Insignias"; no ⚛️ or "La estación", AS-0444); the customizer (AS-0144) attaches via `SA.station.onOpen` and renders into the view's `body`.
   **Insignias board (AS-0239, slice 1 of AS-0219):** a second board on the FRONT wall's inner face, left of the doorway, opposite the
   missions board (`layout().badgesBoard`, faces +z, solid like the other). `SA.station.badgesTarget()` (`{ id: 'station-badges', kind:
   'board', source: 'badges' }`) joins `boardTargets()`; the chooser, the outline (scene.js `nodeFor`) and `render/station-board-tap.js` (a second

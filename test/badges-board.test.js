@@ -126,6 +126,7 @@ function fakeDoc() {
     e.appendChild = (c) => { e.children.push(c); return c; };
     e.removeChild = (c) => { e.children.splice(e.children.indexOf(c), 1); };
     e.addEventListener = (n, f) => { e.listeners[n] = f; };
+    e.setAttribute = () => {};
     return e;
   };
   return { createElement: mk, body: mk('body'), documentElement: {} };
@@ -147,12 +148,30 @@ test('view: shows icon + name + n/m rows only for source badges, spoken on tap, 
   assert.match(view.element.style.cssText, /display:flex/);
   const texts = flat(view.element).map((e) => e.textContent).filter(Boolean);
   assert.ok(texts.includes('Amigo de los cerdos') && texts.includes('✅') && texts.includes('2/5') && texts.includes('0/12'));
-  assert.ok(texts.includes('🐷') && texts.some((t) => /Insignias 1\/3/.test(t)));
+  assert.ok(texts.includes('🐷') && texts.includes('🏅 1/3'));
+  assert.ok(!texts.some((t) => /⚛|estaci|Insignias/i.test(t)), 'the title lives on the ✕ row, not in the body');
   const row = flat(view.element).find((e) => e.listeners.click);
   row.listeners.click({});
   assert.deepEqual(spoken, ['Amigo de los cerdos. Rescata 1 animal']);
   SA.station.close();
   assert.match(view.element.style.cssText, /display:none/);
+});
+
+test('AS-0444: the station card shows a small "Insignias" title on the ✕ row (no ⚛️, no "La estación"); a missions open shows "Misiones"', () => {
+  const { SA } = boot(['game/ui/station-menu-view.js']);
+  SA.badgesBoard = SA.badgesBoard.build({ badges: { progress: () => PROGRESS }, rows: DATA });
+  const doc = fakeDoc();
+  const menu = SA.stationMenuView.create(doc, {});
+  SA.badgesBoardView.create(doc, { body: menu.body, setTitle: menu.setTitle });
+  const card = menu.element.children[0], title = card.children[0];
+  SA.station.open('badges');
+  assert.equal(title.textContent, 'Insignias');
+  assert.equal(title.style.display, 'block');
+  assert.ok(!flat(card).some((e) => /⚛|estaci/i.test(e.textContent)));
+  SA.station.close();
+  assert.equal(title.textContent, '', 'cleared on close');
+  SA.station.open('board');
+  assert.equal(title.textContent, '', 'the badges view sets no title for a missions open');
 });
 
 test('rows: progress fraction and state flags (earned ✅, progress, locked grey)', () => {

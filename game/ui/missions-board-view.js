@@ -212,6 +212,7 @@
         talk = null; strip.style.cssText = 'display:none;'; talkBox.style.cssText = 'display:none;'; grid.style.cssText = 'display:none;'; current.style.cssText = 'display:none;';
         return;
       }
+      if (o.setTitle) o.setTitle('Misiones');   // the small title on the ✕ row (AS-0444)
       render(true);
     });
     if (SA.station && SA.station.onClose) SA.station.onClose(function () { talk = null; });   // closing the station (Esc, ✕, start) drops the start card

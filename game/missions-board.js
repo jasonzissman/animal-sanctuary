@@ -1,62 +1,78 @@
 /* SA.missionsBoard: pure mapping for the Misiones board in the station menu (no THREE, no DOM; unit-tested in node:vm).
  *
- *   SA.missionsBoard.cards(list, opts?) -> [card]   list = SA.missions.list() (in order); opts.english adds the English title.
- *       card = { id, n, state: 'done'|'next'|'locked'|'active', icon, glyph, es, en|null, speak, tappable, silhouette, waiting }
- *       waiting (AS-0371): a `night: true` mission that is open while opts.isNight === false (day): shown as 🌙 and it says SA.missionsBoard.ESPERA_NOCHE.
- *       done -> ✅ + the mission icon (tap replays); next -> ⭐ + icon, glows (tap starts it); active -> ▶️ "En curso";
- *       locked -> 🔒, a grey silhouette: icon hidden, only its number shows, and tapping says "Misión N" so the title stays a surprise.
- *   SA.missionsBoard.layout(count, viewW, viewH) -> { cols, rows, cardW, cardH, gap, availW, maxH, scroll }
- *       Wrapping grid sized to the screen: columns never overflow availW, so cards never overlap each other or the ✕
- *       (which sits outside the body, on the card's corner). When the rows are taller than maxH the body scrolls instead.
- *       The active card spans the whole row (availW) so its two big buttons fit.
+ *   SA.missionsBoard.cards(list, opts?) -> [row]   list = SA.missions.list() (in order); opts.english adds the English title.
+ *       One row per mission (AS-0445, a clean list): { id, n, state: 'done'|'next'|'locked'|'active', icon, glyph, es, en|null, speak,
+ *       tappable, silhouette, waiting, note, action, label, busy }
+ *       done   -> glyph ✓, action 'restart', label "Otra vez ↻" (same rules as starting; if another mission runs the view asks first).
+ *       active -> note "En curso"; action 'active': the row shows Continuar and Abandonar inline.
+ *       next   -> action 'start', label "Empezar" (the scientist's intro, then ¡Vamos!). busy = another mission is running.
+ *       locked -> glyph 🔒, no icon and NO title text (es is ''), speak "Misión N": nothing is spoiled.
+ *       waiting (AS-0371): a `night: true` mission that is open while opts.isNight === false (day): 🌙, tapping says ESPERA_NOCHE.
+ *   SA.missionsBoard.restartPlan(list, id) -> 'start' | 'confirm' | 'none'   restarting a done row: 'confirm' when ANOTHER mission runs.
+ *   SA.missionsBoard.layout(count, viewW, viewH) -> { availW, rowH, gap, maxH, needed, scroll }
+ *       One column of rows sized to the screen: availW never exceeds the screen, rows are >= 64px tall, and when the rows are taller than
+ *       maxH (half the screen, inside the station card's 90vh) the list scrolls inside the board (AS-0376, AS-0445).
  *   SA.missionsBoard.pointAndStartFirst() -> { ok, id?, reason? }   see below; the scientist's intro/celebration logic is SA.missionsDialogue.
- *   SA.missionsBoard.EN_CURSO / CONTINUAR / ABANDONAR / PROXIMAMENTE   the short Spanish phrases.
+ *   SA.missionsBoard.EN_CURSO / CONTINUAR / ABANDONAR / EMPEZAR / OTRA_VEZ / CAMBIAR   the short Spanish phrases.
  */
 (function (root) {
   'use strict';
   var SA = root.SA;
+  var EN_CURSO = 'En curso', OTRA_VEZ = 'Otra vez ↻', EMPEZAR = 'Empezar';
 
   var STATE_OF = { done: 'done', available: 'next', active: 'active', locked: 'locked' };
-  var GLYPH = { done: '✅', next: '⭐', active: '▶️', locked: '🔒' };
+  var GLYPH = { done: '✓', next: '⭐', active: '▶️', locked: '🔒' };
 
   function cards(list, opts) {
     var english = !!(opts && opts.english);
-    return (Array.isArray(list) ? list : []).map(function (m) {
+    var rows = Array.isArray(list) ? list : [];
+    var busy = rows.some(function (m) { return m.status === 'active'; });
+    return rows.map(function (m) {
       var state = STATE_OF[m.status] || 'locked';
       var locked = state === 'locked';
       return {
         id: m.id, n: m.n, state: state, glyph: GLYPH[state],
-        icon: locked ? '' : m.icon, es: locked ? 'Misión ' + m.n : m.es, en: !locked && english ? m.en : null,
+        icon: locked ? '' : m.icon, es: locked ? '' : m.es, en: !locked && english ? m.en : null,
         speak: locked ? 'Misión ' + m.n : m.es,
-        tappable: true, silhouette: locked,
-        // AS-0371: a night mission that is open (next or done) while it is day waits for night: a 🌙 card that only says a gentle line when tapped
-        waiting: m.night === true && (state === 'next' || state === 'done') && !!opts && opts.isNight === false
+        tappable: !locked, silhouette: locked,
+        // AS-0371: a night mission that is open (next or done) while it is day waits for night: a 🌙 row that only says a gentle line when tapped
+        waiting: m.night === true && (state === 'next' || state === 'done') && !!opts && opts.isNight === false,
+        note: state === 'active' ? EN_CURSO : '',
+        action: state === 'done' ? 'restart' : state === 'next' ? 'start' : state === 'active' ? 'active' : null,
+        label: state === 'done' ? OTRA_VEZ : state === 'next' ? EMPEZAR : '',
+        busy: busy && state !== 'active'
       };
     });
   }
 
-  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-
-  // The card body sits inside the station card: its padding (~1.6em each side) and the page margin are taken off the screen width.
-  function layout(count, viewW, viewH) {
-    var w = Number(viewW) > 0 ? Number(viewW) : 800, h = Number(viewH) > 0 ? Number(viewH) : 600;
-    var gap = 12, minCard = 120, cardH = 150;
-    var availW = Math.floor(clamp(w * 0.9 - 80, minCard, 640));
-    var cols = Math.max(1, Math.floor((availW + gap) / (minCard + gap)));
-    var n = Math.max(0, Math.floor(count) || 0);
-    cols = Math.min(cols, Math.max(1, n));
-    var cardW = Math.floor((availW - gap * (cols - 1)) / cols);
-    var rows = Math.ceil(n / cols);
-    var maxH = Math.floor(Math.max(cardH, h * 0.5));
-    var needed = rows * cardH + Math.max(0, rows - 1) * gap;
-    return { cols: cols, rows: rows, cardW: cardW, cardH: cardH, gap: gap, availW: availW, maxH: maxH, scroll: needed > maxH };
+  // Restarting a done mission follows the same rules as starting one: with nothing running it just starts; with ANOTHER mission running the
+  // board asks first (a short, gentle confirm) before switching.
+  function restartPlan(list, id) {
+    var rows = Array.isArray(list) ? list : [];
+    var row = rows.filter(function (m) { return m.id === id; })[0];
+    if (!row || row.status !== 'done') return 'none';
+    return rows.some(function (m) { return m.status === 'active' && m.id !== id; }) ? 'confirm' : 'start';
   }
 
-  // The hook the intro conversation (AS-0142) ends with: open the station on the Misiones board, point at the next card (mission 1 on
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  // The list sits inside the station card: its padding (~1.6em each side) and the page margin are taken off the screen width.
+  function layout(count, viewW, viewH) {
+    var w = Number(viewW) > 0 ? Number(viewW) : 800, h = Number(viewH) > 0 ? Number(viewH) : 600;
+    var gap = 8, rowH = 72;
+    var availW = Math.floor(Math.min(w, clamp(w * 0.9 - 80, 200, 640)));
+    var n = Math.max(0, Math.floor(count) || 0);
+    var maxH = Math.floor(Math.max(rowH, h * 0.5));
+    var needed = n * rowH + Math.max(0, n - 1) * gap;
+    return { availW: availW, rowH: rowH, gap: gap, maxH: maxH, needed: needed, scroll: needed > maxH };
+  }
+
+  // The hook the intro conversation (AS-0142) ends with: open the station on the Misiones board, point at the next row (mission 1 on
   // a fresh save) and run the scientist's intro for it, whose "¡Vamos!" starts it. Returns { ok, id?, reason? }. The board view
   // (ui/missions-board-view.js) replaces this no-op once it is mounted; without a DOM it stays { ok: false, reason: 'no-board' }.
   function pointAndStartFirst() { return { ok: false, reason: 'no-board' }; }
 
-  SA.missionsBoard = { cards: cards, layout: layout, pointAndStartFirst: pointAndStartFirst, EN_CURSO: 'En curso', CONTINUAR: 'Continuar',
-    ABANDONAR: 'Abandonar', PROXIMAMENTE: 'Próximamente', ESPERA_NOCHE: 'Espera a la noche', ESPERA_NOCHE_EN: 'Wait for night' };
+  SA.missionsBoard = { cards: cards, restartPlan: restartPlan, layout: layout, pointAndStartFirst: pointAndStartFirst, EN_CURSO: EN_CURSO,
+    CONTINUAR: 'Continuar', ABANDONAR: 'Abandonar', EMPEZAR: EMPEZAR, OTRA_VEZ: OTRA_VEZ, CAMBIAR: '¿Cambiar de misión?',
+    PROXIMAMENTE: 'Próximamente', ESPERA_NOCHE: 'Espera a la noche', ESPERA_NOCHE_EN: 'Wait for night' };
 })(typeof window !== 'undefined' ? window : globalThis);

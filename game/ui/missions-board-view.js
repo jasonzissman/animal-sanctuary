@@ -1,11 +1,11 @@
 /* SA.missionsBoardView.create(doc, o) -> { render(), element }: the Misiones board inside the station menu (DOM only).
  *   o.body        the station menu's room (SA.stationMenuView.create(...).body). No-op without it or a DOM.
  *   o.onClose()   closes the menu (default: SA.station.close). Called after a mission starts and on Continuar.
- * Logic: SA.missions (state, start, abandon) and SA.missionsBoard (card mapping + layout). A row of picture cards in mission
- * order: ✅ done (tap replays), ⭐ next (glows; tap starts it, the scientist's intro comes later), 🔒 locked (grey silhouette
- * with its number), and the running one shows "En curso" with big Continuar / Abandonar buttons. Every card speaks its name
- * (SA.audio.say: speechSynthesis / text fallback). Re-rendered each time SA.station opens; the running mission's card is fixed above the tiles
- * and only the tile grid scrolls inside the station card (AS-0376).
+ * Logic: SA.missions (state, start, abandon) and SA.missionsBoard (row mapping, restart plan, layout). ONE list (AS-0445), one row per
+ * mission in order, each with its number, icon and title: done = green ✓ + "Otra vez ↻" (restarts it; asks first when another mission is
+ * running), running = highlighted, "En curso" with Continuar / Abandonar inline, next = "Empezar" (the scientist's intro, then ¡Vamos!),
+ * locked = dimmed 🔒 with no title. Every row speaks its name (SA.audio.say: speechSynthesis / text fallback). Re-rendered each time
+ * SA.station opens; the list is the only part that scrolls, inside the station card (AS-0376), at any screen size.
  */
 (function (root) {
   'use strict';
@@ -36,13 +36,14 @@
     var D = SA.missionsDialogue;
     var strip = el('div', 'display:none;');      // the scientist's celebration (board mode only)
     var talkBox = el('div', 'display:none;');    // the scientist's intro lines (instead of the grid: one panel at a time)
-    var current = el('div', 'display:none;');    // AS-0376: the running mission's card stays fixed above the tiles
-    var grid = el('div', '');                    // the tiles: the only part that scrolls
+    var confirmBox = el('div', 'display:none;'); // "¿Cambiar de misión?": asked before restarting a done mission while another one runs
+    var grid = el('div', '');                    // the list of rows: the only part that scrolls
     o.body.appendChild(strip);
     o.body.appendChild(talkBox);
-    o.body.appendChild(current);
+    o.body.appendChild(confirmBox);
     o.body.appendChild(grid);
     var talk = null;       // SA.missionsDialogue state while the intro plays, else null
+    var ask = null;        // the done mission id waiting for the switch confirm, else null
     var pointId = null;    // the newly unlocked card the scientist points at (until the station opens again)
     var party = null;      // the celebration being shown
     function clear(n) {
@@ -57,12 +58,28 @@
 
     function nightNow() { try { return SA.daynight && SA.daynight.instance ? !!SA.daynight.instance().isNight() : true; } catch (e) { return true; } }
 
-    function tapCard(c) {
-      if (c.waiting) { say(SA.missionsBoard.ESPERA_NOCHE); return; }   // AS-0371: gentle, no punishment: just a spoken hint, the card stays
-      if (c.state === 'next' && D && !SA.missions.active()) { beginTalk(c.id); return; }   // the scientist introduces a new mission (speaking its lines) before ¡Vamos! starts it
+    // The row's button: Empezar (the scientist's intro, then ¡Vamos!) or Otra vez ↻ (restart; asks first if another mission runs).
+    function tapAction(c) {
+      if (c.waiting) { say(SA.missionsBoard.ESPERA_NOCHE); return; }   // AS-0371: gentle, no punishment: just a spoken hint, the row stays
+      if (c.action === 'start') {
+        if (D && !SA.missions.active()) { beginTalk(c.id); return; }
+        say(c.speak);
+        if (!SA.missions.active()) startNow(c.id);                      // (busy: the running row's buttons come first, nothing breaks)
+        return;
+      }
+      if (c.action !== 'restart') return;
+      if (SA.missionsBoard.restartPlan(SA.missions.list(), c.id) === 'confirm') { ask = c.id; render(); say(SA.missionsBoard.CAMBIAR); return; }
       say(c.speak);
-      if (c.state === 'locked' || c.state === 'active') return;   // active: its Continuar / Abandonar buttons do the work
-      startNow(c.id);                                            // a done card replays at once
+      startNow(c.id);
+    }
+
+    // Confirmed: switch to the restarted mission (the running one is dropped only if start refuses it as busy).
+    function confirmSwitch() {
+      var id = ask;
+      ask = null;
+      var r = SA.missions.start(id);
+      if (r && !r.ok && r.reason === 'busy') { SA.missions.abandon(); r = SA.missions.start(id); }
+      if (r && r.ok) closeMenu(); else render();
     }
 
     function beginTalk(id) {
@@ -81,37 +98,52 @@
       return b;
     }
 
-    function cardEl(c, L) {
-      var base = 'box-sizing:border-box;display:flex;align-items:center;justify-content:center;border-radius:.8em;' +
-        'border:.12em solid #24543a;font:700 1.2rem system-ui,sans-serif;color:#24543a;touch-action:manipulation;overflow:hidden;';
-      var node;
+    // One row: [number] [✓ / ⭐ / 🔒 / ▶️] [icon] [title (+ note, English)] [buttons]. children: 0 number, 1 glyph, 2 icon, 3 text, then buttons.
+    function rowEl(c, L) {
+      var look = c.state === 'active' ? 'background:#d9f5c9;border-color:#2f9e44;'
+        : c.state === 'next' ? 'background:#fff3a0;border-color:#e6a700;box-shadow:0 0 10px 3px #ffd43b;' +
+          (c.id === pointId ? 'box-shadow:0 0 18px 8px #ff922b;border-color:#e8590c;' : '')
+        : c.state === 'locked' ? 'background:#d4d4d4;border-color:#9a9a9a;color:#6b6b6b;opacity:.65;filter:grayscale(1);'
+        : 'background:#fff8d6;';
+      if (c.waiting) look = 'background:#2b3a67;border-color:#7d8fd0;color:#fff;';   // AS-0371: waiting for night
+      var node = el('div', 'box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:.3em .6em;width:100%;min-height:' + L.rowH + 'px;' +
+        'flex:0 0 auto;padding:.3em .6em;border-radius:.8em;border:.12em solid #24543a;font:700 1.2rem system-ui,sans-serif;color:#24543a;' +
+        'touch-action:manipulation;cursor:' + (c.tappable ? 'pointer;' : 'default;') + look);
+      node.setAttribute('aria-label', c.speak);
+      var glyph = c.waiting ? '🌙' : c.state === 'done' ? c.glyph : c.id === pointId && c.state === 'next' ? '👇' : c.glyph;
+      node.appendChild(el('span', 'min-width:1.4em;text-align:center;font-size:1.1rem;opacity:.8;', String(c.n)));
+      node.appendChild(el('span', 'min-width:1.4em;text-align:center;font-size:1.6rem;line-height:1;' + (c.state === 'done' && !c.waiting ? 'color:#2f9e44;' : ''), glyph));
+      node.appendChild(el('span', 'font-size:2rem;line-height:1;min-width:1.2em;text-align:center;', c.icon));
+      var text = el('span', 'flex:1 1 7em;min-width:0;overflow-wrap:anywhere;line-height:1.15;', c.es);
+      if (c.state === 'active') text.appendChild(el('div', 'font-size:1rem;font-weight:400;', c.note));
+      if (c.waiting) text.appendChild(el('div', 'font-size:1rem;font-weight:400;', SA.missionsBoard.ESPERA_NOCHE));
+      if (c.en) text.appendChild(el('div', 'font-size:.8rem;font-weight:400;', c.waiting ? SA.missionsBoard.ESPERA_NOCHE_EN : c.en));
+      node.appendChild(text);
       if (c.state === 'active') {
-        node = el('div', base + 'width:' + L.availW + 'px;max-width:100%;flex-direction:row;flex-wrap:wrap;gap:.3em .8em;padding:.4em;' +
-          'background:#d9f5c9;border-color:#2f9e44;');   // compact: icon, name and state on one line, then the buttons
-        node.appendChild(el('div', 'font-size:2.2rem;line-height:1;', c.glyph + ' ' + c.icon));
-        node.appendChild(el('div', 'overflow-wrap:anywhere;', c.es));
-        node.appendChild(el('div', 'font-size:1.3rem;', SA.missionsBoard.EN_CURSO));
-        var row = el('div', 'display:flex;flex-wrap:wrap;gap:12px;justify-content:center;');
-        row.appendChild(button('▶️ ' + SA.missionsBoard.CONTINUAR, function () { say(SA.missionsBoard.CONTINUAR); closeMenu(); }));
-        row.appendChild(button('✖️ ' + SA.missionsBoard.ABANDONAR, function () { SA.missions.abandon(); render(); }));
-        node.appendChild(row);
-        node.addEventListener('click', function () { say(c.speak); });
-        return node;
+        var acts = el('span', 'display:flex;flex-wrap:wrap;gap:8px;');
+        acts.appendChild(button('▶️ ' + SA.missionsBoard.CONTINUAR, function () { say(SA.missionsBoard.CONTINUAR); closeMenu(); }));
+        acts.appendChild(button('✖️ ' + SA.missionsBoard.ABANDONAR, function () { SA.missions.abandon(); render(); }));
+        node.appendChild(acts);
+      } else if (c.action) {
+        var b = button(c.waiting ? '🌙' : c.action === 'start' ? '⭐ ' + c.label : c.label, function () { tapAction(c); });
+        if (c.busy) b.style.cssText += 'opacity:.55;';   // another mission is running: the button only says the name
+        node.appendChild(b);
       }
-      var look = c.state === 'next' ? 'background:#fff3a0;border-color:#e6a700;box-shadow:0 0 14px 4px #ffd43b;cursor:pointer;' +
-          (c.id === pointId ? 'box-shadow:0 0 22px 10px #ff922b;border-color:#e8590c;transform:scale(1.06);' : '')
-        : c.state === 'locked' ? 'background:#b8b8b8;border-color:#7a7a7a;color:#6b6b6b;filter:grayscale(1);cursor:default;'
-        : 'background:#fff8d6;cursor:pointer;';
-      node = el('button', base + 'flex-direction:column;gap:.15em;padding:.3em;margin:0;width:' + L.cardW + 'px;height:' + L.cardH + 'px;' + look);
-      node.type = 'button';
-      node.setAttribute('aria-label', c.es);
-      if (c.waiting) node.style.cssText += 'background:#2b3a67;border-color:#7d8fd0;color:#fff;box-shadow:none;';   // AS-0371: waiting for night
-      node.appendChild(el('div', 'font-size:1.1rem;line-height:1;', c.waiting ? '🌙' : c.id === pointId && c.state === 'next' ? '👇 ' + c.glyph : c.glyph));
-      node.appendChild(el('div', 'font-size:2.6rem;line-height:1.1;', c.state === 'locked' ? String(c.n) : c.icon));
-      node.appendChild(el('div', 'font-size:1rem;line-height:1.1;text-align:center;overflow-wrap:anywhere;', c.state === 'locked' ? '' : c.waiting ? SA.missionsBoard.ESPERA_NOCHE : c.es));
-      if (c.en) node.appendChild(el('div', 'font-size:.8rem;font-weight:400;', c.waiting ? SA.missionsBoard.ESPERA_NOCHE_EN : c.en));
-      node.addEventListener('click', function () { tapCard(c); });
+      node.addEventListener('click', function () { say(c.speak); });
       return node;
+    }
+
+    // "¿Cambiar de misión?": one short question, two big buttons (✕ keeps the running one; ✔ switches). Never punishing.
+    function renderConfirm() {
+      var row = SA.missions.list().filter(function (m) { return m.id === ask; })[0];
+      clear(confirmBox);
+      confirmBox.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:.5em;padding:6px;max-width:100%;font:700 1.4rem system-ui,sans-serif;color:#24543a;';
+      confirmBox.appendChild(el('div', 'font-size:3rem;line-height:1;', '🔄 ' + (row ? row.icon : '')));
+      confirmBox.appendChild(el('div', 'text-align:center;overflow-wrap:anywhere;', SA.missionsBoard.CAMBIAR));
+      var acts = el('div', 'display:flex;flex-wrap:wrap;gap:12px;justify-content:center;');
+      acts.appendChild(button('✕', function () { ask = null; render(); }));
+      acts.appendChild(button('✔️ Sí', confirmSwitch));
+      confirmBox.appendChild(acts);
     }
 
     // The scientist's intro: ONE picture card (mission icon, title, one short line) and one big button: ¡Vamos! starts at once.
@@ -173,29 +205,34 @@
         if (p) showParty(p);
       }
       clear(grid);
-      clear(current);
       renderStrip();
+      if (talk) ask = null;
+      if (ask && !SA.missions.active()) ask = null;   // nothing runs any more: no need to ask
       if (talk) {
         strip.style.cssText = 'display:none;';
         grid.style.cssText = 'display:none;';
-        current.style.cssText = 'display:none;';
+        confirmBox.style.cssText = 'display:none;';
         renderTalk();
         return;
       }
       talkBox.style.cssText = 'display:none;';
-      var cards = SA.missionsBoard.cards(SA.missions.list(), { english: english(), isNight: nightNow() });
-      var running = cards.filter(function (c) { return c.state === 'active'; });
-      var tiles = cards.filter(function (c) { return c.state !== 'active'; });
-      var s = size(), L = SA.missionsBoard.layout(tiles.length, s.w, s.h);
-      // AS-0376: the grid takes the room the station card (max 90vh) has left and scrolls inside it, padded, never past the border
-      grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:' + L.gap + 'px;justify-content:center;align-content:flex-start;box-sizing:border-box;' +
+      if (ask) {
+        strip.style.cssText = 'display:none;';
+        grid.style.cssText = 'display:none;';
+        renderConfirm();
+        return;
+      }
+      confirmBox.style.cssText = 'display:none;';
+      var rows = SA.missionsBoard.cards(SA.missions.list(), { english: english(), isNight: nightNow() });
+      var s = size(), L = SA.missionsBoard.layout(rows.length, s.w, s.h);
+      // AS-0376 / AS-0445: one column of rows that takes the room the station card (max 90vh) has left and scrolls inside it, padded,
+      // never past the border; rows keep their height (flex:0 0 auto) so they scroll instead of squashing.
+      grid.style.cssText = 'display:flex;flex-direction:column;gap:' + L.gap + 'px;align-items:stretch;box-sizing:border-box;' +
         'width:' + L.availW + 'px;max-width:100%;max-height:' + L.maxH + 'px;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px;';
-      current.style.cssText = running.length ? 'display:flex;flex:0 0 auto;justify-content:center;max-width:100%;padding:6px;box-sizing:border-box;' : 'display:none;';
-      running.forEach(function (c) { current.appendChild(cardEl(c, L)); });
-      tiles.forEach(function (c) { grid.appendChild(cardEl(c, L)); });
+      rows.forEach(function (c) { grid.appendChild(rowEl(c, L)); });
     }
 
-    // Hook for the intro conversation (AS-0142): open the board, point at the next card and run its intro card; ¡Vamos! starts it.
+    // Hook for the intro conversation (AS-0142): open the board, point at the next row and run its intro card; ¡Vamos! starts it.
     SA.missionsBoard.pointAndStartFirst = function () {
       if (SA.missions.active()) return { ok: false, reason: 'busy' };
       var next = SA.missions.next();
@@ -209,14 +246,15 @@
     render(false);
     if (SA.station && SA.station.onOpen) SA.station.onOpen(function (source) {
       if (source === 'badges') {   // the Insignias card (ui/badges-board-view.js, AS-0239) owns the room: hide this one, keep any celebration for next time
-        talk = null; strip.style.cssText = 'display:none;'; talkBox.style.cssText = 'display:none;'; grid.style.cssText = 'display:none;'; current.style.cssText = 'display:none;';
+        talk = null; ask = null; strip.style.cssText = 'display:none;'; talkBox.style.cssText = 'display:none;'; grid.style.cssText = 'display:none;'; confirmBox.style.cssText = 'display:none;';
         return;
       }
       if (o.setTitle) o.setTitle('Misiones');   // the small title on the ✕ row (AS-0444)
+      ask = null;
       render(true);
     });
-    if (SA.station && SA.station.onClose) SA.station.onClose(function () { talk = null; });   // closing the station (Esc, ✕, start) drops the start card
-    return { render: function () { render(false); }, element: grid, current: current };
+    if (SA.station && SA.station.onClose) SA.station.onClose(function () { talk = null; ask = null; });   // closing the station (Esc, ✕, start) drops the start card
+    return { render: function () { render(false); }, element: grid, confirm: confirmBox };
   }
 
   SA.missionsBoardView = { create: create };

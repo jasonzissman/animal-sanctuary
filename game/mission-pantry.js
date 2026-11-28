@@ -63,6 +63,16 @@
     return !!(f && typeof s.tree === 'string' && typeof s.place === 'string' && f.mama && f.papa && f.baby && Number.isInteger(f.babies) && f.babies >= 1 && f.babies <= SLOTS.baby.length);
   }
 
+  // AS-0373: the ground in front of the opening (where the footprint trail ends, 3.6 to 6 out) is dry land, not a pond or the station.
+  function doorstepDry(tree) {
+    var M = SA.map;
+    for (var g = 3.6; g <= 6.01; g += 0.6) {
+      var x = tree.x + Math.sin(tree.face) * g, z = tree.z + Math.cos(tree.face) * g;
+      if (M.isWater(x, z) || M.nearWater(x, z, 1.5) || (SA.station && SA.station.inFootprint && SA.station.inFootprint(x, z, 2.5))) return false;
+    }
+    return true;
+  }
+
   function place(spec, seed, opts) {
     var M = SA.map;
     if (!M || !M.biomeRange || !validSpec(spec)) return null;
@@ -72,6 +82,7 @@
       var d = Math.hypot(x - S.x, z - S.z);
       if (d < MIN_FROM_START || (t < TRIES / 2 && d > MAX_FROM_START) || !spotOk(x, z, solids)) continue;
       var tree = { x: x, y: M.groundHeight(x, z), z: z, r: TREE_R, face: Math.atan2(S.x - x, S.z - z) };   // the opening faces the way you come from
+      if (!doorstepDry(tree)) continue;
       var f = spec.family, family = [];
       function add(role, animal, slot) {
         var w = toWorld(tree, slot[0], slot[1]);

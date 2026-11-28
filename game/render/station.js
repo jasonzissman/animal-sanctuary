@@ -126,6 +126,13 @@
       g.userData.fotosPoster = fotos;
     }
 
+    // The "Animales vistos 🐾" poster on the second free poster spot (AS-0440): seen animals and silhouettes with a count; Use opens the seen list.
+    if (SA.render.createStationVistos && SA.station.vistosSpot && SA.station.vistosSpot() && SA.seenAnimals) {
+      var vistos = SA.render.createStationVistos(THREE);
+      g.add(vistos.group);
+      g.userData.vistosPoster = vistos;
+    }
+
     // The photo board on the west wall: one card per proof photo (AS-0207).
     if (SA.render.createPhotoBoard && L.photoBoard && SA.photoBoard) {
       var photos = SA.render.createPhotoBoard(THREE);

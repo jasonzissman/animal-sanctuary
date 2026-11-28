@@ -230,6 +230,10 @@
     try {
       if (SA.albumView) SA.albumView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); } });
     } catch (e) { report('album.start', e); }
+    // Seen-animals list (AS-0440): opened by the "Animales vistos" station poster, like the album. Pauses picking while open.
+    try {
+      if (SA.seenView) SA.seenView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); } });
+    } catch (e) { report('seen.start', e); }
     // Station menu hook (AS-0146): the door opens SA.station.open(); this is the placeholder card until the customizer (AS-0144).
     try {
       var stationMenu = SA.stationMenuView ? SA.stationMenuView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); } }) : null;

@@ -193,6 +193,11 @@ current; when your change sets or changes something future tickets must follow, 
   `render/station-poster.js` builds the paper, "MIS FOTOS" block letters, a box-built camera and three picture frames; the pure `SA.photoPoster`
   (`photo-poster.js`: `latest`, `model`, `load`, `inside`, `watcher`) picks the newest 3 pictures (empty state = grey frames) and the poster reloads them
   from IndexedDB each time the kid walks back into the room (not in real time). Other posters follow the same pattern: a spot, a `board` target with a `source`, a pure model.
+  **"Animales vistos 🐾" poster (AS-0440, slice 3 of AS-0379):** hangs on `SA.station.vistosSpot()` (the second free poster spot); `SA.station.vistosTarget()`
+  (`source: 'vistos'`) is a Use target and `scene.js openSeen()` opens `SA.seenView` (`ui/seen-view.js`, a full-screen list like the album, no station card).
+  The pure `SA.seenAnimals` (`seen-animals.js`) derives the seen set from existing save data only (album, photos, proofs, rescues incl. the census mission's
+  animals; no new tracking) and gives `model()`: seen animals first (icon + Spanish name with article), then unseen as silhouettes (no name), and `count` 'N / total'
+  (easter eggs show once seen but are not counted). `render/station-vistos.js` draws up to 8 of them on a canvas texture beside a box-built paw and block letters, redrawn on coming back into the station.
   Touch controls only on touch (AS-0196, `game/touch.js`, pure): `SA.touch.get(win)` is true on `(pointer: coarse)` or after the
   first touch/pen pointerdown (a mouse never counts). The joystick, orbit pad and jump button show only then; the climb and use
   buttons also need to be able to act (`SA.touch.visible(touch, canAct)`: something climbable in reach / a usable target). E, C and

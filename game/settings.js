@@ -5,7 +5,9 @@
  *   SA.settings.setEnglish(on)    persists settings.english (default off)
  *   SA.settings.setDifficulty(d)  persists settings.difficulty. 'auto' lets SA.scaffold adapt; the others pin
  *                                 settings.scaffold to 1/2/3 and stop auto adaptation. Unknown values are ignored.
- *   SA.settings.setMuted(on)      via SA.audio when present (keeps the Web Audio master gain in sync), else the save
+ *   SA.settings.setQuality(q)     (AS-0414) 'auto'|'low'|'medium'|'high': persists settings.quality, calls SA.quality.pin(level) (pin(null) for
+ *                                 auto), tracks 'settings.quality' {value}. applyQuality() re-applies the saved choice (called on boot).
+ *   SA.settings.setMuted(on)     via SA.audio when present (keeps the Web Audio master gain in sync), else the save
  *   SA.settings.resetProgress()   back to a fresh save but KEEPS the grown-up settings; returns the new save
  *   SA.settings.feedbackContext() -> { level, stars, round } for SAT.feedback
  *   SA.settings.sendFeedback(text, kind?) -> event | null (empty text sends nothing)
@@ -16,15 +18,35 @@
   'use strict';
   var SA = root.SA = root.SA || {};
   var DIFFICULTIES = ['auto', 'beginner', 'intermediate', 'challenge'];
+  var QUALITIES = ['auto', 'low', 'medium', 'high'];
   var HOLD_MS = 1500;
 
   function difficultyOf(s) {
     return s && DIFFICULTIES.indexOf(s.difficulty) >= 0 ? s.difficulty : 'auto';
   }
 
+  function qualityOf(s) {
+    return s && QUALITIES.indexOf(s.quality) >= 0 ? s.quality : 'auto';
+  }
+
   function get() {
     var s = SA.save.get().settings;
-    return { english: !!s.english, difficulty: difficultyOf(s), muted: !!s.muted };
+    return { english: !!s.english, difficulty: difficultyOf(s), muted: !!s.muted, quality: qualityOf(s) };
+  }
+
+  // Hands the saved choice to SA.quality: a level pins it, 'auto' (pin(null)) lets measured fps drive it again.
+  function applyQuality() {
+    var q = qualityOf(SA.save.get().settings);
+    if (SA.quality && SA.quality.pin) SA.quality.pin(q === 'auto' ? null : q);
+    return q;
+  }
+
+  function setQuality(q) {
+    if (QUALITIES.indexOf(q) < 0) return false;
+    SA.save.update({ settings: { quality: q } });
+    applyQuality();
+    if (root.SAT && root.SAT.track) root.SAT.track('settings.quality', { value: q });
+    return true;
   }
 
   function setEnglish(on) { SA.save.update({ settings: { english: !!on } }); return !!on; }
@@ -82,6 +104,7 @@
 
   SA.settings = {
     DIFFICULTIES: DIFFICULTIES, HOLD_MS: HOLD_MS, get: get, setEnglish: setEnglish, setDifficulty: setDifficulty,
+    QUALITIES: QUALITIES, setQuality: setQuality, applyQuality: applyQuality,
     setMuted: setMuted, resetProgress: resetProgress, feedbackContext: feedbackContext, sendFeedback: sendFeedback,
     createHold: createHold
   };

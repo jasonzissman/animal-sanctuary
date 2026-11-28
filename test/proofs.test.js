@@ -142,7 +142,7 @@ test('save migration: v5 saves keep everything and have no proofs; proofs normal
   const SA = loadGame(['game/sa.js', 'game/save.js']);
   const old = { version: 5, stars: 9, album: { conejo: { date: '2026-01-02', pics: [] } }, missions: { done: ['mama'], active: null }, extra: 'keep' };
   const m = plain(SA.save.migrate(old));
-  assert.equal(m.version, 6);
+  assert.equal(m.version, SA.save.VERSION);
   assert.equal(m.stars, 9);
   assert.equal(m.extra, 'keep');
   assert.deepEqual(m.album, old.album);

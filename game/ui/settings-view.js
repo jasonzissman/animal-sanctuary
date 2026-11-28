@@ -2,6 +2,7 @@
  *   opts { reload?(), copy?(text) -> Promise|void, onChange?(), onOpen?() (after the hold opened it: the 🎒 menu closes) }
  * A ⚙ button (an item of the 🎒 menu) opens it only after a ~1.5s press-and-hold (SA.settings.createHold), so kids don't open it by
  * accident; a quick tap just shows a "hold" hint ring. The drawer holds: English labels toggle, difficulty selector,
+ * graphics quality (Auto / Bajo / Alto),
  * mute, local stats (+ copy as text), "Send feedback" and Reset progress (with a confirm step).
  * Logic lives in SA.settings / SA.stats (pure, tested); this file is thin glue. Harmless no-op without a DOM.
  */
@@ -11,6 +12,8 @@
   var BTN = 'font:700 1.1rem system-ui,sans-serif;color:#24543a;background:#fff;border:.15em solid #24543a;' +
     'border-radius:.6em;cursor:pointer;padding:.5em .8em;min-height:44px;touch-action:manipulation;';
   var DIFF_LABELS = { auto: 'Auto', beginner: 'Beginner', intermediate: 'Intermediate', challenge: 'Challenge' };
+
+  var QUAL_CHOICES = [{ id: 'auto', label: '🎛️ Auto' }, { id: 'low', label: '🐢 Bajo' }, { id: 'high', label: '🚀 Alto' }];
 
   function create(doc, opts) {
     var noop = function () {};
@@ -57,6 +60,12 @@
       diffBtns[d] = button(DIFF_LABELS[d], function () { SA.settings.setDifficulty(d); refresh(); changed(); });
       diffRow.appendChild(diffBtns[d]);
     });
+    var qualRow = el('div', 'display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;');   // graphics: 🎛️ Auto / 🐢 Bajo / 🚀 Alto (AS-0414)
+    var qualBtns = {};
+    QUAL_CHOICES.forEach(function (c) {
+      qualBtns[c.id] = button(c.label, function () { SA.settings.setQuality(c.id); refresh(); changed(); }, 'flex:1 1 0;');
+      qualRow.appendChild(qualBtns[c.id]);
+    });
     var muteBtn = button('', function () {
       SA.settings.setMuted(!SA.settings.get().muted);
       if (SA.audioUI && SA.audioUI.refresh) SA.audioUI.refresh();
@@ -77,7 +86,7 @@
     confirmRow.appendChild(el('span', 'flex:1 1 100%;', 'Erase stars, props and stats?'));
     confirmRow.appendChild(button('Yes, erase', function () { doReset(); }, 'color:#fff;background:#8a1c1c;border-color:#8a1c1c;'));
     confirmRow.appendChild(button('Cancel', function () { setConfirm(false); }));
-    [title, englishBtn, diffRow, muteBtn, statsEl, copyBtn, note, fbText, sendBtn, resetBtn, confirmRow].forEach(function (c) { panel.appendChild(c); });
+    [title, englishBtn, diffRow, qualRow, muteBtn, statsEl, copyBtn, note, fbText, sendBtn, resetBtn, confirmRow].forEach(function (c) { panel.appendChild(c); });
     doc.body.appendChild(gear); doc.body.appendChild(panel);
 
     function changed() { if (opts.onChange) opts.onChange(); }
@@ -122,6 +131,7 @@
       englishBtn.textContent = 'English labels: ' + (s.english ? 'ON' : 'off');
       englishBtn.setAttribute('aria-pressed', s.english ? 'true' : 'false');
       Object.keys(diffBtns).forEach(function (d) { diffBtns[d].style.background = d === s.difficulty ? '#ffe9a8' : '#fff'; });
+      Object.keys(qualBtns).forEach(function (q) { qualBtns[q].style.background = q === s.quality ? '#ffe9a8' : '#fff'; });
       muteBtn.textContent = s.muted ? '🔇 Sound: off' : '🔊 Sound: on';
       statsEl.textContent = statsText();
     }

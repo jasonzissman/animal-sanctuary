@@ -1,5 +1,5 @@
-/* SA.sandboxView.create(doc, handlers) -> view: the big sandbox button and the prop tray (DOM only).
- *   handlers { toggle(), select(propId) }
+/* SA.sandboxView.create(doc, handlers) -> view: the prop tray (DOM only; no HUD button since AS-0438).
+ *   handlers { select(propId) }
  *   view     { setActive(on), select(id|null), setStars(n), toast(msg) }
  * The tray shows one big button per prop: icon + star cost. Props that cost more than the stars owned are dimmed
  * (still tappable: the controller answers with a gentle phrase). Harmless no-op without a DOM.
@@ -23,11 +23,7 @@
     }
 
     var place = SA.hudPlace ? SA.hudPlace.register : function () { return { refresh: noop }; };
-    var toggleBtn = el('button', BTN + 'position:fixed;z-index:5;font-size:2.6rem;', '🏡');   // rect from SA.hud ('sandbox')
-    toggleBtn.type = 'button';
-    toggleBtn.setAttribute('aria-label', 'Hábitat');
-    toggleBtn.addEventListener('click', function () { if (handlers.toggle) handlers.toggle(); });
-    place('sandbox', toggleBtn, { reserve: true, onPlace: function (r) { toggleBtn.style.fontSize = Math.round(r.height * 0.34) + 'px'; } });
+    // No 🏡 HUD button any more (AS-0438): habitat building is hotbar items; the tray opens only from code (handlers.toggle).
 
     // The prop tray sits in the bottom-centre tray slot ('feedTray': feeding and building never happen together): an
     // invisible full-slot container with the visible card centred on its bottom edge.
@@ -52,7 +48,7 @@
     var toastEl = el('div', 'position:fixed;z-index:6;display:none;box-sizing:border-box;align-items:center;justify-content:center;' +
       'white-space:nowrap;overflow:hidden;padding:0 .4em;background:#fff;color:#24543a;border-radius:1em;' +
       'font:700 2.2rem system-ui,sans-serif;box-shadow:0 .15em .6em rgba(0,0,0,.3);pointer-events:none;');
-    doc.body.appendChild(toggleBtn); doc.body.appendChild(trayBox); doc.body.appendChild(toastEl);
+    doc.body.appendChild(trayBox); doc.body.appendChild(toastEl);
     place('feedTray', trayBox, { reserve: true, onPlace: function (r) {
       var s = Math.max(48, Math.min(96, r.height - 24));
       Object.keys(buttons).forEach(function (k) { var b = buttons[k].el.style; b.minWidth = s + 'px'; b.height = s + 'px'; b.fontSize = Math.round(s * 0.29) + 'px'; });
@@ -63,8 +59,6 @@
     return {
       setActive: function (on) {
         trayBox.style.display = on ? 'flex' : 'none';
-        toggleBtn.textContent = on ? '🎮' : '🏡';
-        toggleBtn.style.background = on ? '#ffe9a8' : '#fff';
         if (!on) toastEl.style.display = 'none';
       },
       select: function (id) {

@@ -205,11 +205,11 @@
         if (SA.shutterButton) shutterBtn = SA.shutterButton.create(root.document, { shoot: shutter.shoot });
       }
     } catch (e) { report('shutter.start', e); }
-    // Habitat sandbox: a big button + prop tray; saved props come back on reload. Never blocks the main loop.
+    // Habitat sandbox: prop tray (no 🏡 HUD button any more); saved props come back on reload. Never blocks the main loop.
     try {
       if (SA.sandbox && stage.props) {
         var box = null;
-        var view = SA.sandboxView.create(root.document, { toggle: function () { box.toggle(); }, select: function (id) { box.select(id); } });
+        var view = SA.sandboxView.create(root.document, { select: function (id) { box.select(id); } });
         var setStars = function (n) { if (ctl && ctl.setStars) ctl.setStars(n); view.setStars(n); };
         box = SA.sandbox.create({
           scene: stage.props,
@@ -226,7 +226,7 @@
         view.setStars(SA.save.get().stars);
       }
     } catch (e) { report('sandbox.start', e); }
-    // Photo album (📖, an item of the 🎒 menu): every photographed animal with its name and parts. Pauses picking while open.
+    // Photo album (no HUD button: opened from code, the "Mis fotos" poster will call it): every photographed animal with its name and parts. Pauses picking while open.
     try {
       if (SA.albumView) SA.albumView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); } });
     } catch (e) { report('album.start', e); }
@@ -299,14 +299,9 @@
         // The scientist's offer after the 3rd rescue: she says it when you talk to her (scientist-talk) and the 🐾 button opens the cards.
       }
     } catch (e) { report('friend.start', e); }
-    // Grown-up drawer (press-and-hold gear, an item of the 🎒 menu). Never blocks the main loop.
-    var menuView = null;
-    try { if (SA.settings && SA.settings.applyQuality) SA.settings.applyQuality(); }   // the saved graphics choice (AS-0414): pin a level, or Auto = fps-driven
+    // No 🎒 menu, ⚙️ drawer or 🔊 button (AS-0438). The saved graphics choice is still applied (pin a level, or Auto = fps-driven).
+    try { if (SA.settings && SA.settings.applyQuality) SA.settings.applyQuality(); }
     catch (e) { report('settings.quality', e); }
-    try { if (SA.settingsView) SA.settingsView.create(root.document, { onOpen: function () { if (menuView) menuView.used('settings'); } }); }
-    catch (e) { report('settings.start', e); }
-    // 🎒 menu (top-right): holds sound, 🏡, 📖 and ⚙️; M toggles mute, Escape / an outside tap closes it.
-    try { if (SA.menuView) menuView = SA.menuView.create(root.document, root); } catch (e) { report('menu.start', e); }
     // Running or jumping with the fragile egg: a worried quack and "¡Despacio!" (AS-0314), rate-limited; never a penalty.
     var fragileWatch = null;
     try { if (SA.missionFragile) fragileWatch = SA.missionFragile.create({ toast: function (m) { if (ctl && ctl.toast) ctl.toast(m); } }); }

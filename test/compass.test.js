@@ -97,7 +97,7 @@ test('place: never overlaps the prompt pill, star badge, menu items, hotbar, joy
     const box = { left: s.left, top: s.top, right: s.left + s.size, bottom: s.top + s.size };
     assert.ok(box.left >= 0 && box.top >= 0 && box.right <= width && box.bottom <= height, `${width}x${height}: on screen`);
     const lay = SA.hud.layout({ width, height });
-    for (const id of ['prompt', 'stars', 'menu', 'audioUi', 'sandbox', 'album', 'settings', 'hotbar', 'feedTray', 'joystick', 'orbitPad', 'use', 'jump', 'climb']) {
+    for (const id of ['prompt', 'stars', 'snapshot', 'hotbar', 'feedTray', 'joystick', 'orbitPad', 'use', 'jump', 'climb']) {
       const r = lay[id];
       assert.equal(hit(box, { left: r.left, top: r.top, right: r.left + r.width, bottom: r.top + r.height }), false, `${width}x${height}: clear of ${id}`);
     }

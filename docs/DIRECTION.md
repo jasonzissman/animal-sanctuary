@@ -175,7 +175,7 @@ current; when your change sets or changes something future tickets must follow, 
   `SA.footsteps.landSound`'s, so no double); `rustle` every 0.35 s while the climb up/down animation runs; one `leafPop` on arriving in the canopy.
 - **Uncluttered screen, nothing overlaps (AS-0147 to AS-0149).** All HUD positions come from one pure layout (SA.hud),
   tested for overlaps at phone to desktop sizes. The mission is a small pill (tap = replay), not a banner: audio carries
-  instructions. Few icons: pill, stars, hotbar and one 🎒 menu; touch controls only on touch. When in doubt, remove an icon.
+  instructions. Few icons: pill, stars and hotbar; touch controls only on touch. When in doubt, remove an icon.
   `game/hud.js` (AS-0150) is that layout: `SA.hud.layout({width,height}, visibleIds)` returns a rect for every HUD id from named zones
   (topLeft, topRight, transient strip, bottomCenter/Left/Right, floating); sizes live in its data table (regular and compact for
   phones). New HUD elements add an id and size there, never a fixed CSS offset. AS-0148: the `prompt` rect is a small pill at top-left
@@ -184,15 +184,14 @@ current; when your change sets or changes something future tickets must follow, 
   (the hint still reveals itself after 20 s; la cámara is in the hotbar). `game/ui/prompt.js` is migrated (pill, stars
   under it, toast, snapshot card, feed tray; re-laid out on resize). AS-0151 migrated the rest of `game/ui/` through
   `game/ui/hud-place.js` (`SA.hudPlace.register(id, el, {reserve, onPlace})`, `refresh()` after a show/hide, re-run on resize):
-  one 🎒 menu button tops the top-right column (AS-0195, `game/menu.js` pure state + `game/ui/menu-view.js`): tapping it opens a
-  2x2 grid under it of sound (mute), 🏡 habitat, 📖 album and ⚙️ settings (still press-and-hold). Those four buttons keep their
-  own views and `SA.hud` slots (`audioUi`, `sandbox`, `album`, `settings`, always reserved) and are only shown while the menu is
-  open; it closes on an outside tap, Escape or after habitat/album/settings is used; M toggles mute without opening it. A new
-  rarely used button goes into this menu (add an `SA.menu.ITEMS` entry), not onto the always-visible HUD.
+  there is NO 🎒 menu, ⚙️ settings drawer or 🔊 mute button (AS-0438, slice 1/3 of AS-0379): the top-right column holds only the snapshot card;
+  the `menu`, `audioUi`, `settings`, `sandbox` and `album` HUD ids are gone. The M key still toggles mute silently (`SA.audioUI`, no icon).
+  Settings state (`SA.settings`: english, difficulty, quality, muted) stays as pure logic with safe defaults; the album opens from code
+  (`SA.albumView` `open()`, for the future Mis fotos poster); habitat building is hotbar items. Useful bits return as station posters.
   Touch controls only on touch (AS-0196, `game/touch.js`, pure): `SA.touch.get(win)` is true on `(pointer: coarse)` or after the
   first touch/pen pointerdown (a mouse never counts). The joystick, orbit pad and jump button show only then; the climb and use
   buttons also need to be able to act (`SA.touch.visible(touch, canAct)`: something climbable in reach / a usable target). E, C and
-  Space never depend on the buttons. With mouse and keyboard only pill, stars, hotbar and the 🎒 menu are visible. Hotbar and name chip, joystick, orbit pad, use/jump/climb sit in their zones, the sandbox
+  Space never depend on the buttons. With mouse and keyboard only pill, stars and hotbar are visible. Hotbar and name chip, joystick, orbit pad, use/jump/climb sit in their zones, the sandbox
   prop tray uses the `feedTray` slot and its messages the `toast` slot, and the roaming hint arrow is nudged clear of every rect
   (`SA.hud.nudge`). A test greps `game/ui/*.js` for numeric top/left/right/bottom on `position:fixed` elements: add a new HUD
   element as an id + size in `hud.js` and register it, never a CSS offset.
@@ -728,7 +727,7 @@ current; when your change sets or changes something future tickets must follow, 
   `take(game, pick)`. A shot plays SFX `shutter`, a white flash and a framed snapshot (icon + Spanish name) that slides in; a
   match is the normal celebration + star; a different animal gets "¡Qué foto! Pero busca…" (`phrase:quefoto`) and the clue
   is replayed, the round continues (counts a miss for adaptive difficulty, never a penalty).
-- **Photo album (AS-0085).** The 📖 button (in the 🎒 menu) opens a page of cards, one per species: photographed = icon, Spanish
+- **Photo album (AS-0085).** The album page (no HUD button since AS-0438: it opens from code, the Mis fotos poster will call it) is a page of cards, one per species: photographed = icon, Spanish
   name and its body parts as icon chips (tap the card or a chip to hear it); not yet photographed = a dark "?" silhouette that stays
   silent. Easter-egg creatures only appear once photographed. `SA.album` (game/album.js, pure) reads/writes save `album: { animalId:
   'YYYY-MM-DD' }` (first-photo date, no images; `SA.photo.record` calls `SA.album.add`) and builds the cards from animal/part data

@@ -11,15 +11,15 @@
  *   SA.settings.resetProgress()   back to a fresh save but KEEPS the grown-up settings; returns the new save
  *   SA.settings.feedbackContext() -> { level, stars, round } for SAT.feedback
  *   SA.settings.sendFeedback(text, kind?) -> event | null (empty text sends nothing)
- *   SA.settings.createHold({ ms?, onOpen, setTimer?, clearTimer? }) -> { down(), up(), cancel() }
- *       Press-and-hold gate: onOpen fires only if the press lasts `ms` (default 1500). A quick tap does nothing.
+ *
+ * No UI opens these any more (the ⚙️ drawer and 🎒 menu were removed, AS-0438): this is pure settings state that save, audio, scaffold,
+ * the album and the boards read, with safe defaults (english off, difficulty auto, quality auto, muted false). Later posters may drive it.
  */
 (function (root) {
   'use strict';
   var SA = root.SA = root.SA || {};
   var DIFFICULTIES = ['auto', 'beginner', 'intermediate', 'challenge'];
   var QUALITIES = ['auto', 'low', 'medium', 'high'];
-  var HOLD_MS = 1500;
 
   function difficultyOf(s) {
     return s && DIFFICULTIES.indexOf(s.difficulty) >= 0 ? s.difficulty : 'auto';
@@ -85,27 +85,9 @@
     return root.SAT.feedback(t, kind || 'feedback', feedbackContext());
   }
 
-  function createHold(o) {
-    o = o || {};
-    var ms = typeof o.ms === 'number' ? o.ms : HOLD_MS;
-    var set = o.setTimer || function (fn, t) { return root.setTimeout(fn, t); };
-    var clear = o.clearTimer || function (h) { root.clearTimeout(h); };
-    var handle = null;
-    function cancel() { if (handle !== null) { clear(handle); handle = null; } }
-    return {
-      down: function () {
-        cancel();
-        handle = set(function () { handle = null; if (o.onOpen) o.onOpen(); }, ms);
-      },
-      up: cancel,
-      cancel: cancel
-    };
-  }
-
   SA.settings = {
-    DIFFICULTIES: DIFFICULTIES, HOLD_MS: HOLD_MS, get: get, setEnglish: setEnglish, setDifficulty: setDifficulty,
+    DIFFICULTIES: DIFFICULTIES, get: get, setEnglish: setEnglish, setDifficulty: setDifficulty,
     QUALITIES: QUALITIES, setQuality: setQuality, applyQuality: applyQuality,
-    setMuted: setMuted, resetProgress: resetProgress, feedbackContext: feedbackContext, sendFeedback: sendFeedback,
-    createHold: createHold
+    setMuted: setMuted, resetProgress: resetProgress, feedbackContext: feedbackContext, sendFeedback: sendFeedback
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -183,30 +183,31 @@ function fakeDoc() {
   };
 }
 
-test('mute button is mounted, reflects state, toggles and persists', () => {
+test('no mute icon (AS-0438): the m key toggles mute silently and persists; modifiers, repeats and text fields are ignored', () => {
   const { SA, storage } = setup();
   const doc = fakeDoc();
-  const btn = SA.audioUI.mount(doc);
-  assert.equal(doc.body.children[0], btn);
-  assert.equal(btn.id, 'mute-btn');
-  assert.equal(btn.attrs['aria-pressed'], 'false');
-  assert.equal(btn.textContent, '🔊');
-  assert.ok(parseInt(btn.style.width, 10) >= 56, 'big target');
-  btn.handlers.click();
-  assert.equal(btn.attrs['aria-pressed'], 'true');
-  assert.equal(btn.textContent, '🔇');
+  assert.equal(SA.audioUI.mount(doc), null, 'no button is built');
+  assert.equal(doc.made.length, 0);
+  assert.equal(doc.body.children.length, 0);
+  assert.equal(SA.audioUI.onKey({ key: 'm' }), true);
   assert.equal(SA.audio.isMuted(), true);
   SA.save.flush();
   assert.equal(JSON.parse(storage._m.get(KEY)).settings.muted, true);
-  btn.handlers.click();
-  assert.equal(btn.textContent, '🔊');
+  assert.equal(SA.audioUI.onKey({ key: 'M' }), true);
+  assert.equal(SA.audio.isMuted(), false);
+  for (const e of [{ key: 'm', ctrlKey: true }, { key: 'm', metaKey: true }, { key: 'm', altKey: true }, { key: 'm', repeat: true },
+    { key: 'm', target: { tagName: 'INPUT' } }, { key: 'm', target: { tagName: 'TEXTAREA' } }, { key: 'x' }, null]) {
+    assert.equal(SA.audioUI.onKey(e), false);
+  }
+  assert.equal(SA.audio.isMuted(), false);
 });
 
-test('mount reads a persisted muted flag and falls back to <body> without a target', () => {
+test('mount registers the m key on the window (keydown) and a persisted muted flag stays muted', () => {
   const storage = fakeStorage({ [KEY]: JSON.stringify({ version: 1, settings: { muted: true } }) });
-  const { SA } = setup({ storage });
-  const btn = SA.audioUI.mount(fakeDoc());
-  assert.equal(btn.attrs['aria-pressed'], 'true');
+  const { SA, listeners } = setup({ storage });
+  SA.audioUI.mount(fakeDoc());
+  assert.equal(typeof listeners.keydown, 'function');
+  assert.equal(SA.audio.isMuted(), true);
 });
 
 test('the first gesture unlocks audio exactly once and removes the hooks', () => {

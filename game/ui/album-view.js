@@ -1,6 +1,6 @@
 /* SA.albumView.create(doc, o) -> { open(), close(), toggle(), isOpen(), element }: the photo album (DOM only; logic is SA.album).
  *   o.onToggle(isOpen)  optional, e.g. main.js pauses picking while the book is open.
- * A big 📖 button (right side, under the habitat button) opens a full-screen page of cards, one per species:
+ * There is no HUD button (AS-0438): the page opens from code (open()/toggle(); the "Mis fotos" station poster will call it) as a full-screen page of cards, one per species:
  *   photographed = the animal icon, its Spanish name (with article) and a row of its body parts as icon chips;
  *   not yet photographed = a dark silhouette with "?".
  * Saved pictures (SA.albumPics.load: first + newest 3) replace the icon on a photographed card; tap one to see it bigger in an overlay with
@@ -33,10 +33,6 @@
     }
     function say(key) { if (key && SA.audio && SA.audio.say) SA.audio.say(key); }
 
-    var opener = el('button', BTN + 'position:fixed;z-index:5;font-size:2.6rem;', '📖');   // rect from SA.hud ('album')
-    opener.type = 'button';
-    if (SA.hudPlace) SA.hudPlace.register('album', opener, { reserve: true, onPlace: function (r) { opener.style.fontSize = Math.round(r.height * 0.34) + 'px'; } });
-    opener.setAttribute('aria-label', 'Álbum');
     var page = el('div', 'position:fixed;inset:0;z-index:10;display:none;flex-direction:column;background:rgba(36,84,58,.94);' +
       'padding:12px;box-sizing:border-box;overflow:auto;');
     var head = el('div', 'display:flex;align-items:center;gap:.6em;color:#fff8d6;font:700 2rem system-ui,sans-serif;margin-bottom:.4em;');
@@ -60,7 +56,6 @@
     var stickerBox = el('div', 'display:none;');
     var friendsBox = el('div', 'display:none;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:.6em;');   // named friends (AS-0169)
     page.appendChild(head); page.appendChild(tabs); page.appendChild(friendsBox); page.appendChild(grid); page.appendChild(stickerBox);
-    doc.body.appendChild(opener);
     doc.body.appendChild(page);
     var opened = false;
 
@@ -206,14 +201,12 @@
 
     // Pointer events on the buttons stop here so a tap never also walks/picks in the 3D world underneath.
     ['pointerdown', 'mousedown', 'touchstart'].forEach(function (ev) {
-      opener.addEventListener(ev, function (e) { e.stopPropagation(); });
       page.addEventListener(ev, function (e) { e.stopPropagation(); });
     });
-    opener.addEventListener('click', function () { setOpen(!opened); });
     close.addEventListener('click', function () { setOpen(false); });
     return { open: function (which) { if (which === 'pegatinas' || which === 'animales') tab = which; if (opened) build(); else setOpen(true); },
       tab: function () { return tab; }, close: function () { setOpen(false); },
-      toggle: function () { setOpen(!opened); }, isOpen: function () { return opened; }, element: opener };
+      toggle: function () { setOpen(!opened); }, isOpen: function () { return opened; }, element: page };
   }
 
   SA.albumView = { create: create };

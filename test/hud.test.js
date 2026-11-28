@@ -29,7 +29,7 @@ function check(width, height, visible, label) {
 
 test('every known element has a rect; zones cover each id exactly once', () => {
   assert.equal(new Set(hud.IDS).size, hud.IDS.length);
-  for (const id of ['prompt', 'snapshot', 'sandbox', 'album', 'settings', 'audioUi', 'hotbar', 'jump', 'climb', 'use', 'joystick',
+  for (const id of ['prompt', 'snapshot', 'hotbar', 'jump', 'climb', 'use', 'joystick',
     'orbitPad', 'pickingChip', 'pickupsToast', 'reachCue', 'hintArrow', 'clickFx']) assert.ok(hud.IDS.includes(id), id);
   for (const m of ['regular', 'compact']) for (const id of hud.IDS) assert.ok(hud.SIZES[m][id], `${m} size for ${id}`);
 });
@@ -50,7 +50,7 @@ test('the step pill: stepTop is a small top-centre pill clear of everything but 
     assert.ok(Math.abs(centre.left + centre.width / 2 - w / 2) <= 1, `${w}x${h}: stepCentre centred`);
     assert.ok(centre.height > top.height && centre.width >= top.width, `${w}x${h}: medium is bigger than small`);
     assert.ok(centre.top + centre.height < h / 2, `${w}x${h}: stays above the middle, where the kid stands`);
-    for (const id of ['hotbar', 'joystick', 'orbitPad', 'use', 'jump', 'climb', 'menu', 'stars']) {
+    for (const id of ['hotbar', 'joystick', 'orbitPad', 'use', 'jump', 'climb', 'snapshot', 'stars']) {
       assert.ok(!hud.overlaps(centre, r[id]), `${w}x${h}: stepCentre vs ${id}`);
     }
   }
@@ -77,7 +77,7 @@ test('hidden ids keep their reserved slot; showing one does not move the always-
   for (const [w, h] of SIZES) {
     const some = hud.layout({ width: w, height: h }, ALWAYS);
     const all = hud.layout({ width: w, height: h });
-    for (const id of ['hotbar', 'joystick', 'orbitPad', 'use', 'jump', 'climb', 'audioUi', 'album']) assert.deepEqual(some[id], all[id], `${w}x${h} ${id}`);
+    for (const id of ['hotbar', 'joystick', 'orbitPad', 'use', 'jump', 'climb']) assert.deepEqual(some[id], all[id], `${w}x${h} ${id}`);
     assert.deepEqual(some.toast, all.toast);
   }
 });

@@ -143,7 +143,8 @@ test('view: opens a page of cards, tapping a card or part speaks, silhouettes st
   const toggles = [];
   const v = SA.albumView.create(doc, { onToggle: (on) => toggles.push(on) });
   assert.equal(v.isOpen(), false);
-  v.element.fire('click');
+  assert.ok(!walk(doc.body).some((n) => n.textContent === '📖'), 'no 📖 HUD button (AS-0438): the album opens from code');
+  v.open();
   assert.equal(v.isOpen(), true);
   const all = walk(doc.body);
   const cards = all.filter((n) => n.attrs.role === 'button');

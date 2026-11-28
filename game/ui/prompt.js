@@ -215,13 +215,25 @@
       e.style.left = r.left + 'px'; e.style.top = r.top + 'px'; e.style.width = r.width + 'px'; e.style.height = r.height + 'px';
     }
     function px(n) { return Math.max(10, Math.round(n)) + 'px'; }
+    // The free-roam prompt sits in the top-left; a mission step moves between the centre and the top centre (SA.stepPillView, AS-0422).
+    function fitPrompt() {
+      if (!rects) return;
+      var r = rects.prompt;
+      place(bar, r); bar.style.transition = 'none';
+      icon.style.fontSize = px(r.height * 0.6); camEl.style.fontSize = px(r.height * 0.5);
+      bar.style.fontSize = px(r.height * 0.34);      // two short lines of text still fit the pill
+    }
+    function fitStep(r) {      // sizes in em of the bar's font, so they glide together with it
+      bar.style.fontSize = px(r.height * 0.34); icon.style.fontSize = '1.76em'; camEl.style.fontSize = '1.47em';
+    }
+    var stepView = SA.stepPillView && SA.missionStepStage ? SA.stepPillView.create({ bar: bar, root: root, rects: function () { return rects; }, fit: fitStep }) : null;
+    function endStep() { if (stepView && stepView.active()) { stepView.end(); fitPrompt(); } }
     function reflow() {
       if (!SA.hud) return;
       rects = SA.hud.layout(viewport());
       var r = rects;
-      place(bar, r.prompt); place(starsEl, r.stars); place(toastEl, r.toast); place(snapEl, r.snapshot); place(trayEl, r.feedTray);
-      icon.style.fontSize = px(r.prompt.height * 0.6); camEl.style.fontSize = px(r.prompt.height * 0.5);
-      bar.style.fontSize = px(r.prompt.height * 0.34);      // two short lines of text still fit the pill
+      if (stepView && stepView.active()) stepView.reflow(); else fitPrompt();
+      place(starsEl, r.stars); place(toastEl, r.toast); place(snapEl, r.snapshot); place(trayEl, r.feedTray);
       starsEl.style.fontSize = px(r.stars.height * 0.6); toastEl.style.fontSize = px(r.toast.height * 0.62);
       snapEl.style.fontSize = px(r.snapshot.height * 0.11);
       var dots = Math.round(r.feedTray.height * 0.21);
@@ -250,6 +262,7 @@
     var current = '🐾';
     return {
       showRound: function (r) {
+        endStep();      // one prompt at a time: the free-roam prompt takes the top-left again
         current = r.icon;
         text.textContent = r.text;
         starsEl.textContent = '⭐ ' + r.stars;
@@ -264,11 +277,14 @@
         text.textContent = s.text;
         camEl.style.display = 'none';
         setIcon(s.icon, false);
+        // AS-0422: every step shows centred at medium size for ~2.5 s, then settles into the small top-centre pill.
+        if (stepView) stepView.begin(); else fitPrompt();
       },
       // Census checklist (AS-0342, SA.missionPill): one chip per list entry ("🩶 0/3", "🩶 3/3 ✓") in place of the step text; the chips
       // whose index is in `bounced` (count just went up) hop. rows: [{ text, done }].
       showChecklist: function (rows, bounced) {
         stepOn = true; applyPill();
+        if (stepView && !stepView.active()) stepView.begin();      // the chips ride the same pill (and its move) as the step line
         text.textContent = '';
         text.style.cssText = TEXT_CSS + 'display:flex;align-items:center;gap:.4em;white-space:nowrap;';
         rows.forEach(function (r, i) {
@@ -320,6 +336,7 @@
         snapTimer = root.setTimeout(function () { snapEl.style.display = 'none'; snapTimer = null; }, 450);
       },
       showCare: function (r) {      // care prompt: short text + tool icon (never a silhouette), no hint button
+        endStep();
         text.textContent = r.text;
         starsEl.textContent = '⭐ ' + r.stars;
         camEl.style.display = 'none';
@@ -382,7 +399,7 @@
       },
       showHint: function () { setIcon(current, true); },
       celebrate: function (r) { setIcon(r.icon, false); starsEl.textContent = '⭐ ' + r.stars; },
-      clear: function () { text.textContent = ''; stepOn = false; applyPill(); },
+      clear: function () { text.textContent = ''; stepOn = false; endStep(); applyPill(); },
       // Proximity (AS-0225, SA.taskGate): a small task's pill shows only near its animal. Hiding keeps its content for when you return.
       setPill: function (on) { pillOn = !!on; applyPill(); },
       toast: function (msg) {

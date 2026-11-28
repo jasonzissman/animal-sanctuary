@@ -126,6 +126,8 @@ globalThis.SA_MANIFEST = {
     'game/render/biome-glow.js',
     'game/hud.js',
     'game/ui/hud-place.js',
+    'game/mission-step-stage.js',
+    'game/ui/step-pill-view.js',
     'game/level-cue.js',
     'game/ui/prompt.js',
     'game/unlock-flow.js',

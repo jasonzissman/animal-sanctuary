@@ -16,6 +16,8 @@
  *   bottomCenter  the hotbar at the very bottom, the feed tray above it       (stack up, centred)
  *   bottomLeft    the joystick                                                (stack up, above the tray if it reaches it)
  *   bottomRight   orbit pad (2x2), and left of it use / jump / climb          (stack up, above the tray if it reaches it)
+ *   step          stepCentre (medium, above the screen middle) and stepTop (small, top centre): the ONE mission step pill, first centred,
+ *                 then settled at the top (SA.missionStepStage). stepTop replaces the free-roam prompt, so it may share its space; always reserved
  *   floating      hintArrow and clickFx follow the camera / pointer; their rect is a free parking spot (nothing overlaps it)
  * Side columns always reserve the feed tray's slot, so touch buttons never jump when feeding starts.
  */
@@ -28,13 +30,13 @@
   // [width, height] per element and mode; width 0 = flexible (filled by the zone). Element sizes live only here.
   var SIZES = {
     regular: {
-      prompt: [0, 0], stars: [110, 52], menu: [72, 72], audioUi: [64, 64], settings: [64, 64], sandbox: [64, 64], album: [64, 64],
+      prompt: [0, 0], stepTop: [0, 0], stepCentre: [0, 0], stars: [110, 52], menu: [72, 72], audioUi: [64, 64], settings: [64, 64], sandbox: [64, 64], album: [64, 64],
       snapshot: [130, 130], toast: [360, 56], pickupsToast: [300, 52], hotbarChip: [260, 44], pickingChip: [380, 64],
       reachCue: [300, 52], hotbar: [712, 72], feedTray: [535, 152], joystick: [136, 136], orbitPad: [120, 120],
       use: [84, 84], jump: [84, 84], climb: [72, 72], hintArrow: [72, 72], clickFx: [64, 64],
     },
     compact: {
-      prompt: [0, 0], stars: [90, 40], menu: [48, 48], audioUi: [44, 44], settings: [44, 44], sandbox: [44, 44], album: [44, 44],
+      prompt: [0, 0], stepTop: [0, 0], stepCentre: [0, 0], stars: [90, 40], menu: [48, 48], audioUi: [44, 44], settings: [44, 44], sandbox: [44, 44], album: [44, 44],
       snapshot: [84, 100], toast: [360, 36], pickupsToast: [300, 32], hotbarChip: [260, 28], pickingChip: [380, 36],
       reachCue: [300, 32], hotbar: [712, 48], feedTray: [535, 100], joystick: [88, 88], orbitPad: [96, 96],
       use: [52, 52], jump: [52, 52], climb: [44, 44], hintArrow: [48, 48], clickFx: [44, 44],
@@ -54,6 +56,7 @@
     bottomCenter: ['hotbar', 'feedTray'],
     bottomLeft: ['joystick'],
     bottomRight: ['orbitPad', 'use', 'jump', 'climb'],
+    step: ['stepTop', 'stepCentre'],
     floating: ['hintArrow', 'clickFx'],
   };
   var IDS = [];
@@ -96,7 +99,8 @@
     });
 
     // transient strip under the star badge, centred in the space left of the right column.
-    var tw = Math.max(0, rightLimit - M), ty = ly;
+    // (never higher than the bottom of the step pill, which sits at the top centre when the prompt is hidden)
+    var tw = Math.max(0, rightLimit - M), ty = Math.max(ly, M + pill(W, H)[1] + G);
     pick('transient', on).forEach(function (id) {
       var d = dim(id), w = Math.min(d[0], tw);
       out[id] = rect(M + (tw - w) / 2, ty, w, d[1]);
@@ -133,8 +137,19 @@
     });
     // use sits lowest, then jump, then climb (zone order: use, jump, climb)
 
+    // Mission step prompt (AS-0422, SA.missionStepStage): ONE pill that is shown centred (medium) and then settles at the top centre
+    // (small). Both rects are always reserved. stepTop is centred between the star badge and the right column (never overlaps
+    // them) and takes the place of the free-roam prompt, so the two are never on screen together. stepCentre sits above the middle
+    // of the screen (the kid stands there) and is pointer-events: none; it appears only for a moment, so it may cover transients.
+    var pl = pill(W, H), leftEdge = M + dim('stars')[0] + M;
+    var half = Math.max(0, Math.min(W / 2 - leftEdge, rightLimit - W / 2));
+    var tw2 = Math.max(Math.min(pl[0], Math.floor(2 * half)), 1);
+    out.stepTop = rect(W / 2 - tw2 / 2, M, tw2, pl[1]);
+    var cw2 = Math.min(Math.floor(W * 0.8), 640);
+    out.stepCentre = rect((W - cw2) / 2, H * 0.3, cw2, Math.max(2 * pl[1], Math.round(H * 0.13)));
+
     // floating elements: park each at the free spot nearest the screen centre.
-    var placed = Object.keys(out).map(function (k) { return out[k]; });
+    var placed = Object.keys(out).filter(function (k) { return k !== 'stepCentre'; }).map(function (k) { return out[k]; });
     pick('floating', on).forEach(function (id) {
       var d = dim(id), best = null, bestD = Infinity, cx = W / 2, cy = H / 2;
       for (var yy = M; yy + d[1] <= H - M; yy += 8) {

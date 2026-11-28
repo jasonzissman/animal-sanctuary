@@ -380,6 +380,11 @@ current; when your change sets or changes something future tickets must follow, 
   `SA.missionCensus.view()` and the pill shows one chip per entry in place of the step text: `🩶 0/3`, and `🩶 3/3 ✓` (green) when complete
   (`SA.missionPill.checklistRows` is the pure formatter; `view.showChecklist(rows, bounced)` in `game/ui/prompt.js` draws it, bouncing
   the chips whose count just went up). Icons and numbers only, no extra words.
+  **Step prompt stage (AS-0422, slice 1 of AS-0375):** EVERY mission step first shows its line centred at medium size (`stepCentre`
+  rect of `SA.hud.layout`, `pointer-events: none`) for 2.5 s, then glides (CSS transition) into the small top-centre pill (`stepTop`) for
+  the rest of the step; the census chips ride the same pill. The timing is the pure `SA.missionStepStage` (`game/mission-step-stage.js`:
+  `view({ startMs, nowMs, reducedMotion })` -> `{ state: 'centre'|'top', animate, remainingMs }`); `game/ui/step-pill-view.js` applies it to
+  the one pill element, so only one prompt exists. `prefers-reduced-motion` gives no glide (appear, then swap). The free-roam prompt stays top-left.
   **Mission 8 core (AS-0346, slice 1 of AS-0187):** `ladrones` (n 8, unlocked by `censo`) declares `pantry: { tree, place, family, say? }`
   and has two generic steps: `goTo` the hidden hollow tree (`place: 'despensa'`) then `photo` of the mouse family (`target: 'despensa'`, a
   place, so a wild mouse photo never completes it). `SA.missionPantry` (`game/mission-pantry.js`, pure) places the tree in the bosque

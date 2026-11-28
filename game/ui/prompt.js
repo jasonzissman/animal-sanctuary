@@ -158,7 +158,7 @@
   function createView(doc, handlers) {
     var noop = function () {};
     if (!doc || typeof doc.createElement !== 'function' || !doc.body) {
-      return { showRound: noop, showStep: noop, showChecklist: noop, showCare: noop, celebrate: noop, clear: noop, toast: noop, shake: noop, confetti: noop, showHint: noop,
+      return { showRound: noop, showStep: noop, setKeyHint: noop, showChecklist: noop, showCare: noop, celebrate: noop, clear: noop, toast: noop, shake: noop, confetti: noop, showHint: noop,
         setStars: noop, setHidden: noop, setPill: noop, levelCue: noop, snapshot: noop, snapshotHide: noop };
     }
     handlers = handlers || {};
@@ -177,6 +177,8 @@
     var camEl = el('span', 'font-size:2rem;line-height:1;flex:none;display:none;', '📷');
     var TEXT_CSS = 'flex:1;min-width:0;overflow:hidden;';
     var text = el('span', TEXT_CSS);
+    // AS-0423: a small key hint ("⏎ / tap") at the end of a photo step's pill while the camera is not in hand (SA.photoHint).
+    var keyEl = el('span', 'flex:none;display:none;padding:0 .35em;border-radius:.5em;background:#fff;border:.06em solid #24543a;font-size:.6em;line-height:1.5;white-space:nowrap;');
     var starsEl = el('div', 'position:fixed;box-sizing:border-box;z-index:4;display:flex;align-items:center;justify-content:center;' +
       'white-space:nowrap;background:#fff8d6;border:.1em solid #24543a;border-radius:1em;font:700 2rem system-ui,sans-serif;' +
       'color:#24543a;', '⭐ 0');
@@ -189,7 +191,7 @@
       'justify-content:center;overflow:hidden;padding:.1em .3em;background:#fff;border:.1em solid #24543a;border-radius:.3em;box-shadow:0 .15em .6em rgba(0,0,0,.4);' +
       'font:700 1.3rem system-ui,sans-serif;color:#24543a;transform:translateX(140%) rotate(4deg);pointer-events:none;');
     var snapTimer = null;
-    bar.appendChild(icon); bar.appendChild(camEl); bar.appendChild(text);
+    bar.appendChild(icon); bar.appendChild(camEl); bar.appendChild(text); bar.appendChild(keyEl);
     doc.body.appendChild(bar); doc.body.appendChild(starsEl); doc.body.appendChild(toastEl);
     doc.body.appendChild(flashEl); doc.body.appendChild(snapEl);
     // Feed tray: big food buttons along the bottom plus a row of counting dots (filled as food is given).
@@ -227,7 +229,8 @@
       bar.style.fontSize = px(r.height * 0.34); icon.style.fontSize = '1.76em'; camEl.style.fontSize = '1.47em';
     }
     var stepView = SA.stepPillView && SA.missionStepStage ? SA.stepPillView.create({ bar: bar, root: root, rects: function () { return rects; }, fit: fitStep }) : null;
-    function endStep() { if (stepView && stepView.active()) { stepView.end(); fitPrompt(); } }
+    function setKeyHint(h) { var on = typeof h === 'string' && h !== ''; keyEl.textContent = on ? h : ''; keyEl.style.display = on ? '' : 'none'; }
+    function endStep() { setKeyHint(null); if (stepView && stepView.active()) { stepView.end(); fitPrompt(); } }
     function reflow() {
       if (!SA.hud) return;
       rects = SA.hud.layout(viewport());
@@ -270,8 +273,9 @@
         if (r.hintShown) setIcon(r.icon, true); else setIcon('❓', false);
       },
       // On a story mission (AS-0223, SA.missionPill): the pill shows only the current step's line + icon (no hint silhouette, no camera badge).
+      setKeyHint: setKeyHint,
       showStep: function (s) {
-        stepOn = true; applyPill();
+        stepOn = true; applyPill(); setKeyHint(null);
         current = s.icon;
         text.style.cssText = TEXT_CSS;      // back from the census chips
         text.textContent = s.text;

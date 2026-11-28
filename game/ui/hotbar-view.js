@@ -15,7 +15,9 @@
     'background:rgba(255,248,214,.92);font:700 2.2rem system-ui,sans-serif;line-height:1;cursor:pointer;touch-action:manipulation;' +
     'user-select:none;-webkit-user-select:none;box-shadow:0 .1em .4em rgba(0,0,0,.3);pointer-events:auto;';
   var ON = 'border-color:#ff9f1c;background:#fff;box-shadow:0 0 0 .14em #ff9f1c,0 .1em .5em rgba(0,0,0,.4);transform:translateY(-6px);';
-  var BADGE = 'position:absolute;right:2px;bottom:2px;min-width:1.3em;padding:0 .25em;border-radius:1em;background:#24543a;' +
+  // AS-0423: the camera slot on a photo step until la cámara is equipped (SA.photoHint): a green glow, pulsing unless reduced motion.
+  var HI = 'border-color:#2e9e5b;background:#fff;box-shadow:0 0 0 .14em #2e9e5b,0 0 .9em .2em rgba(46,158,91,.7);';
+  var BADGE ='position:absolute;right:2px;bottom:2px;min-width:1.3em;padding:0 .25em;border-radius:1em;background:#24543a;' +
     'color:#fff;font:700 1rem system-ui,sans-serif;line-height:1.4;text-align:center;pointer-events:none;';
 
   var CHIP = 'position:fixed;z-index:4;display:none;align-items:center;justify-content:center;box-sizing:border-box;overflow:hidden;' +
@@ -84,13 +86,26 @@
       if (SA.audio && SA.audio.say) SA.audio.say(c.key);
     }
 
+    function highlightSlot() {
+      try { return SA.photoHint ? SA.photoHint.current().highlightSlot : null; } catch (e) { return null; }
+    }
+    function reduced() {
+      try { return typeof root.matchMedia === 'function' && !!root.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+    }
+
     function build() {
       buttons.forEach(function (old) { bar.removeChild(old); });
       buttons = [];
+      var hi = highlightSlot();
       SA.hotbar.slots().forEach(function (s) {
         var b = doc.createElement('button');
         b.type = 'button';
-        b.style.cssText = SLOT + (s.equipped ? ON : '');
+        var lit = hi === s.slot && !s.equipped;
+        b.style.cssText = SLOT + (s.equipped ? ON : lit ? HI : '');
+        if (lit && !reduced() && typeof b.animate === 'function') {
+          try { b.animate([{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-6px) scale(1.08)' }, { transform: 'translateY(0) scale(1)' }], { duration: 1200, iterations: Infinity, easing: 'ease-in-out' }); } catch (e) { /* static glow */ }
+        }
+        if (lit) b.setAttribute('data-sa-highlight', '1');
         b.textContent = s.icon;
         b.setAttribute('aria-label', SA.data.get('items', s.id).name.es);
         b.setAttribute('aria-pressed', s.equipped ? 'true' : 'false');
@@ -111,7 +126,7 @@
     function update() {
       syncChip();
       refreshChip();
-      var sig = SA.hotbar.signature();
+      var sig = SA.hotbar.signature() + '#' + highlightSlot();
       if (sig === shown) return;
       shown = sig;
       build();

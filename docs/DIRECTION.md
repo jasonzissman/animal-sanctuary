@@ -24,6 +24,9 @@ current; when your change sets or changes something future tickets must follow, 
   photo missions need only `photoSubjects()` + registering the module name in `SA.photoMissions`. The census step photographs EVERY
   listed animal in range in the frame (`SA.photo.shoot` `many`; one pick each). The telescope's sky photo is `SA.missionSky.snap()`:
   the 📷 button or Enter / E / Space inside the sky view (`game/ui/sky-view-ui.js`; the world's shutter is paused there).
+  **Photo step hint (AS-0423):** while a photo/census step is current and la cámara is NOT equipped, the step pill adds a small
+  "⏎ / tap" chip and the camera hotbar slot glows green (pulsing; static under reduced motion). Both vanish once it is in hand.
+  The decision is the pure `SA.photoHint.state({ step, equipped, slots })` (`game/photo-hint.js`); the pill and `hotbar-view.js` only apply it.
 - **One camera: the chase camera.** Everything happens from behind the player: finding animals, care, reveals. No
   overhead, close-up or focus views, and no camera that leaves the player. To draw attention to something, turn the
   player and chase camera toward it. In code: `SA.render.createCameraRig` is chase-only (the classic top-down mode,

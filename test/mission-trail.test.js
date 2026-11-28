@@ -14,7 +14,7 @@ function setup() {
   const SA = loadGame(FILES);
   SA.save.reset();
   const said = [], tracked = [];
-  const missions = SA.missions.create({});
+  const missions = SA.missions.create({ rng: () => 0.37 });   // AS-0373: a fixed mission seed, so every run places the same tree and trail
   let rt = null;
   const pantry = SA.missionPantry.create({ missions, audio: { say: (k) => said.push(k), sfx: () => {} }, track: () => {}, report: (e) => rt.report(e) });
   const trail = SA.missionTrail.create({ missions, pantry, audio: { say: (k) => said.push(k) }, track: (t, f) => tracked.push([t, f]), report: (e) => rt.report(e) });
@@ -150,4 +150,16 @@ test('data and words: las huellas and seguir are vocabulary; the trail step vali
   assert.throws(bad('x'), /pantry\.trail/);
   assert.throws(bad({ id: 'Bad Id' }), /pantry\.trail/);
   assert.throws(bad({ id: 'huellas', say: { start: [3] } }), /pantry\.trail\.say/);
+});
+
+test('AS-0373: over many mission seeds the trail is long enough and ends at the hollow tree\'s doorstep', () => {
+  const { SA } = setup(), b = SA.missionTrail.basket(), spec = SA.data.all('missions')[7].pantry, bad = [];
+  for (let s = 1; s <= 400; s++) {   // seeds 104 and 115 used to put the doorstep in a pond
+    const p = SA.missionPantry.place(spec, s, { solids: [] });
+    if (!p) { bad.push([s, 'noplace']); continue; }
+    const t = p.tree, tr = SA.missionTrail.build(b, t, s), last = tr.points[tr.points.length - 1];
+    const d = last ? Math.hypot(last.x - t.x, last.z - t.z) : -1;
+    if (!(d < 12 && d > 3) || tr.points.length < 8) bad.push([s, +d.toFixed(2), tr.points.length, +t.x.toFixed(1), +t.z.toFixed(1), tr.skipped]);
+  }
+  assert.deepEqual(bad.slice(0, 10), [], bad.length + ' bad seeds (seed, dist, points, tree x, tree z, skipped)');
 });

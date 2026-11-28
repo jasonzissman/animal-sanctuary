@@ -40,7 +40,7 @@
 
   function build(from, tree, seed) {
     var rng = SA.map && SA.map.rng ? SA.map.rng(((typeof seed === 'number' ? seed : 1) >>> 0) + 8191) : function () { return 0.5; };
-    var end = { x: tree.x + Math.sin(tree.face) * END_GAP, z: tree.z + Math.cos(tree.face) * END_GAP };
+    var end = { x: tree.x + Math.sin(tree.face) * END_GAP, z: tree.z + Math.cos(tree.face) * END_GAP };   // dry: SA.missionPantry.place keeps it so (AS-0373)
     var way = waypoints(from, end), segs = [], total = 0, k;
     for (k = 1; k < way.length; k++) { var l = Math.hypot(way[k].x - way[k - 1].x, way[k].z - way[k - 1].z); segs.push(l); total += l; }
     var n = Math.max(2, Math.round(total / STEP)), best = null;

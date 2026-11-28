@@ -119,6 +119,13 @@
       g.userData.armario = armario;
     }
 
+    // The "Mis fotos 📷" poster on the first free poster spot (AS-0439): latest photo thumbnails; Use opens the photo album.
+    if (SA.render.createStationPoster && SA.station.fotosSpot && SA.station.fotosSpot() && SA.photoPoster) {
+      var fotos = SA.render.createStationPoster(THREE);
+      g.add(fotos.group);
+      g.userData.fotosPoster = fotos;
+    }
+
     // The photo board on the west wall: one card per proof photo (AS-0207).
     if (SA.render.createPhotoBoard && L.photoBoard && SA.photoBoard) {
       var photos = SA.render.createPhotoBoard(THREE);

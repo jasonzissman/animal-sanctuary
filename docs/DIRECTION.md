@@ -187,7 +187,12 @@ current; when your change sets or changes something future tickets must follow, 
   there is NO 🎒 menu, ⚙️ settings drawer or 🔊 mute button (AS-0438, slice 1/3 of AS-0379): the top-right column holds only the snapshot card;
   the `menu`, `audioUi`, `settings`, `sandbox` and `album` HUD ids are gone. The M key still toggles mute silently (`SA.audioUI`, no icon).
   Settings state (`SA.settings`: english, difficulty, quality, muted) stays as pure logic with safe defaults; the album opens from code
-  (`SA.albumView` `open()`, for the future Mis fotos poster); habitat building is hotbar items. Useful bits return as station posters.
+  (`SA.albumView.open()` opens the one the game created); habitat building is hotbar items. Useful bits return as station posters.
+  **"Mis fotos 📷" poster (AS-0439, slice 2 of AS-0379):** hangs on `SA.station.fotosSpot()` (the first free poster spot); `SA.station.fotosTarget()`
+  (`source: 'fotos'`, in `boardTargets()`) is a Use target like the other boards (E / Enter / tap when close) and `scene.js openAlbum()` opens the album (no station card).
+  `render/station-poster.js` builds the paper, "MIS FOTOS" block letters, a box-built camera and three picture frames; the pure `SA.photoPoster`
+  (`photo-poster.js`: `latest`, `model`, `load`, `inside`, `watcher`) picks the newest 3 pictures (empty state = grey frames) and the poster reloads them
+  from IndexedDB each time the kid walks back into the room (not in real time). Other posters follow the same pattern: a spot, a `board` target with a `source`, a pure model.
   Touch controls only on touch (AS-0196, `game/touch.js`, pure): `SA.touch.get(win)` is true on `(pointer: coarse)` or after the
   first touch/pen pointerdown (a mouse never counts). The joystick, orbit pad and jump button show only then; the climb and use
   buttons also need to be able to act (`SA.touch.visible(touch, canAct)`: something climbable in reach / a usable target). E, C and

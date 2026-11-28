@@ -9,6 +9,9 @@
  *       replay()  speaks the current step line again (and counts it for SA.missionDirections, AS-0365: faint pointer after 2 repeats); returns true when the pill is showing a step (so the caller skips its own replay)
  *       showing() true while the pill shows a mission step
  *
+ * Photo step (AS-0423): while the camera is not equipped the pill also shows a small key hint (view.setKeyHint('⏎ / tap'), from the pure
+ * SA.photoHint.state) and clears it once the camera is in hand. The hotbar view highlights the camera slot from the same state.
+ *
  * Census checklist (AS-0342, slice 3 of AS-0186): while the step is 'census' (SA.missionCensus.view() has a list) the pill also shows one
  * compact chip per list entry, "🩶 0/3", and "🩶 3/3 ✓" when it is complete. Each photo that ticks an entry updates its chip right away and
  * the view bounces it (view.showChecklist(rows, bounced)). No words, so the English toggle has nothing to add.
@@ -36,7 +39,7 @@
 
   function create(o) {
     o = o || {};
-    var shown = null, line = null, sig = null, counts = null, countsKey = null;
+    var shown = null, line = null, sig = null, counts = null, countsKey = null, hint = null;
     function census() { return o.census || SA.missionCensus; }
     function missions() { return o.missions || SA.missions; }
     function focus() { return o.focus || SA.focus; }
@@ -52,12 +55,21 @@
       if (!l) { shown = null; line = null; return false; }
       var key = act.id + ':' + act.seed + ':' + act.step;
       if (key !== shown) {
-        shown = key; line = l; sig = null; counts = null; countsKey = null;
+        shown = key; line = l; sig = null; counts = null; countsKey = null; hint = null;
         try { if (o.view && o.view.showStep) o.view.showStep({ text: l.es, icon: l.icon, en: l.en }); } catch (e) { /* the pill never breaks play */ }
         say(l.es);
       }
-      if (act.stepData.kind === 'census') checklist();
+      if (act.stepData.kind === 'census') checklist(); else keyHint(act);
       return true;
+    }
+
+    // AS-0423: on a photo step the pill adds a small key hint ("⏎ / tap") until the camera is equipped (pure: SA.photoHint.state).
+    function keyHint(act) {
+      var h = null;
+      try { h = SA.photoHint ? SA.photoHint.state({ step: act.stepData, equipped: SA.inventory ? SA.inventory.equipped() : null }).keyHint : null; } catch (e) { h = null; }
+      if (h === hint) return;
+      hint = h;
+      try { if (o.view && o.view.setKeyHint) o.view.setKeyHint(h); } catch (e) { /* the pill never breaks play */ }
     }
 
     // Census step: redraw the chips when a count changed (or the list is new); the chips whose count went up bounce.

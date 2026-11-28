@@ -156,7 +156,8 @@ test('the render overlays and audio-ui register in SA.hud and, all shown togethe
     assert.deepEqual(styleRect(btn), { ...L.audioUi }, `${w}x${h} mute button sits in its audioUi rect`);
     // every id of the transient zone plus every corner/zone element shown at once: no overlaps, all on-screen
     const all = SA.hud.layout({ width: w, height: h });
-    const ids = SA.hud.IDS.filter((id) => !SA.hud.ZONES.floating.includes(id));
+    // (the step pill replaces the prompt and shows for a moment: tested in hud.test.js)
+    const ids = SA.hud.IDS.filter((id) => !SA.hud.ZONES.floating.includes(id) && !SA.hud.ZONES.step.includes(id));
     for (let i = 0; i < ids.length; i++) {
       assert.ok(SA.hud.onScreen(all[ids[i]], w, h), `${w}x${h} ${ids[i]} on-screen`);
       for (let j = i + 1; j < ids.length; j++) assert.ok(!SA.hud.overlaps(all[ids[i]], all[ids[j]]), `${w}x${h}: ${ids[i]} vs ${ids[j]}`);

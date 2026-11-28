@@ -7,7 +7,9 @@ const SA = loadGame(['game/sa.js', 'game/hud.js']);
 const { hud } = SA;
 const SIZES = [[375, 667], [768, 1024], [1280, 800], [1920, 1080]];
 const TRANSIENT = hud.ZONES.transient.concat(['snapshot', 'feedTray']);
-const ALWAYS = hud.IDS.filter((id) => !TRANSIENT.includes(id));
+// The mission step pill (stepTop/stepCentre, AS-0422) replaces the free-roam prompt and shows for a moment: it has its own tests below.
+const STEP = hud.ZONES.step;
+const ALWAYS = hud.IDS.filter((id) => !TRANSIENT.includes(id) && !STEP.includes(id));
 
 function check(width, height, visible, label) {
   const rects = hud.layout({ width, height }, visible);
@@ -33,7 +35,25 @@ test('every known element has a rect; zones cover each id exactly once', () => {
 });
 
 test('no two visible rects overlap and all are on-screen, everything visible, at 4 sizes', () => {
-  for (const [w, h] of SIZES) check(w, h, hud.IDS, `${w}x${h}`);
+  for (const [w, h] of SIZES) check(w, h, hud.IDS.filter((id) => !STEP.includes(id)), `${w}x${h}`);
+});
+
+test('the step pill: stepTop is a small top-centre pill clear of everything but the prompt it replaces; stepCentre is a bigger centred rect', () => {
+  for (const [w, h] of SIZES) {
+    check(w, h, hud.IDS.filter((id) => id !== 'prompt' && id !== 'stepCentre'), `${w}x${h} with stepTop`);
+    const r = hud.layout({ width: w, height: h });
+    const top = r.stepTop, centre = r.stepCentre;
+    assert.ok(Math.abs(top.left + top.width / 2 - w / 2) <= 1, `${w}x${h}: stepTop centred`);
+    assert.equal(top.top, 12);
+    assert.ok(top.height <= h * 0.06 && top.width <= w * 0.45, `${w}x${h}: stepTop is small`);
+    assert.ok(hud.onScreen(centre, w, h));
+    assert.ok(Math.abs(centre.left + centre.width / 2 - w / 2) <= 1, `${w}x${h}: stepCentre centred`);
+    assert.ok(centre.height > top.height && centre.width >= top.width, `${w}x${h}: medium is bigger than small`);
+    assert.ok(centre.top + centre.height < h / 2, `${w}x${h}: stays above the middle, where the kid stands`);
+    for (const id of ['hotbar', 'joystick', 'orbitPad', 'use', 'jump', 'climb', 'menu', 'stars']) {
+      assert.ok(!hud.overlaps(centre, r[id]), `${w}x${h}: stepCentre vs ${id}`);
+    }
+  }
 });
 
 test('every combination of transient overlays keeps the layout clean at 4 sizes', () => {
@@ -49,7 +69,7 @@ test('the snapshot card is on-screen and clear of every button at every size', (
   for (const [w, h] of SIZES) {
     const r = hud.layout({ width: w, height: h });
     assert.ok(hud.onScreen(r.snapshot, w, h));
-    for (const id of hud.IDS) if (id !== 'snapshot') assert.ok(!hud.overlaps(r.snapshot, r[id]), `${w}x${h}: snapshot vs ${id}`);
+    for (const id of hud.IDS) if (id !== 'snapshot' && id !== 'stepCentre') assert.ok(!hud.overlaps(r.snapshot, r[id]), `${w}x${h}: snapshot vs ${id}`);
   }
 });
 

@@ -13,6 +13,16 @@
  *   SA.photo.take(game, pick) { photo: true, verdict, saved, status, ...result } records the photo, then lets the round judge it:
  *                              a match completes the mission (stars, round.complete); a different animal is only a friendly
  *                              miss (status 'wrong'); with no open mission the photo is simply kept (status 'saved').
+ *   SA.photo.shoot(ctx, subjects) the SHUTTER decision (AS-0416; pure). `subjects` = SA.photo.subjects(...) output (photo-frame.js).
+ *                              ctx { targets?: [animal id] (the current 'photo' step's subjects), emit(pick), record?(id), far?() }.
+ *                              The nearest subject always goes into the album. Then, with a photo step's targets:
+ *                                one in view and in range -> emit { animalId, item: 'camara', shutter, recorded }: listeners (the mission
+ *                                  runtime) hear a normal camera pick, the step completes          -> { status: 'hit', animalId }
+ *                                one in view but too far  -> far() (the "¡Acércate!" cue), the step stays   -> { status: 'far' }
+ *                                none in view             -> only the album                          -> { status: 'saved' }
+ *                              With no targets an in-range subject is emitted like a camera pick (round / census / hatch listeners)
+ *                              -> { status: 'shot' }. Nothing in view is a plain photo { status: 'saved' }: never a scolding.
+ *                              SA.photo.take skips the album save for a pick flagged `recorded`.
  */
 (function (root) {
   'use strict';
@@ -44,11 +54,35 @@
   function take(game, pick) {
     if (!pick || typeof pick.animalId !== 'string') return { photo: false, status: 'ignored' };
     var verdict = judge(game && game.current && game.current(), pick.animalId);
-    var saved = record(pick.animalId);
+    var saved = pick.recorded ? 0 : record(pick.animalId);   // a shutter shot (AS-0416) already went into the album
     // a rescue mission (SA.mission) is answered by game.photo(animalId); a plain round (SA.round) by game.pick(pick)
     var res = verdict === 'none' ? { status: 'saved' } : typeof game.photo === 'function' ? game.photo(pick.animalId) : game.pick(pick);
     return Object.assign({ photo: true, verdict: verdict, saved: saved }, res);
   }
 
-  SA.photo = { CAMERA: CAMERA, isShot: isShot, judge: judge, record: record, take: take };
+  function shoot(ctx, subjects) {
+    ctx = ctx || {};
+    var list = Array.isArray(subjects) ? subjects : [], rec = typeof ctx.record === 'function' ? ctx.record : record;
+    var ids = Array.isArray(ctx.targets) && ctx.targets.length ? ctx.targets : null;
+    var first = list.length ? list[0] : null, i, s, hit = null, near = null;
+    function deliver(id) {
+      try { if (typeof ctx.emit === 'function') ctx.emit({ animalId: id, item: CAMERA, shutter: true, recorded: true }); } catch (e) { /* listeners never break the shot */ }
+    }
+    if (ids) for (i = 0; i < list.length; i++) { s = list[i]; if (ids.indexOf(s.id) >= 0 && s.inRange) { hit = s; break; } }
+    var shown = hit || first;   // the album gets the mission subject when it is in the shot, else the animal nearest the frame centre
+    if (shown) { try { rec(shown.id); } catch (e) { /* the photo still counts */ } }
+    if (ids) {
+      if (hit) { deliver(hit.id); return { status: 'hit', animalId: hit.id }; }
+      if (list.some(function (x) { return ids.indexOf(x.id) >= 0; })) {
+        try { if (typeof ctx.far === 'function') ctx.far(); } catch (e) { /* a cue never breaks the shot */ }
+        return { status: 'far', animalId: first ? first.id : null };
+      }
+      return { status: 'saved', animalId: first ? first.id : null };
+    }
+    for (i = 0; i < list.length; i++) if (list[i].inRange) { near = list[i]; break; }
+    if (near) { deliver(near.id); return { status: 'shot', animalId: near.id }; }
+    return { status: 'saved', animalId: first ? first.id : null };
+  }
+
+  SA.photo = { CAMERA: CAMERA, isShot: isShot, judge: judge, record: record, take: take, shoot: shoot };
 })(typeof window !== 'undefined' ? window : globalThis);

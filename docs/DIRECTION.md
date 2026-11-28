@@ -8,6 +8,14 @@ current; when your change sets or changes something future tickets must follow, 
 - **Third-person exploration game.** You play a kid character in a free-roam world, with the camera behind and a
   little above them. You walk up to animals to do things. The old top-down/orbit view is no longer the main view;
   the orbit keys and buttons now swing the camera around the player.
+- **The camera is a shutter, not a pick (AS-0416).** While la cámara is the equipped hotbar item, Enter, E and Space, a tap/click
+  anywhere in the 3D view, and a big 📷 button (bottom centre above the hotbar, only while the camera is in hand) all take a photo
+  at once: no aiming at a mesh, and E / Enter never open the use chooser then (Space does not jump either). `SA.photoShutter`
+  (`game/photo-shutter.js`, thin glue; the key handler runs in the window capture phase) gathers the camera, the animals (the world's
+  AND the story mission's spawned ones) and the walk list, calls the pure `SA.photo.subjects` / `SA.photo.shoot`, plays the shutter
+  sound + flash, saves the album photo, and emits a camera pick for a subject in range so the mission hears it as before. A `photo`
+  step completes only when its subject is in the shot (Mission 1: mamá cerda or the cerdito); in view but too far shows "¡Acércate!"
+  and the step stays; nothing in view is a plain saved photo, never a scolding.
 - **One camera: the chase camera.** Everything happens from behind the player: finding animals, care, reveals. No
   overhead, close-up or focus views, and no camera that leaves the player. To draw attention to something, turn the
   player and chase camera toward it. In code: `SA.render.createCameraRig` is chase-only (the classic top-down mode,

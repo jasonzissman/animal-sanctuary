@@ -164,7 +164,7 @@
 
     function onFind(p) {
       var m = cur();
-      if (SA.photo && SA.photo.isShot(p)) { sfx('shutter'); snap(p); SA.photo.record(p.animalId); }
+      if (SA.photo && SA.photo.isShot(p)) { if (!p.shutter) sfx('shutter'); snap(p); if (!p.recorded) SA.photo.record(p.animalId); }
       m.picks = (m.picks || 0) + 1;
       var res = mission.found(p.animalId);
       trackTap(p, res.status === 'found');
@@ -202,7 +202,7 @@
 
     function onShot(p) {
       var m = cur();
-      sfx('shutter');
+      if (!p.shutter) sfx('shutter');           // a shutter shot (SA.photoShutter) already clicked
       var res = SA.photo.take(mission, p);      // also saves the photo (save.photos) and dates its album page
       trackTap(p, res.status === 'correct');
       if (res.status === 'correct') {

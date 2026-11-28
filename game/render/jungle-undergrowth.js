@@ -35,10 +35,12 @@
     ['fern', 'bigleaf'].forEach(function (kind) {
       var list = plants.filter(function (p) { return p.kind === kind; });
       if (!list.length || !S.SHAPES[kind]) return;
+      var QD = SA.qualityDetail, ord = QD ? QD.order(list.length, 7 + kind.length) : null;
       var mesh = new THREE.InstancedMesh(S.SHAPES[kind](THREE), mat, list.length), cols = TINTS[kind].map(function (h) { return new THREE.Color(h); });
       mesh.name = 'jungle-undergrowth-' + kind;
       mesh.frustumCulled = false;   // spread over the whole selva: the unit geometry's own bounding sphere would cull it wrongly
-      list.forEach(function (p, i) {
+      list.forEach(function (_, i) {
+        var p = list[ord ? ord[i] : i];   // shuffled once, so a prefix of the instances is an even random subset (AS-0413)
         o.position.set(p.x, p.y - 0.05, p.z);
         o.rotation.set(0, p.rot, 0);
         o.scale.set(p.scale, p.scale * (0.9 + p.lean * 0.3), p.scale);
@@ -52,6 +54,7 @@
       group.add(mesh);
       meshes.push(mesh);
       total += list.length;
+      if (QD) QD.subscribe(function (q) { mesh.count = QD.count(list.length, q.grass); });   // reveal a prefix: no rebuild
     });
     if (opts && opts.scene) opts.scene.add(group);
     return {

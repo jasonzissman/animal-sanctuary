@@ -83,10 +83,13 @@
     });
     opts.scene.add(group);
 
-    var lastX = 1e9, lastZ = 1e9;
+    var lastX = 1e9, lastZ = 1e9, radius = RADIUS;
+    // Quality (AS-0413): a lower level shrinks the draw radius (the area, so the instance count, follows grass density) and forces one
+    // refill into the same preallocated buffers: no rebuild, no allocation.
+    if (SA.qualityDetail) SA.qualityDetail.subscribe(function (q) { radius = SA.qualityDetail.radius(RADIUS, q.grass); lastX = lastZ = 1e9; });
 
     function fill(pool, px, pz) {
-      var n = P.select(pool.grid, px, pz, RADIUS, pool.picked), m = pool.mesh.instanceMatrix.array, c = pool.mesh.instanceColor.array;
+      var n = P.select(pool.grid, px, pz, radius, pool.picked), m = pool.mesh.instanceMatrix.array, c = pool.mesh.instanceColor.array;
       for (var j = 0; j < n; j++) {
         var i = pool.picked[j], e = pool.entries[i], cs = Math.cos(e.rot) * e.scale, sn = Math.sin(e.rot) * e.scale, o = j * 16;
         m[o] = cs; m[o + 1] = 0; m[o + 2] = -sn; m[o + 3] = 0;

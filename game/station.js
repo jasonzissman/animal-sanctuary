@@ -14,7 +14,11 @@
  *         bed:    { x, z, w, d, h }   the bed inside, against the east wall (AS-0170); lamp: { x, y, z } the porch lamp by the door
  *         bench:  { x, z, w, d },  crates: [{ x, z, size }],  walls: [box], scientist: { x, z } (her post), spawn: { x, z, heading } }
  *     a box is { x0, x1, z0, z1, y0, y1 } in world units. Door and window are gaps/openings; the walls leave the doorway open.
- *   SA.station.pad(x, z, h)        -> the ground height with the station's levelled pad applied to the natural height h (SA.map.groundHeight calls it, AS-0425)
+ *   SA.station.posterSpots()       -> [{ id, wall, x, y, z, facing, width, height }] free spots for ~1.5 m posters at eye height on the inner wall faces (AS-0426)
+ *   SA.station.spots()             -> the named anchors: the poster spots + 'amigos' (the "Mis amigos" board, on the west wall) + 'armario'
+ *       (the wardrobe/mirror floor corner, back-west: { x, y, z, facing, w, d, box, stand: { x, z } }; box is its footprint, stand is where the kid stands).
+ *       The armario is not yet in collisionBoxes(); the slice that renders it adds `armario.box` there.
+ *   SA.station.pad(x, z, h)       -> the ground height with the station's levelled pad applied to the natural height h (SA.map.groundHeight calls it, AS-0425)
  *   SA.station.collisionBoxes()   -> [box] the solid parts at ground level: the wall pieces (doorway left open) and the crates
  *   SA.station.obstacles()         -> [[x, z, r], ...] those boxes as circle chains for SA.player.step / SA.camera.clearPath
  *   SA.station.spawn()             -> { x, z, heading } outside the door, straight in front of the scientist's post, facing her and the station (heading 0 = looking toward +z)
@@ -160,6 +164,88 @@
     return out;
   }
 
+  // AS-0426: named wall anchors (derived from the layout, nothing hard-coded in world space). Posters, the "Mis amigos" board and the wardrobe
+  // corner can be placed on these without touching the geometry again. A wall's free runs are what is left of its inner face after the door,
+  // window, boards, bed and the wardrobe (each plus SPOT_GAP) are cut out; each run holds as many POSTER_PITCH-wide spots as fit, spread evenly.
+  var POSTER_W = 1.5, POSTER_H = 1.1, POSTER_Y = 1.4, POSTER_PITCH = 1.9, SPOT_GAP = 0.4, WALL_END_GAP = 0.3, SPOT_BAND = 0.3;
+  var AMIGOS_W = 1.6, AMIGOS_H = 1.2, ARMARIO_W = 1.6, ARMARIO_D = 0.7, ARMARIO_STAND = 1.0;
+
+  function rect(x0, x1, z0, z1) { return { x0: x0, x1: x1, z0: z0, z1: z1 }; }
+
+  /** The wardrobe/mirror corner: a cabinet in the back-west corner facing into the room, with its footprint and the floor point to stand on. */
+  function armario() {
+    var L = layout(), t = L.wallT / 2, x0 = L.cx - L.halfW + t, z1 = L.cz + L.halfD - t;
+    var bx = rect(x0, x0 + ARMARIO_W, z1 - ARMARIO_D, z1), fx = (bx.x0 + bx.x1) / 2;
+    return { id: 'armario', x: fx, y: L.floorY, z: (bx.z0 + bx.z1) / 2, facing: { x: 0, z: -1 }, w: ARMARIO_W, d: ARMARIO_D, box: bx,
+      stand: { x: fx, z: bx.z0 - ARMARIO_STAND } };
+  }
+
+  /** Everything standing against an inner wall face, as plan rectangles (door and window are openings in the front wall). */
+  function wallItems() {
+    var L = layout(), t = L.wallT / 2, d = L.door, w = L.window, B = L.board, K = L.badgesBoard, P = L.photoBoard, bd = L.bed;
+    return [rect(d.x - d.width / 2, d.x + d.width / 2, d.z - t, d.z + t), rect(w.x - w.width / 2, w.x + w.width / 2, w.z - t, w.z + t),
+      rect(B.x - B.width / 2, B.x + B.width / 2, B.z - B.depth / 2, B.z + B.depth / 2), rect(K.x - K.width / 2, K.x + K.width / 2, K.z - K.depth / 2, K.z + K.depth / 2),
+      rect(P.x - P.depth / 2, P.x + P.depth / 2, P.z - P.width / 2, P.z + P.width / 2), rect(bd.x - bd.w / 2, bd.x + bd.w / 2, bd.z - bd.d / 2, bd.z + bd.d / 2), armario().box];
+  }
+
+  /** The four inner wall faces: the coordinate of the face, the axis its normal is on, the span along it and the way it looks (into the room). */
+  function wallFaces() {
+    var L = layout(), t = L.wallT / 2, x0 = L.cx - L.halfW + t, x1 = L.cx + L.halfW - t, z0 = L.cz - L.halfD + t, z1 = L.cz + L.halfD - t;
+    return [{ wall: 'back', n: 'z', at: z1, lo: x0, hi: x1, facing: { x: 0, z: -1 } }, { wall: 'front', n: 'z', at: z0, lo: x0, hi: x1, facing: { x: 0, z: 1 } },
+      { wall: 'west', n: 'x', at: x0, lo: z0, hi: z1, facing: { x: 1, z: 0 } }, { wall: 'east', n: 'x', at: x1, lo: z0, hi: z1, facing: { x: -1, z: 0 } }];
+  }
+
+  /** The free runs along one wall face: [lo, hi] pairs left after cutting out everything touching that face. */
+  function freeRuns(f, items) {
+    var cuts = [];
+    items.forEach(function (r) {
+      var n0 = f.n === 'z' ? r.z0 : r.x0, n1 = f.n === 'z' ? r.z1 : r.x1;
+      if (n1 < f.at - SPOT_BAND || n0 > f.at + SPOT_BAND) return;   // not against this face
+      cuts.push(f.n === 'z' ? [r.x0 - SPOT_GAP, r.x1 + SPOT_GAP] : [r.z0 - SPOT_GAP, r.z1 + SPOT_GAP]);
+    });
+    cuts.sort(function (a, b) { return a[0] - b[0]; });
+    var runs = [], at = f.lo + WALL_END_GAP;
+    cuts.forEach(function (c) { if (c[0] > at) runs.push([at, c[0]]); at = Math.max(at, c[1]); });
+    if (f.hi - WALL_END_GAP > at) runs.push([at, f.hi - WALL_END_GAP]);
+    return runs;
+  }
+
+  /** The free wall anchors at eye height, one per POSTER_PITCH of free wall, wall by wall: [{ id, wall, x, y, z, facing, width, height }]. */
+  function wallSlots() {
+    var L = layout(), items = wallItems(), out = [];
+    wallFaces().forEach(function (f) {
+      freeRuns(f, items).forEach(function (run) {
+        var n = Math.floor((run[1] - run[0]) / POSTER_PITCH);
+        for (var i = 0; i < n; i++) {
+          var u = run[0] + (run[1] - run[0]) * (i + 0.5) / n, off = 0.04;   // just proud of the wall so nothing z-fights
+          out.push({ id: 'poster-' + f.wall + '-' + (out.length + 1), wall: f.wall, x: f.n === 'z' ? u : f.at + f.facing.x * off, y: L.floorY + POSTER_Y,
+            z: f.n === 'z' ? f.at + f.facing.z * off : u, facing: { x: f.facing.x, z: f.facing.z }, width: POSTER_W, height: POSTER_H });
+        }
+      });
+    });
+    return out;
+  }
+
+  function amigosIndex(slots) {   // the friends board takes the first free west-wall slot (nearest the door end)
+    for (var i = 0; i < slots.length; i++) if (slots[i].wall === 'west') return i;
+    return -1;
+  }
+
+  /** The free poster spots (about 1.5 m wide, at eye height on the inner wall faces), not counting the friends board's. */
+  function posterSpots() {
+    var slots = wallSlots(), a = amigosIndex(slots);
+    return slots.filter(function (s, i) { return i !== a; });
+  }
+
+  /** All named anchors: the poster spots plus 'amigos' (the friends board, on a wall) and 'armario' (the wardrobe corner on the floor). */
+  function spots() {
+    var slots = wallSlots(), a = amigosIndex(slots), out = posterSpots();
+    if (a >= 0) { var m = slots[a]; out.push({ id: 'amigos', wall: m.wall, x: m.x, y: m.y, z: m.z, facing: m.facing, width: AMIGOS_W, height: AMIGOS_H }); }
+    out.push(armario());
+    return out;
+  }
+
   SA.station = { pad: pad, layout: layout, collisionBoxes: collisionBoxes, obstacles: obstacles, spawn: spawn, inFootprint: inFootprint, avoidPoints: avoidPoints, climbTarget: climbTarget,
+    posterSpots: posterSpots, spots: spots,
     DOOR_W: DOOR_W, SPAWN_GAP: SPAWN_GAP, OLD_HALF_W: OLD_HALF_W, OLD_HALF_D: OLD_HALF_D };
 })(typeof window !== 'undefined' ? window : globalThis);

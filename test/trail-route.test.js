@@ -7,7 +7,7 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/peaks.js', 'game/station.js', 'game/trail-route.js'];
 
 test('a route across the river crosses where the ford is, never through water or the station', () => {
-  const SA = loadGame(FILES), R = SA.trailRoute, from = { x: -2.9, z: 12.95 }, to = { x: -45, z: -20 };
+  const SA = loadGame(FILES), R = SA.trailRoute, from = SA.station.spawn(), to = { x: -45, z: -20 };
   const way = R.find(from, to);
   assert.deepEqual([way[0].x, way[0].z], [from.x, from.z]);
   assert.deepEqual([way[way.length - 1].x, way[way.length - 1].z], [to.x, to.z]);
@@ -29,7 +29,8 @@ test('same-side targets are nearly straight; helpers; a missing map gives the st
   const way = R.find({ x: -5, z: -20 }, { x: -10, z: -25 });
   assert.ok(way.length >= 2 && way.length <= 4);
   assert.equal(R.dry(-200, 0), false, 'off the map');
-  assert.equal(R.dry(-8, 17), false, 'inside the station');
+  const st = SA.station.layout();
+  assert.equal(R.dry(st.cx, st.cz), false, 'inside the station');
   assert.equal(R.clear({ x: -5, z: -20 }, { x: -6, z: -20 }), true);
   const bare = loadGame(['game/sa.js', 'game/trail-route.js']);
   const line = bare.trailRoute.find({ x: 0, z: 0 }, { x: 5, z: 5 });

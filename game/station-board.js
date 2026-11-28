@@ -25,7 +25,7 @@
   if (!SA || !SA.station) return;
 
   var BOARD_REACH = 3.0;  // the board is the Use target when the player is this close to it (SA.spaceTarget.BOARD_REACH)
-  var TAP_REACH = 8;      // a tap on the board opens it from this far (generous: little hands, small screens; the room is ~5 deep)
+  var TAP_REACH = 8;      // a tap on the board opens it from this far (generous: little hands, small screens; the room is ~11 deep, ~14 wide)
   var board = null, badges = null, bed = null, list = null, opened = false, openSource = null, openers = [], closers = [];
 
   function boardTarget() {

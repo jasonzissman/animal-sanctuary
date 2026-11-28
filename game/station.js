@@ -14,7 +14,8 @@
  *         bed:    { x, z, w, d, h }   the bed inside, against the east wall (AS-0170); lamp: { x, y, z } the porch lamp by the door
  *         bench:  { x, z, w, d },  crates: [{ x, z, size }],  walls: [box], scientist: { x, z } (her post), spawn: { x, z, heading } }
  *     a box is { x0, x1, z0, z1, y0, y1 } in world units. Door and window are gaps/openings; the walls leave the doorway open.
- *   SA.station.collisionBoxes()    -> [box] the solid parts at ground level: the wall pieces (doorway left open) and the crates
+ *   SA.station.pad(x, z, h)        -> the ground height with the station's levelled pad applied to the natural height h (SA.map.groundHeight calls it, AS-0425)
+ *   SA.station.collisionBoxes()   -> [box] the solid parts at ground level: the wall pieces (doorway left open) and the crates
  *   SA.station.obstacles()         -> [[x, z, r], ...] those boxes as circle chains for SA.player.step / SA.camera.clearPath
  *   SA.station.spawn()             -> { x, z, heading } outside the door, straight in front of the scientist's post, facing her and the station (heading 0 = looking toward +z)
  *   SA.station.inFootprint(x, z, pad?) true within pad of the building, bench and crates (decor and animals keep out)
@@ -29,39 +30,32 @@
   'use strict';
   var SA = root.SA;
 
-  var HALF_W = 3.2, HALF_D = 2.6, WALL_H = 2.9, WALL_T = 0.5, DOOR_W = 2.2, DOOR_H = 2.1;
+  // AS-0425: at least double the old length and width. OLD_* are the previous half sizes (6.4 x 5.2 between wall centre lines).
+  var OLD_HALF_W = 3.2, OLD_HALF_D = 2.6, HALF_W = 7.0, HALF_D = 5.6, WALL_H = 2.9, WALL_T = 0.5, DOOR_W = 2.2, DOOR_H = 2.1;
   var BOARD_D = 0.12;    // how far the missions board stands out from the back wall's inner face
   var SPAWN_GAP = 2.6;  // spawn this far in front of the front wall's outer face
   var SCI_X = 1.7, SCI_GAP = 0.9;   // the scientist's post: this far right of the door's centre line, this far in front of the front wall's outer face
+  // AS-0425: the station is ~14 x 11, bigger than any naturally flat patch beside the bosque/selva border (the rolling hills and the lake
+  // there span >1 m over that area), so it stands on a levelled PAD: SA.map.groundHeight calls SA.station.pad(x, z, h), which flattens the
+  // ground to SITE.floorY under the building, bench, crates and the spawn strip and blends back to the natural hills over PAD_BLEND metres.
+  // The site is fixed (dry, bosque side of x = 0, clear of the river and the lake); nothing here reads the terrain, so there is no recursion.
+  var SITE = { cx: -8.5, cz: 7, floorY: 0.6 }, PAD_BLEND = 3.5;
   var cached = null;
 
   function box(x0, x1, z0, z1, y0, y1) { return { x0: x0, x1: x1, z0: z0, z1: z1, y0: y0, y1: y1 }; }
 
-  /** Height spread and wetness of the ground over a rectangle (x0..x1, z0..z1). */
-  function probe(x0, x1, z0, z1) {
-    var M = SA.map, lo = Infinity, hi = -Infinity, wet = false;
-    for (var x = x0; x <= x1 + 1e-9; x += 0.75) {
-      for (var z = z0; z <= z1 + 1e-9; z += 0.75) {
-        var h = M.groundHeight(x, z);
-        if (h < M.WATER_LEVEL + 0.5) wet = true;
-        lo = Math.min(lo, h); hi = Math.max(hi, h);
-      }
-    }
-    return { lo: lo, hi: hi, spread: hi - lo, wet: wet };
+  /** The levelled pad (see SITE): the ground height at (x, z) given the natural height h. Pure and cheap (called for every terrain sample). */
+  function pad(x, z, h) {
+    // The pad rectangle: x cx-HW-1.5..cx+HW+2.5 (crates and bench), z cz-HD-SPAWN_GAP-1.5..cz+HD+1 (the strip out to the spawn).
+    var mz = SITE.cz - (SPAWN_GAP + 0.5) / 2, hz = HALF_D + SPAWN_GAP / 2 + 1.25;
+    var dx = Math.max(0, Math.abs(x - (SITE.cx + 0.5)) - (HALF_W + 2)), dz = Math.max(0, Math.abs(z - mz) - hz);
+    var d = Math.sqrt(dx * dx + dz * dz);
+    if (d >= PAD_BLEND) return h;
+    var u = 1 - d / PAD_BLEND, w = u * u * (3 - 2 * u);
+    return h + (SITE.floorY - h) * w;
   }
 
-  /** Flattest dry patch next to the bosque/selva border (x = 0), clear of the river, in the middle band of the map. */
-  function pickSite() {
-    var best = null;
-    for (var cx = -7.5; cx <= -4.5; cx += 0.5) {
-      for (var cz = 4; cz <= 18; cz += 0.5) {
-        var p = probe(cx - HALF_W - 1.5, cx + HALF_W + 2.5, cz - HALF_D - SPAWN_GAP - 1, cz + HALF_D + 1);
-        if (p.wet) continue;
-        if (!best || p.spread < best.spread - 1e-9) best = { cx: cx, cz: cz, spread: p.spread, floorY: p.hi };
-      }
-    }
-    return best || { cx: -6, cz: 12, spread: 0, floorY: SA.map.groundHeight(-6, 12) };
-  }
+  function pickSite() { return { cx: SITE.cx, cz: SITE.cz, spread: 0, floorY: SITE.floorY }; }
 
   function build() {
     var s = pickSite(), cx = s.cx, cz = s.cz, y0 = s.floorY, fz = cz - HALF_D;   // fz: front wall centre line
@@ -80,9 +74,9 @@
       door: { x: cx, z: fz, width: DOOR_W, height: DOOR_H },
       window: { x: cx + 2.15, z: fz, width: 1.1, height: 0.9, y: y0 + 1.0 },
       roof: { y: yTop, overhang: 0.5, thickness: 0.3 },
-      dish: { x: cx - 1.5, y: yTop + 0.3, z: cz + 0.6, radius: 0.8 },
-      antenna: { x: cx + 1.9, y: yTop + 0.3, z: cz + 1.2, height: 2.2 },
-      telescope: { x: cx + 0.8, y: yTop + 0.3, z: cz - 0.5, radius: 0.5 },   // AS-0371: Mission 12's roof telescope (y = the roof surface)
+      dish: { x: cx - 3.6, y: yTop + 0.3, z: cz + 2.4, radius: 0.8 },
+      antenna: { x: cx + 5.0, y: yTop + 0.3, z: cz + 3.6, height: 2.2 },
+      telescope: { x: cx + 2.4, y: yTop + 0.3, z: cz - 0.5, radius: 0.5 },   // AS-0371: Mission 12's roof telescope (y = the roof surface)
       sign: { text: 'Estación', icon: 'atom', x: cx, y: y0 + DOOR_H + 0.5, z: fz - t - 0.05 },
       bench: { x: cx - 2.1, z: fz - t - 0.55, w: 1.7, d: 0.55 },
       // "Lista de misiones" board (AS-0210): on the inside face of the back wall, centred on the doorway's line so it is the first thing
@@ -90,11 +84,11 @@
       board: { x: cx, y: y0 + 1.6, z: wz1 - t - BOARD_D / 2, width: 3.2, height: 1.8, depth: BOARD_D, facing: { x: 0, z: -1 } },
       // "Insignias" board (AS-0239): on the inside face of the FRONT wall (opposite the missions board), in the strip left of the doorway
       // (the window is on the right). It faces +z, into the room, so the render group is turned half a circle.
-      badgesBoard: { x: cx - 2.0, y: y0 + 1.5, z: fz + t + BOARD_D / 2, width: 1.6, height: 1.4, depth: BOARD_D, facing: { x: 0, z: 1 } },
+      badgesBoard: { x: cx - 4.2, y: y0 + 1.5, z: fz + t + BOARD_D / 2, width: 1.6, height: 1.4, depth: BOARD_D, facing: { x: 0, z: 1 } },
       // Photo board (AS-0207): on the inside face of the WEST wall, facing +x into the room. Its long side (width) runs along z.
       photoBoard: { x: wx0 + t + BOARD_D / 2, y: y0 + 1.5, z: cz, width: 3.6, height: 2.2, depth: BOARD_D, facing: { x: 1, z: 0 } },
       // The bed (AS-0170): a low bed against the east wall inside, head to the back wall. Using it sleeps through the night.
-      bed: { x: cx + 2.3, z: cz + 1.2, w: 1.1, d: 2.0, h: 0.5 },
+      bed: { x: wx1 - t - 0.65, z: wz1 - t - 1.15, w: 1.1, d: 2.0, h: 0.5 },   // AS-0425: in the back-east corner, against the east wall
       // The porch lamp (AS-0170): on the front wall's outer face between the door and the window; it glows warm at night.
       lamp: { x: cx + 1.35, y: y0 + 2.1, z: fz - t - 0.12 },
       crates: crates, walls: walls,
@@ -166,6 +160,6 @@
     return out;
   }
 
-  SA.station = { layout: layout, collisionBoxes: collisionBoxes, obstacles: obstacles, spawn: spawn, inFootprint: inFootprint, avoidPoints: avoidPoints, climbTarget: climbTarget,
-    DOOR_W: DOOR_W, SPAWN_GAP: SPAWN_GAP };
+  SA.station = { pad: pad, layout: layout, collisionBoxes: collisionBoxes, obstacles: obstacles, spawn: spawn, inFootprint: inFootprint, avoidPoints: avoidPoints, climbTarget: climbTarget,
+    DOOR_W: DOOR_W, SPAWN_GAP: SPAWN_GAP, OLD_HALF_W: OLD_HALF_W, OLD_HALF_D: OLD_HALF_D };
 })(typeof window !== 'undefined' ? window : globalThis);

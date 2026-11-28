@@ -44,7 +44,11 @@ current; when your change sets or changes something future tickets must follow, 
   on screen. Canopy framing is unchanged.
 - **The game starts at a research station (AS-0141, slice 1 = AS-0145).** A small low-poly building (door, window, roof, dish, antenna,
   "Estación" sign with an atom icon, bench, crates) stands on the flattest dry ground by the bosque/selva border; the kid spawns just outside
-  the door. **Spawn pose (AS-0212):** on every load the kid stands ~2.6 in front of the front wall, straight in front of the scientist's post
+  the door. **Size (AS-0425, slice 1 of AS-0378):** the building is at least 2x as long and 2x as wide as the original (HALF_W 7.0 x HALF_D 5.6, outer
+  ~14.5 x 11.7; `SA.station.OLD_HALF_W/OLD_HALF_D` keep the old half sizes for tests). It is bigger than any naturally flat patch, so it stands on a
+  levelled pad: `SA.station.pad(x, z, h)` flattens the ground to `layout().floorY` under the building and spawn strip and blends back over 3.5 m;
+  `SA.map.groundHeight` applies it last (after the peaks). Interior items hang off the walls (missions board back wall, Insignias on the front wall's
+  left strip, photo board west wall, bed in the back-east corner); long wall runs are left free for posters (next slice). **Spawn pose (AS-0212):** on every load the kid stands ~2.6 in front of the front wall, straight in front of the scientist's post
   (`layout().scientist`, 1.7 right of the door's centre line, 0.9 in front of the wall) and faces her and the building (heading 0 = +z); she
   fills the view and the doorway is beside her (~30° off-axis). `SA.station.spawn()` / `SA.player.spawn()` stay the single source;
   `SA.npc.scientist()` reads her post from the layout. `SA.station` (game/station.js, pure) is the one source: `layout()`, `collisionBoxes()` (doorway left open),

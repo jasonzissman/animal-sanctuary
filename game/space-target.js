@@ -20,7 +20,7 @@
   var BEHIND_PENALTY = 0.6;   // score = distance * (1 + 0.6 * (1 - cos(angle off heading))): 1x dead ahead, 2.2x directly behind
   var KEEP = 0.75;            // a rival must score under 75% of the current target to take over
   var FALLBACK_RANGE = 3.2;
-  var BOARD_REACH = 3.0;      // default reach of the missions board, from its centre (the room is ~4.7 deep: its back half)
+  var BOARD_REACH = 3.0;      // default reach of the missions board, from its centre (the room is ~11 deep since AS-0425: the board is used from right in front of it)
   var NPC_REACH = 2.8;        // default reach of an npc, from its centre
 
   function create() {

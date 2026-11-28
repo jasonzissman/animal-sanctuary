@@ -132,7 +132,8 @@
   /** The single terrain height: baseHeight plus the climbable peaks' mounds and flat summits (SA.peaks, AS-0193). */
   function groundHeight(x, z) {
     var h = baseHeight(x, z);
-    return SA.peaks ? SA.peaks.raise(x, z, h) : h;
+    if (SA.peaks) h = SA.peaks.raise(x, z, h);
+    return SA.station && SA.station.pad ? SA.station.pad(x, z, h) : h;   // AS-0425: the station stands on a levelled pad
   }
 
   function isWater(x, z) { return groundHeight(x, z) < WATER_LEVEL; }

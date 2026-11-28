@@ -18,7 +18,7 @@ function walk(state, input, seconds, obstacles) {
 
 test('the station sits on flat, dry ground at the bosque/selva border by the spawn', () => {
   const M = SA.map;
-  assert.ok(Math.abs(L.cx - 0) <= 8, `centre x ${L.cx} is within 8 of the border at x=0`);
+  assert.ok(Math.abs(L.cx - 0) <= 10, `centre x ${L.cx} is within 10 of the border at x=0`);
   assert.equal(M.biomeAt(L.cx + L.halfW + 1), 'bosque');
   let lo = Infinity, hi = -Infinity;
   for (let x = L.cx - L.halfW; x <= L.cx + L.halfW; x += 0.5) {

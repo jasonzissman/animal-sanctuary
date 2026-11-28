@@ -15,7 +15,7 @@ const THREE = {
   SphereGeometry: function (r) { return { r }; },
   MeshLambertMaterial: function (o) { return o; },
 };
-const SA = loadGame(['game/sa.js', 'game/render/avatar.js']);
+const SA = loadGame(['game/sa.js', 'game/render/avatar-styles.js', 'game/render/avatar.js']);
 
 test('the avatar is built from primitives with feet on the ground and a head above', () => {
   const a = SA.render.createAvatar(THREE);
@@ -158,4 +158,78 @@ test('setLook with a real THREE colour calls color.set on the painted materials'
   const a = S.render.createAvatar(T);
   a.setLook(S.avatar.apply(S.avatar.defaults(), 'hairColor', 'hairazul'));
   assert.ok(sets.includes(0x3a6fd8));
+});
+
+// AS-0432: hair, top, bottom, shoe and accessory styles and the boy/girl build, all from the data.
+const STYLED = LOOKS.slice(0, -1).concat(['game/render/avatar-styles.js', 'game/render/avatar.js']);
+const sig = (a) => {   // what is drawn: every visible mesh's shape, place and colour (hidden groups and their children skipped)
+  const out = [];
+  (function walk(n, x, y, z, sx, sy, sz) {
+    if (n.visible === false) return;
+    if (n.geometry) out.push([JSON.stringify(n.geometry), +(x + n.position.x * sx).toFixed(3), +(y + n.position.y * sy).toFixed(3), +(z + n.position.z * sz).toFixed(3), n.material.color].join(','));
+    n.children.forEach((c) => walk(c, x + n.position.x * sx, y + n.position.y * sy, z + n.position.z * sz, sx * n.scale.x, sy * n.scale.y, sz * n.scale.z));
+  })(a.group, 0, 0, 0, 1, 1, 1);
+  return out.sort().join('|');
+};
+const topOf = (a) => {
+  let top = 0;
+  (function walk(n, y0) { for (const c of n.children) { const y = y0 + c.position.y; if (c.geometry && c.visible !== false) top = Math.max(top, y + (c.geometry.h !== undefined ? c.geometry.h * c.scale.y / 2 : (c.geometry.r || 1) * c.scale.y)); walk(c, y); } })(a.group, 0);
+  return top;
+};
+
+test('every hair, top, bottom, shoe and accessory option in the data has a model part and visibly changes the avatar', () => {
+  const S = loadGame(STYLED);
+  const known = S.render.createAvatarStyles.OPTIONS;
+  for (const [cat, slot] of [['hairStyle', 'hair'], ['topStyle', 'top'], ['bottomStyle', 'bottom'], ['accessory', 'accessory']]) {
+    const sigs = new Set();
+    for (const o of S.avatar.options(cat)) {
+      const look = S.avatar.apply(S.avatar.defaults(), cat, o.id);
+      assert.ok(known[slot].includes(S.avatar.style(look)[slot]), `${o.id} has a builder`);
+      const a = S.render.createAvatar(THREE, look);
+      sigs.add(sig(a));
+      a.setLook(S.avatar.apply(S.avatar.defaults(), cat, S.avatar.options(cat).find((x) => x.id !== o.id).id)); a.setLook(look);   // away and back
+      assert.equal(sig(a), sig(S.render.createAvatar(THREE, look)), `${o.id} swaps cleanly`);
+    }
+    assert.equal(sigs.size, S.avatar.options(cat).length, `${cat}: every option looks different`);
+  }
+  const shoes = new Set(S.avatar.options('shoes').map((o) => sig(S.render.createAvatar(THREE, S.avatar.apply(S.avatar.defaults(), 'shoes', o.id)))));
+  assert.equal(shoes.size, S.avatar.options('shoes').length, 'shoe colour and shape both show');
+  assert.ok(S.avatar.options('shoes').every((o) => known.shoes.includes(o.shape)));
+  assert.ok(S.avatar.options('gender').every((o) => known.gender.includes(o.id)));
+});
+
+test('the default look keeps the classic height; a hat is taller; a girl is built slimmer than a boy', () => {
+  const S = loadGame(STYLED);
+  const base = S.render.createAvatar(THREE), hat = S.render.createAvatar(THREE, S.avatar.apply(S.avatar.defaults(), 'accessory', 'sombrero'));
+  assert.ok(topOf(base) > 1.55 && topOf(base) < 1.7, 'head top ' + topOf(base));
+  assert.ok(topOf(hat) > topOf(base) + 0.05);
+  const girl = S.render.createAvatar(THREE, S.avatar.apply(S.avatar.defaults(), 'gender', 'girl'));
+  assert.ok(girl.parts.armR.position.x < base.parts.armR.position.x, 'narrower shoulders');
+  assert.ok(girl.group.children[0].children.find((c) => c.scale.x < 1 && c.scale.x > 0.5), 'a slimmer torso');
+  assert.notEqual(sig(girl), sig(base));
+  girl.setLook(S.avatar.defaults());
+  assert.equal(sig(girl), sig(base), 'back to a boy: identical to the original');
+});
+
+test('a skirt hides the shorts and shows thighs; boots add a shaft; a hoodie adds long sleeves', () => {
+  const S = loadGame(STYLED);
+  const make = (cat, id) => S.render.createAvatar(THREE, S.avatar.apply(S.avatar.defaults(), cat, id));
+  const skirt = make('bottomStyle', 'skirt'), shorts = make('bottomStyle', 'shorts');
+  const shaft = (leg) => leg.children.some((g) => g.children.some((m) => m.geometry && m.geometry.h === 0.2 && m.geometry.w === 0.14) && g.visible !== false);
+  assert.equal(skirt.parts.legL.children[0].visible, false);
+  assert.notEqual(shorts.parts.legL.children[0].visible, false);
+  assert.ok(skirt.parts.legL.children.some((g) => g.children.some((m) => m.geometry && m.geometry.h === 0.2 && m.geometry.w === 0.12) && g.visible !== false), 'bare thigh');
+  assert.ok(shaft(make('shoes', 'botasnegras').parts.legL), 'boot shaft');
+  assert.ok(!shaft(make('shoes', 'zaprojas').parts.legL), 'a sneaker has no shaft');
+  const sleeve = (a) => a.parts.armL.children.some((g) => g.children.some((m) => m.geometry && m.geometry.h === 0.26) && g.visible !== false);
+  assert.ok(sleeve(make('topStyle', 'sudadera')), 'long sleeve');
+  assert.ok(!sleeve(shorts));
+});
+
+test('a new hair colour paints the new hair style', () => {
+  const S = loadGame(STYLED);
+  const a = S.render.createAvatar(THREE);
+  a.setLook(S.avatar.apply(S.avatar.apply(S.avatar.defaults(), 'hairStyle', 'curly'), 'hairColor', 'hairazul'));
+  assert.ok(sig(a).includes(',' + 0x3a6fd8), 'blue curls');
+  assert.ok(!sig(a).includes(',' + 0x5a3a22), 'no leftover brown');
 });

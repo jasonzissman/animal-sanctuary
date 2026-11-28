@@ -103,6 +103,7 @@ globalThis.SA_MANIFEST = {
     'game/footsteps.js',
     'game/movement-sounds.js',
     'game/render/camera-rig.js',
+    'game/render/avatar-styles.js',
     'game/render/avatar.js',
     'game/render/wardrobe-preview.js',
     'game/render/scientist.js',

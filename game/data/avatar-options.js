@@ -7,7 +7,9 @@
  * Option: { id (unique over all categories), key: 'avatar:<id>' (its vocab key), es (its Spanish phrase),
  *   g: 'm'|'f', n: 'sg'|'pl' (grammatical gender and number of `es`), hex? (a colour, 0xRRGGBB),
  *   noun?: { key, es, g, n } (styles: the noun its colour agrees with, so camisa + rojo = "camisa roja"),
- *   forms?: [m.sg, m.pl, f.sg, f.pl] (colour options: the agreeing adjective, e.g. rojo, rojos, roja, rojas) }.
+ *   forms?: [m.sg, m.pl, f.sg, f.pl] (colour options: the agreeing adjective, e.g. rojo, rojos, roja, rojas),
+ *   icon?: the emoji on the wardrobe button (required for hairStyle, topStyle, bottomStyle, shoes and accessory: no reading needed),
+ *   shape?: 'sneaker' | 'boot' (required for shoes: the model's shoe shape; the colour is `hex`) }.
  * Colour categories (hairColor, topColor, bottomColor) are phrased by SA.avatar.phrase() from the matching style's noun.
  * gender is a real character choice (niño / niña), not only a look: the game can use it for how the kid is addressed.
  */
@@ -33,6 +35,8 @@
     if (o.hex !== undefined || needsHex) {
       if (typeof o.hex !== 'number' || o.hex !== Math.floor(o.hex) || o.hex < 0 || o.hex > 0xffffff) fail(at + '.hex', 'must be a whole number 0..0xffffff');
     }
+    if ((/Style$/.test(catId) || catId === 'shoes' || catId === 'accessory') && (typeof o.icon !== 'string' || !o.icon)) fail(at + '.icon', 'needs an emoji icon for its wardrobe button');
+    if (catId === 'shoes' && o.shape !== 'sneaker' && o.shape !== 'boot') fail(at + '.shape', 'shoes need a shape: "sneaker" or "boot"');
     if (/Style$/.test(catId) && !validNoun(o.noun)) fail(at + '.noun', 'a style needs a noun { key, es, g, n } for its colour phrase');
     if (COLOR_CATS[catId] && !(Array.isArray(o.forms) && o.forms.length === 4 && o.forms.every(function (w) { return typeof w === 'string' && !!w; }))) {
       fail(at + '.forms', 'a colour needs 4 agreeing forms [m.sg, m.pl, f.sg, f.pl]');
@@ -90,9 +94,9 @@
     bottomColor: [pair('bottom', 'azul', 0x3a5fa8, 'azul'), pair('bottom', 'negro', 0x2a2a30, 'negro'), pair('bottom', 'rojo', 0xc0392b, 'rojo'),
       pair('bottom', 'verde', 0x3d8a4f, 'verde'), pair('bottom', 'marron', 0x7a5230, 'marron'), pair('bottom', 'gris', 0x8a8a90, 'gris'),
       pair('bottom', 'rosa', 0xe87aa4, 'rosa'), pair('bottom', 'amarillo', 0xe3b82c, 'amarillo')],
-    shoes: [opt('zapblancas', 'zapatillas blancas', 'f', 'pl', { hex: 0xf5f0e6 }), opt('zaprojas', 'zapatillas rojas', 'f', 'pl', { hex: 0xd0453a }),
-      opt('zapazules', 'zapatillas azules', 'f', 'pl', { hex: 0x3a6fd8 }), opt('botasmarrones', 'botas marrones', 'f', 'pl', { hex: 0x6a4428 }),
-      opt('botasnegras', 'botas negras', 'f', 'pl', { hex: 0x2a2a30 })],
+    shoes: [opt('zapblancas', 'zapatillas blancas', 'f', 'pl', { hex: 0xf5f0e6, shape: 'sneaker' }), opt('zaprojas', 'zapatillas rojas', 'f', 'pl', { hex: 0xd0453a, shape: 'sneaker' }),
+      opt('zapazules', 'zapatillas azules', 'f', 'pl', { hex: 0x3a6fd8, shape: 'sneaker' }), opt('botasmarrones', 'botas marrones', 'f', 'pl', { hex: 0x6a4428, shape: 'boot' }),
+      opt('botasnegras', 'botas negras', 'f', 'pl', { hex: 0x2a2a30, shape: 'boot' })],
     accessory: [opt('nada', 'nada', 'm', 'sg'), opt('sombrero', 'un sombrero', 'm', 'sg'), opt('gafas', 'unas gafas', 'f', 'pl')]
   };
   // The default look is the kid the game has always shown (so nothing changes until the player customises).
@@ -102,8 +106,12 @@
     topStyle: ['la ropa de arriba', 'ropaarriba'], topColor: ['el color de arriba', 'colorarriba'], bottomStyle: ['la ropa de abajo', 'ropaabajo'],
     bottomColor: ['el color de abajo', 'colorabajo'], shoes: ['los zapatos', 'zapatos'], accessory: ['el accesorio', 'accesorio'] };
 
+  var ICON = { short: '🧒', long: '👩', curly: '👩‍🦱', ponytail: '🐴', braids: '🪢', buzz: '🧑‍🦲', camisa: '👔', camiseta: '👕', sudadera: '🧥',
+    shorts: '🩳', trousers: '👖', skirt: '👗', zapblancas: '👟', zaprojas: '👟', zapazules: '👟', botasmarrones: '🥾', botasnegras: '🥾',
+    nada: '🚫', sombrero: '👒', gafas: '👓' };
   var cats = IDS.map(function (id) {
     DATA[id].forEach(function (o) {
+      if (ICON[o.id]) o.icon = ICON[o.id];
       if (usedIds[o.id]) throw new Error('SA.data: kind "avatar", option id "' + o.id + '" is used twice');
       usedIds[o.id] = true;
       if (o.noun) say(o.noun.key, o.noun.es);

@@ -95,6 +95,20 @@ test('data validation rejects bad categories and options with a clear error', ()
   assert.match(msg(c), /needs at least 6 options/, 'at least 6 skin tones');
   c = cat('hairStyle'); c.options.pop();
   assert.match(msg(c), /needs at least 6 options/, 'at least 6 hair styles');
+  c = cat('topStyle'); delete c.options[0].icon;
+  assert.match(msg(c), /icon: needs an emoji icon/);
+  c = cat('shoes'); c.options[3].shape = 'wheel';
+  assert.match(msg(c), /shape: shoes need a shape/);
+});
+
+test('style(): maps an avatar to the model parts to show (AS-0432); bad input gives the default look', () => {
+  const SA = loadGame(DATA);
+  assert.deepEqual(plain(SA.avatar.style(null)), { gender: 'boy', hair: 'short', top: 'camisa', bottom: 'shorts', shoes: 'sneaker', accessory: 'nada' });
+  let a = SA.avatar.defaults();
+  for (const [cat, id] of [['gender', 'girl'], ['hairStyle', 'braids'], ['topStyle', 'sudadera'], ['bottomStyle', 'skirt'], ['shoes', 'botasnegras'], ['accessory', 'gafas']]) a = SA.avatar.apply(a, cat, id);
+  assert.deepEqual(plain(SA.avatar.style(a)), { gender: 'girl', hair: 'braids', top: 'sudadera', bottom: 'skirt', shoes: 'boot', accessory: 'gafas' });
+  assert.equal(SA.avatar.style({ shoes: 'nope', hairStyle: 'nope' }).hair, 'short');
+  for (const id of ['hairStyle', 'topStyle', 'bottomStyle', 'shoes', 'accessory']) assert.ok(SA.avatar.options(id).every((o) => o.icon), id + ' options have icons');
 });
 
 test('defaults() is the classic look and is valid; every call is a fresh object', () => {

@@ -25,14 +25,28 @@ test('the armario is a solid Use target with source "armario" (the door is not)'
   assert.equal(SA.station.canTapBoard({ x: a.stand.x, z: a.stand.z }, t), true);
 });
 
-test('rows: the five wardrobe categories, with the picked options marked', () => {
+test('rows: every wardrobe category (AS-0432 added styles, shoes, accessory), with the picked options marked', () => {
   const { SA } = boot();
   SA.wardrobe.open();
   const rows = SA.wardrobe.rows();
-  assert.deepEqual(Array.from(rows.map((r) => r.id)), ['gender', 'skin', 'hairColor', 'topColor', 'bottomColor']);
+  assert.deepEqual(Array.from(rows.map((r) => r.id)), ['gender', 'skin', 'hairStyle', 'hairColor', 'topStyle', 'topColor', 'bottomStyle', 'bottomColor', 'shoes', 'accessory']);
   for (const r of rows) assert.equal(r.options.filter((o) => o.picked).length, 1, `${r.id} has exactly one picked option`);
   assert.deepEqual(Array.from(rows[0].options.map((o) => o.id)), ['boy', 'girl']);
   assert.ok(rows[1].options.every((o) => typeof o.hex === 'number'), 'skin swatches have colours');
+  for (const id of ['hairStyle', 'topStyle', 'bottomStyle', 'shoes', 'accessory']) assert.ok(rows.find((r) => r.id === id).options.every((o) => o.icon), `${id} buttons carry an icon`);
+  assert.deepEqual(Array.from(rows.find((r) => r.id === 'hairStyle').options.map((o) => o.es)), ['pelo corto', 'pelo largo', 'pelo rizado', 'una coleta', 'trenzas', 'pelo rapado']);
+});
+
+test('style choices speak their Spanish phrase and a colour then agrees with the new garment (pantalones azules → falda azul)', () => {
+  const { SA } = boot();
+  SA.wardrobe.open();
+  assert.equal(SA.wardrobe.choose('hairStyle', 'curly').es, 'pelo rizado');
+  assert.deepEqual(Array.from(SA.wardrobe.choose('bottomStyle', 'skirt').keys), ['avatar:skirt']);
+  assert.equal(SA.wardrobe.choose('bottomColor', 'bottomrosa').es, 'falda rosa');
+  assert.equal(SA.wardrobe.choose('bottomStyle', 'trousers').es, 'pantalones');
+  assert.equal(SA.wardrobe.rows().find((r) => r.id === 'bottomColor').options.find((o) => o.id === 'bottomrojo').es, 'pantalones rojos');
+  assert.equal(SA.wardrobe.choose('accessory', 'gafas').es, 'unas gafas');
+  assert.equal(SA.wardrobe.choose('shoes', 'botasnegras').es, 'botas negras');
 });
 
 test('open tracks wardrobe.open once; choose changes only the draft and says the Spanish phrase; unknown choices change nothing', () => {
@@ -49,7 +63,8 @@ test('open tracks wardrobe.open once; choose changes only the draft and says the
   assert.equal(SA.wardrobe.draft().topColor, 'topazul');
   assert.equal(SA.wardrobe.saved().topColor, 'toprojo', 'the saved look is untouched until ✓');
   assert.equal(SA.wardrobe.choose('topColor', 'nope'), null);
-  assert.equal(SA.wardrobe.choose('shoes', 'zaprojas'), null, 'shoes are not a wardrobe row');
+  assert.equal(SA.wardrobe.choose('nope', 'zaprojas'), null, 'not a wardrobe row');
+  assert.equal(SA.wardrobe.choose('shoes', 'topazul'), null, 'an option from another category changes nothing');
   assert.deepEqual(changes, ['topazul']);
   assert.equal(SA.wardrobe.choose('gender', 'girl').es, 'la niña');
 });
@@ -59,6 +74,8 @@ test('save writes SA.save avatar (it survives a reload), tracks wardrobe.save an
   SA.wardrobe.open();
   SA.wardrobe.choose('gender', 'girl'); SA.wardrobe.choose('skin', 'piel5'); SA.wardrobe.choose('hairColor', 'hairrubio');
   SA.wardrobe.choose('topColor', 'topverde'); SA.wardrobe.choose('bottomColor', 'bottomrosa');
+  SA.wardrobe.choose('hairStyle', 'braids'); SA.wardrobe.choose('topStyle', 'sudadera'); SA.wardrobe.choose('bottomStyle', 'skirt');
+  SA.wardrobe.choose('shoes', 'botasmarrones'); SA.wardrobe.choose('accessory', 'sombrero');
   const saved = [], closed = [];
   SA.wardrobe.onSave((a) => saved.push(a)); SA.wardrobe.onClose(() => closed.push(1));
   const out = SA.wardrobe.save();
@@ -71,6 +88,8 @@ test('save writes SA.save avatar (it survives a reload), tracks wardrobe.save an
   const again = loadGame(FILES, { localStorage: { getItem: (k) => store.get(k) ?? null, setItem() {}, removeItem() {} } });   // "after reload"
   const av = again.save.get().avatar;
   assert.deepEqual([av.gender, av.skin, av.hairColor, av.topColor, av.bottomColor], ['girl', 'piel5', 'hairrubio', 'topverde', 'bottomrosa']);
+  assert.deepEqual([av.hairStyle, av.topStyle, av.bottomStyle, av.shoes, av.accessory], ['braids', 'sudadera', 'skirt', 'botasmarrones', 'sombrero'], 'the styles persist too');
+  assert.equal(events.at(-1)[1].hairStyle, 'braids');
   assert.equal(SA.wardrobe.save(), null, 'nothing to save while closed');
   SA.wardrobe.open();
   SA.wardrobe.choose('skin', 'piel1');
@@ -106,7 +125,12 @@ test('view: icon-only buttons update the draft, speak the vocab keys, ✓ saves 
   SA.wardrobe.open();
   assert.equal(v.isOpen(), true); assert.equal(started, 1); assert.deepEqual(toggles, [true]);
   const all = flat(v.element), buttons = all.filter((e) => e.tag === 'button');
-  assert.ok(buttons.length >= 2 + 6 + 6 + 8 + 8 + 2, 'a button per option plus ✓ and ✕');
+  assert.equal(buttons.length, 2 + 6 + 6 + 6 + 3 + 8 + 3 + 8 + 5 + 3 + 2, 'a button per option plus ✓ and ✕');
+  const falda = buttons.find((b) => b.attrs['aria-label'] === 'falda');
+  assert.equal(falda.textContent, '👗', 'a style button shows its icon');
+  falda.listeners.click();
+  assert.deepEqual(spoken, ['avatar:skirt']); spoken.length = 0;
+  assert.equal(buttons.filter((b) => b.attrs['aria-label'] === 'falda azul').length, 1, 'the colour labels follow the new garment');
   const ok = buttons.find((b) => b.textContent === '✓'), no = buttons.find((b) => b.textContent === '✕');
   assert.ok(ok && no);
   const labelled = buttons.filter((b) => b.attrs['aria-label'] === 'piel morena');
@@ -167,12 +191,9 @@ test('render: the cabinet fills the armario footprint, carries an invisible tap 
   assert.equal(sandbox.render.createWardrobePreview({ ...THREE, WebGLRenderer: function () { throw new Error('no webgl'); } }, canvas), null, 'no WebGL: no preview, no crash');
 });
 
-test('render: a girl look shows the two hair bunches, a boy hides them', () => {
-  const sandbox = loadGame(FILES.concat(['game/render/avatar.js']));
+test('render: the preview repaints the styles when the look changes', () => {
+  const sandbox = loadGame(FILES.concat(['game/render/avatar-styles.js', 'game/render/avatar.js']));
   const a = sandbox.render.createAvatar(THREE, { gender: 'girl' });
-  const tails = () => a.parts.body.children.find((c) => c.children.length === 2 && c.visible !== undefined && c.children.every((m) => m.geometry && m.geometry.r === 1));
-  assert.equal(tails().visible, true);
-  a.setLook({ gender: 'boy' });
-  assert.equal(tails().visible, false);
-  assert.equal(sandbox.render.createAvatar(THREE).parts.body.children.find((c) => c.children.length === 2 && c.children.every((m) => m.geometry && m.geometry.r === 1)).visible, false);
+  a.setLook(sandbox.avatar.apply(sandbox.avatar.defaults(), 'hairStyle', 'braids'));
+  assert.ok(a.group.children[0].children.length > 5);
 });

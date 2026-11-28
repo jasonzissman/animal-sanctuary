@@ -21,58 +21,47 @@ const styleRect = (el) => ({ left: parseInt(el.style.left, 10), top: parseInt(el
 test('a registered element takes its rect from SA.hud and follows window resizes', () => {
   const { SA, resize } = boot(1280, 800);
   const el = { style: {} };
-  SA.hudPlace.register('album', el, { reserve: true });
+  SA.hudPlace.register('jump', el, { reserve: true });
   assert.deepEqual({ left: el.style.left, top: el.style.top, width: el.style.width, height: el.style.height },
-    px(SA.hud.layout({ width: 1280, height: 800 }).album));
+    px(SA.hud.layout({ width: 1280, height: 800 }).jump));
   resize(375, 667);
   assert.deepEqual({ left: el.style.left, top: el.style.top, width: el.style.width, height: el.style.height },
-    px(SA.hud.layout({ width: 375, height: 667 }).album));
-  assert.equal(el.style.width, '44px', 'phones get the compact size');
+    px(SA.hud.layout({ width: 375, height: 667 }).jump));
+  assert.equal(el.style.width, '52px', 'phones get the compact size');
 });
 
 test('onPlace gets the rect and mode; unknown ids and missing elements are ignored', () => {
   const { SA } = boot(375, 667);
   const seen = [];
-  SA.hudPlace.register('settings', { style: {} }, { onPlace: (r, m) => seen.push([r.width, m]) });
-  assert.deepEqual(seen, [[44, 'compact']]);
-  assert.doesNotThrow(() => { SA.hudPlace.register('nope', { style: {} }); SA.hudPlace.register('album', null); });
+  SA.hudPlace.register('jump', { style: {} }, { onPlace: (r, m) => seen.push([r.width, m]) });
+  assert.deepEqual(seen, [[52, 'compact']]);
+  assert.doesNotThrow(() => { SA.hudPlace.register('nope', { style: {} }); SA.hudPlace.register('jump', null); });
+  assert.doesNotThrow(() => SA.hudPlace.register('album', { style: {} }), 'the removed 📖/🏡/⚙️/🔊/🎒 ids are unknown now');
 });
 
 test('hiding an element frees its slot for the next one; showing it again pushes the next back down', () => {
   const { SA } = boot(1280, 800);
-  // the items sit in a 2-wide grid under the 🎒 button: a third item starts the second row
-  const first = { style: { display: 'none' } }, second = { style: {} }, third = { style: {} };
-  SA.hudPlace.register('audioUi', first, {});
-  SA.hudPlace.register('sandbox', second, {});
-  SA.hudPlace.register('album', third, {});
-  const packed = styleRect(third);
-  assert.equal(packed.top, styleRect(second).top, 'with the first item hidden, sandbox and album share the first row');
+  const first = { style: { display: 'none' } }, second = { style: {} };
+  SA.hudPlace.register('toast', first, {});
+  SA.hudPlace.register('pickupsToast', second, {});
+  const packed = styleRect(second);
   first.style.display = 'block';
   SA.hudPlace.refresh();
-  assert.ok(styleRect(third).top > packed.top, 'the album drops to the second row once the first item is shown');
-  assert.equal(styleRect(second).top, styleRect(first).top);
+  assert.ok(styleRect(second).top > packed.top, 'the second toast drops below the first once it is shown');
   // reserve keeps the slot while hidden, so a neighbour never jumps
   first.style.display = 'none';
-  SA.hudPlace.register('audioUi', first, { reserve: true });
-  assert.ok(styleRect(third).top > packed.top);
+  SA.hudPlace.register('toast', first, { reserve: true });
+  assert.ok(styleRect(second).top > packed.top);
 });
 
-test('🏡, 📖 and the settings button never overlap the prompt, stars or snapshot card at the 4 sizes', () => {
-  for (const [w, h] of SIZES) {
-    const { SA } = boot(w, h);
-    const els = { sandbox: { style: {} }, album: { style: {} }, settings: { style: {} } };
-    for (const id of Object.keys(els)) SA.hudPlace.register(id, els[id], { reserve: true });
-    const L = SA.hud.layout({ width: w, height: h });
-    for (const id of Object.keys(els)) {
-      const r = styleRect(els[id]);
-      assert.ok(SA.hud.onScreen(r, w, h), `${w}x${h} ${id} on-screen`);
-      for (const other of ['prompt', 'stars', 'snapshot', 'toast', 'hotbar', 'joystick', 'orbitPad']) {
-        assert.ok(!SA.hud.overlaps(r, L[other]), `${w}x${h}: ${id} vs ${other}`);
-      }
-    }
-    const ids = Object.keys(els);
-    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) assert.ok(!SA.hud.overlaps(styleRect(els[ids[i]]), styleRect(els[ids[j]])));
+test('the removed menu ids (menu, audioUi, settings, sandbox, album) are gone from SA.hud (AS-0438)', () => {
+  const { SA } = boot(1280, 800);
+  for (const id of ['menu', 'audioUi', 'settings', 'sandbox', 'album']) {
+    assert.ok(!SA.hud.IDS.includes(id), id);
+    assert.equal(SA.hud.SIZES.regular[id], undefined, id);
+    assert.equal(SA.hud.SIZES.compact[id], undefined, id);
   }
+  assert.deepEqual([...SA.hud.ZONES.topRight], ['snapshot']);
 });
 
 test('nudge keeps the hint arrow on-screen and clear of every HUD element wherever it points', () => {
@@ -148,12 +137,10 @@ test('the render overlays and audio-ui register in SA.hud and, all shown togethe
     SA.vocab = { get: () => ({ es: 'la fresa' }) };
     SA.data = { get: () => ({ icon: '🍓', name: { es: 'fresa' } }) };
     for (const f of ['game/audio-ui.js', 'game/render/reach-cue.js', 'game/render/pickups.js']) vm.runInContext(readFileSync(url(f), 'utf8'), ctx, { filename: f });
-    const btn = SA.audioUI.mount(ctx.document);
+    assert.equal(SA.audioUI.mount(ctx.document), null);
     const cue = SA.render.createReachCue(ctx.THREE, { container: ctx.document.body, camera: {} });
     cue.show();
-    assert.equal(ctx.document.body.children.length, 2, 'mute button and reach cue element added');
-    const L = SA.hudPlace.layout();
-    assert.deepEqual(styleRect(btn), { ...L.audioUi }, `${w}x${h} mute button sits in its audioUi rect`);
+    assert.equal(ctx.document.body.children.length, 1, 'only the reach cue element is added (no mute button, AS-0438)');
     // every id of the transient zone plus every corner/zone element shown at once: no overlaps, all on-screen
     const all = SA.hud.layout({ width: w, height: h });
     // (the step pill replaces the prompt and shows for a moment: tested in hud.test.js)
@@ -185,7 +172,7 @@ test('index.html and the manifest load hud-place.js right after hud.js', () => {
     const src = readFileSync(url(f), 'utf8');
     assert.ok(src.indexOf('game/hud.js') > 0 && src.indexOf('game/ui/hud-place.js') > src.indexOf('game/hud.js'), f);
     assert.ok(src.indexOf('game/ui/hud-place.js') < src.indexOf('game/ui/prompt.js'), f);
-    for (const m of ['hotbar-view', 'joystick-view', 'orbit-pad', 'hint-arrow', 'album-view', 'sandbox-view', 'settings-view']) {
+    for (const m of ['hotbar-view', 'joystick-view', 'orbit-pad', 'hint-arrow', 'sandbox-view']) {
       assert.ok(src.indexOf('game/ui/hud-place.js') < src.indexOf('game/ui/' + m + '.js'), `${f}: ${m}`);
     }
   }

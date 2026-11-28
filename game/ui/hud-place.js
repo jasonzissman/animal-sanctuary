@@ -51,7 +51,7 @@
 
   function layout() { return last || refresh() || {}; }
 
-  // The element registered under `id` (or null): the 🎒 menu uses it to show/hide the buttons it holds.
+  // The element registered under `id` (or null).
   function element(id) { return items[id] ? items[id].el : null; }
 
   function nudge(rect) {

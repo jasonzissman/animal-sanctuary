@@ -15,6 +15,9 @@
  *          ('conejo#2'); name / adj are data ids ('luna', 'rapido'). Optional: absent until the first naming; no version bump.
  *          daynight = { t } (AS-0170, SA.daynight): ms into the day/night cycle; optional, no version bump.
  *          treasure = { opened: [siteId], cosmetics: [id] } (AS-0174, SA.treasure): the waterfall chests already opened and the rewards found; optional.
+ *          avatar = { v, gender, skin, hairStyle, hairColor, topStyle, topColor, bottomStyle, bottomColor, shoes, accessory } (AS-0430, SA.avatar):
+ *          option ids of the player's look. It has its own format version `v`, so there is no save-version bump: normalize() gives an old save
+ *          (or a bad value) the default look, never wipes the rest. Only present when SA.avatar is loaded (always, in the game).
  *          friend = { id, animalId } (AS-0175, SA.friend): the one rescued animal that follows you; id may be a herd instance ('conejo#2'); optional.
  *          album = { '<animalId>': { date: 'YYYY-MM-DD', pics: [{ id, date }] } } (v5, AS-0236): the first-photo date per photographed animal
  *          plus the kept picture entries (first ever + newest 3, SA.albumPics). Ids/dates only: the JPEGs live in IndexedDB (SA.photoStore).
@@ -48,6 +51,12 @@
   var hooked = false;
 
   function defaults() {
+    var d = baseDefaults();
+    if (SA.avatar) d.avatar = SA.avatar.defaults();
+    return d;
+  }
+
+  function baseDefaults() {
     return {
       version: VERSION,
       stars: 0,
@@ -171,6 +180,7 @@
     if (s.names !== undefined) out.names = normalizeNames(s.names);               // optional pet names (AS-0169, SA.names)
     if (s.daynight !== undefined) out.daynight = normalizeDaynight(s.daynight);   // optional clock time (AS-0170, SA.daynight)
     if (s.treasure !== undefined) out.treasure = normalizeTreasure(s.treasure);   // optional waterfall treasure (AS-0174, SA.treasure)
+    if (SA.avatar) out.avatar = SA.avatar.normalize(s.avatar);                    // the look (AS-0430, SA.avatar): old or bad data gets the default look
     var fr = normalizeFriend(s.friend);                                           // optional animal friend (AS-0175, SA.friend)
     if (fr) out.friend = fr; else delete out.friend;
     return out;

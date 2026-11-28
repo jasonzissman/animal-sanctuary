@@ -8,7 +8,8 @@
 
   var SKY = 0xbfe6f5;
 
-  SA.render.createStage = function (THREE, container) {
+  // options.avatar: the saved avatar object (SA.avatar) the player's kid is painted with; stage.avatar.setLook(avatar) repaints it later.
+  SA.render.createStage = function (THREE, container, options) {
     var renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, SA.quality ? SA.quality.params().pixelRatio : 2));   // capped by the quality level (AS-0412)
     renderer.setClearColor(SKY, 1);
@@ -95,7 +96,7 @@
     var rig = SA.render.createCameraRig(THREE, renderer.domElement, camera, { chase: { obstacles: obstacles, pricklies: pricklies, trees: function () { return climbables; }, above: perchedAnimals, ground: groundTarget }, canOrbit: function (e) {
       return !(SA.picking.hasRubTarget() && picking && SA.picking.isRubTarget(picking.pickAt(e.clientX, e.clientY)));
     } });
-    var avatar = SA.render.createAvatar(THREE);
+    var avatar = SA.render.createAvatar(THREE, options && options.avatar);
     scene.add(avatar.group);
     // The equipped item (SA.inventory) shows as a small model in the avatar's right hand; it swaps as the equipped item changes.
     var handItem = SA.render.createHandItem ? SA.render.createHandItem(THREE, { hand: avatar.parts.armR }) : null;

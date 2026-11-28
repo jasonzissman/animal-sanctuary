@@ -8,7 +8,7 @@
     var boot = root.document.getElementById('boot');
     var stage;
     try {
-      stage = SA.render.createStage(root.THREE, root.document.getElementById('game'));
+      stage = SA.render.createStage(root.THREE, root.document.getElementById('game'), { avatar: SA.save && SA.save.get().avatar });
     } catch (e) {
       if (boot) boot.textContent = '🐾 Necesitas un navegador con WebGL';
       if (root.SAT) root.SAT.track('render.unavailable', { message: String(e && e.message).slice(0, 200) });

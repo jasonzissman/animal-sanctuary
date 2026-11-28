@@ -27,6 +27,8 @@ globalThis.SA_MANIFEST = {
     'game/clues.js',
     'game/data/clue-levels.js',
     'game/clue-levels.js',
+    'game/data/avatar-options.js',
+    'game/avatar.js',
     'game/save.js',
     'game/unlocks.js',
     'game/tree-cue.js',

@@ -21,11 +21,13 @@
       return e;
     }
     var shade = el('div', 'position:fixed;inset:0;z-index:11;display:none;align-items:center;justify-content:center;background:rgba(36,84,58,.55);');
-    var card = el('div', 'position:relative;display:flex;flex-direction:column;align-items:center;gap:.3em;min-width:min(70vw,320px);' +
-      'padding:1.2em 1.6em;background:#fff8d6;border:.18em solid #24543a;border-radius:1em;font:700 2rem system-ui,sans-serif;color:#24543a;');
-    var icon = el('div', 'font-size:4rem;line-height:1;', '⚛️');
-    var phrase = el('div', '', PHRASE);
-    var body = el('div', 'display:flex;flex-direction:column;align-items:center;');   // the customizer's room
+    // AS-0376: the card never outgrows the screen (max 90vh; the header shrinks on short screens); its body shrinks and scrolls inside
+    var card = el('div', 'position:relative;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:.3em;min-width:min(70vw,320px);' +
+      'max-width:96vw;max-height:90vh;padding:1.2em 1.6em;background:#fff8d6;border:.18em solid #24543a;border-radius:1em;' +
+      'font:700 clamp(1.2rem,4.5vh,2rem) system-ui,sans-serif;color:#24543a;');
+    var icon = el('div', 'flex:0 0 auto;font-size:clamp(2rem,8vh,4rem);line-height:1;', '⚛️');
+    var phrase = el('div', 'flex:0 0 auto;', PHRASE);
+    var body = el('div', 'display:flex;flex-direction:column;align-items:center;flex:1 1 auto;min-height:0;max-width:100%;overflow-y:auto;');   // the customizer's room
     var close = el('button', 'position:absolute;top:-.6em;right:-.6em;width:64px;height:64px;font:700 1.8rem system-ui,sans-serif;color:#24543a;' +
       'background:#fff;border:.12em solid #24543a;border-radius:50%;cursor:pointer;touch-action:manipulation;padding:0;', '✕');
     close.type = 'button';

@@ -4,7 +4,8 @@
  * Logic: SA.missions (state, start, abandon) and SA.missionsBoard (card mapping + layout). A row of picture cards in mission
  * order: ✅ done (tap replays), ⭐ next (glows; tap starts it, the scientist's intro comes later), 🔒 locked (grey silhouette
  * with its number), and the running one shows "En curso" with big Continuar / Abandonar buttons. Every card speaks its name
- * (SA.audio.say: speechSynthesis / text fallback). Re-rendered each time SA.station opens; the grid wraps or scrolls inside the card.
+ * (SA.audio.say: speechSynthesis / text fallback). Re-rendered each time SA.station opens; the running mission's card is fixed above the tiles
+ * and only the tile grid scrolls inside the station card (AS-0376).
  */
 (function (root) {
   'use strict';
@@ -35,9 +36,11 @@
     var D = SA.missionsDialogue;
     var strip = el('div', 'display:none;');      // the scientist's celebration (board mode only)
     var talkBox = el('div', 'display:none;');    // the scientist's intro lines (instead of the grid: one panel at a time)
-    var grid = el('div', '');
+    var current = el('div', 'display:none;');    // AS-0376: the running mission's card stays fixed above the tiles
+    var grid = el('div', '');                    // the tiles: the only part that scrolls
     o.body.appendChild(strip);
     o.body.appendChild(talkBox);
+    o.body.appendChild(current);
     o.body.appendChild(grid);
     var talk = null;       // SA.missionsDialogue state while the intro plays, else null
     var pointId = null;    // the newly unlocked card the scientist points at (until the station opens again)
@@ -83,11 +86,11 @@
         'border:.12em solid #24543a;font:700 1.2rem system-ui,sans-serif;color:#24543a;touch-action:manipulation;overflow:hidden;';
       var node;
       if (c.state === 'active') {
-        node = el('div', base + 'width:' + L.availW + 'px;min-height:' + L.cardH + 'px;flex-direction:column;gap:.3em;padding:.4em;' +
-          'background:#d9f5c9;border-color:#2f9e44;');
-        node.appendChild(el('div', 'font-size:2.6rem;line-height:1;', c.glyph + ' ' + c.icon));
-        node.appendChild(el('div', '', c.es));
-        node.appendChild(el('div', 'font-size:1.5rem;', SA.missionsBoard.EN_CURSO));
+        node = el('div', base + 'width:' + L.availW + 'px;max-width:100%;flex-direction:row;flex-wrap:wrap;gap:.3em .8em;padding:.4em;' +
+          'background:#d9f5c9;border-color:#2f9e44;');   // compact: icon, name and state on one line, then the buttons
+        node.appendChild(el('div', 'font-size:2.2rem;line-height:1;', c.glyph + ' ' + c.icon));
+        node.appendChild(el('div', 'overflow-wrap:anywhere;', c.es));
+        node.appendChild(el('div', 'font-size:1.3rem;', SA.missionsBoard.EN_CURSO));
         var row = el('div', 'display:flex;flex-wrap:wrap;gap:12px;justify-content:center;');
         row.appendChild(button('▶️ ' + SA.missionsBoard.CONTINUAR, function () { say(SA.missionsBoard.CONTINUAR); closeMenu(); }));
         row.appendChild(button('✖️ ' + SA.missionsBoard.ABANDONAR, function () { SA.missions.abandon(); render(); }));
@@ -170,19 +173,26 @@
         if (p) showParty(p);
       }
       clear(grid);
+      clear(current);
       renderStrip();
       if (talk) {
         strip.style.cssText = 'display:none;';
         grid.style.cssText = 'display:none;';
+        current.style.cssText = 'display:none;';
         renderTalk();
         return;
       }
       talkBox.style.cssText = 'display:none;';
       var cards = SA.missionsBoard.cards(SA.missions.list(), { english: english(), isNight: nightNow() });
-      var s = size(), L = SA.missionsBoard.layout(cards.length, s.w, s.h);
+      var running = cards.filter(function (c) { return c.state === 'active'; });
+      var tiles = cards.filter(function (c) { return c.state !== 'active'; });
+      var s = size(), L = SA.missionsBoard.layout(tiles.length, s.w, s.h);
+      // AS-0376: the grid takes the room the station card (max 90vh) has left and scrolls inside it, padded, never past the border
       grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:' + L.gap + 'px;justify-content:center;align-content:flex-start;box-sizing:border-box;' +
-        'width:' + L.availW + 'px;max-width:100%;max-height:' + L.maxH + 'px;overflow-y:' + (L.scroll ? 'auto' : 'visible') + ';padding:6px;';
-      cards.forEach(function (c) { grid.appendChild(cardEl(c, L)); });
+        'width:' + L.availW + 'px;max-width:100%;max-height:' + L.maxH + 'px;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px;';
+      current.style.cssText = running.length ? 'display:flex;flex:0 0 auto;justify-content:center;max-width:100%;padding:6px;box-sizing:border-box;' : 'display:none;';
+      running.forEach(function (c) { current.appendChild(cardEl(c, L)); });
+      tiles.forEach(function (c) { grid.appendChild(cardEl(c, L)); });
     }
 
     // Hook for the intro conversation (AS-0142): open the board, point at the next card and run its intro card; ¡Vamos! starts it.
@@ -199,13 +209,13 @@
     render(false);
     if (SA.station && SA.station.onOpen) SA.station.onOpen(function (source) {
       if (source === 'badges') {   // the Insignias card (ui/badges-board-view.js, AS-0239) owns the room: hide this one, keep any celebration for next time
-        talk = null; strip.style.cssText = 'display:none;'; talkBox.style.cssText = 'display:none;'; grid.style.cssText = 'display:none;';
+        talk = null; strip.style.cssText = 'display:none;'; talkBox.style.cssText = 'display:none;'; grid.style.cssText = 'display:none;'; current.style.cssText = 'display:none;';
         return;
       }
       render(true);
     });
     if (SA.station && SA.station.onClose) SA.station.onClose(function () { talk = null; });   // closing the station (Esc, ✕, start) drops the start card
-    return { render: function () { render(false); }, element: grid };
+    return { render: function () { render(false); }, element: grid, current: current };
   }
 
   SA.missionsBoardView = { create: create };

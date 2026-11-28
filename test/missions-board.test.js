@@ -73,7 +73,7 @@ function board(count) {
   const { doc, keys } = fakeDom();
   const menu = SA.stationMenuView.create(doc, {});
   const view = SA.missionsBoardView.create(doc, { body: menu.body });
-  return { SA, said, menu, view, keys, cards: () => view.element.children };
+  return { SA, said, menu, view, keys, cards: () => [...view.current.children, ...view.element.children] };   // the running card sits above the grid (AS-0376)
 }
 
 test('opening the station shows every mission in order as done, next and locked cards', () => {
@@ -280,4 +280,47 @@ test('English shows only when the setting is on; the board is a no-op without a 
   assert.ok(texts(v.element).includes('Mission 1'));
   assert.equal(SA.missionsBoardView.create(null, { body: {} }).element, null);
   assert.equal(SA.missionsBoardView.create(doc, {}).element, null);
+});
+
+// --- AS-0376: the board never overflows the station card ------------------------------------------------------------------
+
+test('AS-0376: the station card is capped at 90vh and only the tile grid scrolls inside it, at any mission count', () => {
+  for (const count of [3, 12, 30]) {
+    const { SA, menu, view } = board(count);
+    SA.missions.start('m1');
+    SA.station.open('use');
+    const card = menu.element.children[0];
+    const body = card.children[2];
+    assert.match(card.style.cssText, /max-height:90vh/, 'the station card fits the viewport');
+    assert.match(card.style.cssText, /max-width:96vw/);
+    assert.match(body.style.cssText, /min-height:0/, 'the body may shrink inside the card');
+    assert.match(body.style.cssText, /overflow-y:auto/, 'and scrolls rather than drawing past the border');
+    assert.match(view.element.style.cssText, /overflow-y:auto/, 'the tile grid scrolls');
+    assert.match(view.element.style.cssText, /min-height:0/);
+    assert.match(view.element.style.cssText, /padding:12px/, 'with its own padding');
+    assert.equal(view.element.children.length, count - 1, 'every other tile is in the scrolling grid');
+    assert.ok(texts(view.current).includes('En curso'), 'the running mission card is outside the grid, so it stays visible');
+    assert.equal(view.current.children.length, 1);
+    assert.ok(body.children.includes(view.current) && !body.children.includes(view.current.children[0]));
+    assert.match(card.children[3].style.cssText, /position:absolute/, 'the ✕ sits on the card corner, outside the scroll area');
+  }
+});
+
+test('AS-0376: tiles keep tap targets of at least 64px and the grid stays inside the screen at any size', () => {
+  const { SA } = setup();
+  for (const [w, h] of [[1920, 1080], [1366, 768], [1024, 768], [768, 1024], [390, 844], [667, 375], [320, 568]]) {
+    for (const count of [12, 20, 40]) {
+      const L = SA.missionsBoard.layout(count, w, h);
+      assert.ok(L.cardW >= 64 && L.cardH >= 64, `${w}x${h}/${count}: tap target ${L.cardW}x${L.cardH}`);
+      assert.ok(L.maxH <= h * 0.9, `${w}x${h}: grid cap ${L.maxH} stays inside 90% of the screen`);
+      assert.ok(L.cols * L.cardW + (L.cols - 1) * L.gap <= w, 'no tile sticks out sideways');
+      if (L.rows * L.cardH + (L.rows - 1) * L.gap > L.maxH) assert.equal(L.scroll, true);
+    }
+  }
+});
+
+test('AS-0376: with no mission running the current card is hidden and every tile is in the grid', () => {
+  const { view } = board(12);
+  assert.match(view.current.style.cssText, /display:none/);
+  assert.equal(view.element.children.length, 12);
 });

@@ -216,6 +216,14 @@
     function framed(p) {
       return [cur.summit, cur.nest].some(function (t) { return Math.hypot(p.x - t.x, p.z - t.z) <= t.r + PHOTO_SLACK && !(isFinite(p.y) && p.y < t.y - 2.5); });
     }
+    // AS-0417: the chick and mamá in the nest while the photo step is current (SA.photoMissions frames them, then calls snap()).
+    function photoSubjects() {
+      sync();
+      var s = stepOf();
+      if (!cur || !s || s.kind !== 'photo' || cur.snapped) return [];
+      return [cur.spec.chick, cur.spec.mama].filter(function (id) { return typeof id === 'string'; })
+        .map(function (id) { return { id: id, x: cur.nest.x, z: cur.nest.z, y: cur.nest.y }; });
+    }
     function snap(player) {
       sync();
       var s = stepOf();
@@ -245,7 +253,7 @@
         flight: fl != null && fl < dur ? fl : null, flown: cur.flightAt != null || !!(s && s.kind === 'photo'), nudge: nd != null && nd < NUDGE_S ? nd : null };
     }
 
-    var api = { sync: sync, update: update, locate: locate, target: target, view: view, give: give, snap: snap, onSticker: null, spots: function () { return spotsOf(cur); }, current: function () { return cur; },
+    var api = { sync: sync, update: update, locate: locate, target: target, view: view, give: give, snap: snap, photoSubjects: photoSubjects, onSticker: null, spots: function () { return spotsOf(cur); }, current: function () { return cur; },
       setSolids: function (s) { solidsSrc = s; },
       onChange: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
       create: create, PICK_REACH: PICK_REACH };

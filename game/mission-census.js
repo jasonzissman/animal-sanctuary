@@ -5,7 +5,8 @@
  *                                  a fresh SA.census.generate, different from the previous one (a replay never repeats a list). Called by
  *                                  update() and photo(); leaving the step drops the state.
  *   SA.missionCensus.update(p)     per frame (SA.missionRuntime calls it for every world piece): just sync().
- *   SA.missionCensus.photo(animalId)   a la cámara shot of an animal (main.js wires SA.picking). It goes into the album, then SA.census.tick:
+ *   SA.missionCensus.photo(animalId, { recorded? })   a la cámara shot of an animal (main.js wires SA.picking; the shutter sends one pick per listed
+ *                                  animal in the frame, AS-0417). It goes into the album (unless `recorded`), then SA.census.tick:
  *        { status: 'none' }                    no census step running (or not an animal)
  *        { status: 'tick', entry, done }       a fitting photo ticked an entry: chime + the trait word ('color:gris', 'movement:nada') spoken;
  *                                              when that finished the list the step is reported ('censused'): { status: 'done', entry, result }
@@ -65,14 +66,14 @@
       return r;
     }
 
-    function photo(animalId) {
+    function photo(animalId, shot) {
       var run = sync();
       var a = run && activeCensus();
       if (!run || !a || typeof animalId !== 'string') return { status: 'none' };
       var animal = null;
       try { animal = SA.data.get('animals', animalId); } catch (e) { animal = null; }
       if (!animal) return { status: 'none' };
-      try { (opts.photo || SA.photo).record(animalId); } catch (e) { /* the album never blocks play */ }
+      if (!(shot && shot.recorded)) { try { (opts.photo || SA.photo).record(animalId); } catch (e) { /* the album never blocks play */ } }   // a shutter shot already kept the nearest
       var c = census();
       var entry = c.tick(run.state, animal);
       if (!entry) {

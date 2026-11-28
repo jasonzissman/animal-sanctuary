@@ -3,12 +3,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
+import { shutterShot } from './helpers/shutter-shot.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/props.js', 'game/data/foods.js', 'game/data/items.js', 'game/data/hand-models.js', 'game/save.js', 'game/mountain-trail.js', 'game/map.js', 'game/peaks.js',
   'game/station.js', 'game/player.js', 'game/npc.js', 'game/inventory.js', 'game/photo.js', 'game/data/step-kinds.js', 'game/mission-run.js',
   'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js', 'game/data/badges.js', 'game/album.js', 'game/badges.js',
-  'game/rescue-log.js', 'game/mission-pantry.js', 'game/mission-runtime.js'];
+  'game/rescue-log.js', 'game/mission-pantry.js', 'game/mission-runtime.js', 'game/photo-frame.js', 'game/photo-missions.js'];
 
 function setup() {
   const SA = loadGame(FILES);
@@ -196,6 +197,26 @@ test('the whole mission: reach the tree (goTo), then photograph the family with 
   assert.ok(ctx.tracked.some(([n]) => n === 'pantry.arrived') && ctx.tracked.some(([n]) => n === 'pantry.photo'));
   assert.ok((SA.save.get().stars || 0) >= stars + 2, 'the mission reward');
   assert.equal(pantry.snap({ x: t.x, z: t.z }).status, 'none', 'no second photo');
+});
+
+// AS-0417: the shutter rule. The mouse family at the hollow tree framed in range completes the photo step, from anywhere in the camera's range.
+test('shutter: the mice at the hollow tree framed in range complete the family photo', () => {
+  const ctx = startLadrones(setup());
+  const { SA, pantry, missions } = ctx, t = pantry.current().tree;
+  const pm = SA.photoMissions.create({ modules: [pantry] });
+  frame(ctx, { x: t.x + 1, z: t.z + 2, y: t.y });
+  for (let i = 0; i < 3; i++) { SA.inventory.add('fresa', 1); ctx.rt.report({ type: 'collected', item: 'fresa' }); }
+  assert.equal(pm.ids().length, 0, 'no subject before the strawberries are shared');
+  assert.equal(pantry.give({ x: t.x, z: t.z + 3 }).ok, true);
+  assert.equal(step(ctx).kind, 'photo');
+  assert.equal(SA.inventory.equip('camara'), true);
+  assert.ok(Array.from(pm.ids()).includes('ratoncampo'));
+  assert.equal(shutterShot(SA, pm, { back: 40 }).result.status, 'far');
+  assert.equal(missions.active().id, 'ladrones', 'too far loses nothing');
+  assert.equal(shutterShot(SA, pm, { back: 9 }).result.status, 'hit');
+  assert.equal(missions.active(), null, 'the mission is complete');
+  assert.equal(ctx.sticker.badges[ctx.sticker.badges.length - 1].id, 'despensa-secreta');
+  assert.equal(ctx.log.count('pantry'), 1);
 });
 
 test('a photo of some wild mouse (or any animal) never finishes the photo step; only the family at the tree does', () => {

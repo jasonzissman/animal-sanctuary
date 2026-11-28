@@ -16,6 +16,14 @@ current; when your change sets or changes something future tickets must follow, 
   sound + flash, saves the album photo, and emits a camera pick for a subject in range so the mission hears it as before. A `photo`
   step completes only when its subject is in the shot (Mission 1: mamá cerda or the cerdito); in view but too far shows "¡Acércate!"
   and the step stays; nothing in view is a plain saved photo, never a scolding.
+  **Every photo mission follows that rule (AS-0417):** each story module with a `photo` step (`SA.missionHatch`, `Party`, `Doctor`,
+  `Log` (puppy), `Nest`, `Pantry`, `Home`, `Race`, `Letter`) exposes `photoSubjects()` (`[{ id, x, z, y? }]`, empty unless that step is
+  current): animal ids, or `'place:<place>'` for the big tree / the lookout mailbox. `SA.photoMissions` (`game/photo-missions.js`) joins
+  them: they are the shutter's targets and replace same-id world animals in the frame check; a hit calls the module's own `snap()`
+  (sticker, rescue log, speech) at the subject's spot, so there is no reach test besides the 14 m photo range and the frame. New
+  photo missions need only `photoSubjects()` + registering the module name in `SA.photoMissions`. The census step photographs EVERY
+  listed animal in range in the frame (`SA.photo.shoot` `many`; one pick each). The telescope's sky photo is `SA.missionSky.snap()`:
+  the 📷 button or Enter / E / Space inside the sky view (`game/ui/sky-view-ui.js`; the world's shutter is paused there).
 - **One camera: the chase camera.** Everything happens from behind the player: finding animals, care, reveals. No
   overhead, close-up or focus views, and no camera that leaves the player. To draw attention to something, turn the
   player and chase camera toward it. In code: `SA.render.createCameraRig` is chase-only (the classic top-down mode,

@@ -21,7 +21,8 @@
  *                                one in view but too far  -> far() (the "¡Acércate!" cue), the step stays   -> { status: 'far' }
  *                                none in view             -> only the album                          -> { status: 'saved' }
  *                              With no targets an in-range subject is emitted like a camera pick (round / census / hatch listeners)
- *                              -> { status: 'shot' }. Nothing in view is a plain photo { status: 'saved' }: never a scolding.
+ *                              -> { status: 'shot' }. With ctx.many (the census step, AS-0417) EVERY in-range subject in the frame is emitted,
+ *                              nearest the centre first (only the album's one is flagged `recorded`) -> { status: 'shot', animalId, animalIds }. Nothing in view is a plain photo { status: 'saved' }: never a scolding.
  *                              SA.photo.take skips the album save for a pick flagged `recorded`.
  */
 (function (root) {
@@ -65,8 +66,8 @@
     var list = Array.isArray(subjects) ? subjects : [], rec = typeof ctx.record === 'function' ? ctx.record : record;
     var ids = Array.isArray(ctx.targets) && ctx.targets.length ? ctx.targets : null;
     var first = list.length ? list[0] : null, i, s, hit = null, near = null;
-    function deliver(id) {
-      try { if (typeof ctx.emit === 'function') ctx.emit({ animalId: id, item: CAMERA, shutter: true, recorded: true }); } catch (e) { /* listeners never break the shot */ }
+    function deliver(id, recorded) {
+      try { if (typeof ctx.emit === 'function') ctx.emit({ animalId: id, item: CAMERA, shutter: true, recorded: recorded !== false }); } catch (e) { /* listeners never break the shot */ }
     }
     if (ids) for (i = 0; i < list.length; i++) { s = list[i]; if (ids.indexOf(s.id) >= 0 && s.inRange) { hit = s; break; } }
     var shown = hit || first;   // the album gets the mission subject when it is in the shot, else the animal nearest the frame centre
@@ -80,6 +81,11 @@
       return { status: 'saved', animalId: first ? first.id : null };
     }
     for (i = 0; i < list.length; i++) if (list[i].inRange) { near = list[i]; break; }
+    if (near && ctx.many) {   // the census (AS-0417): every listed animal in range in the frame is delivered once, nearest the centre first
+      var seen = [];
+      list.forEach(function (x) { if (x.inRange && seen.indexOf(x.id) < 0) { seen.push(x.id); deliver(x.id, !!shown && x.id === shown.id); } });
+      return { status: 'shot', animalId: near.id, animalIds: seen };
+    }
     if (near) { deliver(near.id); return { status: 'shot', animalId: near.id }; }
     return { status: 'saved', animalId: first ? first.id : null };
   }

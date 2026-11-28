@@ -2,11 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
+import { shutterShot } from './helpers/shutter-shot.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
   'game/data/foods.js', 'game/data/items.js', 'game/data/badges.js', 'game/save.js', 'game/map.js', 'game/station.js', 'game/inventory.js', 'game/photo.js',
   'game/album.js', 'game/badges.js', 'game/badges-board.js', 'game/rescue-log.js', 'game/data/step-kinds.js', 'game/mission-run.js', 'game/data/missions.js',
-  'game/missions.js', 'game/focus.js', 'game/mission-pill.js', 'game/party-melody.js', 'game/mission-party.js', 'game/mission-runtime.js'];
+  'game/missions.js', 'game/focus.js', 'game/mission-pill.js', 'game/party-melody.js', 'game/mission-party.js', 'game/mission-runtime.js', 'game/photo-frame.js', 'game/photo-missions.js'];
 
 const TREE = { id: 'arbol-mono', x: 40, z: 10, y: 1, monkey: 'mono' };
 const near = { x: 38, z: 9 };
@@ -194,4 +195,24 @@ test('the badge board describes the sticker goal in Spanish', () => {
   const b = SA.badgesBoard.create ? SA.badgesBoard.create({}) : SA.badgesBoard;
   assert.equal(b.goal({ kind: 'party', count: 1 }), 'Haz 1 fiesta');
   assert.equal(b.goal({ kind: 'party', count: 3 }), 'Haz 3 fiestas');
+});
+
+// AS-0417: the shutter rule. The monkey is framed in range from the party tree: the photo step completes with the sticker; too far only cues.
+test('shutter: the monkey framed in range completes the party photo (sticker, album, mission); too far only asks to come closer', () => {
+  const ctx = atTree(setup());
+  const pm = ctx.SA.photoMissions.create({ modules: [ctx.party] });
+  assert.equal(pm.ids().length, 0, 'no photo subject while the party is on');
+  play(ctx, 15);
+  equipCamera(ctx.SA);
+  assert.deepEqual(Array.from(pm.ids()), ['mono']);
+  const far = shutterShot(ctx.SA, pm, { back: 30 });
+  assert.equal(far.result.status, 'far');
+  assert.equal(far.cues.length, 1);
+  assert.equal(kind(ctx), 'photo');
+  const shot = shutterShot(ctx.SA, pm, { back: 8 });
+  assert.equal(shot.result.status, 'hit');
+  assert.equal(ctx.missions.active(), null, 'the mission is complete');
+  assert.equal(ctx.cheers.length, 1);
+  assert.ok(ctx.sticker && ctx.photos.includes('mono'));
+  assert.equal(pm.ids().length, 0, 'nothing left to photograph');
 });

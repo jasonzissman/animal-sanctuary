@@ -231,6 +231,13 @@
     }
 
     // The finish photo (a tap on the big tree with la cámara in hand, from near it). Never punishing: a far or camera-less tap just returns a status.
+    // AS-0417: the big tree (a place: id 'place:<place>') while the photo step is current (SA.photoMissions frames it, then calls snap()).
+    function photoSubjects() {
+      sync();
+      if (!isPhoto(stepOf()) || cur.snapped) return [];
+      return [{ id: 'place:' + cur.spec.place, x: cur.goal.x, z: cur.goal.z, y: cur.goal.y, high: 3 }];
+    }
+
     function snap(player) {
       sync();
       var s = stepOf();
@@ -264,7 +271,7 @@
       return { talk: isTalk(s), photo: isPhoto(s), arrived: !!cur.said.arrive, medal: !!cur.medal, passed: cur.passed.slice(), race: rc };
     }
 
-    var api = { sync: sync, update: update, locate: locate, target: target, talk: talk, snap: snap, view: view, onSticker: null, onMedal: null, current: function () { return cur; },
+    var api = { sync: sync, update: update, locate: locate, target: target, talk: talk, snap: snap, photoSubjects: photoSubjects, view: view, onSticker: null, onMedal: null, current: function () { return cur; },
       setSolids: function (s) { solidsSrc = s; },
       onChange: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
       create: create, GOAL_R: GOAL_R, PHOTO_REACH: PHOTO_REACH, TALK_REACH: TALK_REACH };

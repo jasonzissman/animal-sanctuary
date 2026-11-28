@@ -4,12 +4,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
+import { shutterShot } from './helpers/shutter-shot.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/props.js', 'game/data/foods.js', 'game/data/items.js', 'game/data/hand-models.js', 'game/save.js', 'game/mountain-trail.js', 'game/map.js', 'game/peaks.js',
   'game/station.js', 'game/player.js', 'game/npc.js', 'game/inventory.js', 'game/photo.js', 'game/data/step-kinds.js', 'game/mission-run.js',
   'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js', 'game/data/badges.js', 'game/album.js', 'game/badges.js',
-  'game/rescue-log.js', 'game/mission-home.js', 'game/mission-runtime.js'];
+  'game/rescue-log.js', 'game/mission-home.js', 'game/mission-runtime.js', 'game/photo-frame.js', 'game/photo-missions.js'];
 
 function setup() {
   const SA = loadGame(FILES);
@@ -181,6 +182,25 @@ test('the whole mission: walk to the spot (goTo), then photograph the family wit
   assert.equal(home.snap({ x: s.x, z: s.z }).status, 'none', 'no second photo');
   home.sync();
   assert.equal(home.current(), null, 'the spot and the family are gone when the mission ends');
+});
+
+// AS-0417: the shutter rule. The rabbit family framed in range at the build spot completes the photo step with the sticker.
+test('shutter: the family at the new home framed in range completes the photo', () => {
+  const ctx = startHogar(setup());
+  const { SA, home, missions } = ctx, s = home.current().spot;
+  const pm = SA.photoMissions.create({ modules: [home] });
+  assert.equal(pm.ids().length, 0, 'no subject before the home is built');
+  frame(ctx, { x: s.x + 1, z: s.z + 1, y: s.y });
+  buildAll(ctx);
+  assert.equal(step(ctx).kind, 'photo');
+  assert.equal(SA.inventory.equip('camara'), true);
+  assert.ok(Array.from(pm.ids()).includes('conejo'));
+  assert.equal(shutterShot(SA, pm, { back: 40 }).result.status, 'far');
+  assert.equal(missions.active().id, 'hogar', 'too far loses nothing');
+  assert.equal(shutterShot(SA, pm, { back: 6 }).result.status, 'hit');
+  assert.equal(missions.active(), null, 'the mission is complete');
+  assert.equal(ctx.cheers.length, 1);
+  assert.equal(ctx.sticker.badges[ctx.sticker.badges.length - 1].id, 'hogar-nuevo');
 });
 
 test('a photo of some wild rabbit (or any animal) never finishes the photo step; only the family at the spot does', () => {

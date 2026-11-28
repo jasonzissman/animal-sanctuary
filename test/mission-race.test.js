@@ -3,12 +3,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
+import { shutterShot } from './helpers/shutter-shot.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/props.js', 'game/data/foods.js', 'game/data/items.js', 'game/data/hand-models.js', 'game/save.js', 'game/mountain-trail.js', 'game/map.js', 'game/peaks.js',
   'game/station.js', 'game/player.js', 'game/npc.js', 'game/inventory.js', 'game/photo.js', 'game/data/step-kinds.js', 'game/mission-run.js',
   'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js', 'game/data/badges.js', 'game/album.js', 'game/badges.js',
-  'game/rescue-log.js', 'game/mission-race-pace.js', 'game/mission-race.js', 'game/mission-runtime.js'];
+  'game/rescue-log.js', 'game/mission-race-pace.js', 'game/mission-race.js', 'game/mission-runtime.js', 'game/photo-frame.js', 'game/photo-missions.js'];
 
 function setup() {
   const SA = loadGame(FILES);
@@ -391,4 +392,25 @@ test('a broken onMedal hook never breaks the win, and a lost race (rabbit first)
   frame(ctx, { x: g.x, z: g.z, y: g.y });
   assert.equal(step(ctx).kind, 'photo');
   assert.equal(race.view().medal, true);
+});
+
+// AS-0417: the shutter rule. The big tree (a place, not an animal) framed in range after the race completes the photo step.
+test('shutter: the big tree framed in range completes the finish photo (a wild rabbit would not)', () => {
+  const ctx = startCarrera(setup());
+  const { SA, race, missions } = ctx, c = race.current(), g = c.goal;
+  const pm = SA.photoMissions.create({ modules: [race] });
+  assert.equal(pm.ids().length, 0, 'no subject before the race is won');
+  race.talk({ x: c.rabbit.x, z: c.rabbit.z });
+  startRace(ctx);
+  frame(ctx, { x: g.x, z: g.z, y: g.y });
+  assert.equal(step(ctx).kind, 'photo');
+  assert.equal(SA.inventory.equip('camara'), true);
+  assert.deepEqual(Array.from(pm.ids()), ['place:arbol-grande']);
+  assert.equal(shutterShot(SA, pm, { back: 40 }).result.status, 'far');
+  assert.equal(missions.active().id, 'carrera', 'too far loses nothing');
+  const shot = shutterShot(SA, pm, { back: 8 });
+  assert.equal(shot.result.status, 'hit');
+  assert.equal(missions.active(), null, 'the mission is complete');
+  assert.equal(ctx.sticker.badges[ctx.sticker.badges.length - 1].id, 'buen-corredor');
+  assert.equal(pm.ids().length, 0);
 });

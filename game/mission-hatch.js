@@ -105,6 +105,13 @@
       return { key: st.key, phase: st.phase, crack: crack, t: st.t, spec: spec, nest: cur.to, mama: fam.mama, baby: fam.baby };
     }
 
+    // AS-0417: the family at the nest while the photo step is current (SA.photoMissions: the shutter frames them, then calls snap()).
+    function photoSubjects() {
+      var a = active(), s = a && a.stepData;
+      if (!spec || !fam || !s || s.kind !== 'photo' || st.phase !== 'hatched') return [];
+      return [{ id: spec.baby, x: fam.baby.x, z: fam.baby.z, y: fam.baby.y }, { id: spec.mama, x: fam.mama.x, z: fam.mama.z, y: fam.mama.y }];
+    }
+
     function snap(player) {
       var a = active(), s = a && a.stepData;
       if (!spec || !s || s.kind !== 'photo' || (st.phase !== 'hatched')) return { status: 'none' };
@@ -123,7 +130,7 @@
       return r;
     }
 
-    var api = { update: update, view: view, snap: snap, create: create, onHatch: null, onSticker: null,
+    var api = { update: update, view: view, snap: snap, photoSubjects: photoSubjects, create: create, onHatch: null, onSticker: null,
       reach: SNAP_REACH };
     return api;
   }

@@ -130,3 +130,35 @@ test('controls: opening shows the layer, the exit button closes, drag and keys a
   // no DOM: a harmless no-op
   assert.equal(SA.skyViewUi.create(null, { mission: M }).element, null);
 });
+
+// AS-0417: the shutter keys take the sky photo inside the view, like the 📷 button.
+test('shutter keys: Enter / E / Space inside the sky view take the sky photo once and close the view; they do nothing off the photo step', () => {
+  for (const k of [{ key: 'Enter' }, { key: 'e' }, { key: 'E' }, { key: ' ', code: 'Space' }]) {
+    const { SA, ctx } = world();
+    let snaps = 0, photoStep = false;
+    const M = { onView: null, view: () => ({ open: true, photo: photoStep }), aim() {}, close() {}, snap: () => { snaps++; return photoStep ? { status: 'complete' } : { status: 'none' }; } };
+    const doc = fakeDoc();
+    const timers = [];
+    ctx.setTimeout = (f) => timers.push(f);
+    const keyHandlers = {};
+    ctx.addEventListener = (t, f) => { keyHandlers[t] = f; };
+    const ui = SA.skyViewUi.create(doc, { mission: M, raf: () => 1 });
+    const ev = () => { const e = { ...k, stopped: 0, prevented: 0 }; e.stopPropagation = () => e.stopped++; e.preventDefault = () => e.prevented++; return e; };
+    M.onView(true);
+    const early = ev();
+    keyHandlers.keydown(early);
+    assert.equal(snaps, 1, 'the key asks the mission for the photo');
+    assert.equal(ui.isOpen(), true, 'a snap that is not the photo step does not close the view');
+    assert.deepEqual([early.stopped, early.prevented], [1, 1], 'the key never reaches the walking rig');
+    photoStep = true;
+    keyHandlers.keydown(ev());
+    assert.equal(snaps, 2);
+    keyHandlers.keydown(ev());
+    assert.equal(snaps, 2, 'one photo only');
+    assert.equal(timers.length, 2, 'flash, then the view closes by itself');
+    timers.forEach((f) => f());
+    assert.equal(ui.isOpen(), false);
+    keyHandlers.keydown(ev());
+    assert.equal(snaps, 2, 'closed: the key is not ours');
+  }
+});

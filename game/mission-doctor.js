@@ -260,6 +260,14 @@
 
     // The photo of the healthy camel (AS-0333): a tap on it with la cámara in hand while the 'photo' step is current. It goes into the album,
     // completes the mission (stars) and logs one rescue row { kind: 'doctor' } for the sticker (badge 'camello-sano', once).
+    // AS-0417: the healthy camel while the photo step is current (SA.photoMissions frames it, then calls snap()).
+    function photoSubjects() {
+      sync();
+      var s = stepOf();
+      if (!cur || !cur.healthy || !s || s.kind !== 'photo' || (s.target && s.target !== cur.animal.id) || cur.snapped) return [];
+      return [{ id: cur.animal.id, x: cur.animal.x, z: cur.animal.z, y: cur.animal.y }];
+    }
+
     function snap(player) {
       sync();
       var s = stepOf();
@@ -303,7 +311,7 @@
       return null;
     }
 
-    var api = { sync: sync, update: update, touch: touch, snap: snap, view: view, locate: locate, target: target, onSticker: null, current: function () { return cur; },
+    var api = { sync: sync, update: update, touch: touch, snap: snap, photoSubjects: photoSubjects, view: view, locate: locate, target: target, onSticker: null, current: function () { return cur; },
       setSolids: function (s) { solidsSrc = s; },
       onChange: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
       create: create, PICK_REACH: PICK_REACH, TOUCH_REACH: TOUCH_REACH };

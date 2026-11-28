@@ -79,6 +79,13 @@
         animals: fr.friends.map(function (f) { return f.id; }) };
     }
 
+    // AS-0417: the monkey (the step's target) at the party tree while the photo step is current (SA.photoMissions frames it, then calls snap()).
+    function photoSubjects() {
+      var a = active(), s = a && a.stepData;
+      if (!fr || !spec || !s || s.kind !== 'photo' || st.phase !== 'photo' || st.snapped || typeof s.target !== 'string') return [];
+      return [{ id: s.target, x: fr.tree.x, z: fr.tree.z, y: fr.tree.y }];
+    }
+
     function snap(player) {
       var a = active(), s = a && a.stepData;
       if (!fr || !spec || !s || s.kind !== 'photo' || st.phase !== 'photo' || st.snapped) return { status: 'none' };
@@ -103,7 +110,7 @@
       return { x: fr.tree.x, z: fr.tree.z, role: 'place', id: fr.tree.id };
     }
 
-    var api = { tick: tick, view: view, snap: snap, target: target, onSticker: null, create: create, reach: SNAP_REACH };
+    var api = { tick: tick, view: view, snap: snap, photoSubjects: photoSubjects, target: target, onSticker: null, create: create, reach: SNAP_REACH };
     return api;
   }
 

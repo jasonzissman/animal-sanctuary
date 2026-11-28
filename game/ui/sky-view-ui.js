@@ -1,7 +1,7 @@
 /* SA.skyViewUi.create(doc, { onToggle?, mission?, raf? }) -> { show(), hide(), isOpen(), aimBy(dx, dy), element } (DOM only; AS-0371, Mission 12).
  * The controls over the telescope's night-sky view (the sky itself is game/render/sky-view.js): a full-screen layer that takes drags (the sky follows the
  * finger or mouse), the arrow keys / WASD (they never walk the player while it is open), a BIG exit button (✕, top right; Escape too) and, on the photo step,
- * a big 📷 button (a flash, then SA.missionSky.snap(); a finished mission closes the view after a moment). Hooked to SA.missionSky.onView, so it shows and
+ * a big 📷 button or Enter / E / Space (the shutter keys, AS-0417: a flash, then SA.missionSky.snap(); a finished mission closes the view after a moment). Hooked to SA.missionSky.onView, so it shows and
  * hides itself. onToggle(open) lets main.js pause the world's taps. No text but icons.
  */
 (function (root) {
@@ -96,16 +96,21 @@
     function exitNow() { M.close(); hide(); }
 
     exit.addEventListener('click', function (e) { if (e.stopPropagation) e.stopPropagation(); exitNow(); });
-    cam.addEventListener('click', function (e) {
-      if (e.stopPropagation) e.stopPropagation();
+    // The shutter inside the view (AS-0417): the 📷 button and the shutter keys (Enter / E / Space, like the camera outside) take the sky photo.
+    function shoot() {
       var r = M.snap();
-      if (!r || (r.status !== 'complete' && r.status !== 'step')) return;
+      if (!r || (r.status !== 'complete' && r.status !== 'step')) return false;
       snapped = true; sync();
       flash.style.transition = 'none'; flash.style.opacity = '0.9';
       if (root.setTimeout) {
         root.setTimeout(function () { flash.style.transition = 'opacity .5s'; flash.style.opacity = '0'; }, 40);
         root.setTimeout(exitNow, 1100);                                   // the cheer plays over the world once the view is gone
       }
+      return true;
+    }
+    cam.addEventListener('click', function (e) {
+      if (e.stopPropagation) e.stopPropagation();
+      shoot();
     });
     layer.addEventListener('pointerdown', function (e) { if (e.target !== layer) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false }; layer.style.cursor = 'grabbing'; });
     layer.addEventListener('pointermove', function (e) {
@@ -125,6 +130,11 @@
         if (!opened || !e) return;
         var k = e.key && e.key.length === 1 ? e.key.toLowerCase() : e.key;
         if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); exitNow(); return; }
+        if ((k === 'Enter' || k === 'e' || k === ' ' || e.code === 'Space' || e.code === 'KeyE' || e.code === 'NumpadEnter') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault(); e.stopPropagation();
+          if (!snapped && !e.repeat) shoot();
+          return;
+        }
         if (!KEYS[k] || e.ctrlKey || e.metaKey || e.altKey) return;
         e.preventDefault(); e.stopPropagation();
         held[k] = true;

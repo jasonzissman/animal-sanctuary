@@ -3,13 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
+import { shutterShot } from './helpers/shutter-shot.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/props.js', 'game/data/foods.js', 'game/data/items.js', 'game/save.js', 'game/mountain-trail.js', 'game/map.js', 'game/peaks.js',
   'game/station.js', 'game/player.js', 'game/jump.js', 'game/perch.js', 'game/reach.js', 'game/climb.js', 'game/surfaces.js', 'game/rope-bridge.js', 'game/npc.js',
   'game/inventory.js', 'game/photo.js', 'game/data/step-kinds.js', 'game/mission-run.js', 'game/data/missions.js', 'game/missions.js', 'game/focus.js',
   'game/mission-pill.js', 'game/carry.js', 'game/flight.js', 'game/data/badges.js', 'game/album.js', 'game/badges.js', 'game/rescue-log.js',
-  'game/mission-nest.js', 'game/mission-runtime.js'];
+  'game/mission-nest.js', 'game/mission-runtime.js', 'game/photo-frame.js', 'game/photo-missions.js'];
 
 function setup(now) {
   const SA = loadGame(FILES);
@@ -280,6 +281,25 @@ test('photo (AS-0338): needs la cámara, the summit or nest peak and the photo s
   assert.ok(ctx.tracked.some(([t]) => t === 'nest.photo'));
   assert.ok((SA.save.get().stars || 0) >= stars + 2, 'the mission reward');
   assert.equal(nest.snap(top).status, 'none', 'no second photo');
+});
+
+// AS-0417: the shutter rule. The eagles in the nest framed in range complete the summit photo (the photographer need not stand on a peak).
+test('shutter: the chick and mamá framed in range complete the eagle photo', () => {
+  const ctx = startAguila(setup(() => 1000));
+  const { SA, nest, missions } = ctx;
+  const pm = SA.photoMissions.create({ modules: [nest] });
+  assert.equal(pm.ids().length, 0, 'no subject before the feather is given');
+  toPhoto(ctx);
+  assert.equal(SA.inventory.equip('camara'), true);
+  const spec = nest.current().spec;
+  assert.deepEqual(Array.from(pm.ids()).sort(), [spec.chick, spec.mama].sort());
+  assert.equal(shutterShot(SA, pm, { back: 40 }).result.status, 'far');
+  assert.equal(missions.active().id, 'aguila', 'too far loses nothing');
+  assert.equal(shutterShot(SA, pm, { back: 7 }).result.status, 'hit');
+  assert.equal(missions.active(), null, 'the mission is complete');
+  assert.equal(ctx.sticker.badges[ctx.sticker.badges.length - 1].id, 'aguilucho-volador');
+  assert.equal(ctx.log.count('nest'), 1);
+  assert.equal(pm.ids().length, 0);
 });
 
 test('replay: Mission 6 is done and replayable on the board, the next mission unlocks, a replay starts clean and never pays the sticker or stars twice', () => {

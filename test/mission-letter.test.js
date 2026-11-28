@@ -3,13 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
+import { shutterShot } from './helpers/shutter-shot.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/props.js', 'game/data/foods.js', 'game/data/items.js', 'game/data/hand-models.js', 'game/save.js', 'game/mountain-trail.js', 'game/map.js', 'game/peaks.js',
   'game/station.js', 'game/camera.js', 'game/player.js', 'game/npc.js', 'game/forest-paths.js', 'game/forest-streams.js', 'game/fallen-logs.js', 'game/surfaces.js', 'game/lookouts.js',
   'game/inventory.js', 'game/carry.js', 'game/photo.js', 'game/data/step-kinds.js', 'game/mission-run.js',
   'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js', 'game/data/badges.js', 'game/album.js', 'game/badges.js',
-  'game/rescue-log.js', 'game/mission-letter.js', 'game/mission-runtime.js'];
+  'game/rescue-log.js', 'game/mission-letter.js', 'game/mission-runtime.js', 'game/photo-frame.js', 'game/photo-missions.js'];
 
 function setup() {
   const SA = loadGame(FILES);
@@ -197,6 +198,31 @@ test('flow: letter -> three spoken legs -> climb -> handover -> photo completes 
   assert.equal(SA.save.get().stars >= 2, true, 'the reward is granted');
   assert.equal(letter.snap().status, 'none', 'a second photo does nothing');
   assert.ok(ctx.tracked.some(([t]) => t === 'letter.photo'));
+});
+
+// AS-0417: the shutter rule. The mailbox on top of the lookout (a place) framed in range completes the photo step.
+test('shutter: the lookout mailbox framed in range completes the photo after the handover', () => {
+  const ctx = startMensaje(setup());
+  const { SA, missions, letter, rt } = ctx;
+  const cur = letter.current();
+  const pm = SA.photoMissions.create({ modules: [letter] });
+  const ground = (p) => ({ x: p.x, z: p.z, y: SA.map.groundHeight(p.x, p.z) });
+  assert.equal(rt.report({ type: 'talked', who: 'scientist' }).status, 'step');
+  frame(ctx, ground(SA.station.spawn()));
+  for (const g of cur.legs) frame(ctx, ground(g));
+  const face = SA.lookouts.towers().find((t) => t.id === cur.tower.id).face;
+  frame(ctx, { x: cur.tower.x + 1.7 * face.x, z: cur.tower.z + 1.7 * face.z, y: cur.tower.topY });
+  assert.equal(pm.ids().length, 0, 'no subject before the handover');
+  frame(ctx, { x: cur.box.x, z: cur.box.z, y: cur.tower.topY });
+  assert.equal(step(ctx).kind, 'photo');
+  SA.inventory.add('camara'); SA.inventory.equip('camara');
+  assert.deepEqual(Array.from(pm.ids()), ['place:' + cur.spec.place]);
+  assert.equal(shutterShot(SA, pm, { back: 40 }).result.status, 'far');
+  assert.equal(missions.active().id, 'mensaje', 'too far loses nothing');
+  assert.equal(shutterShot(SA, pm, { back: 8 }).result.status, 'hit');
+  assert.equal(missions.active(), null, 'the mission is complete');
+  assert.ok(json(ctx.sticker.badges.map((b) => b.id)).includes('cartero-valiente'));
+  assert.equal(pm.ids().length, 0);
 });
 
 test('resume: the letter is back in hand after a reload on a leg; a stray photo or far handover never skips ahead', () => {

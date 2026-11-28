@@ -141,6 +141,7 @@
       },
       openBoard: function (board) {
         if (board && board.source === 'bed') { if (SA.sleepView) SA.sleepView.use(); return true; }   // the bed sleeps until morning (AS-0170): no card
+        if (board && board.source === 'armario') return !!SA.wardrobe && SA.wardrobe.open();   // the wardrobe overlay (AS-0431): no station card
         if (!SA.station || !SA.station.toggle) return false;
         SA.station.toggle(board && board.source ? board.source : 'board');   // the Insignias board opens with source 'badges' (AS-0239)
         return true;
@@ -161,6 +162,12 @@
     if (station && station.userData.night && SA.render.createStationBoardTap && SA.station && SA.station.bedTarget) {
       SA.render.createStationBoardTap(THREE, { canvas: renderer.domElement, camera: camera, node: station.userData.night.group,
         getPlayer: rig.getPlayer, target: SA.station.bedTarget(), act: function () { if (SA.sleepView) SA.sleepView.use(); },
+        hitsAnimal: function (x, y) { return !!picking.pickAt(x, y) || !!(scientistTap && scientistTap.hits(x, y)); } });
+    }
+    // A tap on the wardrobe cabinet opens the wardrobe (AS-0431).
+    if (station && station.userData.armario && SA.render.createStationBoardTap && SA.station && SA.station.armarioTarget && SA.wardrobe) {
+      SA.render.createStationBoardTap(THREE, { canvas: renderer.domElement, camera: camera, node: station.userData.armario.group,
+        getPlayer: rig.getPlayer, target: SA.station.armarioTarget(), act: function () { SA.wardrobe.open(); },
         hitsAnimal: function (x, y) { return !!picking.pickAt(x, y) || !!(scientistTap && scientistTap.hits(x, y)); } });
     }
     // The roof telescope (Mission 12, AS-0371): a tap opens the night-sky view, drawn in place of the world while it is open.
@@ -190,6 +197,7 @@
       if (kind === 'npc' && ref && ref.id === 'baby') return missionAnimals ? missionAnimals.babyNode() : null;   // the lost baby (AS-0234)
       if (kind === 'npc') return scientist ? scientist.group : null;   // her pick volume is invisible, so only the model glows
       if (kind === 'board' && ref && ref.id === 'station-bed') return station && station.userData && station.userData.night ? station.userData.night.group : null;
+      if (kind === 'board' && ref && ref.id === 'station-armario') return station && station.userData && station.userData.armario ? station.userData.armario.group : null;
       if (kind === 'board' && ref && ref.id === 'station-badges') return station && station.userData && station.userData.badgesBoard ? station.userData.badgesBoard.group : null;
       if (kind === 'board') return station && station.userData && station.userData.board ? station.userData.board.group : null;
       return kind === 'pickup' && pickups ? pickups.nodeFor(ref) : null;

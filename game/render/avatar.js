@@ -28,13 +28,14 @@
     group.name = 'avatar';
     var mats = [];   // every material, so a cactus prick (player.hurt) can flash them red (AS-0156)
     var cache = {};   // one flat material per colour, or per paintable role ('skin', 'hair', 'top', 'bottom', 'shoes')
-    var palette = paletteOf(look);
+    var palette = paletteOf(look), tails = null;
     function mat(c) {
       if (!cache[c]) { cache[c] = new THREE.MeshLambertMaterial({ color: typeof c === 'string' ? palette[c] : c }); mats.push(cache[c]); }
       return cache[c];
     }
     function setLook(next) {
       palette = paletteOf(next);
+      if (tails) tails.visible = !!next && next.gender === 'girl';   // niña: two hair bunches (the one gender cue in the model for now)
       Object.keys(palette).forEach(function (role) {
         var m = cache[role];
         if (!m) return;
@@ -81,6 +82,11 @@
     ball(0.28, 0.24, 0.29, HAIR, 0, 1.43, -0.05);
     ball(0.2, 0.07, 0.1, HAIR, 0, 1.55, 0.12);
     ball(0.07, 0.1, 0.07, HAIR, -0.2, 1.52, -0.02); ball(0.07, 0.1, 0.07, HAIR, 0.2, 1.52, -0.02);
+    // Girl: two hair bunches either side of the head, shown by setLook({ gender: 'girl' }) (hidden for the default boy).
+    tails = new THREE.Group();
+    body.add(tails);
+    ball(0.1, 0.13, 0.1, HAIR, -0.3, 1.33, -0.02, tails); ball(0.1, 0.13, 0.1, HAIR, 0.3, 1.33, -0.02, tails);
+    tails.visible = !!look && look.gender === 'girl';
     // Small backpack with a pocket and shoulder straps.
     box(0.32, 0.38, 0.14, PACK, 0, 0.85, -0.22);
     box(0.2, 0.14, 0.05, 0x2f8556, 0, 0.74, -0.31);

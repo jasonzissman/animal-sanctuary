@@ -8,7 +8,9 @@
  *   SA.station.badgesTarget()          -> { id: 'station-badges', kind: 'board', source: 'badges', x, y, z, reach }: the "Insignias" board
  *                                         on the front wall (AS-0239). Same Use pattern; it opens the card with source 'badges'
  *   SA.station.bedTarget()             -> { id: 'station-bed', kind: 'board', source: 'bed', x, y, z, reach }: the bed (AS-0170); it sleeps, it opens no card
- *   SA.station.boardTargets()          -> [boardTarget(), badgesTarget(), bedTarget()] (the list SA.spaceUse feeds the chooser; stable array, nothing allocated)
+ *   SA.station.armarioTarget()         -> { id: 'station-armario', kind: 'board', source: 'armario', x, y, z, reach }: the wardrobe cabinet (AS-0431).
+ *                                         It opens the wardrobe (SA.wardrobe), not the station card
+ *   SA.station.boardTargets()          -> [boardTarget(), badgesTarget(), bedTarget(), armarioTarget()] (the list SA.spaceUse feeds the chooser; stable array, nothing allocated)
  *   SA.station.canTapBoard(player, target?) -> true when a tap on a board (default: the missions one) may open it (within TAP_REACH of it)
  *   SA.station.openSource()            -> the source the card was opened with ('board' | 'tap' | 'badges' | ...), null while closed
  *   SA.station.open(source?)           -> true when it newly opened, false when it already was open. Fires onOpen listeners and
@@ -26,7 +28,7 @@
 
   var BOARD_REACH = 3.0;  // the board is the Use target when the player is this close to it (SA.spaceTarget.BOARD_REACH)
   var TAP_REACH = 8;      // a tap on the board opens it from this far (generous: little hands, small screens; the room is ~11 deep, ~14 wide)
-  var board = null, badges = null, bed = null, list = null, opened = false, openSource = null, openers = [], closers = [];
+  var board = null, badges = null, bed = null, armario = null, list = null, opened = false, openSource = null, openers = [], closers = [];
 
   function boardTarget() {
     if (!board) {
@@ -50,7 +52,15 @@
     }
     return bed;
   }
-  function boardTargets() { return list || (list = [boardTarget(), badgesTarget(), bedTarget()]); }
+  // The wardrobe (AS-0431): the same Use pattern with source 'armario'. The scene turns it into SA.wardrobe.open() (no station card).
+  function armarioTarget() {
+    if (!armario) {
+      var A = SA.station.spots().filter(function (s) { return s.id === 'armario'; })[0];
+      armario = { id: 'station-armario', kind: 'board', source: 'armario', x: A.x, y: A.y + 1.0, z: A.z, reach: BOARD_REACH };
+    }
+    return armario;
+  }
+  function boardTargets() { return list || (list = [boardTarget(), badgesTarget(), bedTarget(), armarioTarget()]); }
 
   function canTapBoard(p, target) {
     if (!p || typeof p.x !== 'number' || typeof p.z !== 'number' || !isFinite(p.x) || !isFinite(p.z)) return false;
@@ -85,6 +95,7 @@
   SA.station.boardTarget = boardTarget;
   SA.station.badgesTarget = badgesTarget;
   SA.station.bedTarget = bedTarget;
+  SA.station.armarioTarget = armarioTarget;
   SA.station.boardTargets = boardTargets;
   SA.station.openSource = function () { return opened ? openSource : null; };
   SA.station.canTapBoard = canTapBoard;

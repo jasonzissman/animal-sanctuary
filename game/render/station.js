@@ -112,6 +112,13 @@
       g.userData.badgesBoard = badges;
     }
 
+    // The wardrobe / mirror cabinet in the back-west corner (AS-0431): Use opens the wardrobe (SA.wardrobe).
+    if (SA.render.createStationWardrobe && SA.station.spots) {
+      var armario = SA.render.createStationWardrobe(THREE);
+      g.add(armario.group);
+      g.userData.armario = armario;
+    }
+
     // The photo board on the west wall: one card per proof photo (AS-0207).
     if (SA.render.createPhotoBoard && L.photoBoard && SA.photoBoard) {
       var photos = SA.render.createPhotoBoard(THREE);

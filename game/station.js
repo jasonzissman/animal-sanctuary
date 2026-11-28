@@ -17,7 +17,7 @@
  *   SA.station.posterSpots()       -> [{ id, wall, x, y, z, facing, width, height }] free spots for ~1.5 m posters at eye height on the inner wall faces (AS-0426)
  *   SA.station.spots()             -> the named anchors: the poster spots + 'amigos' (the "Mis amigos" board, on the west wall) + 'armario'
  *       (the wardrobe/mirror floor corner, back-west: { x, y, z, facing, w, d, box, stand: { x, z } }; box is its footprint, stand is where the kid stands).
- *       The armario is not yet in collisionBoxes(); the slice that renders it adds `armario.box` there.
+ *       The armario's box is solid (in collisionBoxes(), AS-0431); game/render/station-wardrobe.js builds the cabinet and game/wardrobe.js is what Use opens.
  *   SA.station.pad(x, z, h)       -> the ground height with the station's levelled pad applied to the natural height h (SA.map.groundHeight calls it, AS-0425)
  *   SA.station.collisionBoxes()   -> [box] the solid parts at ground level: the wall pieces (doorway left open) and the crates
  *   SA.station.obstacles()         -> [[x, z, r], ...] those boxes as circle chains for SA.player.step / SA.camera.clearPath
@@ -116,6 +116,8 @@
     out.push(box(k.x - k.width / 2, k.x + k.width / 2, k.z - k.depth / 2, k.z + k.depth / 2, k.y - k.height / 2, k.y + k.height / 2));
     var ph = L.photoBoard;   // the photo board (width runs along z, on the west wall)
     out.push(box(ph.x - ph.depth / 2, ph.x + ph.depth / 2, ph.z - ph.width / 2, ph.z + ph.width / 2, ph.y - ph.height / 2, ph.y + ph.height / 2));
+    var a = armario().box;   // the wardrobe cabinet in the back-west corner (AS-0431): floor to head height
+    out.push(box(a.x0, a.x1, a.z0, a.z1, L.floorY, L.floorY + ARMARIO_H));
     return out;
   }
 
@@ -168,7 +170,7 @@
   // corner can be placed on these without touching the geometry again. A wall's free runs are what is left of its inner face after the door,
   // window, boards, bed and the wardrobe (each plus SPOT_GAP) are cut out; each run holds as many POSTER_PITCH-wide spots as fit, spread evenly.
   var POSTER_W = 1.5, POSTER_H = 1.1, POSTER_Y = 1.4, POSTER_PITCH = 1.9, SPOT_GAP = 0.4, WALL_END_GAP = 0.3, SPOT_BAND = 0.3;
-  var AMIGOS_W = 1.6, AMIGOS_H = 1.2, ARMARIO_W = 1.6, ARMARIO_D = 0.7, ARMARIO_STAND = 1.0;
+  var AMIGOS_W = 1.6, AMIGOS_H = 1.2, ARMARIO_W = 1.6, ARMARIO_D = 0.7, ARMARIO_STAND = 1.0, ARMARIO_H = 2.0;
 
   function rect(x0, x1, z0, z1) { return { x0: x0, x1: x1, z0: z0, z1: z1 }; }
 
@@ -246,6 +248,6 @@
   }
 
   SA.station = { pad: pad, layout: layout, collisionBoxes: collisionBoxes, obstacles: obstacles, spawn: spawn, inFootprint: inFootprint, avoidPoints: avoidPoints, climbTarget: climbTarget,
-    posterSpots: posterSpots, spots: spots,
+    posterSpots: posterSpots, spots: spots, ARMARIO_H: ARMARIO_H,
     DOOR_W: DOOR_W, SPAWN_GAP: SPAWN_GAP, OLD_HALF_W: OLD_HALF_W, OLD_HALF_D: OLD_HALF_D };
 })(typeof window !== 'undefined' ? window : globalThis);

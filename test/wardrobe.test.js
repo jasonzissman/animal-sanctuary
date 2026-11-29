@@ -126,6 +126,8 @@ test('view: icon-only buttons update the draft, speak the vocab keys, ✓ saves 
   assert.equal(v.isOpen(), true); assert.equal(started, 1); assert.deepEqual(toggles, [true]);
   const all = flat(v.element), buttons = all.filter((e) => e.tag === 'button');
   assert.equal(buttons.length, 2 + 6 + 6 + 6 + 3 + 8 + 3 + 8 + 5 + 3 + 2, 'a button per option plus ✓ and ✕');
+  assert.match(v.element.children[0].style.paddingBottom, /vmin$/, 'AS-0435: layout() sets the panel bottom room on open');
+  assert.match(buttons.find((b) => b.attrs['aria-label'] === 'falda').style.cssText, /8\.2vh/, 'AS-0435: buttons shrink with a short screen so ten rows fit about 768x500');
   const falda = buttons.find((b) => b.attrs['aria-label'] === 'falda');
   assert.equal(falda.textContent, '👗', 'a style button shows its icon');
   falda.listeners.click();

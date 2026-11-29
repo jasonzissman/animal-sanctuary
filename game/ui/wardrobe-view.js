@@ -13,7 +13,7 @@
 
   var ROW_ICON = { gender: '🧒', skin: '🖐️', hairStyle: '💇', hairColor: '🎨', topStyle: '👕', topColor: '🎨', bottomStyle: '👖', bottomColor: '🎨', shoes: '👟', accessory: '🎩' };
   var GENDER_ICON = { boy: '👦', girl: '👧' };
-  var BTN = 'clamp(48px,11vmin,76px)';
+  var BTN = 'clamp(40px,min(11vmin,8.2vh),76px)';   // vh too: ten rows must fit a short (about 768x500) touch screen without scrolling
 
   function hexCss(n) { return '#' + ('000000' + (n >>> 0).toString(16)).slice(-6); }
 
@@ -35,7 +35,7 @@
     var stage = el('div', 'flex:1 1 38%;min-width:min(260px,70vw);height:min(70vh,520px);display:flex;align-items:center;justify-content:center;');
     var canvas = el('canvas', 'width:100%;height:100%;display:block;touch-action:none;');
     stage.appendChild(canvas);
-    var list = el('div', 'flex:1 1 52%;min-width:min(300px,90vw);max-width:100%;display:flex;flex-direction:column;gap:1.6vmin;');
+    var list = el('div', 'flex:1 1 52%;min-width:min(300px,90vw);max-width:100%;display:flex;flex-direction:column;gap:min(1.6vmin,1.2vh);');
     panel.appendChild(stage); panel.appendChild(list);
     var ok = el('button', 'position:absolute;right:3vmin;bottom:3vmin;width:clamp(72px,16vmin,112px);height:clamp(72px,16vmin,112px);border-radius:50%;' +
       'border:.08em solid #1c6b3b;background:#3fa56b;color:#fff;font:700 clamp(2.2rem,8vmin,3.6rem) system-ui,sans-serif;line-height:1;padding:0;cursor:pointer;' +
@@ -74,7 +74,7 @@
       SA.wardrobe.rows().forEach(function (r) {
         var row = el('div', 'display:flex;align-items:center;gap:1.4vmin;min-width:0;');
         row.appendChild(el('div', 'flex:0 0 auto;font-size:clamp(1.6rem,6vmin,2.8rem);line-height:1;', ROW_ICON[r.id] || ''));
-        var wrap = el('div', 'display:flex;flex-wrap:wrap;gap:1.2vmin;min-width:0;');
+        var wrap = el('div', 'display:flex;flex-wrap:wrap;gap:min(1.2vmin,1vh);min-width:0;');
         r.options.forEach(function (op) {
           var b = el('button', 'box-sizing:border-box;width:' + BTN + ';height:' + BTN + ';border-radius:50%;border:.1em solid #fff;padding:0;cursor:pointer;' +
             'touch-action:manipulation;overflow:hidden;line-height:1;font-size:clamp(1.4rem,5.4vmin,2.4rem);background:' + (op.hex !== undefined ? hexCss(op.hex) : '#fff') + ';');
@@ -95,12 +95,17 @@
     }
 
     var opened = false;
+    function layout() {   // wide screens: the list's rows are short and end well left of ✓, so no big bottom gap; tall/narrow ones keep it so ✓ never covers a button
+      var w = root.innerWidth, h = root.innerHeight, wide = w >= 640 && w > h;
+      panel.style.paddingBottom = wide ? '3vmin' : '14vmin';
+      stage.style.height = wide ? 'min(64vh,520px)' : 'min(70vh,520px)';
+    }
     function show(on) {
       if (on === opened) return;
       opened = on;
       shade.style.display = on ? 'flex' : 'none';
       if (on) {
-        build();
+        build(); layout();
         if (!previewTried && o.THREE && SA.render && SA.render.createWardrobePreview) {
           previewTried = true;
           try { preview = SA.render.createWardrobePreview(o.THREE, canvas); } catch (e) { preview = null; }
@@ -114,6 +119,7 @@
     SA.wardrobe.onOpen(function () { show(true); });
     SA.wardrobe.onClose(function () { show(false); });
     SA.wardrobe.onSave(function (avatar) { if (o.onSave) o.onSave(avatar); });
+    if (typeof root.addEventListener === 'function') root.addEventListener('resize', function () { if (opened) layout(); });
     ok.addEventListener('click', function () { SA.wardrobe.save(); });
     no.addEventListener('click', function () { SA.wardrobe.cancel(); });
     ['pointerdown', 'mousedown', 'touchstart'].forEach(function (ev) { shade.addEventListener(ev, function (e) { e.stopPropagation(); }); });

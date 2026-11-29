@@ -164,6 +164,34 @@ test('place: whatever the run seed (AS-0447), the build spot is on dry bosque gr
   }
 });
 
+// AS-0489: the same validity rules over many seeds, with a scatter of solids (trees, rocks, huts) to keep clear. Each seed builds the placement and checks it.
+test('place: 80 seeds with a scatter of solids: the spot is dry, inside the map, clear of every solid, and the whole family is placed on dry ground', () => {
+  const { SA } = setup();
+  const spec = SA.data.get('missions', 'hogar').home, M = SA.map, B = M.BOUNDS, sp = SA.station.spawn();
+  const solidRng = seededRng(489), solids = [], range = M.biomeRange(spec.biome || 'bosque');
+  for (let i = 0; i < 30; i++) solids.push([range.lo + solidRng() * (range.hi - range.lo), B.minZ + solidRng() * (B.maxZ - B.minZ), 0.6 + solidRng() * 2.4]);
+  const bad = [];
+  for (let n = 1; n <= 80; n++) {
+    const seed = n * 104729 + 489, r = SA.missionHome.place(spec, seed, { solids }), s = r && r.spot;
+    if (!r) { bad.push(seed + ': no placement' + (SA.missionHome.place(spec, seed) ? ' (only with the solids)' : ' (even without solids)')); continue; }
+    const why = [];
+    if (M.biomeAt(s.x) !== (spec.biome || 'bosque')) why.push('wrong biome');
+    if (s.x < B.minX || s.x > B.maxX || s.z < B.minZ || s.z > B.maxZ) why.push('outside the map');
+    if (M.isWater(s.x, s.z) || M.nearWater(s.x, s.z, 4) || M.groundHeight(s.x, s.z) < M.WATER_LEVEL + 0.6) why.push('not dry');
+    if (SA.station.inFootprint(s.x, s.z, 8)) why.push('in the station');
+    if (Math.hypot(s.x - sp.x, s.z - sp.z) < 16) why.push('too near the start');
+    for (const o of solids) if (Math.hypot(o[0] - s.x, o[1] - s.z) < o[2]) why.push('on a solid ' + o.join(','));
+    if (r.family.length !== 1 + spec.family.babies) why.push('family size ' + r.family.length);
+    for (const f of r.family) {
+      if (!Number.isFinite(f.x) || !Number.isFinite(f.z) || f.x < B.minX || f.x > B.maxX || f.z < B.minZ || f.z > B.maxZ) why.push('family outside the map');
+      else if (M.isWater(f.x, f.z)) why.push('family in water');
+      for (const o of solids) if (Math.hypot(o[0] - f.x, o[1] - f.z) < o[2]) why.push('family on a solid');
+    }
+    if (why.length) bad.push(seed + ': ' + why.join(', '));
+  }
+  assert.deepEqual(bad, [], 'failing seeds');
+});
+
 test('the whole mission: walk to the spot (goTo), then photograph the family with la cámara: sticker, stars, album, spoken words', () => {
   const ctx = startHogar(setup());
   const { SA, home, said, cheers, photos, missions } = ctx, s = home.current().spot;

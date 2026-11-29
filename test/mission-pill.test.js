@@ -46,7 +46,7 @@ test('the pill shows only the current step line + icon, updates and speaks on ea
   frame();
   assert.equal(pillText(), 'Busca al cerdito');
   assert.equal(pillIcon(), '🐷');
-  assert.deepEqual(said, ['Busca al cerdito']);
+  assert.deepEqual(said, ['phrase:paso-busca-al-cerdito']);
   frame();
   assert.equal(said.length, 1, 'no repeat while the step stays the same');
   SA.missions.advance();
@@ -56,7 +56,7 @@ test('the pill shows only the current step line + icon, updates and speaks on ea
   SA.missions.advance();
   frame();
   assert.equal(pillText(), 'Toma una foto');
-  assert.deepEqual(said, ['Busca al cerdito', 'Llévalo con mamá', 'Toma una foto']);
+  assert.deepEqual(said, ['phrase:paso-busca-al-cerdito', 'phrase:paso-llevalo-con-mama', 'phrase:paso-toma-una-foto']);
 });
 
 test('Replay speaks the current step line again', () => {
@@ -65,7 +65,25 @@ test('Replay speaks the current step line again', () => {
   SA.missions.start('mama');
   frame();
   assert.equal(pill.replay(), true);
-  assert.deepEqual(said, ['Busca al cerdito', 'Busca al cerdito']);
+  assert.deepEqual(said, ['phrase:paso-busca-al-cerdito', 'phrase:paso-busca-al-cerdito']);
+});
+
+test('every shipped mission step line has a phrase: vocab key with the same Spanish text (AS-0271)', () => {
+  const { SA } = setup();
+  let n = 0;
+  for (const m of SA.data.all('missions')) {
+    for (const s of m.steps) {
+      const key = SA.vocab.keyForText(s.line.es);
+      assert.ok(key && key.startsWith('phrase:'), m.id + ': no vocab key for "' + s.line.es + '"');
+      assert.equal(SA.vocab.get(key).es, s.line.es);
+      assert.equal(SA.missionPill.lineKey(s.line), key);
+      n++;
+    }
+  }
+  assert.ok(n >= 59);
+  assert.equal(SA.vocab.keyForText('no existe esto'), null);
+  assert.equal(SA.vocab.keyForText(42), null);
+  assert.equal(SA.missionPill.lineKey({ es: 'no existe esto' }), 'no existe esto', 'unknown text falls back to speaking the text');
 });
 
 test('after the mission ends the pill goes back to its free-roam text', () => {

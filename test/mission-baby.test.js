@@ -82,6 +82,29 @@ test('using the piglet completes the find step, hops, squeaks and starts followi
   assert.equal(baby.use(), false, 'using it again does nothing');
 });
 
+test('using or hearing the pig says animal.voice through SA.audio.say (AS-0271)', () => {
+  const s = setup();
+  const said = [];
+  const audio = { say: (k) => said.push(k) };
+  const baby = s.SA.missionBaby.create({ missions: s.missions, spawn: s.spawn, runtime: s.rt, audio, track: () => {} });
+  const babyVoice = s.SA.data.get('animals', s.cur.baby.id).voice;
+  const mamaVoice = s.SA.data.get('animals', s.cur.mama.id).voice;
+  assert.equal(babyVoice, 'phrase:oincbebe');
+  assert.equal(mamaVoice, 'phrase:oinc');
+  assert.equal(baby.voice(), babyVoice, 'the crying call is the baby voice');
+  assert.equal(baby.voice('mama'), mamaVoice);
+  assert.deepEqual(said, [babyVoice, mamaVoice]);
+  assert.equal(baby.use(), true);
+  assert.deepEqual(said, [babyVoice, mamaVoice, babyVoice], 'tapping the piglet says its voice once');
+  assert.equal(baby.use(), false);
+  assert.equal(said.length, 3, 'a use that does nothing is silent');
+  // No audio, or an audio that throws, never breaks play; no mission spawn means no voice.
+  const quiet = s.SA.missionBaby.create({ missions: s.missions, spawn: s.spawn, runtime: s.rt, audio: { say() { throw new Error('x'); } }, track: () => {} });
+  assert.equal(quiet.voice(), babyVoice);
+  const none = s.SA.missionBaby.create({ missions: s.missions, spawn: { current: () => null, waiting: () => false }, runtime: s.rt, audio, track: () => {} });
+  assert.equal(none.voice(), null);
+});
+
 test('it follows the player through SA.follow and keeps its distance', () => {
   const { baby, cur } = setup();
   // The piglet starts on the river bank for this seed, so the player walks west, away from the water.

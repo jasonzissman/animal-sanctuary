@@ -244,8 +244,47 @@
   add('phrase', 'acercate', '¡Acércate!', 'Come closer!');   // the reach cue (SA.reach.speakCue)
   add('phrase', 'mascerca', '¡Más cerca!', 'Closer!');   // AS-0418: the camera's too-far cue (SA.viewfinder)
 
+  // Mission step lines (AS-0271): the one short line the prompt pill shows and speaks on each step of game/data/missions.js. The text equals
+  // the step's `line.es`, so SA.vocab.keyForText finds the key and the voice generator (scripts/voices.js) records every one.
+  [['busca-al-cerdito', 'Busca al cerdito', 'Find the piglet'], ['llevalo-con-mama', 'Llévalo con mamá', 'Take him to mama'],
+    ['toma-una-foto', 'Toma una foto', 'Take a photo'], ['recoge-el-huevo', 'Recoge el huevo', 'Pick up the egg'],
+    ['llevalo-al-nido', 'Llévalo al nido', 'Take it to the nest'], ['espera-un-poquito', 'Espera un poquito', 'Wait a little'],
+    ['foto-de-la-familia', 'Foto de la familia', 'Family photo'], ['empuja-el-tronco', 'Empuja el tronco', 'Push the log'],
+    ['cruza-el-rio', 'Cruza el río', 'Cross the river'], ['recoge-al-perrito', 'Recoge al perrito', 'Pick up the puppy'],
+    ['llevalo-a-la-orilla', 'Llévalo a la orilla', 'Take it to the bank'], ['cepilla-al-perrito', 'Cepilla al perrito', 'Brush the puppy'],
+    ['foto-del-perrito', 'Foto del perrito', 'Puppy photo'], ['recoge-3-platanos', 'Recoge 3 plátanos', 'Pick up 3 bananas'],
+    ['pide-la-corona', 'Pide la corona', 'Ask for the crown'], ['invita-al-conejo', 'Invita al conejo', 'Invite the rabbit'],
+    ['invita-al-ciervo', 'Invita al ciervo', 'Invite the deer'], ['al-arbol-del-mono', 'Al árbol del mono', "To the monkey's tree"],
+    ['a-bailar', '¡A bailar!', 'Dance!'], ['foto-de-la-fiesta', 'Foto de la fiesta', 'Party photo'],
+    ['toca-la-frente', 'Toca la frente', 'Touch the forehead'], ['recoge-el-cubo', 'Recoge el cubo', 'Pick up the bucket'],
+    ['llenalo-de-agua', 'Llénalo de agua', 'Fill it with water'], ['dale-agua-al-camello', 'Dale agua al camello', 'Give the camel water'],
+    ['busca-la-medicina', 'Busca la medicina', 'Get the medicine'], ['dale-la-medicina', 'Dale la medicina', 'Give the medicine'],
+    ['recoge-la-sombrilla', 'Recoge la sombrilla', 'Pick up the umbrella'], ['haz-sombra-al-camello', 'Haz sombra al camello', 'Give the camel shade'],
+    ['manana-estara-mejor', 'Mañana estará mejor', 'Better tomorrow'], ['foto-del-camello-sano', 'Foto del camello sano', 'Photo of the healthy camel'],
+    ['busca-la-pluma', 'Busca la pluma', 'Find the feather'], ['sube-la-montana', 'Sube la montaña', 'Climb the mountain'],
+    ['cruza-el-puente', 'Cruza el puente', 'Cross the bridge'], ['dale-la-pluma', 'Dale la pluma', 'Give the feather'],
+    ['foto-de-las-aguilas', 'Foto de las águilas', 'Photo of the eagles'], ['fotografia-la-lista', 'Fotografía la lista', 'Photograph the list'],
+    ['sigue-las-huellas', 'Sigue las huellas', 'Follow the tracks'], ['busca-la-despensa', 'Busca la despensa', 'Find the pantry'],
+    ['recoge-3-fresas', 'Recoge 3 fresas', 'Pick up 3 strawberries'], ['comparte-las-fresas', 'Comparte las fresas', 'Share the strawberries'],
+    ['recoge-3-palos', 'Recoge 3 palos', 'Pick up 3 sticks'], ['recoge-3-hojas', 'Recoge 3 hojas', 'Pick up 3 leaves'],
+    ['recoge-la-hierba', 'Recoge la hierba', 'Pick up the soft grass'], ['ve-al-lugar', 'Ve al lugar', 'Go to the spot'],
+    ['pon-los-palos-abajo', 'Pon los palos abajo', 'Put the sticks below'], ['pon-las-hojas-encima', 'Pon las hojas encima', 'Put the leaves on top'],
+    ['pon-la-hierba-dentro', 'Pon la hierba dentro', 'Put the grass inside'], ['habla-con-el-conejo', 'Habla con el conejo', 'Talk to the rabbit'],
+    ['sigue-las-banderas', 'Sigue las banderas', 'Follow the flags'], ['foto-del-arbol', 'Foto del árbol', 'Photo of the tree'],
+    ['toma-la-carta', 'Toma la carta', 'Take the letter'], ['ve-al-puente', 'Ve al puente', 'Go to the bridge'],
+    ['a-la-izquierda', 'A la izquierda', 'To the left'], ['sube-la-torre', 'Sube la torre', 'Climb the tower'],
+    ['entrega-la-carta', 'Entrega la carta', 'Hand over the letter'], ['foto-desde-arriba', 'Foto desde arriba', 'Photo from the top'],
+    ['mira-el-telescopio', 'Mira el telescopio', 'Look through the telescope'], ['busca-las-constelaciones', 'Busca las constelaciones', 'Find the constellations'],
+    ['foto-del-cielo', 'Foto del cielo', 'Photo of the sky']].forEach(function (p) { add('phrase', 'paso-' + p[0], p[1], p[2]); });
+
   SA.data.register('vocab', items);
   SA.vocab = {
+    // Vocab key of the phrase: entry whose Spanish text is exactly `es` (a mission step line), or null. Lets the pill speak a recorded clip.
+    keyForText: function (es) {
+      if (typeof es !== 'string') return null;
+      for (var i = 0; i < items.length; i++) if (items[i].es === es && items[i].key.indexOf('phrase:') === 0) return items[i].key;
+      return null;
+    },
     // Entry for a key, or null (so callers can treat unknown strings as plain text).
     get: function (key) { return typeof key === 'string' ? SA.data.get('vocab', key) : null; },
     // Vocab key of the adjective `base` (e.g. 'blanco') agreeing in gender ('m'|'f') and number ('sg'|'pl'), or null.

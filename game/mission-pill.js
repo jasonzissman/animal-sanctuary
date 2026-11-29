@@ -27,6 +27,13 @@
     return l && typeof l.es === 'string' ? l : null;
   }
 
+  // What is spoken for a step line (AS-0271): its vocab key (so the recorded clip plays), else the plain Spanish text (speechSynthesis).
+  function lineKey(l) {
+    var k = null;
+    try { k = SA.vocab && SA.vocab.keyForText ? SA.vocab.keyForText(l.es) : null; } catch (e) { k = null; }
+    return k || l.es;
+  }
+
   // Pure formatting of the census progress into pill chips: icon + n/total, plus a check once the entry is complete.
   function checklistRows(progress) {
     return (progress || []).map(function (p) {
@@ -57,7 +64,7 @@
       if (key !== shown) {
         shown = key; line = l; sig = null; counts = null; countsKey = null; hint = null;
         try { if (o.view && o.view.showStep) o.view.showStep({ text: l.es, icon: l.icon, en: l.en }); } catch (e) { /* the pill never breaks play */ }
-        say(l.es);
+        say(lineKey(l));
       }
       if (act.stepData.kind === 'census') checklist(); else keyHint(act);
       return true;
@@ -90,7 +97,7 @@
 
     function replay() {
       if (!shown || !line) return false;
-      say(line.es);
+      say(lineKey(line));
       try { var d = o.directions || SA.missionDirections; if (d && d.repeat) d.repeat(); } catch (e) { /* the counter never breaks play */ }
       return true;
     }
@@ -98,5 +105,5 @@
     return { update: update, replay: replay, showing: function () { return shown !== null; } };
   }
 
-  SA.missionPill = { lineFor: lineFor, checklistRows: checklistRows, create: create };
+  SA.missionPill = { lineFor: lineFor, lineKey: lineKey, checklistRows: checklistRows, create: create };
 })(typeof window !== 'undefined' ? window : globalThis);

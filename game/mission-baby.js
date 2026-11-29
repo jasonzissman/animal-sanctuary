@@ -14,7 +14,10 @@
  *     update(dt, player, solids) -> view | null, once per frame. solids is the walk list or a function returning it (the same
  *                      form SA.missionSpawn.sync takes). view = { following, x, z, heading, lift, moving, excited (0..1),
  *                      hop (true once: the happy hop), squeak (true when it should squeak now) }; null with no mission spawn
+ *     voice(who?)      says the spawned baby's ('baby', default) or mamá's ('mama') animal.voice vocab key through audio.say (AS-0271:
+ *                      use() does it for the baby, the renderer on each cry); returns the key, or null when that animal has no voice
  *     view()           the last view
+ * opts.audio overrides SA.audio (tests).
  * view.reunion is true on the one frame the baby reaches mamá (SA.missionReunion.check, AS-0235; opts.reunion overrides it).
  * A reload on a step after the follow step (the photo step) puts the baby beside mamá (AS-0273), where it was left.
  * Following runs only while the 'follow' step is current; a reload on that step resumes it quietly (no hop, no tracking).
@@ -79,9 +82,23 @@
       return !!cur && !!player && dist(player, cur.baby) <= TAP_REACH;
     }
 
+    // AS-0271: the baby's (or mamá's) own voice, the vocab key in animal.voice ('phrase:oincbebe'), through SA.audio.say. Returns the key or null.
+    function voice(who) {
+      var cur = spawn().current();
+      var row = cur && (who === 'mama' ? cur.mama : cur.baby);
+      var a = row ? SA.data.get('animals', row.id) : null;
+      if (!a || !a.voice) return null;
+      try {
+        var audio = opts.audio || SA.audio;
+        if (audio && audio.say) audio.say(a.voice);
+      } catch (e) { /* sound is best effort */ }
+      return a.voice;
+    }
+
     function use() {
       var cur = waitingSpawn();
       if (!cur) return false;
+      voice('baby');
       sawWaiting = true;
       var r = runtime().report({ type: 'found', target: cur.baby.id });
       return r.status === 'step' || r.status === 'complete';
@@ -134,7 +151,7 @@
       return last;
     }
 
-    return { useTarget: useTarget, canTap: canTap, use: use, update: update, view: function () { return last; }, create: create };
+    return { useTarget: useTarget, canTap: canTap, use: use, voice: voice, update: update, view: function () { return last; }, create: create };
   }
 
   var api = create();

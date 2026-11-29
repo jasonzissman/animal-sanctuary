@@ -431,13 +431,13 @@ test('every step line is a short Spanish phrase (the pill speaks it) and the sma
   const view = { showStep: () => {} };
   const pill = SA.missionPill.create({ view, audio: { say: (k) => said.push(k) }, missions, focus: { active: () => 'mission' } });
   pill.update();
-  assert.deepEqual(said, ['Empuja el tronco']);
+  assert.deepEqual(said, ['phrase:paso-empuja-el-tronco']);
   pushAcross(ctx);
   pill.update();
-  assert.deepEqual(said, ['Empuja el tronco', 'Cruza el río']);
+  assert.deepEqual(said, ['phrase:paso-empuja-el-tronco', 'phrase:paso-cruza-el-rio']);
   ctx.rt.update({ x: ctx.thing.current().rock.x, z: ctx.thing.current().rock.z, heading: EAST });
   pill.update();
-  assert.equal(said[2], 'Recoge al perrito');
+  assert.equal(said[2], 'phrase:paso-recoge-al-perrito');
 });
 
 test('resume: a reload on the cross step puts the log across at once (never stuck); a replay re-places with a fresh seed', () => {

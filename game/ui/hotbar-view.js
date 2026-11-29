@@ -41,7 +41,7 @@
     function relayout() { if (SA.hudPlace) SA.hudPlace.refresh(); }
     function sizeSlots() {
       var rect = barRect || { width: 9999, height: 72 }, gap = 8, n = Math.max(1, buttons.length);
-      slot = Math.max(24, Math.min(rect.height, Math.floor((rect.width - gap * (n - 1)) / n)));
+      slot = SA.hud ? SA.hud.slotSize(rect, n, gap) : Math.max(24, Math.min(rect.height, Math.floor((rect.width - gap * (n - 1)) / n)));   // AS-0252
       buttons.forEach(function (b) { b.style.width = slot + 'px'; b.style.height = slot + 'px'; b.style.fontSize = Math.round(slot * 0.4) + 'px'; });
     }
     if (SA.hudPlace) {

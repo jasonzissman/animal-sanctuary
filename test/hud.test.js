@@ -124,6 +124,24 @@ test('the prompt pill view: tap replays, the camera is a badge (not a button), n
   assert.ok(pillEl.children.some((c) => c.textContent === 'Busca el animal verde'));
 });
 
+// AS-0252: narrow touch screens (small iPad / Chromebook): the 9-slot hotbar shrinks to fit and the chip clears the touch controls.
+test('narrow screens: 9 hotbar slots fit 600px wide at 44px or more; the chip never overlaps the joystick or climb button', () => {
+  for (const [w, h] of [[768, 500], [600, 400], [600, 360], [640, 480], [1024, 600]]) {
+    const r = check(w, h, ALWAYS.concat(['hotbarChip', 'feedTray']), `${w}x${h}`);
+    const slot = hud.slotSize(r.hotbar, 9, 8);
+    assert.ok(slot >= 44, `${w}x${h}: slot ${slot}px is a big enough tap target`);
+    assert.ok(slot * 9 + 8 * 8 <= r.hotbar.width, `${w}x${h}: 9 slots of ${slot}px fit the ${r.hotbar.width}px bar`);
+    assert.ok(slot <= r.hotbar.height);
+    for (const id of ['joystick', 'climb', 'use', 'jump', 'orbitPad']) {
+      assert.ok(!hud.overlaps(r.hotbarChip, r[id]), `${w}x${h}: hotbarChip vs ${id}`);
+      assert.ok(!hud.overlaps(r.hotbar, r[id]), `${w}x${h}: hotbar vs ${id}`);
+    }
+  }
+  assert.equal(hud.slotSize({ width: 576, height: 72 }, 9, 8), 56);
+  assert.equal(hud.slotSize({ width: 712, height: 72 }, 9, 8), 72);
+  assert.equal(hud.slotSize({ width: 100, height: 72 }, 9, 8), 24, 'never below the floor');
+});
+
 test('index.html and the manifest load hud.js before prompt.js', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.indexOf('game/hud.js') > 0 && html.indexOf('game/hud.js') < html.indexOf('game/ui/prompt.js'));

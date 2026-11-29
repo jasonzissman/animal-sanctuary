@@ -195,6 +195,31 @@ test('pushing all the way locks the log at the bridged spot as a walkable surfac
   assert.ok(p.x > c.rock.x - 0.5, 'the kid walks across the bridge to the rock: ' + p.x);
 });
 
+test('push cue (AS-0323): points at the log\'s west end during the push step only, follows the push and is gone once bridged', () => {
+  const ctx = startRio(flow());
+  const { thing, missions } = ctx, c = thing.current();
+  assert.equal(missions.active().stepData.kind, 'push');
+  const cue = thing.pushCue();
+  assert.ok(cue, 'shown while the push step waits');
+  assert.ok(Math.abs(cue.x - (thing.logX() - thing.HALF)) < 1e-9 && cue.z === c.log.z && cue.pushing === false);
+  thing.update({ x: cue.x - 0.7, z: c.log.z, heading: EAST }, 0.1);
+  const moved = thing.pushCue();
+  assert.ok(moved && moved.x > cue.x && moved.pushing === true, 'the arrow rides the west end as it slides');
+  pushAcross(ctx);
+  assert.equal(c.phase, 'locked');
+  assert.equal(thing.pushCue(), null, 'hidden once the log is bridged');
+});
+
+test('push cue: hidden with no mission, and on a later step even if the log is still unbridged', () => {
+  const none = setup();
+  assert.equal(none.thing.pushCue(), null);
+  const ctx = startRio(flow());
+  const { thing, missions } = ctx;
+  assert.ok(thing.pushCue());
+  missions.complete();                                                                     // not the push step any more
+  assert.equal(thing.pushCue(), null);
+});
+
 test('crossing: reaching the rock over the locked log says the animal and its bark and moves on to picking it up', () => {
   const ctx = startRio(flow());
   const { SA, thing, missions, rt, said, later, cheers } = ctx, c = thing.current();

@@ -23,7 +23,8 @@ function scripted() {
     rock: { id: 'roca', x: -28, z: 5, y: 0.55, r: 1.3 }, log: { id: 'tronco', z: 5, half: 2.7, r: 0.4, x0: -35.7, x1: -31, y: 0.45 },
     pup: { id: 'perrito', x: -28, z: 5, y: 0.55, rotY: 1.5 } };
   const calls = [];
-  const log = { update: (p, dt) => calls.push([p, dt]), sync: () => cur, logX: () => cur.log.x0 + (cur.log.x1 - cur.log.x0) * cur.t, setSolids() {} };
+  const log = { update: (p, dt) => calls.push([p, dt]), sync: () => cur, logX: () => cur.log.x0 + (cur.log.x1 - cur.log.x0) * cur.t, setSolids() {},
+    pushCue: () => (cur.phase === 'ready' && !cur.hideCue ? { x: cur.log.x0, z: cur.log.z, pushing: cur.pushing } : null) };
   return { cur, log, calls };
 }
 
@@ -47,7 +48,29 @@ test('draws the rock, the log and the puppy on the rock; the log follows the pus
   s.cur.t = 0.5; s.cur.pushing = true;
   r.update(0.5);
   assert.ok(Math.abs(trunk.position.x - (s.cur.log.x0 + (s.cur.log.x1 - s.cur.log.x0) / 2)) < 1e-9);
-  assert.ok(sounds.some((x) => x[0] === 'rustle'), 'a soft scrape while it slides');
+  assert.ok(sounds.some((x) => x[0] === 'scrape'), 'a soft scrape while it slides');
+  assert.ok(!sounds.some((x) => x[0] === 'rustle'), 'no leaf rustle for a log');
+});
+
+test('AS-0323: the push arrow sits at the log\'s west end, bobs toward it, and hides once the step ends or the log is bridged', () => {
+  const { SA, THREE } = world();
+  const s = scripted();
+  SA.audio = { sfx() {} };
+  const r = SA.render.createMissionLog(THREE, { scene: new THREE.Scene(), log: s.log, getPlayer: () => null });
+  r.update(0.1);
+  const trunk = r.group.children[1], cue = trunk.children[trunk.children.length - 1];
+  assert.equal(cue.visible, true, 'shown during the push step');
+  assert.ok(cue.position.x < -s.cur.log.half, 'west of the log\'s west end (trunk-local)');
+  const xs = new Set();
+  for (let i = 0; i < 10; i++) { r.update(0.1); xs.add(cue.position.x.toFixed(3)); assert.ok(cue.position.x >= -s.cur.log.half - 0.95 && cue.position.x < -s.cur.log.half); }
+  assert.ok(xs.size > 3, 'it bobs');
+  s.cur.hideCue = true;                                                                    // the step ended
+  r.update(0.1);
+  assert.equal(cue.visible, false);
+  s.cur.hideCue = false;
+  s.cur.t = 1; s.cur.phase = 'locked';                                                     // the log is bridged
+  r.update(0.1);
+  assert.equal(cue.visible, false);
 });
 
 test('once locked the tear goes away and the puppy hops; clearing the mission removes everything', () => {

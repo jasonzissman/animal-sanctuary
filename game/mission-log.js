@@ -30,7 +30,9 @@
  *       -> { status: 'none' | 'nocamera' | 'far' | 'complete' | ... }. SA.missionLog.onSticker({ mission, badges }) is the hook for main.js.
  *   SA.missionLog.solids()        -> [[x, z, r], ...] the sliding log's footprint as circles (none once locked: you walk ON it)
  *   SA.missionLog.logX()          -> the log centre's x now          SA.missionLog.logSpan() the west and east end x
- *   SA.missionLog.locate(id)      -> { x, z, r } | null   the rock, only once the log is locked (wading to it does not count)
+ *   SA.missionLog.pushCue()       -> { x, z, pushing } | null   (AS-0323) where the render draws the bobbing "push here" arrow: the log's west end,
+ *       only while the 'push' step is current and the log is not yet bridged (null otherwise, so the arrow hides once the step ends)
+ *   SA.missionLog.locate(id)     -> { x, z, r } | null   the rock, only once the log is locked (wading to it does not count)
  *   SA.missionLog.target(step)    -> { x, z, role, id } | null   where the step points the compass: the log (push), the rock (goTo)
  *   SA.missionLog.current()       the state without re-reading the mission;  onChange(fn) -> unsubscribe
  *   SA.missionLog.setSolids(listOrFn)  the walk list kept clear when placing (scene.js sets it)
@@ -311,6 +313,12 @@
       return { x: cur.rock.x, z: cur.rock.z, r: ROCK_REACH };
     }
 
+    function pushCue() {
+      var a = active(), s = a && a.stepData;
+      if (!cur || cur.phase !== 'ready' || !s || s.kind !== 'push' || s.item !== cur.log.id) return null;
+      return { x: logX() - HALF, z: cur.log.z, pushing: !!cur.pushing };
+    }
+
     function target(step) {
       if (!cur || !step) return null;
       if (step.kind === 'push' && step.item === cur.log.id && cur.phase === 'ready') return { x: logX(), z: cur.log.z, role: 'log', id: cur.log.id };
@@ -321,7 +329,7 @@
       return null;
     }
 
-    var api = { sync: sync, update: update, rub: rub, use: use, useTargets: useTargets, snap: snap, photoSubjects: photoSubjects, onSticker: null, solids: solids, locate: locate, target: target, current: function () { return cur; }, logX: logX,
+    var api = { sync: sync, update: update, rub: rub, use: use, useTargets: useTargets, snap: snap, photoSubjects: photoSubjects, onSticker: null, solids: solids, pushCue: pushCue, locate: locate, target: target, current: function () { return cur; }, logX: logX,
       logSpan: function () { return cur ? [logX() - HALF, logX() + HALF] : null; },
       setSolids: function (s) { solidsSrc = s; },
       onChange: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },

@@ -13,8 +13,8 @@
   var SA = root.SA;
   SA.render = SA.render || {};
 
-  var BARK = 0x7a5530, BARK_DARK = 0x5e4024, CUT = 0xd9b98a, ROCK = 0x8d9199, ROCK_DARK = 0x6f747c, TEAR = 0x4aa8ff;
-  var CRY_EVERY = 4.5, HEAR = 22, PUSH_SOUND_EVERY = 0.4, HELD_FRONT = 0.75, HELD_UP = 0.5, WET = 0x1d2f55, DROP = 0x4aa8ff, TOWEL = 0xf2c94c, TOWEL_STRIPE = 0x4d96ff;
+  var BARK = 0x7a5530, BARK_DARK = 0x5e4024, CUT = 0xd9b98a, ROCK = 0x8d9199, ROCK_DARK = 0x6f747c, TEAR = 0x4aa8ff, CUE = 0xffd23f;
+  var CRY_EVERY = 4.5, HEAR = 22, PUSH_SOUND_EVERY = 0.5, HELD_FRONT = 0.75, HELD_UP = 0.5, WET = 0x1d2f55, DROP = 0x4aa8ff, TOWEL = 0xf2c94c, TOWEL_STRIPE = 0x4d96ff;
 
   SA.render.createMissionLog = function (THREE, opts) {
     var log = opts.log || SA.missionLog;
@@ -23,7 +23,7 @@
     var group = new THREE.Group();
     group.name = 'missionLog';
     opts.scene.add(group);
-    var key = null, rock = null, trunk = null, pup = null, tear = null, towel = null, drips = null, tints = [], t = 0, cry = 0, pushGap = 0, hop = 0, wasLocked = false;
+    var key = null, rock = null, trunk = null, cue = null, pup = null, tear = null, towel = null, drips = null, tints = [], t = 0, cry = 0, pushGap = 0, hop = 0, wasLocked = false;
 
     function flat(c) { return new THREE.MeshPhongMaterial({ color: c, flatShading: true, shininess: 0 }); }
     function gh(x, z) { return SA.map && SA.map.groundHeight ? SA.map.groundHeight(x, z) : 0; }
@@ -59,6 +59,26 @@
         stub.rotation.x = b[1] > 0 ? 0.9 : -0.9;
         g.add(stub);
       });
+      cue = makeCue(cur);
+      g.add(cue);
+      return g;
+    }
+
+    // AS-0323: a bright arrow (cone head + shaft + soft glow disc) in front of the log's west end pointing east at it; it bobs toward the log.
+    function makeCue(cur) {
+      var g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: CUE });
+      var head = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.6, 10), mat);
+      head.rotation.z = -Math.PI / 2;
+      head.position.x = 0.3;
+      var shaft = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.2, 0.2), mat);
+      shaft.position.x = -0.35;
+      var glow = new THREE.Mesh(new THREE.CircleGeometry(0.7, 16), new THREE.MeshBasicMaterial({ color: CUE, transparent: true, opacity: 0.35, depthWrite: false }));
+      glow.rotation.x = -Math.PI / 2;
+      glow.position.set(0.1, -0.55, 0);
+      g.add(head, shaft, glow);
+      g.visible = false;
+      g.userData.baseX = -cur.log.half - 0.9;
+      g.position.set(g.userData.baseX, 0.1, 0);
       return g;
     }
 
@@ -109,7 +129,7 @@
 
     function rebuild(cur) {
       while (group.children.length) group.remove(group.children[0]);
-      rock = trunk = pup = tear = towel = drips = null; tints = []; hop = 0; wasLocked = false; wetLook.last = -1;
+      rock = trunk = cue = pup = tear = towel = drips = null; tints = []; hop = 0; wasLocked = false; wetLook.last = -1;
       if (!cur) return;
       rock = makeRock(cur);
       trunk = makeTrunk(cur);
@@ -155,9 +175,14 @@
       var ground = gh(x, cur.log.z);
       trunk.position.set(x, Math.max(cur.log.y - cur.log.r, ground + cur.log.r * 0.6), cur.log.z);
       trunk.rotation.z = cur.pushing ? Math.sin(t * 14) * 0.012 : 0;
+      var hint = log.pushCue ? log.pushCue() : null;       // AS-0323: the bobbing arrow shows only while the push step waits for the log to cross
+      if (cue) {
+        cue.visible = !!hint;
+        if (hint) cue.position.set(cue.userData.baseX + Math.abs(Math.sin(t * 4)) * 0.35, 0.1 + Math.sin(t * 2.5) * 0.05, 0);
+      }
       if (cur.pushing) {
         pushGap -= dt;
-        if (pushGap <= 0) { pushGap = PUSH_SOUND_EVERY; if (SA.audio) { try { SA.audio.sfx('rustle', 0.35); } catch (e) { /* sound is best effort */ } } }
+        if (pushGap <= 0) { pushGap = PUSH_SOUND_EVERY; if (SA.audio) { try { SA.audio.sfx('scrape', 0.5); } catch (e) { /* sound is best effort */ } } }
       }
       if (locked && !wasLocked) { wasLocked = true; hop = 0.9; if (SA.audio) { try { SA.audio.sfx('sparkle'); } catch (e) { /* sound is best effort */ } } }
       var phase = cur.pupState ? cur.pupState.phase : 'rock';

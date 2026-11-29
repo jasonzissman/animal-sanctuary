@@ -9,6 +9,8 @@
  *          a new session or after `completions` passes `mark`); `waiting` is the same shape parked while another mission runs; optional, no version bump.
  *          missions.census = { key, entries: [{ trait, value, n }], ticked: [[animalId]] } (AS-0344, SA.missionCensus): the running Mission 7 list and its
  *          ticks, so a reload restores both; written while the census step runs, null-cleared after; optional, no version bump.
+ *          missions.sky = { key, found: [constellationId] } (AS-0377, SA.missionSky): the Mission 12 constellations found so far, so a reload mid-step
+ *          restores them; null-cleared once the sky photo is taken; optional (old saves lack it), no version bump.
  *          carried = { mission, seed, x, z } (AS-0316, SA.missionCarry): the egg placed in its nest by a finished mission, so a reload draws it
  *          there again; optional, absent until placed, no version bump.
  *          rescues = [{ kind, mission, animal?, key?, animalId?, need?, biome?, night?, date? }] one row per finished rescue (AS-0235, AS-0167;
@@ -372,6 +374,10 @@
     if (count(m.completions, 0) > 0) out.completions = count(m.completions, 0);   // finished missions this save has seen (replays count)
     var c = normalizeCensus(m.census);
     if (c) out.census = c;
+    if (isObj(m.sky) && typeof m.sky.key === 'string' && m.sky.key && m.sky.key.length <= 60 && Array.isArray(m.sky.found)) {   // AS-0377: Mission 12 finds
+      var f = m.sky.found.filter(function (id, j) { return typeof id === 'string' && /^[a-z][a-z0-9-]*$/.test(id) && id.length <= 40 && m.sky.found.indexOf(id) === j; }).slice(0, 12);
+      if (f.length) out.sky = { key: m.sky.key, found: f };
+    }
     return out;
   }
 

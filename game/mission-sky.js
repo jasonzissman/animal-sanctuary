@@ -24,7 +24,8 @@
  *   SA.missionSky.view()            -> { open, yaw, pitch, photo, moon: { yaw, pitch }, moonInView } | null   what the renderer / controls draw
  *   SA.missionSky.target(step)      -> { x, z, role, id } | null   compass: the telescope on the 'look' step (nothing else)
  *   SA.missionSky.stars(n?)         PURE: n { yaw, pitch, size } star directions (deterministic), spread over the dome above the horizon
- *   SA.missionSky.create({ missions?, audio?, report?, track?, rescueLog?, album?, albumPics?, telescope?, now? })   a separate instance (tests)
+ *   (AS-0377) found ids are saved under missions.sky = { key, found } and restored on reload (the step count catches up silently); old saves load fine
+ *   SA.missionSky.create({ missions?, audio?, report?, track?, rescueLog?, album?, albumPics?, telescope?, save?, now? })   a separate instance (tests)
  */
 (function (root) {
   'use strict';
@@ -69,11 +70,36 @@
     function sayOf(k) { return cur && cur.spec.say ? cur.spec.say[k] : null; }
     function telescope() { return opts.telescope || (SA.station && SA.station.layout ? SA.station.layout().telescope : null); }
 
+    // AS-0377: the found constellation ids live in the save under missions.sky = { key: 'missionId:seed', found: [id] } (optional, no version bump), so a
+    // reload mid-step keeps them. Old saves have no field (nothing is restored). Cleared when the photo is taken; a different run's record is dropped.
+    function store() { return opts.save || SA.save; }
+    function saved() { try { var m = store().get().missions; return m && m.sky ? m.sky : null; } catch (e) { return null; } }
+    function persist() {
+      try { store().update({ missions: { sky: cur && cur.found.length && !cur.snapped ? { key: cur.key, found: cur.found.slice() } : null } }); } catch (e) { /* saving never breaks play */ }
+    }
+    function restore(key) {
+      var s = saved(), known = {}, out = [];
+      if (!s) return out;
+      if (s.key !== key || !Array.isArray(s.found)) { try { store().update({ missions: { sky: null } }); } catch (e) { /* best effort */ } return out; }
+      (SA.constellations ? SA.constellations.list() : []).forEach(function (c) { known[c.id] = true; });
+      s.found.forEach(function (id) { if (known[id] && out.indexOf(id) < 0) out.push(id); });
+      return out;
+    }
+
     function sync() {
       var a = active(), spec = a && a.mission && a.mission.sky, key = spec ? a.id + ':' + a.seed : null;
       if ((cur && cur.key) === key) return cur;
-      cur = spec ? { key: key, spec: spec, open: false, snapped: false, yaw: 0, pitch: 0.5, said: {}, found: [] } : null;
+      cur = spec ? { key: key, spec: spec, open: false, snapped: false, yaw: 0, pitch: 0.5, said: {}, found: restore(key), pending: false } : null;
+      if (cur && cur.found.length) { cur.pending = true; track('sky.restore', { found: cur.found.length }); }
       return cur;
+    }
+
+    // After a reload the step runner's count restarted at 0: tell it silently about each restored id, once, when the stargaze step is current,
+    // so the n/total count equals the unique ids found and new finds are added on top of it (never double-counted).
+    function catchUp() {
+      if (!cur || !cur.pending || !isGaze(stepOf())) return;
+      cur.pending = false;
+      cur.found.forEach(function () { report({ type: 'stargazed', target: cur.spec.place }); });
     }
 
     function isLook(s) { return !!(cur && s && s.kind === 'look' && s.target === cur.spec.place); }
@@ -92,6 +118,7 @@
       sync();
       if (player) last = { x: player.x, y: player.y, z: player.z };
       if (cur && isLook(stepOf())) once('night', sayOf('night'));       // "la noche" as the mission starts
+      catchUp();
       return cur;
     }
 
@@ -138,9 +165,12 @@
     // 'stargaze' step with the view open; aiming anywhere else just looks around (never a fail state).
     function check() {
       if (!cur || !cur.open || !isGaze(stepOf()) || !SA.constellations) return null;
+      catchUp();
+      if (!isGaze(stepOf())) return null;      // restoring may have finished the step
       var c = SA.constellations.nearest(cur.yaw, cur.pitch, cur.found);
-      if (!c) return null;
+      if (!c || cur.found.indexOf(c.id) >= 0) return null;
       cur.found.push(c.id);
+      persist();
       sfx('chime');
       say(c.say);
       track('sky.constellation', { id: c.id, found: cur.found.length });
@@ -172,6 +202,7 @@
       var r = report({ type: 'photo', target: s.target });
       if (!r || (r.status !== 'complete' && r.status !== 'step')) return r || { status: 'none' };
       cur.snapped = true;
+      persist();                                                                            // snapped: clears the saved finds
       track('sky.photo', { place: cur.spec.place, moon: moonInView() });
       var rec = { earned: [] };
       try { rec = (opts.rescueLog || SA.rescueLog).record({ kind: 'sky', mission: a ? a.id : '', key: a ? a.id : '' }) || rec; } catch (e) { /* the log never blocks play */ }

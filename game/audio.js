@@ -27,6 +27,8 @@
     ouch: [{ w: 'triangle', f: 700, f2: 330, t: 0, d: 0.2, g: 0.2, wob: 22 }, { n: 1, hp: 3500, t: 0, d: 0.04, g: 0.07 }],
     // Landing thump (AS-0119): a soft low "tup" with a breath of muffled noise; quieter than the takeoff hop.
     land: [{ w: 'sine', f: 120, f2: 60, t: 0, d: 0.12, g: 0.18 }, { n: 1, lp: 400, hp: 100, t: 0, d: 0.06, g: 0.08 }],
+    // Takeoff of the assist hop between treetops (AS-0257): a short airy whoosh over a rising boing; playful, never scary.
+    leap: [{ n: 1, lp: 3200, hp: 600, t: 0, d: 0.3, g: 0.08 }, { w: 'sine', f: 300, f2: 640, t: 0, d: 0.26, g: 0.16, wob: 12 }, { w: 'triangle', f: 150, f2: 320, t: 0, d: 0.26, g: 0.07 }],
     // Footsteps (AS-0118): soft and short (they play hundreds of times). Dry ground: a low muffled tap; water: a quick filtered
     // splish; canopy: a leafy brush. All far quieter than pop. sfx(name, volume, rate) shifts the pitch a hair per step.
     step: [{ w: 'sine', f: 150, f2: 80, t: 0, d: 0.08, g: 0.12 }, { n: 1, lp: 500, hp: 120, t: 0, d: 0.05, g: 0.06 }],

@@ -70,13 +70,13 @@
       return { x: state.x, z: state.z, dist: state.dist + frame.addDist, yaw: state.yaw, pitch: C.clampPitch(state.pitch + frame.addPitch) };
     }
     function apply() {
-      var p = C.position(framed());
+      var fr = framed(), p = C.chasePosition(fr, player);   // never in front of the player, whatever the zoom or tilt (AS-0393)
       // Pull the camera in along the line from the player when a tree/prop/big animal would be between them (or around it).
       var px = player.x + (p.x - player.x) * clearK, pz = player.z + (p.z - player.z) * clearK;
       // camY: the chase camera rises with the player (up a tree, up a hill); it never dips below the terrain under it.
       // When collision pulls the camera in, its height shrinks too (SA.camera.pulledHeight) so the view never steepens (AS-0393).
       var look = C.DEFAULTS.lookY + frame.addLookY;
-      var py = SA.map.cameraHeight(C.pulledHeight(framed(), px, pz, look) + camY, px, pz);
+      var py = SA.map.cameraHeight(C.pulledHeight(fr, p, px, pz, look) + camY, px, pz);
       if (SA.peaks && SA.peaks.cameraY) py = SA.peaks.cameraY(px, py, pz, player.x, (player.y || 0) + 1, player.z, 0.4);   // never inside / behind a peak (AS-0214)
       camera.position.set(px, py, pz);
       camera.lookAt(state.x, look + camY, state.z);   // look at about animal height (higher near treetops)
@@ -265,7 +265,7 @@
           frame = C.easeFrame(frame, dragging ? C.NO_FRAME : C.frameAbove(player, above, null,
             { ground: ground, still: still, dist: state.dist, pitch: state.pitch, fov: baseFov }), dt, 6);
         }
-        var want = C.position(framed()), full = Math.hypot(want.x - player.x, want.z - player.z);
+        var want = C.chasePosition(framed(), player), full = Math.hypot(want.x - player.x, want.z - player.z);
         var kept = full > 1e-6 ? C.clearPath(player, want, player.climb ? [] : obs) / full : 1;   // up a tree: nothing in the way
         clearK = C.easeClearance(clearK, kept, dt);
         apply();

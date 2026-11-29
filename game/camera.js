@@ -11,10 +11,11 @@
   var DEFAULTS = {
     minDist: 4, maxDist: 55, tiltDeg: 55, fovDeg: 45, wheelK: 0.0012,
     minPitch: 10, maxPitch: 89, yawPerPx: 0.3, pitchPerPx: 0.2, yawKeySpeed: 90, pitchKeySpeed: 45,
-    // Third-person chase camera (AS-0393): over the shoulder, ~3.6 m behind the player and ~2.8 m up, looking at a point 6 m ahead
-    // at chest height. The view axis then dips only ~8 deg (see viewPitch), so the horizon sits in the upper third of the screen
-    // and the ground 15-20 m ahead is visible. chaseDist is measured from that look point, not from the player.
-    chaseDist: 10, chasePitch: 16, lookAhead: 6, lookY: 1.4, followRate: 10, turnRate: 6, offsetDecay: 1.5,
+    // Third-person chase camera (AS-0393): over the shoulder, ~6 m behind the player and ~3.2 m up, looking at a point 7 m ahead
+    // at chest height. The view axis then dips only ~8 deg (see viewPitch), so the horizon sits in the upper third of the screen,
+    // the ground 15-20 m ahead is visible and the avatar's feet stay just on screen. chaseDist is measured from that look point,
+    // not from the player. minBack: the camera never sits closer than this behind the player, whatever the zoom or tilt.
+    chaseDist: 13.4, chasePitch: 14, lookAhead: 7, lookY: 1.4, minBack: 2, followRate: 10, turnRate: 6, offsetDecay: 1.5,
     // Collision: the camera stays camMargin outside obstacle circles but never comes closer than minClear to the player.
     camMargin: 0.6, minClear: 1.5, clearInRate: 14, clearOutRate: 2.5,
   };
@@ -191,17 +192,29 @@
     return Math.atan2(s.dist * Math.sin(t) - ly, s.dist * Math.cos(t)) / RAD;
   }
 
-  /** Camera height (above the player's base) when collision pulls the camera to ground spot (px, pz) instead of its wanted
-   * spot: scaled toward the look point so the view angle stays the same and never steepens near trees or indoors. */
-  function pulledHeight(s, px, pz, lookY, o) {
+  /** Where the chase camera wants to sit: `position(s)` (it orbits the look point, which is `lookAhead` in front of the player), but
+   * never closer than `minBack` behind the player along the view direction, so zooming in or tilting up can never put the camera in
+   * front of the avatar looking back at it (AS-0393). player is { x, z }; returns { x, y, z } (y above the player's base). */
+  function chasePosition(s, player, o) {
     o = o || DEFAULTS;
-    var t = clampPitch(s.pitch, o) * RAD, cy = s.dist * Math.sin(t), h = s.dist * Math.cos(t), ly = finite(lookY, o.lookY);
-    var dx = finite(px, s.x) - s.x, dz = finite(pz, s.z) - s.z, d = Math.sqrt(dx * dx + dz * dz);
-    return ly + (cy - ly) * (h > 1e-6 ? clamp(d / h, 0, 1) : 1);
+    var p = position(s, o), yaw = finite(s.yaw, 0) * RAD, ux = Math.sin(yaw), uz = Math.cos(yaw);
+    var back = (p.x - finite(player && player.x, s.x)) * ux + (p.z - finite(player && player.z, s.z)) * uz;
+    if (back < o.minBack) { p.x += ux * (o.minBack - back); p.z += uz * (o.minBack - back); }
+    return p;
+  }
+
+  /** Camera height (above the player's base) when collision pulls the camera from its wanted spot `want` (a chasePosition) to ground
+   * spot (px, pz): scaled toward the look point so the view angle stays the same and never steepens near trees or indoors. */
+  function pulledHeight(s, want, px, pz, lookY, o) {
+    o = o || DEFAULTS;
+    var ly = finite(lookY, o.lookY), wy = finite(want && want.y, ly);
+    var h = Math.hypot(finite(want && want.x, s.x) - s.x, finite(want && want.z, s.z) - s.z);
+    var d = Math.hypot(finite(px, s.x) - s.x, finite(pz, s.z) - s.z);
+    return ly + (wy - ly) * (h > 1e-6 ? clamp(d / h, 0, 1) : 1);
   }
 
   SA.camera = {
-    viewPitch: viewPitch, pulledHeight: pulledHeight, clearPath: clearPath, easeClearance: easeClearance,
+    viewPitch: viewPitch, chasePosition: chasePosition, pulledHeight: pulledHeight, clearPath: clearPath, easeClearance: easeClearance,
     easeAngle: easeAngle, chaseTarget: chaseTarget, chaseStart: chaseStart, chaseFollow: chaseFollow, decayOffset: decayOffset,
     DEFAULTS: DEFAULTS, clampState: clampState, worldPerPixel: worldPerPixel, panByPixels: panByPixels,
     orbitByPixels: orbitByPixels, orbitByKeys: orbitByKeys, clampOrbit: clampOrbit,

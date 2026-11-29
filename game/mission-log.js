@@ -21,6 +21,8 @@
  *       (default 'cepillar' = el cepillo, game/data/actions.js) `rubs` times (default 3) makes it seco and says "seco". The puppy is
  *       `cur.pupState` { phase: 'rock' | 'held' | 'bank', wet, rubs, need }; the render shows wet as a dark tint and drips.
  *   SA.missionLog.rub(player?)    -> { status: 'none' | 'far' | 'noitem' | 'rub' | 'done', have?, need? }  one brush stroke on the puppy
+ *   SA.missionLog.useTargets()    -> [{ id, kind: 'npc', source: 'pup', x, z, reach }] (AS-0324) the wet puppy as the E / Enter target, only during the
+ *       'dry' step once it is on the bank; SA.missionLog.use(player) is the same action as a tap (rub; equips el cepillo first if another item is in hand)
  *   Finale (AS-0321, slice 4 of AS-0182): once dry the puppy wags its tail (SA.wag, drawn by the render). The row ends with a 'photo' step
  *       (target = the animal id): SA.missionLog.snap(player?) is a tap on the puppy with la cámara in hand, within 9 of the bank. It sends
  *       the photo event (the runtime completes the mission and pays the reward), keeps the picture in the album (SA.photo.record) and
@@ -45,7 +47,7 @@
   var WEST = 7.7, EAST = 3.0;                 // the log centre starts this far west of the rock's centre and ends this far west of it
   var PUSH_SPEED = 2.2, TOUCH_BACK = 1.15, TOUCH_FWD = 0.25, TOUCH_SIDE = R + 0.65, FACING = 0.4;
   var ROCK_REACH = ROCK_R + 0.5, TRIES = 400;
-  var BANK_OFF = 1.0, BANK_REACH = 2.5, RUB_REACH = 4, RUBS = 3, SNAP_REACH = 9;   // the towel lies this far west of the log's start; brush range; default rubs
+  var BANK_OFF = 1.0, BANK_REACH = 2.5, RUB_REACH = 4, RUBS = 3, SNAP_REACH = 9, USE_REACH = 3.4, NONE = [];   // the towel lies this far west of the log's start; brush range; default rubs
 
   function ok(spec) { return !!spec && typeof spec.rock === 'string' && typeof spec.log === 'string' && typeof spec.animal === 'string'; }
 
@@ -231,6 +233,27 @@
       return { status: 'done', have: ps.rubs, need: ps.need };
     }
 
+    // AS-0324: the wet puppy on the bank as an E / Enter target (SA.spaceUse's npcs list), only while a tap on it would brush it:
+    // the 'dry' step is current, it is set down and still wet. One stable object per scene (`reach` keeps "near" under RUB_REACH).
+    var useT = null, useFor = null;
+    function useTargets() {
+      var a = active(), s = a && a.stepData, ps = cur && cur.pupState;
+      if (!cur || !cur.bank || !s || s.kind !== 'dry' || ps.phase !== 'bank' || !ps.wet) return NONE;
+      if (useFor !== cur) {
+        useFor = cur;
+        useT = [{ id: 'pup-' + cur.spec.animal, kind: 'npc', source: 'pup', x: cur.bank.x, z: cur.bank.z, reach: USE_REACH }];
+      }
+      return useT;
+    }
+
+    // The same action as a tap on the puppy (the render's tapAt): one brush stroke; without el cepillo in hand it is equipped
+    // (never punishing, and the tool's name is spoken). True when something happened.
+    function use(player) {
+      var res = rub(player), inv = opts.inventory || SA.inventory;
+      if (res.status === 'noitem' && inv && inv.equip(res.item)) { say('item:' + res.item); return true; }
+      return res.status === 'rub' || res.status === 'done';
+    }
+
     // The finale (AS-0321): a tap on the dry, wagging puppy with la cámara in hand while the 'photo' step is current takes its photo.
     // It goes into the album (SA.photo.record), completes the mission (stars) and logs the mission sticker (rescue kind 'river').
     // AS-0417: the dry puppy on the towel while the photo step is current (SA.photoMissions frames it, then calls snap()).
@@ -286,7 +309,7 @@
       return null;
     }
 
-    var api = { sync: sync, update: update, rub: rub, snap: snap, photoSubjects: photoSubjects, onSticker: null, solids: solids, locate: locate, target: target, current: function () { return cur; }, logX: logX,
+    var api = { sync: sync, update: update, rub: rub, use: use, useTargets: useTargets, snap: snap, photoSubjects: photoSubjects, onSticker: null, solids: solids, locate: locate, target: target, current: function () { return cur; }, logX: logX,
       logSpan: function () { return cur ? [logX() - HALF, logX() + HALF] : null; },
       setSolids: function (s) { solidsSrc = s; },
       onChange: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },

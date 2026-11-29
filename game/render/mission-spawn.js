@@ -21,6 +21,7 @@
     group.name = 'missionAnimals';
     opts.scene.add(group);
     var baby = null, mama = null, tear = null, t = 0, cry = 0, hop = 0, lastDt = 0, hearts = [], nuzzle = 0;
+    var puff = SA.render.createPopPuff ? SA.render.createPopPuff(THREE, { parent: group }) : null;   // AS-0272: sparkles where the baby pops behind you
 
     function makeTear() {
       var m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: TEAR_COLOR }));
@@ -33,6 +34,7 @@
     }
 
     function clear() {
+      if (puff) puff.clear();
       while (group.children.length) group.remove(group.children[0]);
       baby = mama = tear = null;
       hearts = [];
@@ -103,6 +105,10 @@
         burstHearts((v.x + cur.mama.x) / 2, (M ? M.groundHeight(v.x, v.z) : cur.baby.y) + 1.6, (v.z + cur.mama.z) / 2);
         if (SA.audio) { try { SA.audio.sfx('sparkle'); } catch (e) { /* sound is best effort */ } }
       }
+      if (v.pop && puff) {   // the pop-behind teleport: a short sparkle puff at both ends hides it
+        puff.spawn(v.pop.fromX, (M ? M.groundHeight(v.pop.fromX, v.pop.fromZ) : cur.baby.y) + 0.6, v.pop.fromZ);
+        puff.spawn(v.pop.x, (M ? M.groundHeight(v.pop.x, v.pop.z) : cur.baby.y) + 0.6, v.pop.z);
+      }
       if (v.hop) hop = HOP_SECONDS;
       if (hop > 0) { lift += Math.abs(Math.sin(Math.PI * (1 - hop / HOP_SECONDS) * 2)) * 0.7; hop = Math.max(0, hop - (lastDt || 0)); }
       if (v.excited > 0) lift += Math.abs(Math.sin(t * (7 + 5 * v.excited))) * (0.15 + 0.3 * v.excited);   // warmer = bouncier
@@ -129,8 +135,10 @@
         if (nuzzle > 0) nuzzleFrame(cur, v);
         else mama.rotation.y = mama.userData.baseRot + Math.sin(t * 0.9) * 0.9;
         updateHearts(lastDt);
+        if (puff) puff.update(lastDt);
         return group;
       }
+      if (puff) puff.update(lastDt);
       var waiting = spawn.waiting(SA.missions && SA.missions.active() ? SA.missions.active().stepData : null);
       tear.visible = waiting;
       if (waiting) {

@@ -100,6 +100,29 @@ test('every line is short, has a picture, and its key is a vocab key or the miss
   assert.ok(SA.vocab.get('phrase:tomalefoto'));
 });
 
+test('AS-0329: talk and collect (and goTo) steps have a step line keyed by the runner kind name', () => {
+  const SA = setup();
+  const S = SA.scientistTalk.STEPS;
+  assert.equal(S.talk.es, '¡Habla!');
+  assert.equal(S.collect.es, '¡Recoge!');
+  assert.equal(S.goTo.key, 'phrase:pasove');
+  assert.equal(S['go-to'], undefined, 'the runner says goTo');
+  ['talk', 'collect', 'goTo'].forEach((k) => assert.equal(SA.vocab.get(S[k].key).es, S[k].es, k));
+  // Mission 4 (fiesta): step 0 is collect, step 1 is the crown talk step; both show a step card.
+  ['mama', 'huevo', 'rio'].forEach((id) => { SA.missions.start(id); SA.missions.complete(); });
+  assert.equal(SA.missions.start('fiesta').ok, true);
+  assert.equal(SA.missions.active().stepData.kind, 'collect');
+  let r = SA.scientistTalk.reminder();
+  assert.deepEqual(roles(r), ['general', 'mission', 'step']);
+  assert.equal(r.lines[2].key, 'phrase:pasorecoge');
+  const miss = { active: () => ({ id: 'fiesta', mission: { es: 'La fiesta del mono', icon: '🎂' }, stepData: { kind: 'talk' } }), next: () => null };
+  r = SA.scientistTalk.reminder({ missions: miss });
+  assert.deepEqual(roles(r), ['general', 'mission', 'step']);
+  assert.equal(r.lines[2].es, '¡Habla!');
+  assert.equal(r.lines[2].icon, '💬');
+  assert.equal(r.lines[2].key, 'phrase:pasohabla');
+});
+
 // --- npc hook ------------------------------------------------------------------------------------------------------------
 
 test('the scientist is a Use target near her post, tappable from a generous range, and talk fires listeners', () => {

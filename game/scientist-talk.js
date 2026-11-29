@@ -32,7 +32,8 @@
     collect: { es: '¡Recoge!', icon: '🧺', key: 'phrase:pasorecoge' },
     touch: { es: '¡Toca!', icon: '👆', key: 'phrase:pasotoca' },
     fill: { es: '¡Llena!', icon: '💧', key: 'phrase:pasollena' },
-    'go-to': { es: '¡Ve allí!', icon: '📍', key: 'phrase:pasove' },
+    goTo: { es: '¡Ve allí!', icon: '📍', key: 'phrase:pasove' },   // keyed by the runner's kind name (AS-0329: was 'go-to', never matched)
+    talk: { es: '¡Habla!', icon: '💬', key: 'phrase:pasohabla' },
     photo: { es: 'Tómale una foto', icon: '📷', key: 'phrase:tomalefoto' }
   };
 

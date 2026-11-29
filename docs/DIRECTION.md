@@ -487,6 +487,9 @@ current; when your change sets or changes something future tickets must follow, 
   reloads; a story animal keeps its species id); `save.names = { id: { animalId, name, adj? } }` (optional, no version bump). `render/name-labels.js` floats the
   name over a named animal within ~9 units; a plain Use (no part, no camera) says '¡Hola, Luna la rápida!'; the album shows '💛 Mis amigos' chips. New name/adjective
   words are data rows, never code. Story missions' own photos do not offer the card yet (only the rescue loop does); they can call `SA.names.rescued(animalId)`.
+- **Name labels stay small (AS-0569).** `SA.nameLabelFit(camDist, fovDeg, viewH, viewW) -> { scale, visible }` (`game/name-label-fit.js`, pure) sizes every
+  pill each frame: at most 4% of the viewport height / 30% of its width, never bigger however close; hidden within 2.5 units of the camera.
+  `render/name-labels.js` (given `camera` + `canvas`) also hides a label whose screen rect overlaps the avatar's screen box.
 - **Friend name + one-time pointer (AS-0386).** The friend's name ('Luna la rápida') floats over the friend itself (`render/name-labels.js` reads
   `SA.friend.current().text` / `view()` and `render/friend.js` `group.userData.top`; the herd twin gets no second label; an unnamed friend has none).
   Right after the 3rd rescue `SA.rescueLog.record` calls `SA.friend.offerOnce()`: the scientist SAYS `phrase:eligeamigo` once (~1.2 s later), only

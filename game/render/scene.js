@@ -343,7 +343,7 @@
     var taskRing = SA.render.createTaskRing ? SA.render.createTaskRing(THREE, { scene: scene, animals: animals }) : null;   // glow round the current small-task animal (AS-0226)
     var needHelpBubble = SA.render.createNeedHelpBubble ? SA.render.createNeedHelpBubble(THREE, { scene: scene, animals: animals }) : null;   // "what is wrong / how to help" near the faced needy animal (AS-0540)
     var needIcons = SA.render.createNeedIcons ? SA.render.createNeedIcons(THREE, { scene: scene, animals: animals }) : null;   // floating emoji over animals that need help (AS-0245)
-    var nameLabels = SA.render.createNameLabels ? SA.render.createNameLabels(THREE, { scene: scene, animals: animals, friend: friend ? friend.group : null }) : null;   // 'Luna la rápida' over a named animal you are near (AS-0169)
+    var nameLabels = SA.render.createNameLabels ? SA.render.createNameLabels(THREE, { scene: scene, animals: animals, camera: camera, canvas: renderer.domElement, friend: friend ? friend.group : null }) : null;   // 'Luna la rápida' over a named animal you are near (AS-0169)
     var careFx = SA.render.createCareFx(THREE, { animals: animals, ambient: ambient });
     var partHintFx = SA.render.createPartHintFx ? SA.render.createPartHintFx(THREE, { animals: animals, picking: picking }) : null;   // AS-0492
     var stuckFx = SA.render.createStuckNudgeFx ? SA.render.createStuckNudgeFx(THREE, { animals: animals, picking: picking, scene: scene }) : null;   // AS-0513

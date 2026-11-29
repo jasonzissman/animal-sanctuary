@@ -214,3 +214,32 @@ test('a replay draws fresh pickups on the first collect step again', () => {
   assert.equal(step(ctx).item, 'palo');
   assert.deepEqual(plain(standing(ctx).map((t) => t.shown)), [true, false, false, false]);
 });
+
+// AS-0358: the build spot is chosen so the pickups' base ring (8..16 m) has enough dry ground; the ring never has to widen and home placement never returns null.
+test('ring-aware build spot: 300 seeds all place a home whose pickups fit the base ring, with no widening', () => {
+  const { SA } = setup();
+  const spec = SA.data.all('missions')[8].home;
+  for (let i = 1; i <= 300; i++) {
+    const seed = i * 7919;
+    const p = SA.missionHome.place(spec, seed);
+    assert.ok(p, 'home placement returned null for seed ' + seed);
+    let avoid = [];
+    spec.gather.forEach((g) => {
+      const items = SA.missionBananas.place({ item: g.item, n: g.n, biome: spec.biome || 'bosque' }, seed,
+        { solids: [], anchor: { x: p.spot.x, z: p.spot.z, avoid }, baseOnly: true });
+      assert.ok(items, 'seed ' + seed + ': ' + g.item + ' does not fit the base ring');
+      items.forEach((it) => assert.ok(Math.hypot(it.x - p.spot.x, it.z - p.spot.z) <= 16 + 1e-9, 'inside the base ring'));
+      avoid = avoid.concat(items);
+    });
+  }
+});
+
+test('ring-aware build spot: the real pickups of a run stay inside the base ring over several seeds', () => {
+  for (const seed of [11, 4242, 98765, 555555, 1234567, 2000003]) {
+    const ctx = startHogar(setup(seed));
+    const spot = ctx.home.current().spot;
+    const all = ctx.gather.things().reduce((a, t) => a.concat(t.current() ? t.current().items : []), []);
+    assert.equal(all.length, 7, 'palos 3 + hojas 3 + hierba 1, seed ' + seed);
+    all.forEach((it) => assert.ok(Math.hypot(it.x - spot.x, it.z - spot.z) <= 16 + 1e-9, 'seed ' + seed + ' ' + it.id + ' is inside the base ring'));
+  }
+});

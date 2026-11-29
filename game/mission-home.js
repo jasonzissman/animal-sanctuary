@@ -68,6 +68,20 @@
     return !!(f && typeof s.place === 'string' && f.adult && f.baby && Number.isInteger(f.babies) && f.babies >= 1 && f.babies <= SLOTS.baby.length);
   }
 
+  // AS-0358: does every gathered kind fit in the pickup ring (8..16 m) round this spot, without the ring having to widen? Runs the very same placement the
+  // pickups will run (SA.missionGather: one kind after another, each keeping clear of the earlier kinds' spots), stopping at the base radius.
+  function ringFits(spec, seed, x, z, solids) {
+    var B = SA.missionBananas, g = spec.gather;
+    if (!B || !B.place || !Array.isArray(g) || !g.length) return true;
+    var avoid = [];
+    for (var i = 0; i < g.length; i++) {
+      var items = B.place({ item: g[i].item, n: g[i].n, biome: spec.biome || 'bosque' }, seed, { solids: solids, anchor: { x: x, z: z, avoid: avoid }, baseOnly: true });
+      if (!items) return false;
+      avoid = avoid.concat(items);
+    }
+    return true;
+  }
+
   function place(spec, seed, opts) {
     var M = SA.map;
     if (!M || !M.biomeRange || !validSpec(spec)) return null;
@@ -76,7 +90,7 @@
     for (var t = 0; t < TRIES; t++) {
       var x = range.lo + EDGE + rand() * (range.hi - range.lo - 2 * EDGE), z = M.BOUNDS.minZ + EDGE + rand() * (M.BOUNDS.maxZ - M.BOUNDS.minZ - 2 * EDGE);
       var d = Math.hypot(x - S.x, z - S.z);
-      if (d < MIN_FROM_START || (t < TRIES / 2 && d > MAX_FROM_START) || !spotOk(x, z, biome, solids)) continue;
+      if (d < MIN_FROM_START || (t < TRIES / 2 && d > MAX_FROM_START) || !spotOk(x, z, biome, solids) || !ringFits(spec, seed, x, z, solids)) continue;
       var spot = { x: x, y: M.groundHeight(x, z), z: z, r: SPOT_R, face: Math.atan2(S.x - x, S.z - z) };
       var f = spec.family, family = [];
       var add = function (role, animal, slot, inside) {

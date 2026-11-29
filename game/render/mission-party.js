@@ -73,34 +73,7 @@
       return group;
     }
 
-    // A tap or click on the monkey or a friend with la cámara in hand takes the party photo (the 'photo' step).
-    function tapAt(x, y) {
-      var v = thing.view();
-      if (!v || v.phase !== 'photo' || !opts.canvas || !opts.camera || !opts.getTargets || (SA.picking && SA.picking.isPaused && SA.picking.isPaused())) return false;
-      var r = opts.canvas.getBoundingClientRect();
-      if (!r.width || !r.height) return false;
-      var ray = new THREE.Raycaster();
-      ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -(((y - r.top) / r.height) * 2 - 1)), opts.camera);
-      var vols = [];
-      opts.getTargets().forEach(function (n) { vols = vols.concat(n.userData.pickVolumes || []); });
-      if (!vols.length || !ray.intersectObjects(vols, false).length) return false;
-      var res = thing.snap(opts.getPlayer && opts.getPlayer());
-      if (res.status === 'nocamera' && SA.inventory && SA.inventory.equip(SA.photo ? SA.photo.CAMERA : 'camara')) {
-        try { SA.audio.say('item:camara'); } catch (e) { /* sound is best effort */ }       // la cámara is now in hand: tap again
-      }
-      return res.status === 'complete' || res.status === 'step';
-    }
-    if (opts.canvas && opts.canvas.addEventListener && SA.picking && SA.picking.createTapTracker) {
-      var tracker = SA.picking.createTapTracker();
-      opts.canvas.addEventListener('pointerdown', function (e) { tracker.down(e.pointerId, e.clientX, e.clientY); });
-      opts.canvas.addEventListener('pointermove', function (e) { tracker.move(e.pointerId, e.clientX, e.clientY); });
-      opts.canvas.addEventListener('pointercancel', function () { tracker.cancel(); });
-      opts.canvas.addEventListener('pointerup', function (e) {
-        var tp = tracker.up(e.pointerId, e.clientX, e.clientY);
-        if (tp) { try { tapAt(tp.x, tp.y); } catch (err) { /* a tap never breaks the loop */ } }
-      });
-    }
-
-    return { group: group, update: update, tapAt: tapAt };
+    // No mesh tap here: the party photo is the shutter's (SA.photoMissions frames the monkey, then calls SA.missionParty.snap).
+    return { group: group, update: update };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -72,7 +72,7 @@ test('the chick has an enlarged invisible pick volume; a tap on it gives the fea
   assert.equal(gives.length, 1);
 });
 
-test('on the photo step a tap on either eagle takes the summit photo (snap), la cámara is put in hand first; nothing else counts', () => {
+test('AS-0420: on the photo step a tap on either eagle takes no photo and gives nothing (the shutter does the photo)', () => {
   const { SA, THREE } = world();
   const cur = state();
   const snaps = [], gives = [];
@@ -92,13 +92,12 @@ test('on the photo step a tap on either eagle takes the summit photo (snap), la 
   camera.position.set(p.x + 4, p.y + 1, p.z + 4);
   camera.lookAt(p);
   camera.updateMatrixWorld(true);
-  assert.equal(r.tapAt(100, 100), false, 'no camera yet: the camera is put in hand, the photo comes on the next tap');
-  assert.deepEqual([snaps, equipped], [[{ x: 3, z: 4 }], ['camara']]);
+  assert.equal(r.tapAt(100, 100), false, 'a tap on the eagles is not a photo');
+  assert.deepEqual([snaps, equipped], [[], []]);
   status = 'complete';
-  assert.equal(r.tapAt(100, 100), true);
-  assert.equal(snaps.length, 2);
+  assert.equal(r.tapAt(100, 100), false);
   assert.equal(r.tapAt(2, 2), false, 'the sky is not the eagles');
-  assert.equal(snaps.length, 2);
+  assert.equal(snaps.length, 0);
   assert.equal(gives.length, 0, 'the photo step never gives la pluma');
 });
 

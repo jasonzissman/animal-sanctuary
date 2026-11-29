@@ -174,14 +174,7 @@
       animal.updateMatrixWorld(true);
       var ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -(((y - r.top) / r.height) * 2 - 1)), opts.camera);
-      if (thing.view().healthy) {                          // AS-0333: the healthy camel's photo (any part of it counts, never the whole scene)
-        if (!ray.intersectObject(animal, true).length || !thing.snap) return false;
-        var res = thing.snap(opts.getPlayer && opts.getPlayer());
-        if (res.status === 'nocamera' && SA.inventory && SA.inventory.equip(SA.photo ? SA.photo.CAMERA : 'camara')) {
-          try { SA.audio.say('item:camara'); } catch (e) { /* sound is best effort */ }       // la cámara is now in hand: tap again
-        }
-        return res.status === 'complete' || res.status === 'step';
-      }
+      if (thing.view().healthy) return false;              // the healthy camel's photo is the shutter's (SA.photoMissions), not a mesh tap
       var hit = ray.intersectObjects([pick], false)[0];
       if (!hit) return false;
       thing.touch(opts.getPlayer && opts.getPlayer(), hit.object.userData.part);

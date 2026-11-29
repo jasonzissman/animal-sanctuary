@@ -40,7 +40,7 @@ test('draws one mailbox on the platform with a glow ring only on the handover / 
   assert.equal(r.group.children.length, 0);
 });
 
-test('tapAt only counts on the photo step, with a canvas and a camera', () => {
+test('AS-0420: no mesh tap handler: tapping the mailbox takes no photo (the shutter does)', () => {
   const { SA, THREE } = world();
   const scene = new THREE.Scene();
   let snaps = 0;
@@ -50,10 +50,7 @@ test('tapAt only counts on the photo step, with a canvas and a camera', () => {
   const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) };
   const r = SA.render.createMissionLetter(THREE, { scene, thing, canvas, camera });
   r.update(0.1);
-  assert.equal(r.tapAt(50, 50), false, 'not the photo step');
   thing.view = () => ({ box: { x: 0, y: 0, z: 0 }, give: false, photo: true });
-  assert.equal(r.tapAt(50, 50), true, 'the mailbox is in the middle of the screen');
-  assert.equal(snaps, 1);
-  assert.equal(r.tapAt(2, 2), false, 'a tap on the sky does nothing');
-  assert.equal(snaps, 1);
+  assert.equal(r.tapAt, undefined);
+  assert.equal(snaps, 0);
 });

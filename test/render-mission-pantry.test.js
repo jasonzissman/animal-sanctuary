@@ -46,7 +46,7 @@ test('draws the hollow tree with a pantry of strawberries and five mice in it; a
   assert.equal(r.group.children.length, 0);
 });
 
-test('a tap on a mouse on the photo step takes the photo; a tap elsewhere or on another step does not', () => {
+test('AS-0420: a tap on a mouse on the photo step takes no photo (the shutter does)', () => {
   const { SA, THREE } = world();
   const cur = state();
   const snaps = [];
@@ -56,16 +56,14 @@ test('a tap on a mouse on the photo step takes the photo; a tap elsewhere or on 
   camera.lookAt(-30, 1.5, 10.6);
   camera.updateMatrixWorld(true);
   const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }) };
-  const thing = { current: () => cur, view: () => ({ photo }), snap: (p) => { snaps.push(p); return { status: 'complete' }; } };
+  const thing = { current: () => cur, view: () => ({ photo }), give: () => ({ ok: true }), snap: (p) => { snaps.push(p); return { status: 'complete' }; } };
   const r = SA.render.createMissionPantry(THREE, { scene: new THREE.Scene(), thing, canvas, camera, getPlayer: () => ({ x: 1, z: 2 }) });
   r.update(0.1);
   assert.equal(r.tapAt(5, 5), false, 'a tap on empty sky');
-  assert.equal(snaps.length, 0);
-  assert.equal(r.tapAt(100, 100), true, 'a tap in the middle hits the family');
-  assert.deepEqual(snaps, [{ x: 1, z: 2 }]);
+  assert.equal(r.tapAt(100, 100), false, 'a tap in the middle hits the family, but that is not a photo');
   photo = false;
   assert.equal(r.tapAt(100, 100), false, 'not the photo step');
-  assert.equal(snaps.length, 1);
+  assert.equal(snaps.length, 0);
 });
 
 test('AS-0348: on the share step a tap on a mouse gives the strawberries (not the photo) and the family hops while it cheers', () => {

@@ -2,8 +2,7 @@
  * beside it, a path of small flags and the big tree with a pulsing glow ring at the end. It follows SA.missionRace (pure: where everything is). All art is
  * procedural low-poly (poles, pennant cones, a trunk and stacked cones). A flag you ran past pops a little and turns gold. The big tree is scenery: you can
  * walk round it or past it (shortcuts are allowed), only the goal circle matters.
- * On the 'talk' step a tap on the rabbit calls thing.talk(player); on the 'photo' step a tap on the big tree calls thing.snap(player) (la cámara is put in hand
- * on a first tap, like the other photo missions).
+ * On the 'talk' step a tap on the rabbit calls thing.talk(player); the 'photo' step has no mesh tap (AS-0420: the shutter, SA.photoMissions, takes it).
  * AS-0356: once the race is won (view().medal) a low-poly gold medal on a ribbon pops in above the player and turns until the mission ends (the finish photo shows it).
  * AS-0355: during the race (view().race) the rabbit runs the flag path with long hops, puts its head down at its carrot (an orange cone that shrinks while it
  * is eaten) and waits at the line before "ya"; flags go back to white when the race restarts. Only the course's own meshes are raycast, never the whole scene. Nothing is drawn unless the mission runs.
@@ -261,20 +260,13 @@
         group.updateMatrixWorld(true);
         if (rr && rr.intersectObject(bubble.ball, false).length) { var rt = thing.retry(); return !!rt && rt.status === 'retry'; }
       }
-      if (!v || !(v.talk || v.photo)) return false;
-      var node = v.talk ? rabbit : bigTree;
-      if (!node) return false;
+      if (!v || !v.talk || !rabbit) return false;          // the big-tree photo is the shutter's (SA.photoMissions), not a mesh tap
       var rc = rayAt(x, y);
       if (!rc) return false;
       group.updateMatrixWorld(true);
-      if (!rc.intersectObject(node, true).length) return false;
-      var player = opts.getPlayer && opts.getPlayer();
-      if (v.talk) { var tr = thing.talk(player); return !!tr && (tr.status === 'step' || tr.status === 'complete'); }
-      var res = thing.snap(player);
-      if (res.status === 'nocamera' && SA.inventory && SA.inventory.equip(SA.photo ? SA.photo.CAMERA : 'camara')) {
-        try { SA.audio.say('item:camara'); } catch (e) { /* sound is best effort */ }       // la cámara is now in hand: tap again
-      }
-      return res.status === 'complete' || res.status === 'step';
+      if (!rc.intersectObject(rabbit, true).length) return false;
+      var tr = thing.talk(opts.getPlayer && opts.getPlayer());
+      return !!tr && (tr.status === 'step' || tr.status === 'complete');
     }
     if (opts.canvas && opts.canvas.addEventListener && SA.picking && SA.picking.createTapTracker) {
       var tracker = SA.picking.createTapTracker();

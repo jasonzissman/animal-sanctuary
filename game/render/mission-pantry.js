@@ -3,10 +3,9 @@
  * `builder` key (SA.render.propBuilders, game/render/hollow-tree.js) and the family through the normal animal path (SA.render.animalBuilder) from the
  * animal ids in the data; the babies hop a little on the spot so the hollow looks alive. Nothing here knows a mission id or an animal id.
  * On the 'give' step (AS-0348) a tap on any mouse calls thing.give(player): the family hops happily (view().cheer) and the acorn goes into the bag.
- * On the 'photo' step a tap on any mouse calls thing.snap(player) (la cámara is put in hand on a first tap, like the eagle photo); only the family's
- * own meshes are raycast, never the whole scene.
+ * AS-0420: the 'photo' step has no mesh tap; the shutter (SA.photoMissions) takes the family photo. Only the family's own meshes are raycast, never the whole scene.
  *   update(dt)   once per frame; returns the group it manages
- *   tapAt(x, y)  client coordinates -> true when a mouse was hit and the photo counted
+ *   tapAt(x, y)  client coordinates -> true when a mouse was hit and the strawberries were shared
  */
 (function (root) {
   'use strict';
@@ -59,21 +58,17 @@
     }
 
     function tapAt(x, y) {
-      if (!mice.length || !opts.canvas || !opts.camera || !thing.snap || (SA.picking && SA.picking.isPaused && SA.picking.isPaused())) return false;
+      if (!mice.length || !opts.canvas || !opts.camera || !thing.give || (SA.picking && SA.picking.isPaused && SA.picking.isPaused())) return false;
       var v = thing.view ? thing.view() : null;
-      if (!v || (!v.photo && !v.share)) return false;          // only sharing the strawberries and the family photo are taps here
+      if (!v || !v.share) return false;          // only sharing the strawberries is a tap here (the family photo is the shutter's)
       var r = opts.canvas.getBoundingClientRect();
       if (!r.width || !r.height) return false;
       var ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -(((y - r.top) / r.height) * 2 - 1)), opts.camera);
       var nodes = mice.map(function (e) { e.m.updateMatrixWorld(true); return e.m; });
       if (!ray.intersectObjects(nodes, true).length) return false;
-      if (v.share) { var g = thing.give(opts.getPlayer && opts.getPlayer()); return !!(g && g.ok); }
-      var res = thing.snap(opts.getPlayer && opts.getPlayer());
-      if (res.status === 'nocamera' && SA.inventory && SA.inventory.equip(SA.photo ? SA.photo.CAMERA : 'camara')) {
-        try { SA.audio.say('item:camara'); } catch (e) { /* sound is best effort */ }       // la cámara is now in hand: tap again
-      }
-      return res.status === 'complete' || res.status === 'step';
+      var g = thing.give(opts.getPlayer && opts.getPlayer());
+      return !!(g && g.ok);
     }
     if (opts.canvas && opts.canvas.addEventListener && SA.picking && SA.picking.createTapTracker) {
       var tracker = SA.picking.createTapTracker();

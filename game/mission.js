@@ -30,6 +30,7 @@
     var has = animal.parts.map(function (p) { return p.part; });
     var feeds = SA.data.all('foods').some(function (f) { return eats(f, animal.traits.diet); });
     return SA.data.all('careTasks').filter(function (d) {
+      if (d.biomes && d.biomes.indexOf(animal.biome) < 0) return false;   // AS-0458
       return d.kind === 'alimentar' ? feeds : d.parts.some(function (k) { return has.indexOf(k) >= 0; });
     });
   }

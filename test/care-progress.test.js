@@ -81,7 +81,7 @@ test('the rule is by task data: thorn tugs (2) and rubs fill dots; a single-tap 
   pet.flow.onPick({ animalId: 'conejo', part: 'barriga' });
   assert.equal(pet.SA.needHelp.progress.state().filled, 1);
 
-  for (const [kind, id] of [['beber', 'conejo'], ['alimentar', 'conejo']]) {
+  for (const [kind, id] of [['beber', 'mono'], ['alimentar', 'conejo']]) {
     const t = setup(kind, id);
     assert.equal(t.SA.needHelp.progress.state(), null, kind + ' has no dots');
   }

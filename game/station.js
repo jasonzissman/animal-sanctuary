@@ -35,8 +35,10 @@
   'use strict';
   var SA = root.SA;
 
+  // AS-0518: WALL_H is 3x the old 2.9 so the chase camera stays inside the room. The roof, dish, antenna and telescope are all derived from it
+  // (yTop in build), so climbTarget().topY follows and wall climbing (AS-0165) reaches the new roof. Falls from the roof never hurt (SA.climb).
   // AS-0425: at least double the old length and width. OLD_* are the previous half sizes (6.4 x 5.2 between wall centre lines).
-  var OLD_HALF_W = 3.2, OLD_HALF_D = 2.6, HALF_W = 7.0, HALF_D = 5.6, WALL_H = 2.9, WALL_T = 0.5, DOOR_W = 2.2, DOOR_H = 2.1;
+  var OLD_HALF_W = 3.2, OLD_HALF_D = 2.6, HALF_W = 7.0, HALF_D = 5.6, WALL_H = 8.7, WALL_T = 0.5, DOOR_W = 2.2, DOOR_H = 2.1;
   var BOARD_D = 0.12;    // how far the missions board stands out from the back wall's inner face
   var SPAWN_GAP = 2.6;  // spawn this far in front of the front wall's outer face
   var SCI_X = 1.7, SCI_GAP = 0.9;   // the scientist's post: this far right of the door's centre line, this far in front of the front wall's outer face

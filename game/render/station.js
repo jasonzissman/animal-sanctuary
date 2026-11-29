@@ -36,6 +36,21 @@
     return g;
   }
 
+  /** AS-0518: the tall walls' dressing: a trim band at 40% height, a cornice under the roof and a row of upper windows on all four walls
+   *  (glass slabs through the wall, so they read from inside too). Decoration only: no collision, nothing to tap. */
+  function upperWalls(THREE, m, g, L, yTop) {
+    var t = L.wallT / 2, x0 = L.cx - L.halfW, x1 = L.cx + L.halfW, z0 = L.cz - L.halfD, z1 = L.cz + L.halfD, e = 0.06;
+    var bandY = L.floorY + L.wallH * 0.4, wy = bandY + 0.7, wh = 1.5, ww = 1.2, th = t * 2 + 0.16;
+    [bandY, yTop - 0.35].forEach(function (y) { g.add(slab(THREE, m.trim, x0 - t - e, x1 + t + e, y, y + 0.22, z0 - t - e, z1 + t + e)); });
+    function pane(x, z, alongX) {   // alongX: a front/back wall (wide in x); else a side wall (wide in z)
+      var sx = alongX ? ww : th, sz = alongX ? th : ww, f = 0.1;
+      g.add(slab(THREE, m.trim, x - sx / 2 - (alongX ? f : 0), x + sx / 2 + (alongX ? f : 0), wy - f, wy + wh + f, z - sz / 2 - (alongX ? 0 : f), z + sz / 2 + (alongX ? 0 : f)));
+      g.add(slab(THREE, m.glass, x - sx / 2, x + sx / 2, wy, wy + wh, z - sz / 2, z + sz / 2));
+    }
+    [-5.2, -2.6, 2.6, 5.2].forEach(function (u) { pane(L.cx + u, z0, true); pane(L.cx + u, z1, true); });   // front and back
+    [-3.2, 0, 3.2].forEach(function (u) { pane(x0, L.cz + u, false); pane(x1, L.cz + u, false); });         // west and east
+  }
+
   SA.render.buildStation = function (THREE) {
     var L = SA.station.layout(), m = mats(THREE), g = new THREE.Group(), y0 = L.floorY, t = L.wallT / 2;
     g.userData.station = true;
@@ -61,6 +76,9 @@
     var w = L.window;
     g.add(slab(THREE, m.trim, w.x - w.width / 2 - 0.1, w.x + w.width / 2 + 0.1, w.y - 0.1, w.y + w.height + 0.1, fz - t - 0.06, fz + t + 0.06));
     g.add(slab(THREE, m.glass, w.x - w.width / 2, w.x + w.width / 2, w.y, w.y + w.height, fz - t - 0.1, fz + t + 0.1));
+
+    // AS-0518: the walls are 8.7 m tall: a trim band and a cornice break up the wall and a row of upper windows lights the room.
+    upperWalls(THREE, m, g, L, yTop);
 
     // Roof: a flat slab with an overhang, and a lower parapet-like cap.
     var o = L.roof.overhang;

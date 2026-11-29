@@ -160,6 +160,26 @@ test('item:, found: and phrase:yapuedevolar keys are in the manifest, core and p
   for (const k of [...items, ...finds, 'phrase:yapuedevolar']) assert.ok(planned.clips[k], k + ' is planned in --core');
 });
 
+test('avatar option vocab keys are in the manifest, the generator key list, and --core', () => {
+  assert.ok(MANIFEST_FILES.includes('game/data/avatar-options.js'));
+  const manifest = loadManifest(ROOT);
+  const keys = manifest.map((e) => e.key);
+  assert.equal(new Set(keys).size, keys.length, 'no duplicate keys');
+  // Independent load: every vocab key the avatar data file registers is in the manifest.
+  const SA = loadGame(['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
+    'game/data/vocab.js', 'game/data/props.js', 'game/data/clues.js', 'game/data/avatar-options.js']);
+  const avatarKeys = SA.data.all('vocab').map((v) => v.key).filter((k) => k.startsWith('avatar:'));
+  assert.ok(avatarKeys.length >= 40);
+  for (const k of avatarKeys) assert.ok(keys.includes(k), k + ' is in the voice manifest');
+  for (const k of ['avatar:boy', 'avatar:camisa', 'avatar:pelo', 'avatar:ropaarriba']) assert.ok(keys.includes(k), k);
+  // Every colour adjective form the customizer speaks is a manifest key and core.
+  const adjs = SA.data.all('avatar').flatMap((c) => c.options).flatMap((o) => o.forms || []).map((w) => 'adj:' + w);
+  assert.ok(adjs.length > 0);
+  for (const k of adjs) assert.ok(keys.includes(k) && isCoreKey(k), k + ' is core');
+  const planned = generate({ root: ROOT, exec: () => { throw new Error('must not run'); }, listOnly: true, core: true });
+  for (const k of avatarKeys) assert.ok(planned.clips[k], k + ' is planned in --core');
+});
+
 test('manifest includes vocab keys from props.js, clues.js and clue-levels.js, without duplicates', () => {
   const manifest = loadManifest(ROOT);
   const keys = manifest.map((e) => e.key);

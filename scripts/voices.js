@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const CLIP_DIR = 'assets/voice';
 export const CLIPS_FILE = 'game/data/voice-clips.js';
-export const CORE_GROUPS = ['part', 'animal', 'biome', 'phrase', 'foodsg', 'foodpl', 'item', 'found'];
+export const CORE_GROUPS = ['part', 'animal', 'biome', 'phrase', 'foodsg', 'foodpl', 'item', 'found', 'avatar'];
 // Single keys of otherwise non-core groups that feed prompts speak ("una zanahoria"); other numbers stay full-run only.
 // Census keys (AS-0340/0343): the plural movement verbs and the four agreeing forms of each diet adjective are spoken
 // in the census mission list ("dos que nadan"); phrase:animal/animales/que are already core through the phrase group.
@@ -32,7 +32,14 @@ export const CENSUS_KEYS = [
 // thing:estrellas), the bed's thing:noche/thing:sol, and thing:cielo from Mission 12's sky say-map. The phrase: ones are
 // already core through the phrase group; the thing: ones must be listed because the thing group is full-run only.
 export const NIGHT_KEYS = ['phrase:buenasnoches', 'phrase:buenosdias', ...['noche', 'luna', 'estrellas', 'sol', 'cielo'].map((t) => 'thing:' + t)];
-export const CORE_KEYS = ['number:un', 'number:una', ...CENSUS_KEYS, ...NIGHT_KEYS];
+// Avatar keys (AS-0430/0433): the avatar: group (options, nouns, category labels) is core; the colour adjectives the
+// customizer speaks beside those nouns ("camisa roja", "pelo marrón") live in the adj group, so their forms are listed.
+export const AVATAR_KEYS = [
+  ...['roj', 'amarill', 'blanc', 'negr', 'rubi', 'pelirroj'].flatMap((s) => ['o', 'os', 'a', 'as'].map((e) => 'adj:' + s + e)),
+  ...['azul', 'verde', 'rosa', 'naranja', 'gris'].flatMap((w) => ['adj:' + w, 'adj:' + w + (/[ae]$/.test(w) ? 's' : 'es')]),
+  'adj:marrón', 'adj:marrones'
+];
+export const CORE_KEYS = ['number:un', 'number:una', ...CENSUS_KEYS, ...NIGHT_KEYS, ...AVATAR_KEYS];
 /** True when a vocab key belongs in the core (classroom) clip set. */
 export const isCoreKey = (key) => CORE_GROUPS.includes(key.split(':')[0]) || CORE_KEYS.includes(key);
 export const SIZE_BUDGET = 3 * 1024 * 1024;
@@ -45,7 +52,8 @@ const PREFERRED = ['paulina', 'monica'];
 // validates biomes through SA.map, so game/map.js loads first; it is pure and standalone).
 export const MANIFEST_FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js',
   'game/data/animals.js', 'game/data/vocab.js', 'game/data/foods.js', 'game/data/props.js', 'game/data/clues.js',
-  'game/data/clue-levels.js', 'game/data/items.js', 'game/map.js', 'game/data/pickups.js'];
+  'game/data/clue-levels.js', 'game/data/items.js', 'game/map.js', 'game/data/pickups.js',
+  'game/data/avatar-options.js'];
 
 /** Loads the vocab manifest in a vm context: [{ key, es }]. */
 export function loadManifest(root = ROOT) {

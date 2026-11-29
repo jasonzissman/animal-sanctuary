@@ -831,8 +831,11 @@ current; when your change sets or changes something future tickets must follow, 
 - **Small parts have a minimum tap zone (AS-0400).** Every invisible pick volume is grown each pick/hover (never the drawn mesh) so
   no side is under `SA.pickZone.MIN_PX` (44 px; `TOUCH_PX` 64 for a finger) on screen, capped at 1 m (`game/pick-zone.js`, pure;
   `render/picking.js` `fitVolumes` keeps the planned size in `userData.basePick`). Zones then overlap, so `SA.animalPlan.choosePick(hits,
-  near)` picks, among hits just behind the nearest surface, the part whose projected centre is nearest the pointer. Reach and
-  `partsActive` rules are unchanged.
+  near)` picks, among hits just behind the nearest surface, the part with the lowest `near` score. AS-0490 (checked headlessly with the
+  real animals + THREE in `test/pick-sim.test.js`; no browser was available): the score is `SA.pickZone.nearScore` = px from the
+  pointer to the part's projected centre divided by the part's own tap radius (max of its drawn radius and half MIN_PX/TOUCH_PX), so
+  big parts (cuerpo, barriga, cabeza) keep their own flanks and a small part still wins taps near its centre. MIN_PX/TOUCH_PX were
+  left as they were. Reach and `partsActive` rules are unchanged.
 - **Forgiving aim.** The nearest in-reach part within a generous radius highlights and stays highlighted, so being a
   few pixels off the feet still counts. A 7-year-old should never fight the aim. Built (AS-0081): `SA.aim` (game/aim.js,
   pure) = `nearest(pointer, candidates, {touch})` + `create()` sticky target with hysteresis (acquire 48px, ×1.5 for touch,

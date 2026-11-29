@@ -11,6 +11,12 @@
  *       group's scale, local = world / scale), never shrunk, minWorld capped at MAX_WORLD
  *   forView(size, o) -> grow() for a view: o = { depth, fov, viewH, scale?, touch? }
  *   screenDist(p, pointer) -> px between a part's projected centre ({ x, y }) and the pointer (Infinity when unknown)
+ *   drawnRadiusPx(size, o) -> px radius of a part's DRAWN mesh on screen: its mean half-extent (size = the mesh's [x,y,z]),
+ *       o = { depth, fov, viewH, scale? } (0 when unknown)
+ *   nearScore(distPx, radiusPx, touch?) -> the "how near is this part" the picker ranks by (AS-0490): the pointer's distance from the
+ *       part's centre as a fraction of the part's own tap radius, max(drawn radius, half the minimum zone width). 0 = dead centre,
+ *       1 = on the edge of its zone. A big part's centre is far from most of its area, so raw pixels let a small part's enlarged zone
+ *       steal taps on the cheek or flank; as a fraction each part is judged by its own size, and a tap on a small part still wins it.
  * Overlapping zones: SA.animalPlan.choosePick(hits, near) picks, among hits just behind the nearest surface, the part whose
  * centre is nearest the pointer (`near(hit)` = px), so a big part's zone never swallows a small one beside it.
  */
@@ -44,5 +50,16 @@
     return Math.hypot(p.x - pointer.x, p.y - pointer.y);
   }
 
-  SA.pickZone = { MIN_PX: MIN_PX, TOUCH_PX: TOUCH_PX, MAX_WORLD: MAX_WORLD, minWorld: minWorld, grow: grow, forView: forView, screenDist: screenDist };
+  function drawnRadiusPx(size, o) {
+    if (!size || !o || !(o.depth > 0) || !(o.viewH > 0) || !(o.fov > 0)) return 0;
+    var mean = (num(size[0], 0) + num(size[1], 0) + num(size[2], 0)) / 3, sc = num(o.scale, 1) > 0 ? num(o.scale, 1) : 1;
+    return mean * sc / 2 * o.viewH / (2 * o.depth * Math.tan(o.fov * Math.PI / 360));
+  }
+
+  function nearScore(distPx, radiusPx, touch) {
+    var d = num(distPx, Infinity), floor = (touch ? TOUCH_PX : MIN_PX) / 2;
+    return d / Math.max(floor, num(radiusPx, 0));
+  }
+
+  SA.pickZone = { drawnRadiusPx: drawnRadiusPx, nearScore: nearScore, MIN_PX: MIN_PX, TOUCH_PX: TOUCH_PX, MAX_WORLD: MAX_WORLD, minWorld: minWorld, grow: grow, forView: forView, screenDist: screenDist };
 })(typeof window !== 'undefined' ? window : globalThis);

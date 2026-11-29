@@ -74,11 +74,19 @@
       });
     }
 
-    // px from the pointer to a hit part's centre on screen: with overlapping enlarged zones the nearest part wins (choosePick).
-    function nearFn(r, clientX, clientY) {
+    // How near a hit part is to the pointer: px to its projected centre as a fraction of its own tap radius (SA.pickZone.nearScore,
+    // AS-0490), so with overlapping enlarged zones a big part keeps the taps on its own flank and a small part still wins its centre.
+    function nearFn(r, clientX, clientY, touch) {
       return function (h) {
+        var vis = visibleMesh(h.object.userData), depth = 0, rad = 0;
+        if (vis) {
+          wv.setFromMatrixPosition(vis.matrixWorld);
+          depth = camera.position.distanceTo(wv);
+          var g = vis.parent, sc = g && g.scale ? g.scale.x : 1;
+          rad = SA.pickZone.drawnRadiusPx([vis.scale.x, vis.scale.y, vis.scale.z], { depth: depth, fov: camera.fov || 50, viewH: r.height, scale: sc });
+        }
         wv.setFromMatrixPosition(h.object.matrixWorld).project(camera);
-        return Math.hypot(r.left + (wv.x * 0.5 + 0.5) * r.width - clientX, r.top + (-wv.y * 0.5 + 0.5) * r.height - clientY);
+        return SA.pickZone.nearScore(Math.hypot(r.left + (wv.x * 0.5 + 0.5) * r.width - clientX, r.top + (-wv.y * 0.5 + 0.5) * r.height - clientY), rad, touch);
       };
     }
 
@@ -88,7 +96,7 @@
       fitVolumes(r, lastType === 'touch');
       ndc.set(((clientX - r.left) / r.width) * 2 - 1, -(((clientY - r.top) / r.height) * 2 - 1));
       raycaster.setFromCamera(ndc, camera);
-      var hit = SA.animalPlan.choosePick(raycaster.intersectObjects(volumes(), false), SA.pickZone ? nearFn(r, clientX, clientY) : null);
+      var hit = SA.animalPlan.choosePick(raycaster.intersectObjects(volumes(), false), SA.pickZone ? nearFn(r, clientX, clientY, lastType === 'touch') : null);
       if (!hit) return null;
       var u = hit.object.userData;
       if (!partsOn(u.animalId, u.instanceId)) return wholeHit(u.animalId, u.instanceId);

@@ -424,6 +424,54 @@ test('AS-0267: Replay in the gap after the last help task says the photo card, n
   assert.equal(t.said.length, 1);
 });
 
+test('AS-0477: Replay in the gap between two help tasks says the next task line from care.peek', () => {
+  const care = stubCare();
+  const peeked = [];
+  care.peek = (id, kind) => { peeked.push([id, kind]); return { text: 'Cepilla el pelo', kind }; };
+  const t = setup({ level: 2, care });
+  const m = find(t);
+  assert.equal(m.tasks.length, 2);
+  t.said.length = 0;
+  t.flow.onCareFinish({ taskId: m.tasks[0].id });
+  care.activeTask = null;
+  t.flow.replay();
+  assert.deepEqual(t.said, ['Cepilla el pelo'], 'the upcoming task line is spoken via SA.audio');
+  assert.deepEqual(peeked, [[m.animalId, m.tasks[1].kind]]);
+  t.flow.onCareDone({ taskId: m.tasks[0].id });
+  assert.deepEqual(care.offers.at(-1), [m.animalId, true, m.tasks[1].kind], 'the previewed kind is the one started');
+});
+
+test('AS-0477: through the real SA.careFlow + SA.care, Replay in the gap says the previewed line and that task then starts', () => {
+  const t = setup({ level: 2 });
+  const timers = [];
+  let flowRef = null;
+  const realCare = t.SA.care.create({ rng: t.SA.clues.makeRng(9), level: 2 });
+  const view = new Proxy({}, { get: () => () => {} });
+  const careFlow = t.SA.careFlow.create({ care: realCare, view, audio: t.SA.audio, later: (fn) => timers.push(fn), onDone: (x) => flowRef.onCareDone(x) });
+  assert.equal(typeof careFlow.peek, 'function', 'SA.careFlow exposes peek');
+  const mission = t.SA.mission.create({ rng: t.SA.clues.makeRng(5), level: 2, track() {} });
+  flowRef = t.SA.missionFlow.create({ mission, view, care: careFlow, later: (fn) => timers.push(fn) });
+  const m = flowRef.begin();
+  flowRef.onPick({ animalId: m.answerIds[0], part: 'cuerpo' });
+  t.saidCbs.forEach((fn) => fn());           // the found animal's name finishes, then the first help task starts
+  timers.splice(0).forEach((fn) => fn());
+  assert.equal(m.step, 'help');
+  assert.equal(m.tasks.length, 2);
+  assert.ok(careFlow.active(), 'the first help task is on screen');
+  const first = realCare.current();
+  t.said.length = 0;
+  flowRef.onCareFinish({ taskId: first.taskId, animalId: m.animalId });   // the task just finished; its card is in the gap
+  first.done = true;                          // SA.care marks the finished task done (it stays current until the next one starts)
+  assert.equal(careFlow.active(), false);
+  flowRef.replay();
+  assert.equal(t.said.length, 1, 'Replay in the gap speaks one line via SA.audio');
+  assert.equal(careFlow.active(), false, 'peeking starts nothing');
+  const line = t.said[0];
+  flowRef.onCareDone({ taskId: first.taskId });
+  assert.ok(careFlow.active(), 'the next task started');
+  assert.equal(realCare.current().text, line, 'it is the previewed one');
+});
+
 test('the card shows find, then each help task with its icon, then the photo card with the camera badge; Replay follows the step', () => {
   const SA = loadGame(FILES);
   SA.save.reset();

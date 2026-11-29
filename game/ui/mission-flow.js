@@ -160,14 +160,17 @@
     }
 
     // AS-0267: a help task just finished; its card stays on screen ~2 s before onCareDone. Replay in that gap must not repeat the old
-    // card: it says the photo card when this was the last task, and stays quiet when another task (not yet drawn) is next.
+    // card: it says the photo card when this was the last task, and says the next task's line (care.peek, AS-0477) when another task follows.
     function onCareFinish(task) {
       var m = cur();
       if (!m || m.done || m.step !== 'help') return;
       var id = task && task.taskId;
-      var left = m.tasks.filter(function (x) { return !x.done && x.id !== id; }).length;
-      var card = left ? null : SA.missionCard.forStep({ step: 'photo', done: false, answerId: m.answerId, answerIds: m.answerIds });
+      var left = m.tasks.filter(function (x) { return !x.done && x.id !== id; });
+      var card = left.length ? null : SA.missionCard.forStep({ step: 'photo', done: false, answerId: m.answerId, answerIds: m.answerIds });
       cardKey = card ? card.key : '';
+      if (left.length && care && care.peek) {       // AS-0477: another task follows: Replay says its line (that very task then starts)
+        try { var next = care.peek(m.animalId, left[0].kind); cardKey = next ? next.text : ''; } catch (e) { cardKey = ''; }
+      }
     }
 
     function celebrate(animalId, starCount) {

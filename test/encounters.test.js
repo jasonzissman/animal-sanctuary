@@ -22,12 +22,12 @@ function setup(seed = 7, focus) {
 test('needs data: every need names a care task, parts and speakable hints that agree in gender', () => {
   const { SA, animals } = setup();
   const needs = SA.data.all('needs');
-  assert.ok(needs.length >= 5);
+  assert.ok(needs.length >= 4);
   for (const n of needs) {
     assert.ok(n.icon);
     assert.ok(SA.data.get('careTasks', n.care));
   }
-  assert.notEqual(SA.vocab.get('phrase:atascadom').es, SA.vocab.get('phrase:atascadaf').es);
+  assert.notEqual(SA.vocab.get('phrase:asustadom').es, SA.vocab.get('phrase:asustadaf').es);
   assert.ok(animals.length >= 8);
 });
 
@@ -86,8 +86,9 @@ test('needs only go to animals that can have them (wings, paws, diet) and hints 
       assert.ok(h.keys[1] === t.need.hint[a.name.gender]);
     }
   }
-  assert.equal(SA.data.get('needs', 'barro').hint.f, 'phrase:atascadaf');
-  assert.equal(SA.data.get('needs', 'barro').hint.m, 'phrase:atascadom');
+  assert.equal(SA.data.get('needs', 'susto').hint.f, 'phrase:asustadaf');
+  assert.equal(SA.data.get('needs', 'susto').hint.m, 'phrase:asustadom');
+  assert.deepEqual([...SA.data.all('needs').map((n) => n.id)], ['hambre', 'espina', 'hoja', 'susto'], 'no stuck-in-mud need (AS-0454)');
 });
 
 test('resolving removes the need; after the cooldown a new need appears on a different animal', () => {

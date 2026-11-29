@@ -7,7 +7,7 @@
  *   icon     emoji floating over the animal while it waits
  *   hint     spoken after the animal's own vocab key ('animal:pato'): { m, f } vocab keys of the predicate agreeing with the
  *            animal's gender (the same key twice when it does not change). "el pato" + "tiene hambre" = "el pato tiene hambre"
- *   word     optional badge word the rescue log records as `need` ('thorn', 'mud', 'hungry', 'tangled'; game/data/badges.js); default the id
+ *   word     optional badge word the rescue log records as `need` ('thorn', 'hungry', 'tangled', 'scared'; game/data/badges.js); default the id
  *   part     optional part key the animal must have (the wing for a tangled leaf)
  *   eats     optional true: only animals whose diet has a food (a carnivore is never "hungry")
  */
@@ -30,7 +30,6 @@
   SA.data.register('needs', [
     { id: 'hambre', word: 'hungry', care: 'alimentar', icon: '🍓', eats: true, hint: { m: 'phrase:tienehambre', f: 'phrase:tienehambre' } },
     { id: 'espina', word: 'thorn', care: 'quitarespina', icon: '🌵', part: 'patas', hint: { m: 'phrase:tieneespina', f: 'phrase:tieneespina' } },
-    { id: 'barro', word: 'mud', care: 'sacardelbarro', icon: '💧', part: 'patas', hint: { m: 'phrase:atascadom', f: 'phrase:atascadaf' } },
     { id: 'hoja', word: 'tangled', care: 'desenredar', icon: '🍃', part: 'alas', hint: { m: 'phrase:tienehoja', f: 'phrase:tienehoja' } },
     { id: 'susto', word: 'scared', care: 'acariciar', icon: '😨', part: 'barriga', hint: { m: 'phrase:asustadom', f: 'phrase:asustadaf' } }
   ]);

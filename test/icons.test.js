@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { loadGame } from './helpers/vm.js';
 
 const DATA = ['game/sa.js', 'game/icons.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
@@ -60,6 +62,38 @@ test('SA.icons.draw paints the tweezers on a canvas, and leaves emoji to fillTex
   assert.equal(SA.icons.draw(ctx, '🍓', 32, 32, 40), false);
   assert.equal(SA.icons.draw({}, 'icon:pinzas', 32, 32, 40), false, 'a canvas without drawing calls never throws');
   assert.equal(SA.icons.draw(null, 'icon:pinzas', 1, 1, 1), false);
+});
+
+test('AS-0525: the water bottle is the drawn icon:botella token, never 🫗, in items, needs, care and missions', () => {
+  const SA = loadGame([...DATA, 'game/data/missions.js']);
+  assert.equal(SA.icons.BOTELLA, 'icon:botella');
+  assert.equal(SA.data.get('items', 'botella').icon, SA.icons.BOTELLA);
+  assert.ok(SA.icons.isDrawn(SA.icons.BOTELLA));
+  for (const kind of ['items', 'needs', 'careTasks', 'actions', 'badges', 'missions']) {
+    assert.ok(!JSON.stringify(SA.data.all(kind)).includes('🫗'), kind + ' never use 🫗');
+  }
+});
+
+test('AS-0525: no 🫗 anywhere under game/', () => {
+  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === 'vendor' ? [] : walk(join(dir, e.name))) : [join(dir, e.name)]));
+  const hits = walk('game').filter((f) => /\.(js|html|css)$/.test(f) && readFileSync(f, 'utf8').includes('🫗'));
+  assert.deepEqual(hits, []);
+});
+
+test('AS-0525: the bottle SVG has a light body, darker water, a white cap, and set() inlines it; canvas draws it', () => {
+  const SA = loadGame(['game/sa.js', 'game/icons.js']);
+  const svg = SA.icons.svg('botella');
+  assert.match(svg, /^<svg [^>]*viewBox="0 0 24 24"/);
+  assert.ok(svg.includes('#cdeeff') && svg.includes('#2f8fe0') && svg.includes('fill="#ffffff"'), 'glass, water and cap colours');
+  const a = el();
+  SA.icons.set(a, 'icon:botella');
+  assert.ok(a.innerHTML.startsWith('<svg'));
+  const calls = [];
+  const ctx = new Proxy({}, { get: (_, k) => (...x) => calls.push([k, ...x]), set: (_, k, v) => { calls.push(['set', k, v]); return true; } });
+  assert.equal(SA.icons.draw(ctx, 'icon:botella', 32, 32, 40), true);
+  assert.ok(calls.filter((c) => c[0] === 'fill').length >= 4 && calls.filter((c) => c[0] === 'stroke').length >= 3, 'body, water, drop, cap filled; outlines stroked');
+  assert.ok(calls.some((c) => c[0] === 'bezierCurveTo') && calls.some((c) => c[0] === 'quadraticCurveTo'), 'rounded shoulder and base');
+  assert.equal(SA.icons.draw({}, 'icon:botella', 1, 1, 1), false);
 });
 
 test('holding las pinzas has a small tweezers hand model of simple primitives', () => {

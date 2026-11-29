@@ -26,7 +26,7 @@ test('items data: starting tools, foods reusing foods.js ids, finds; articles ag
     assert.ok(ids.includes(id), id);
   }
   assert.ok(!ids.includes('esponja'), 'la esponja is gone (AS-0455)');
-  assert.equal(SA.data.get('items', 'botella').icon, '🫗');
+  assert.equal(SA.data.get('items', 'botella').icon, 'icon:botella');
   assert.equal(SA.data.get('items', 'botella').name.es, 'la botella de agua');
   for (const id of ['flor', 'roca']) {
     assert.ok(!ids.includes(id), id + ' is not collectible');

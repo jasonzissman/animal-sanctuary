@@ -1,6 +1,6 @@
 /* SA.icons: icons that have no emoji, drawn procedurally (AS-0461). Pure strings in, DOM / canvas out; no THREE, no image files.
  * There is no tweezers emoji (🪡 is a needle and thread, 🌵 a cactus), so las pinzas are DRAWN. Data keeps `icon` a short string:
- * an emoji, or a drawn-icon token "icon:<id>" (SA.icons.PINZAS = 'icon:pinzas'). UI code never writes a token with textContent; it calls
+ * an emoji, or a drawn-icon token "icon:<id>" (SA.icons.PINZAS = 'icon:pinzas', SA.icons.BOTELLA = 'icon:botella': the water bottle, AS-0525). UI code never writes a token with textContent; it calls
  *
  *   SA.icons.set(el, str)            el shows str: plain text, or inline SVG where a token appears ("icon:pinzas Usa las pinzas")
  *   SA.icons.draw(ctx, str, cx, cy, size)   canvas 2D: draws the token centred at (cx,cy) in a size x size box; false for an emoji
@@ -43,7 +43,62 @@
     ctx.restore();
   }
 
-  var DRAWN = { pinzas: { svg: svgPinzas, canvas: canvasPinzas } };
+  // AS-0525: la botella de agua (there is no water-bottle emoji; the pouring-liquid one read as a glass tipping over). One list of path ops feeds both the SVG and
+  // the canvas drawing: a see-through light-blue body with a shoulder and neck, darker water in the lower two-thirds, a white cap, a shine, a droplet.
+  var GLASS = '#cdeeff', WATER = '#2f8fe0', CAP = '#ffffff', SHINE = '#ffffff';
+  var BOTTLE_BODY = [['M', 10, 4.6], ['L', 14, 4.6], ['L', 14, 7], ['C', 14, 8.8, 17.6, 9.2, 17.6, 12], ['L', 17.6, 20], ['Q', 17.6, 22.6, 15, 22.6],
+    ['L', 9, 22.6], ['Q', 6.4, 22.6, 6.4, 20], ['L', 6.4, 12], ['C', 6.4, 9.2, 10, 8.8, 10, 7], ['Z']];
+  var BOTTLE_WATER = [['M', 6.4, 12.6], ['Q', 9.2, 11.4, 12, 12.6], ['Q', 14.8, 13.8, 17.6, 12.6], ['L', 17.6, 20], ['Q', 17.6, 22.6, 15, 22.6],
+    ['L', 9, 22.6], ['Q', 6.4, 22.6, 6.4, 20], ['Z']];
+  var BOTTLE_CAP = [['M', 9.4, 1.6], ['L', 14.6, 1.6], ['L', 14.6, 4.6], ['L', 9.4, 4.6], ['Z']];
+  var BOTTLE_SHINE = [['M', 8.6, 12.4], ['L', 8.6, 19]];
+  var BOTTLE_DROP = [['M', 12, 14.4], ['Q', 14, 17, 12, 19.4], ['Q', 10, 17, 12, 14.4], ['Z']];
+
+  function opsSvg(ops) {
+    return ops.map(function (o) { return o[0] + o.slice(1).join(' '); }).join(' ');
+  }
+
+  function svgBotella() {
+    var body = opsSvg(BOTTLE_BODY);
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" ' +
+      'style="display:inline-block;vertical-align:-.15em;overflow:visible"><g stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="' + body + '" fill="' + GLASS + '"/><path d="' + opsSvg(BOTTLE_WATER) + '" fill="' + WATER + '"/>' +
+      '<path d="' + opsSvg(BOTTLE_DROP) + '" fill="' + SHINE + '"/>' +
+      '<path d="' + opsSvg(BOTTLE_SHINE) + '" fill="none" stroke="' + SHINE + '" stroke-width="1.2"/>' +
+      '<path d="' + body + '" fill="none" stroke="' + EDGE + '" stroke-width="1.5"/>' +
+      '<path d="' + opsSvg(BOTTLE_CAP) + '" fill="' + CAP + '" stroke="' + EDGE + '" stroke-width="1.5"/></g></svg>';
+  }
+
+  function canvasBotella(ctx, cx, cy, size) {
+    ['save', 'translate', 'scale', 'beginPath', 'moveTo', 'lineTo', 'quadraticCurveTo', 'bezierCurveTo', 'closePath', 'fill', 'stroke', 'restore'].forEach(function (m) {
+      if (typeof ctx[m] !== 'function') throw new Error('no ' + m);
+    });
+    function trace(ops) {
+      ctx.beginPath();
+      ops.forEach(function (o) {
+        if (o[0] === 'M') ctx.moveTo(o[1], o[2]);
+        else if (o[0] === 'L') ctx.lineTo(o[1], o[2]);
+        else if (o[0] === 'Q') ctx.quadraticCurveTo(o[1], o[2], o[3], o[4]);
+        else if (o[0] === 'C') ctx.bezierCurveTo(o[1], o[2], o[3], o[4], o[5], o[6]);
+        else ctx.closePath();
+      });
+    }
+    function fillOps(ops, color) { trace(ops); ctx.fillStyle = color; ctx.fill(); }
+    function strokeOps(ops, color, w) { trace(ops); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke(); }
+    ctx.save();
+    ctx.translate(cx, cy); ctx.scale(size / 24, size / 24); ctx.translate(-12, -12);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    fillOps(BOTTLE_BODY, GLASS);
+    fillOps(BOTTLE_WATER, WATER);
+    fillOps(BOTTLE_DROP, SHINE);
+    strokeOps(BOTTLE_SHINE, SHINE, 1.2);
+    strokeOps(BOTTLE_BODY, EDGE, 1.5);
+    fillOps(BOTTLE_CAP, CAP);
+    strokeOps(BOTTLE_CAP, EDGE, 1.5);
+    ctx.restore();
+  }
+
+  var DRAWN = { pinzas: { svg: svgPinzas, canvas: canvasPinzas }, botella: { svg: svgBotella, canvas: canvasBotella } };
   var TOKEN = /icon:([a-z]+)/g;
 
   function isDrawn(str) { return typeof str === 'string' && /^icon:[a-z]+$/.test(str) && !!DRAWN[str.slice(5)]; }
@@ -68,5 +123,5 @@
     try { DRAWN[str.slice(5)].canvas(ctx, cx, cy, size); return true; } catch (e) { return false; }
   }
 
-  SA.icons = { PINZAS: 'icon:pinzas', isDrawn: isDrawn, svg: svg, set: set, draw: draw };
+  SA.icons = { PINZAS: 'icon:pinzas', BOTELLA: 'icon:botella', isDrawn: isDrawn, svg: svg, set: set, draw: draw };
 })(typeof window !== 'undefined' ? window : globalThis);

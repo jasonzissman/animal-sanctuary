@@ -16,7 +16,9 @@
  *                                      current (AS-0328, SA.missionParty) they stop following, gather round the tree facing it and `dancing` is true
  *   SA.missionFriends.locate(id)       -> { x, z, r } | null   the tree, but only while every friend is invited and near it
  *   SA.missionFriends.target(step, from?) -> { x, z, role, id } | null   compass: the friend of an 'invite' step, then the tree
- *   SA.missionFriends.invited(id)      true once that friend follows;  current() the state;  onChange(fn) -> unsubscribe
+ *   SA.missionFriends.linger()         AS-0330: the finale photo completed the mission: keep the party scene (friends dancing round the tree)
+ *                                      for SA.missionGrace.SECONDS, then clear; lingering() is true meanwhile; a new mission cuts it short
+ *   SA.missionFriends.invited(id)     true once that friend follows;  current() the state;  onChange(fn) -> unsubscribe
  *   SA.missionFriends.create({ missions?, audio?, report?, follow?, track?, later?, solids? })   a separate instance (tests)
  */
 (function (root) {
@@ -73,6 +75,7 @@
   function create(opts) {
     opts = opts || {};
     var cur = null, listeners = [], solidsSrc = opts.solids || null, last = null;
+    var G = SA.missionGrace, grace = G ? G.create(opts.graceSeconds) : { start: function () {}, tick: function () { return false; }, active: function () { return false; }, reset: function () {} };
     function missions() { return opts.missions || SA.missions; }
     function audio() { return opts.audio || SA.audio; }
     function follower() { return opts.follow || SA.follow; }
@@ -87,7 +90,11 @@
     function sync(o) {
       var a = active(), spec = a && a.mission && a.mission.friends;
       var key = spec ? a.id + ':' + a.seed : null;
-      if ((cur && cur.key) === key) return cur;
+      if (a) grace.reset();                                 // AS-0330: any mission beginning cuts the lingering finale short
+      var lingering = grace.active();                       // AS-0330: the finale scene stays a few seconds after the mission ends
+      if (!key && cur && lingering) return cur;
+      if (!lingering && (cur && cur.key) === key) return cur;
+      grace.reset();                                        // a new mission begins (or the window ran out): start clean
       var src = (o && o.solids) || solidsSrc;
       var p = spec ? place(spec, a.seed, { solids: typeof src === 'function' ? src() : src || [] }) : null;
       cur = p ? { key: key, spec: spec, friends: p.friends.map(function (f) { f.f = null; return f; }), tree: p.tree } : null;
@@ -129,11 +136,15 @@
       return r;
     }
 
+    // AS-0330: the party photo completed the mission: the party scene lingers for the grace period, then clears (SA.missionGrace).
+    function linger() { if (cur && cur.spec) { grace.start(); emit(); } }
+
     function step(dt, player, solids) {
+      grace.tick(dt || 0);
       sync();
       var a = active();
       if (!cur) return (last = null);
-      var group = [], party = partying(a), t = cur.tree;
+      var group = [], party = partying(a) || grace.active(), t = cur.tree;
       cur.friends.forEach(function (fr, i) {
         if (!fr.f && isInvited(a, fr)) fr.f = follower().create({ x: fr.x, z: fr.z, heading: fr.rotY });
         if (fr.f && isInvited(a, fr) && !party) group.push(fr.f);
@@ -178,7 +189,7 @@
     }
 
     return { sync: sync, update: update, step: step, locate: locate, target: target, invited: invited, view: function () { return last; },
-      current: function () { return cur; }, setSolids: function (s) { solidsSrc = s; },
+      current: function () { return cur; }, linger: linger, lingering: function () { sync(); return grace.active(); }, setSolids: function (s) { solidsSrc = s; },
       onChange: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
       create: create, INVITE_REACH: INVITE_REACH, TREE_REACH: TREE_REACH, GATHER: GATHER };
   }

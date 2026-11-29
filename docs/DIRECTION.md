@@ -691,7 +691,9 @@ current; when your change sets or changes something future tickets must follow, 
   friend with la cámara (equipped on the first tap, within 14 of the tree) calls `SA.missionParty.snap()`: the photo completes the mission (stars,
   replayable on the board), goes into the album (`SA.photo.record`) and logs one rescue row `{ kind: 'party', key: <mission id> }` → the sticker
   `fiesta-feliz` (once; `onSticker` in main.js shows it). A reload on the photo step resumes the party quietly. The tree, monkey and friends
-  disappear when the mission ends (as for every mission piece).
+  disappear when the mission ends (as for every mission piece), except the finale (AS-0330): once the photo completes the mission the party
+  scene (tree, monkey, friends dancing, confetti, balloons) lingers for `SA.missionGrace.SECONDS` (4 s, `mission-grace.js`, a pure window helper
+  that `SA.missionFriends` owns: `linger()` starts it, `lingering()` reads it) and then clears; beginning any mission cuts it short and play is never blocked.
   **Mission 5, Doctor del santuario (AS-0331, slice 1 of AS-0184):** row `doctor` (n 5, unlocks after Mission 4; intro '¡El camello está
   enfermo!'). Steps: `touch` {animal 'camello', part 'frente'} → `carry` 'cubo' → `fill` 'cubo' → `deliver` 'cubo' to 'camello'. New step
   kinds `touch` (event `touched`) and `fill` (event `filled`) are plain `step-kinds.js` rows. `doctor: { animal, part, item, say? }`

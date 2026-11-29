@@ -4,9 +4,9 @@ import { loadGame } from './helpers/vm.js';
 
 // AS-0401: every short-text white box (HUD transient strip) shows its longest possible vocab phrase inside its rect.
 const SA = loadGame(['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
-  'game/data/vocab.js', 'game/data/foods.js', 'game/data/items.js', 'game/map.js', 'game/data/pickups.js', 'game/hud.js', 'game/text-fit.js', 'game/reach.js', 'game/sleep.js']);
+  'game/data/vocab.js', 'game/data/foods.js', 'game/data/items.js', 'game/map.js', 'game/data/pickups.js', 'game/hud.js', 'game/text-fit.js', 'game/reach.js', 'game/sleep.js', 'game/daynight.js', 'game/save.js', 'game/bed.js']);
 
-const SIZES = { phone: [375, 667], smallPhone: [320, 568], phoneLandscape: [667, 375], tablet: [768, 1024], desktop: [1920, 1080] };
+const SIZES = { phone: [375, 667], smallPhone: [320, 568], phoneLandscape: [667, 375], tabletShort: [768, 500], tablet: [768, 1024], desktop: [1920, 1080] };
 const vocab = (prefix) => SA.data.all('vocab').filter((v) => v.key.startsWith(prefix));
 const longest = (list, f = (x) => x) => list.reduce((a, b) => (f(b).length > f(a).length ? b : a));
 
@@ -20,6 +20,9 @@ const BOXES = {
     cases: () => [...vocab('found:'), ...vocab('item:')].map((v) => ({ es: '🍓 ' + v.es })) },
   hotbarChip: { box: 'hotbarChip', css: { padEm: 0.8, borderEm: 0.1, gapEm: 0.4 }, factor: 0.5,
     cases: () => vocab('item:').map((v) => ({ es: '🍓 ' + v.es })) },
+  // AS-0485: the bed hint chip (game/ui/bed-hint-view.js): the daytime hint, the night hint and the "not now" answer.
+  bedHint: { box: 'bedHint', css: { padEm: 0.8, borderEm: 0.1, gapEm: 0.4 }, factor: 0.5,
+    cases: () => [SA.bed.hint('day').label, SA.bed.hint('night').label, SA.bed.notNow ? SA.bed.notNow().text : 'Es de día. Duerme por la noche 🌙'].map((es) => ({ es })) },
   toast: { box: 'toast', css: { padEm: 0.4, borderEm: 0, gapEm: 0.4 }, factor: 0.62,
     cases: () => {
       const animal = longest(vocab('animal:'), (v) => v.es).es, part = longest(vocab('part:'), (v) => v.es).es, item = longest(vocab('item:'), (v) => v.es).es;

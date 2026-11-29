@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import { loadGame } from './helpers/vm.js';
 
 // Ground cover (AS-0294): seeded, legal placement per biome, density that thins with distance, and soft (never an obstacle).
-const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/map.js', 'game/peaks.js', 'game/save.js',
-  'game/station.js', 'game/player.js', 'game/ground-cover-plan.js'];
+const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/data/decor.js', 'game/map.js', 'game/peaks.js', 'game/save.js',
+  'game/station.js', 'game/player.js', 'game/decor-plan.js', 'game/ground-cover-plan.js'];
 
 const SA = loadGame(FILES);
 const G = SA.groundCoverPlan;
@@ -49,6 +49,50 @@ test('nothing lands in water, on the spawn, the station, a peak or out of bounds
     assert.equal(e.y, SA.map.groundHeight(e.x, e.z));
     assert.ok(e.rank >= 0 && e.rank < 1 && e.tone >= 0 && e.tone < 1 && e.scale > 0);
   }
+});
+
+test('AS-0297: no plant lies inside a tree, rock or cactus footprint, in all four biomes; grass is untouched', () => {
+  const solids = G.solidDecor();
+  assert.ok(solids.length > 200, `${solids.length} solid decor items`);
+  const kinds = new Set(SA.decorPlan.plan({ seed: 42 }).filter((e) => e.decor === 'cactus' || e.decor === 'roca' || e.decor === 'pino').map((e) => e.decor));
+  assert.equal(kinds.size, 3, 'trees, rocks and cacti are all in the footprint list');
+  for (const biome of BIOMES) {
+    const plants = plan.filter((e) => e.kind === 'plant' && e.biome === biome);
+    assert.ok(plants.length > 50, `${biome} plants: ${plants.length}`);
+    for (const e of plants) for (const [sx, sz, r] of solids) assert.ok(Math.hypot(e.x - sx, e.z - sz) >= r, `${biome} ${e.plant} at (${e.x}, ${e.z}) is inside a solid item`);
+  }
+  // The same plan with no decor shows the check does the rejecting (it removes some plants, never grass).
+  const bare = G.plan({ decor: [] });
+  assert.ok(bare.some((e) => e.kind === 'plant' && solids.some(([sx, sz, r]) => Math.hypot(e.x - sx, e.z - sz) < r)), 'without the check some plants would overlap');
+  assert.deepEqual(plan.filter((e) => e.kind === 'grass'), bare.filter((e) => e.kind === 'grass'));
+});
+
+test('AS-0297: nudging plants out of solids keeps plant density roughly unchanged and is deterministic', () => {
+  const bare = G.plan({ decor: [] });
+  for (const biome of BIOMES) {
+    const a = plan.filter((e) => e.kind === 'plant' && e.biome === biome), b = bare.filter((e) => e.kind === 'plant' && e.biome === biome);
+    assert.ok(a.length >= b.length * 0.95 && a.length <= b.length, `${biome}: ${a.length} of ${b.length}`);
+    for (const e of a) { assert.equal(SA.map.biomeAt(e.x), biome); assert.equal(e.y, SA.map.groundHeight(e.x, e.z)); }
+  }
+  assert.deepEqual(G.plan(), G.plan(), 'deterministic');
+});
+
+test('AS-0297: a plant on a made-up trunk is nudged to its edge (data radius times size); a soft item never moves it', () => {
+  const bare = G.plan({ decor: [] }), target = bare.find((e) => e.kind === 'plant');
+  const has = (p, e) => p.some((q) => q.kind === 'plant' && q.x === e.x && q.z === e.z);
+  const trunk = { decor: 'roble', x: target.x + 0.5, z: target.z, size: 1.2 };
+  const near = G.plan({ decor: [trunk] });
+  assert.ok(!has(near, target), 'no longer inside the roble (radius 1 x 1.2)');
+  const barePlants = new Set(bare.map((q) => `${q.x},${q.z}`));
+  const moved = near.filter((q) => q.kind === 'plant' && !barePlants.has(`${q.x},${q.z}`));
+  assert.ok(moved.length >= 1 && moved.every((q) => Math.hypot(q.x - trunk.x, q.z - trunk.z) >= 1.2 + 0.15));
+  assert.ok(has(G.plan({ decor: [{ decor: 'flor', x: target.x, z: target.z, size: 1 }] }), target), 'a soft decor item never rejects');
+});
+
+test('AS-0297: a plant dead on a trunk centre is pushed out, not left inside', () => {
+  const target = G.plan({ decor: [] }).find((e) => e.kind === 'plant');
+  const p = G.plan({ decor: [{ decor: 'cactus', x: target.x, z: target.z, size: 1 }] });
+  assert.ok(!p.some((q) => q.kind === 'plant' && Math.hypot(q.x - target.x, q.z - target.z) < 0.8));
 });
 
 test('palettes come from the biome data and differ per biome', () => {

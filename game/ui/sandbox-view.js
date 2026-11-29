@@ -1,15 +1,14 @@
 /* SA.sandboxView.create(doc) -> view: the habitat toast line (DOM only). AS-0448: the prop tray is gone; building is hotbar items.
- *   view { setStars(n), toast(msg) }
+ *   view { toast(msg) }
  * toast(msg) shows a short gentle phrase ("🌳 el árbol", "⭐ Necesitas más", "🙈 Aquí no", "+2 ⭐") in the transient 'toast' slot for
- * ~1.4 s. setStars(n) is kept for the controller's star counter (the HUD counter is updated by main.js). Harmless no-op without a DOM.
+ * ~1.4 s. Harmless no-op without a DOM. (The star counter is updated by main.js through the prompt's ctl.setStars.)
  */
 (function (root) {
   'use strict';
   var SA = root.SA;
 
   function create(doc) {
-    var noop = function () {};
-    if (!doc || typeof doc.createElement !== 'function' || !doc.body) return { setStars: noop, toast: noop };
+    if (!doc || typeof doc.createElement !== 'function' || !doc.body) return { toast: function () {} };
     var toastEl = doc.createElement('div');
     // Gentle messages use the transient 'toast' slot (the same one the prompt's toast uses).
     toastEl.style.cssText = 'position:fixed;z-index:6;display:none;box-sizing:border-box;align-items:center;justify-content:center;' +
@@ -23,7 +22,6 @@
 
     var timer = null;
     return {
-      setStars: noop,
       toast: function (msg) {
         toastEl.textContent = msg;
         toastEl.style.display = 'flex';

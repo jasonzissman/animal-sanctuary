@@ -160,7 +160,7 @@
     var noop = function () {};
     if (!doc || typeof doc.createElement !== 'function' || !doc.body) {
       return { showRound: noop, showStep: noop, setKeyHint: noop, showChecklist: noop, showCare: noop, celebrate: noop, clear: noop, toast: noop, shake: noop, confetti: noop, showHint: noop,
-        setStars: noop, setHidden: noop, setPill: noop, levelCue: noop, snapshot: noop, snapshotHide: noop };
+        setStars: noop, setPill: noop, levelCue: noop, snapshot: noop, snapshotHide: noop };
     }
     handlers = handlers || {};
     function el(tag, css, text) {
@@ -415,11 +415,6 @@
         }
       },
       setStars: function (n) { starsEl.textContent = '⭐ ' + n; },
-      setHidden: function (hide) {      // the habitat sandbox hides the prompt bar, star badge and feed tray while building
-        bar.style.visibility = hide ? 'hidden' : 'visible';
-        starsEl.style.visibility = hide ? 'hidden' : 'visible';
-        trayEl.style.visibility = hide ? 'hidden' : 'visible';
-      },
       showHint: function () { setIcon(current, true); },
       celebrate: function (r) { setIcon(r.icon, false); starsEl.textContent = '⭐ ' + r.stars; },
       clear: function () { text.textContent = ''; barText = ''; stepOn = false; endStep(); applyPill(); },
@@ -518,9 +513,8 @@
     // Easter-egg unlocks: a toast plus confetti (the 3D reveal and sounds are done by SA.unlockFlow).
     ctl.celebrate = function (msg) { view.toast(msg); view.confetti(); };
     ctl.toast = view.toast;   // a short line with no confetti (SA.missionFragile's "¡Despacio!")
-    // Habitat sandbox hooks: hide/show the bar and refresh the star badge after spending or refunding.
+    // Refresh the star badge after spending or refunding (hotbar habitat building).
     ctl.setStars = view.setStars;
-    ctl.setHidden = view.setHidden;
     // On a story mission only the mission shows: the pill follows the current step (main.js polls ctl.updatePill() each frame).
     if (gated) {
       // Roaming encounters (AS-0179/0245): animals needing small help, through the same gate, ring and care flow.

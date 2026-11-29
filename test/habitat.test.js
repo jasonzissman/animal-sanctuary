@@ -327,8 +327,8 @@ test('sandbox view: no tray and no buttons any more, just a toast line (fake DOM
   view.toast('🌳 el árbol');
   assert.equal(made[0].textContent, '🌳 el árbol');
   assert.equal(made[0].style.display, 'flex');
-  view.setStars(3);
-  assert.deepEqual(Object.keys(SA.sandboxView.create(null)).sort(), ['setStars', 'toast']);
+  assert.deepEqual(Object.keys(SA.sandboxView.create(null)), ['toast']);
+  assert.equal(typeof SA.sandboxView.create(null).toast, 'function');
 });
 
 // ---- 3D with the real vendored three.js (geometry needs no WebGL) ----

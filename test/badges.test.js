@@ -95,7 +95,7 @@ test('progress lists every badge with have capped at need, and earned stays true
   assert.deepEqual(byId['amigo-tortuga-plata'], { id: 'amigo-tortuga-plata', have: 5, need: 5, earned: true });
   assert.deepEqual(byId['amigo-tortuga-oro'], { id: 'amigo-tortuga-oro', have: 7, need: 15, earned: false });
   assert.deepEqual(byId['super-ayudante'], { id: 'super-ayudante', have: 7, need: 25, earned: false });
-  assert.equal(badges.progress().length, 55, 'every badge row appears');
+  assert.equal(badges.progress().length, 91, 'every badge row appears (25 general + 22 species x 3 tiers, AS-0290)');
 });
 
 test('badges and rescue rows survive a save round trip; old rows and junk are handled', () => {
@@ -118,6 +118,27 @@ test('badge rows validate: unknown fields, animals, biomes and bad counts are re
   assert.throws(() => SA.data.register('badges', row({ album: 'some' })), /rule\.album/);
   assert.throws(() => SA.data.register('badges', row({ album: 'all', count: 2 })), /rule/);
   assert.throws(() => SA.data.register('badges', [{ id: 'x', es: 'X', icon: '⭐', tier: 'diamante', rule: { count: 1 } }]), /tier/);
+});
+
+test('every real (non easter-egg, non story) species has bronce/plata/oro badges with agreeing Spanish names (AS-0290)', () => {
+  const { SA } = setup();
+  const rows = SA.data.all('badges');
+  const real = SA.data.all('animals').filter((a) => !a.easterEgg && !a.story);
+  assert.equal(real.length, 22);
+  const expected = {
+    zorrodesierto: 'Amigo de los zorros del desierto', lagartija: 'Amigo de las lagartijas', correcaminos: 'Amigo de los correcaminos',
+    oso: 'Amigo de los osos', llama: 'Amigo de las llamas', condor: 'Amigo de los cóndores', ciervo: 'Amigo de los ciervos',
+    ardilla: 'Amigo de las ardillas', jaguar: 'Amigo de los jaguares', perezoso: 'Amigo de los perezosos',
+    buho: 'Amigo de los búhos', murcielago: 'Amigo de los murciélagos'
+  };
+  for (const a of real) {
+    const mine = rows.filter((b) => b.rule.animalId === a.id);
+    assert.deepEqual(plain(mine.map((b) => [b.tier, b.rule.count])), [['bronce', 1], ['plata', 5], ['oro', 15]], a.id);
+    assert.ok(mine.every((b) => b.icon.startsWith(a.icon)), a.id + ' badge shows the animal');
+    if (expected[a.id]) assert.equal(mine[0].es, expected[a.id]);
+    // article agrees with the plural noun: feminine names end in -a, so 'las'; masculine take 'los'
+    assert.ok(mine[0].es.includes(a.name.gender === 'f' ? ' las ' : ' los '), a.id + ' article gender');
+  }
 });
 
 test('shipped badges: unique, Spanish, the tier counts are 1/5/15, and the book badge reads the album', () => {

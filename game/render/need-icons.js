@@ -46,7 +46,8 @@
           ctx.beginPath(); ctx.arc(SIZE / 2, SIZE / 2, SIZE / 2 - 2, 0, Math.PI * 2);      // a soft white bubble so any emoji reads on the grass
           ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fill();
           ctx.font = '38px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillStyle = '#000'; ctx.fillText(icon, SIZE / 2, SIZE / 2 + 3);
+          // AS-0461: a drawn icon (las pinzas, no emoji exists) is painted with strokes; an emoji is text.
+          if (!(SA.icons && SA.icons.draw(ctx, icon, SIZE / 2, SIZE / 2, 40))) { ctx.fillStyle = '#000'; ctx.fillText(icon, SIZE / 2, SIZE / 2 + 3); }
           tex = new THREE.CanvasTexture(canvas);
         }
       } catch (e) { tex = null; }

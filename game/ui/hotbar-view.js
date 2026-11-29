@@ -81,7 +81,7 @@
       chipId = id;
       var c = SA.hotbar.nameChip(id);
       if (!c) { equippedAt = null; return; }
-      chip.textContent = c.icon + ' ' + c.text;
+      if (SA.icons) SA.icons.set(chip, c.icon + ' ' + c.text); else chip.textContent = c.icon + ' ' + c.text;   // AS-0461: the pinzas icon is drawn
       equippedAt = now();
       if (SA.audio && SA.audio.say) SA.audio.say(c.key);
     }
@@ -109,7 +109,7 @@
           try { b.animate([{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-6px) scale(1.08)' }, { transform: 'translateY(0) scale(1)' }], { duration: 1200, iterations: Infinity, easing: 'ease-in-out' }); } catch (e) { /* static glow */ }
         }
         if (lit) b.setAttribute('data-sa-highlight', '1');
-        b.textContent = s.icon;
+        if (SA.icons) SA.icons.set(b, s.icon); else b.textContent = s.icon;
         b.setAttribute('aria-label', SA.data.get('items', s.id).name.es);
         b.setAttribute('aria-pressed', s.equipped ? 'true' : 'false');
         // A stack shows its count; a habitat item (AS-0448) shows its star cost as a small number: just a digit, no words.

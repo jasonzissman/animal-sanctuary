@@ -31,7 +31,7 @@
   SA.data.defineKind('needs', validateNeed);
   SA.data.register('needs', [
     { id: 'hambre', word: 'hungry', care: 'alimentar', icon: '🍓', eats: true, hint: { m: 'phrase:tienehambre', f: 'phrase:tienehambre' } },
-    { id: 'espina', word: 'thorn', care: 'quitarespina', icon: '🌵', part: 'patas', hint: { m: 'phrase:tieneespina', f: 'phrase:tieneespina' } },
+    { id: 'espina', word: 'thorn', care: 'quitarespina', icon: 'icon:pinzas', part: 'patas', hint: { m: 'phrase:tieneespina', f: 'phrase:tieneespina' } },
     { id: 'hoja', word: 'tangled', care: 'desenredar', icon: '🍃', part: 'alas', hint: { m: 'phrase:tienehoja', f: 'phrase:tienehoja' } },
     // 💧 only ever means thirst. Warm or dry places: the desert and the jungle.
     { id: 'sed', word: 'drink', care: 'darbeber', icon: '💧', part: 'cabeza', biomes: ['desierto', 'selva'], hint: { m: 'phrase:tienesed', f: 'phrase:tienesed' } },

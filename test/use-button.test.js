@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
 
-const LOGIC = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
+const LOGIC = ['game/sa.js', 'game/icons.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/foods.js', 'game/data/items.js', 'game/hud.js', 'game/ui/hud-place.js', 'game/touch.js', 'game/ui/use-button.js'];
 
 function fakeDoc() {
@@ -40,7 +40,7 @@ test('on a touch screen it shows while a part is highlighted, with the equipped 
   assert.equal(s.el.textContent, '🤚');
   s.setEquipped('pinzas');
   s.btn.update();
-  assert.equal(s.el.textContent, '🥢');
+  assert.ok(s.el.innerHTML.startsWith('<svg'), 'AS-0461: las pinzas show the drawn tweezers');
   s.el.listeners.pointerdown({ preventDefault() {}, stopPropagation() {} });
   assert.equal(s.used.length, 1);
 });

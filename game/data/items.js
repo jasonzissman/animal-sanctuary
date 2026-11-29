@@ -38,8 +38,8 @@
     item('camara', '📷', 'la cámara', 'camera', 'f', 'tool', false),
     item('cepillo', '🪮', 'el cepillo', 'brush', 'm', 'tool', false),
     item('botella', '🫗', 'la botella de agua', 'water bottle', 'f', 'tool', false),   // AS-0455: gives water only (no washing)
-    // AS-0459: las pinzas (f, plural) replace la venda. 🥢 is a placeholder icon until the tweezers icon is drawn (never 🌵 or 🪡).
-    item('pinzas', '🥢', 'las pinzas', 'tweezers', 'f', 'tool', false),
+    // AS-0459: las pinzas (f, plural) replace la venda. AS-0461: there is no tweezers emoji, so the icon is the drawn token (game/icons.js); never 🌵 or 🪡.
+    item('pinzas', 'icon:pinzas', 'las pinzas', 'tweezers', 'f', 'tool', false),
     // AS-0448: habitat building on the hotbar (ids and names match game/data/props.js; the star cost comes from the prop). Never in the save.
     item('arbol', '🌳', 'el árbol', 'tree', 'm', 'habitat', false),
     item('flores', '🌼', 'las flores', 'flowers', 'f', 'habitat', false),

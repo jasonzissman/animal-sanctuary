@@ -16,6 +16,7 @@ globalThis.SA_MANIFEST = {
     'game/vendor/three.min.js',
     'game/sa.js',
     'game/data-registry.js',
+    'game/icons.js',
     'game/data/parts.js',
     'game/data/biomes.js',
     'game/data/animals.js',

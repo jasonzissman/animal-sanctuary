@@ -11,10 +11,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FILES = ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
   'game/map.js', 'game/spacing.js', 'game/animal-plan.js', 'game/wag.js', 'game/render/instances.js', 'game/render/animals.js', 'game/render/mission-log.js'];
 
-function world() {
+function world(extra = []) {
   const ctx = vm.createContext({ console });
   ctx.window = ctx; ctx.self = ctx;
-  for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+  for (const f of [...FILES, ...extra])vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   return { SA: ctx.window.SA, THREE: ctx.THREE };
 }
 
@@ -143,6 +143,35 @@ test('a bank adds a towel and drips; the puppy is tinted dark while wet and back
   // another puppy built from the same species is not tinted by this one (the materials are its own)
   const other = SA.render.animalBuilder(THREE)(SA.data.get('animals', 'perrito'), {});
   assert.ok(Math.abs(bodyBrightness(other) - dry) < 1e-6, 'a fresh puppy matches the dry one');
+});
+
+test('AS-0457: once brushed dry the puppy gets the AS-0396 shiny look (SA.shine.LOOK); wet it is unchanged', () => {
+  const { SA, THREE } = world(['game/shine.js', 'game/render/shine-fx.js']);
+  const s = scriptedBank();
+  s.cur.pupState.phase = 'bank';
+  SA.audio = { sfx() {} };
+  const r = SA.render.createMissionLog(THREE, { scene: new THREE.Scene(), log: s.log, getPlayer: () => ({ x: -30, z: 5 }) });
+  r.update(0.1);
+  const pup = r.group.children[2];
+  const mats = [];
+  pup.traverse((o) => { if (o.material && o.material.color && o.material.type !== 'MeshBasicMaterial' && o.material.emissive) mats.push(o.material); });
+  assert.ok(mats.length > 3, 'the puppy has several lit materials');
+  const plain = mats.map((m) => ({ e: m.emissive.getHex(), sp: m.specular ? m.specular.getHex() : 0, sh: m.shininess }));
+  assert.ok(mats.every((m) => m.emissive.getHex() === 0), 'wet: no sheen');
+  const wetLight = bodyBrightness(pup);
+  s.cur.pupState.wet = false;
+  r.update(0.1);
+  const L = SA.shine.LOOK;
+  assert.ok(mats.every((m) => m.emissive.r + m.emissive.g + m.emissive.b > 0), 'dry: a soft emissive glow');
+  assert.ok(mats.every((m) => !m.specular || Math.abs(m.specular.r - L.specular) < 0.01), 'dry: the specular of SA.shine.LOOK');
+  assert.ok(mats.every((m) => m.specular ? m.shininess === L.shininess : true));
+  assert.ok(bodyBrightness(pup) > wetLight, 'dry: brighter than wet');
+  const reference = new THREE.MeshPhongMaterial({ color: 0x808080 });
+  SA.render.applyShineLook(reference, new THREE.Color(0x808080), 1);
+  assert.ok(reference.color.getHex() !== 0x808080, 'the shared helper lightens colours');
+  s.cur.pupState.wet = true;
+  r.update(0.1);
+  assert.deepEqual(mats.map((m) => ({ e: m.emissive.getHex(), sp: m.specular ? m.specular.getHex() : 0, sh: m.shininess })), plain, 'wet again: the originals are back');
 });
 
 test('carried, the puppy rides in front of the player; set down it stands on the towel', () => {

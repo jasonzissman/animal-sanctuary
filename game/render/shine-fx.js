@@ -12,8 +12,20 @@
   var SA = root.SA;
   SA.render = SA.render || {};
 
+  // The brushed look for ONE material (SA.shine.LOOK at strength k, 0..1): `clone` gets the colour of `base` (a THREE.Color) made lighter and
+  // more saturated plus a soft emissive + specular sheen. Shared by createShineFx and the Mission 3 puppy (render/mission-log.js, AS-0457)
+  // so there is a single set of constants. The caller owns `clone`; k = 0 gives the plain colour with no emissive/specular added.
+  var hsl = { h: 0, s: 0, l: 0 };
+  SA.render.applyShineLook = function (clone, base, k) {
+    var L = SA.shine.LOOK;
+    base.getHSL(hsl);
+    clone.color.setHSL(hsl.h, Math.min(1, hsl.s * (1 + L.saturate * k)), hsl.l + (1 - hsl.l) * L.lighten * k);
+    if (clone.emissive) { clone.emissive.copy(clone.color); clone.emissive.multiplyScalar(L.emissive * k); }
+    if (clone.specular) { clone.specular.setRGB(L.specular * k, L.specular * k, L.specular * k); clone.shininess = L.shininess; }
+  };
+
   SA.render.createShineFx = function (THREE, opts) {
-    var animals = opts.animals, bound = {}, hsl = { h: 0, s: 0, l: 0 };
+    var animals = opts.animals, bound = {};
 
     function partMeshes(g) {
       return g.children.filter(function (m) {
@@ -35,15 +47,9 @@
     }
 
     function apply(entry, k) {
-      var L = SA.shine.LOOK;
       entry.level = k;
       entry.meshes.forEach(function (p) {
-        var c = p.clone, o = p.orig;
-        if (!o.color) return;
-        o.color.getHSL(hsl);
-        c.color.setHSL(hsl.h, Math.min(1, hsl.s * (1 + L.saturate * k)), hsl.l + (1 - hsl.l) * L.lighten * k);
-        if (c.emissive) { c.emissive.copy(c.color); c.emissive.multiplyScalar(L.emissive * k); }
-        if (c.specular) { c.specular.setRGB(L.specular * k, L.specular * k, L.specular * k); c.shininess = L.shininess; }
+        if (p.orig.color) SA.render.applyShineLook(p.clone, p.orig.color, k);
       });
     }
 

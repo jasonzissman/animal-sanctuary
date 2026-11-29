@@ -6,7 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { loadGame } from './helpers/vm.js';
 import {
-  clipName, parseVoices, pickVoice, renderClipsJs, loadManifest, generate, CLIPS_FILE, isCoreKey, MANIFEST_FILES, CENSUS_KEYS
+  clipName, parseVoices, pickVoice, renderClipsJs, loadManifest, generate, CLIPS_FILE, isCoreKey, MANIFEST_FILES, CENSUS_KEYS, NIGHT_KEYS
 } from '../scripts/voices.js';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -129,6 +129,22 @@ test('every feed vocab key (number:un/una, phrase:y, foodsg:*, foodpl:*) is in t
     assert.ok(planned.clips[k], k + ' is planned');
   }
   assert.ok(!isCoreKey('number:3'));
+});
+
+test('day/night greeting keys are in the manifest, core and planned (AS-0370)', () => {
+  const six = ['phrase:buenasnoches', 'phrase:buenosdias', 'thing:noche', 'thing:luna', 'thing:estrellas', 'thing:sol'];
+  const keys = loadManifest(ROOT).map((e) => e.key);
+  const never = () => { throw new Error('must not run'); };
+  const planned = generate({ root: ROOT, exec: never, listOnly: true, core: true });
+  const full = generate({ root: ROOT, exec: never, listOnly: true });
+  for (const k of six) {
+    assert.ok(NIGHT_KEYS.includes(k), k + ' is listed in NIGHT_KEYS');
+    assert.ok(keys.includes(k), k + ' is in the manifest');
+    assert.ok(isCoreKey(k), k + ' is a core key');
+    assert.equal(planned.clips[k], 'assets/voice/' + clipName(k) + '.m4a', k + ' is planned in --core');
+    assert.ok(full.clips[k], k + ' is planned in a full run');
+  }
+  assert.ok(!isCoreKey('thing:huevo'), 'other thing: keys stay full-run only');
 });
 
 test('item:, found: and phrase:yapuedevolar keys are in the manifest, core and planned', () => {

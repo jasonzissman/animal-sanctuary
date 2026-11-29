@@ -19,6 +19,7 @@
  *          option ids of the player's look. It has its own format version `v`, so there is no save-version bump: normalize() gives an old save
  *          (or a bad value) the default look, never wipes the rest. Only present when SA.avatar is loaded (always, in the game).
  *          friend = { id, animalId } (AS-0175, SA.friend): the one rescued animal that follows you; id may be a herd instance ('conejo#2'); optional.
+ *          friend = { none: true } (AS-0467): the player chose nobody ('Ninguno'); optional, no version bump.
  *          album = { '<animalId>': { date: 'YYYY-MM-DD', pics: [{ id, date }] } } (v5, AS-0236): the first-photo date per photographed animal
  *          plus the kept picture entries (first ever + newest 3, SA.albumPics). Ids/dates only: the JPEGs live in IndexedDB (SA.photoStore).
  *          v4 saves had { '<animalId>':'YYYY-MM-DD' }; migrations[4] and normalize() turn that into { date, pics: [] } without loss.
@@ -218,7 +219,9 @@
   }
 
   // Animal friend (AS-0175): { id, animalId } with id an animal id plus an optional '#n' herd instance; anything else drops the friend.
+  // An explicit "nobody follows" choice (AS-0467) is { none: true }; it has no id.
   function normalizeFriend(f) {
+    if (isObj(f) && f.none === true) return { none: true };
     if (!isObj(f) || typeof f.id !== 'string' || !/^[a-z0-9_-]+(#\d+)?$/.test(f.id)) return null;
     return { id: f.id, animalId: typeof f.animalId === 'string' && /^[a-z0-9_-]+$/.test(f.animalId) ? f.animalId : f.id.split('#')[0] };
   }

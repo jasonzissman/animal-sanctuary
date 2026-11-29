@@ -8,6 +8,8 @@
  *   SA.friend.pending()       true when it is unlocked, no friend is chosen and there is someone to choose (the scientist offers it)
  *   SA.friend.offer()         { es, key }: 'Uno de tus amigos quiere acompañarte.'  (spoken by the scientist)
  *   SA.friend.current()       { id, animalId, icon, es, text } | null      SA.friend.choose(id) -> bool      SA.friend.clear()
+ *   SA.friend.chooseNone()    AS-0467: saves friend { none: true } (nobody follows; the friend goes home); current() is null, pending() false
+ *   SA.friend.isNone()        true when the player explicitly chose nobody (clear() / choose() end it)
  *   SA.friend.step(dt, player, solids?) -> view | null   advances the friend; view = { id, animalId, x, z, heading, lift, moving, mode, pop }
  *       mode: 'follow' (walking) | 'sit' | 'chase' (idles: sits, chases a butterfly in a small circle) | 'sleep' (a day animal at night, the
  *             renderer floats Zzz) | 'celebrate' (hops) | 'run' (leading to a hint target) | 'call' (calling out)
@@ -15,7 +17,7 @@
  *   SA.friend.hint(target, player?) -> bool   { x, z } of the nearest mission animal: it runs HINT_RUN units toward it, then calls (species
  *       sound + '¡Por aquí!'), then comes back to you. False with no friend / no target / when it sleeps.
  *   SA.friend.onChange(fn) -> unsubscribe     SA.friend.create({ audio?, track?, now? })  a separate instance (tests)
- * Telemetry: friend.chosen { animalId }, friend.hint { animalId }.
+ * Telemetry: friend.chosen { animalId } ({ animalId: '', none: true } for nobody), friend.hint { animalId }.
  */
 (function (root) {
   'use strict';
@@ -71,20 +73,29 @@
       var s = saved();
       return s && animal(s.animalId || String(s.id).split('#')[0]) ? card(s.id, s.animalId || String(s.id).split('#')[0]) : null;
     }
-    function pending() { return unlocked() && !current() && candidates().length > 0; }
+    function isNone() { var s = SA.save ? SA.save.get().friend : null; return !!(s && typeof s === 'object' && s.none === true); }
+    function pending() { return unlocked() && !current() && !isNone() && candidates().length > 0; }
 
     function choose(id) {
       var c = candidates().filter(function (x) { return x.id === id || x.animalId === id; })[0];
       if (!c || !SA.save) return false;
-      SA.save.update({ friend: { id: c.id, animalId: c.animalId } });
+      SA.save.update({ friend: { id: c.id, animalId: c.animalId, none: false } });   // none: false ends an earlier "nobody" choice (deep merge)
       f = null; fid = null; lead = null; last = null;
       track('friend.chosen', { animalId: c.animalId });
       emit();
       return true;
     }
+    function chooseNone() {
+      if (!SA.save) return false;
+      SA.save.update({ friend: { none: true, id: '', animalId: '' } });   // update() deep-merges: blank the old id (normalize keeps just { none: true })
+      f = null; fid = null; lead = null; last = null;      // the friend goes home: step() returns null, so nobody follows
+      track('friend.chosen', { animalId: '', none: true });
+      emit();
+      return true;
+    }
     function clear() {
       if (!SA.save) return;
-      SA.save.update({ friend: { id: '', animalId: '' } });   // normalize drops an empty row
+      SA.save.update({ friend: { id: '', animalId: '', none: false } });   // normalize drops an empty row (and any "none" choice)
       f = null; fid = null; lead = null; last = null;
       emit();
     }
@@ -168,7 +179,7 @@
     }
 
     return { unlocked: unlocked, candidates: candidates, pending: pending, offer: function () { return { es: OFFER.es, key: OFFER.key }; },
-      current: current, choose: choose, clear: clear, step: step, hint: hint, view: function () { return last; }, leading: function () { return !!lead; },
+      current: current, choose: choose, chooseNone: chooseNone, isNone: isNone, clear: clear, step: step, hint: hint, view: function () { return last; }, leading: function () { return !!lead; },
       celebrate: function () { if (f) celebrate = CELEBRATE_FOR; },
       onChange: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (x) { return x !== fn; }); }; },
       create: create, NEED: NEED, OFFER: OFFER, CALL: CALL, HINT_RUN: HINT_RUN };

@@ -323,7 +323,7 @@
     var biomeGlow = SA.render.createBiomeGlow ? SA.render.createBiomeGlow(THREE, { scene: scene }) : null;
     var taskRing = SA.render.createTaskRing ? SA.render.createTaskRing(THREE, { scene: scene, animals: animals }) : null;   // glow round the current small-task animal (AS-0226)
     var needIcons = SA.render.createNeedIcons ? SA.render.createNeedIcons(THREE, { scene: scene, animals: animals }) : null;   // floating emoji over animals that need help (AS-0245)
-    var nameLabels = SA.render.createNameLabels ? SA.render.createNameLabels(THREE, { scene: scene, animals: animals }) : null;   // 'Luna la rápida' over a named animal you are near (AS-0169)
+    var nameLabels = SA.render.createNameLabels ? SA.render.createNameLabels(THREE, { scene: scene, animals: animals, friend: friend ? friend.group : null }) : null;   // 'Luna la rápida' over a named animal you are near (AS-0169)
     var careFx = SA.render.createCareFx(THREE, { animals: animals, ambient: ambient });
     var partHintFx = SA.render.createPartHintFx ? SA.render.createPartHintFx(THREE, { animals: animals, picking: picking }) : null;   // AS-0492
     var shineFx = SA.render.createShineFx && SA.shine ? SA.render.createShineFx(THREE, { animals: animals }) : null;   // a brushed animal looks brighter with a sheen (AS-0463)

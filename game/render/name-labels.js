@@ -5,6 +5,10 @@
  *                               (SA.render.instances.byId: the herd instance 'conejo#2') is visible and within SHOW_RANGE of the player gets
  *                               its label, bobbing over its head; the label fades out towards FADE_FROM. No player or no names hides all.
  *
+ * AS-0386: opts.friend (the animal friend's render group, SA.render.createFriend().group; userData.top = its height) also gets its name
+ * ('Luna la rápida', SA.friend.current().text) floating over it while it is drawn near the player. The text is read every frame, so a
+ * rename shows at once; the friend's herd twin does not get a second label.
+ *
  * Each distinct text is drawn once on a small canvas (white pill, dark text; no image files) and reused; sprites are pooled per individual and
  * never raycast, so they cannot block picking. Without a canvas it quietly does nothing.
  */
@@ -54,7 +58,7 @@
       return tex;
     }
 
-    function spriteFor(id, text, g) {
+    function spriteFor(id, text, g, h) {
       var rec = sprites[id];
       if (rec && rec.text === text) return rec;
       var tex = textureFor(text);
@@ -65,7 +69,7 @@
         sprite.scale.set(WORLD_H * W / H, WORLD_H, 1);
         sprite.name = 'nameLabel';
         group.add(sprite);
-        rec = sprites[id] = { sprite: sprite, text: text, h: heightOf(g) };
+        rec = sprites[id] = { sprite: sprite, text: text, h: h || heightOf(g) };
       } else { rec.sprite.material.map = tex; rec.sprite.material.needsUpdate = true; rec.text = text; }
       return rec;
     }
@@ -74,8 +78,28 @@
       t += dt > 0 ? dt : 0;
       var live = {};
       shown = 0;
+      var fr = null, fv = null;   // the animal friend (AS-0386): its label follows the friend's own model
+      try {
+        fr = SA.friend && SA.friend.current();
+        fv = fr && fr.text && opts.friend && opts.friend.visible !== false && SA.friend.view ? SA.friend.view() : null;
+      } catch (e) { fr = null; fv = null; }
+      if (player && fv && fv.id === fr.id) {
+        var fd = Math.hypot(fv.x - player.x, fv.z - player.z);
+        var ud = opts.friend.userData || {}, fh = typeof ud.top === 'number' && isFinite(ud.top) ? ud.top : 1;
+        var frec = fd <= SHOW_RANGE ? spriteFor('friend', fr.text, null, fh) : null;
+        if (frec) {
+          frec.h = fh;
+          live.friend = true;
+          frec.sprite.visible = true;
+          frec.sprite.material.opacity = fd <= FADE_FROM ? 1 : Math.max(0, (SHOW_RANGE - fd) / (SHOW_RANGE - FADE_FROM));
+          var gy = SA.map && SA.map.groundHeight ? SA.map.groundHeight(fv.x, fv.z) : 0;
+          frec.sprite.position.set(fv.x, gy + (fv.lift || 0) + fh + LIFT + Math.sin(t * BOB_SPEED) * BOB, fv.z);
+          shown++;
+        }
+      } else fv = null;
       if (player && SA.names && opts.animals) {
         SA.names.friends().forEach(function (f) {
+          if (fv && f.id === fr.id) return;   // the friend's name floats over the friend itself
           var g = SA.render.instances.byId(opts.animals, f.id);
           if (!g || g.visible === false) return;
           var d = Math.hypot(g.position.x - player.x, g.position.z - player.z);

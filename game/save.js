@@ -26,6 +26,8 @@
  *          (or a bad value) the default look, never wipes the rest. Only present when SA.avatar is loaded (always, in the game).
  *          friend = { id, animalId } (AS-0175, SA.friend): the one rescued animal that follows you; id may be a herd instance ('conejo#2'); optional.
  *          friend = { none: true } (AS-0467): the player chose nobody ('Ninguno'); optional, no version bump.
+ *          friendOffered = true (AS-0386, SA.friend.offerOnce): the scientist already pointed at the Mis amigos board after the 3rd rescue; optional,
+ *          no version bump (an old save simply lacks it).
  *          album = { '<animalId>': { date: 'YYYY-MM-DD', pics: [{ id, date }] } } (v5, AS-0236): the first-photo date per photographed animal
  *          plus the kept picture entries (first ever + newest 3, SA.albumPics). Ids/dates only: the JPEGs live in IndexedDB (SA.photoStore).
  *          v4 saves had { '<animalId>':'YYYY-MM-DD' }; migrations[4] and normalize() turn that into { date, pics: [] } without loss.
@@ -202,6 +204,7 @@
     if (SA.avatar) out.avatar = SA.avatar.normalize(s.avatar);                    // the look (AS-0430, SA.avatar): old or bad data gets the default look
     var fr = normalizeFriend(s.friend);                                           // optional animal friend (AS-0175, SA.friend)
     if (fr) out.friend = fr; else delete out.friend;
+    if (s.friendOffered === true) out.friendOffered = true; else delete out.friendOffered;   // AS-0386: one-time scientist pointer (boolean only)
     return out;
   }
 

@@ -63,6 +63,7 @@
       var tell = opts.onEarned || (opts.save ? null : function (r2) { if (SA.stickers) SA.stickers.notify(r2); });
       if (tell && got.length) { try { tell(got); } catch (e) { /* the celebration never breaks play */ } }
       if (!opts.save && SA.friend && SA.friend.celebrate) { try { SA.friend.celebrate(); } catch (e) { /* your animal friend cheers along (AS-0175) */ } }
+      if (!opts.save && SA.friend && SA.friend.offerOnce) { try { SA.friend.offerOnce(); } catch (e) { /* the scientist's pointer to the Mis amigos board is once only (AS-0386) */ } }
       return { added: true, earned: got };
     }
 

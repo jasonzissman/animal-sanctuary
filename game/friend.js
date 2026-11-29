@@ -6,7 +6,11 @@
  *   SA.friend.unlocked()      true after NEED (3) rescues in SA.rescueLog
  *   SA.friend.candidates()    [{ id, animalId, icon, es, text, named }] one per rescued species (picture cards; named ones carry their name)
  *   SA.friend.pending()       true when it is unlocked, no friend is chosen and there is someone to choose (the scientist offers it)
- *   SA.friend.offer()         { es, key }: 'Uno de tus amigos quiere acompañarte.'  (spoken by the scientist)
+ *   SA.friend.offer()         { es, key }: 'Uno de tus amigos quiere acompañarte.'  (kept for old callers; no longer spoken)
+ *   SA.friend.offerOnce(later?) -> bool   AS-0386: right after the 3rd rescue the scientist says ONE line, '¡Elige un amigo en el tablero!'
+ *       (it POINTS at the Mis amigos board, AS-0398: no choice, no button). Saved flag `friendOffered: true` (save.js, optional, no version bump),
+ *       so it is spoken once ever; with a friend already chosen (or nobody) it only sets the flag. SA.rescueLog.record (default log) calls it.
+ *   SA.friend.view()          the last drawn view (the name label reads x / z / lift from it)
  *   SA.friend.current()       { id, animalId, icon, es, text } | null      SA.friend.choose(id) -> bool      SA.friend.clear()
  *   SA.friend.chooseNone()    AS-0467: saves friend { none: true } (nobody follows; the friend goes home); current() is null, pending() false
  *   SA.friend.isNone()        true when the player explicitly chose nobody (clear() / choose() end it)
@@ -26,6 +30,7 @@
   var NEED = 3, IDLE_AFTER = 2.2, SIT_FOR = 4, CHASE_FOR = 3.2, CELEBRATE_FOR = 2.2, HINT_RUN = 6, RUN_SPEED = 7, CALL_FOR = 1.6, CIRCLE = 0.9;
   var OFFER = { es: 'Uno de tus amigos quiere acompañarte.', key: 'phrase:amigoacompanar' };
   var CALL = { es: '¡Por aquí!', key: 'phrase:poraqui' };
+  var POINT = { es: '¡Elige un amigo en el tablero!', key: 'phrase:eligeamigo' };   // AS-0386: the same line as SA.scientistTalk's 'amigos' role
 
   function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
 
@@ -75,6 +80,19 @@
     }
     function isNone() { var s = SA.save ? SA.save.get().friend : null; return !!(s && typeof s === 'object' && s.none === true); }
     function pending() { return unlocked() && !current() && !isNone() && candidates().length > 0; }
+
+    // AS-0386: the scientist's one-time pointer right after the 3rd rescue. The flag is saved first, so a failing voice never repeats it.
+    function offerOnce(later) {
+      if (!SA.save || !unlocked() || SA.save.get().friendOffered === true) return false;
+      var speak = pending();
+      SA.save.update({ friendOffered: true });
+      if (!speak) return false;
+      track('friend.offered', {});
+      var go = function () { try { var au = audio(); if (au && au.say) au.say(POINT.key); } catch (e) { /* the voice never breaks play */ } };
+      var wait = later || opts.later || function (fn, ms) { return root.setTimeout ? root.setTimeout(fn, ms) : fn(); };
+      wait(go, 1200);   // let the rescue cheer and the photo flash land first
+      return true;
+    }
 
     function choose(id) {
       var c = candidates().filter(function (x) { return x.id === id || x.animalId === id; })[0];
@@ -180,11 +198,11 @@
       return true;
     }
 
-    return { unlocked: unlocked, candidates: candidates, pending: pending, offer: function () { return { es: OFFER.es, key: OFFER.key }; },
+    return { unlocked: unlocked, candidates: candidates, pending: pending, offer: function () { return { es: OFFER.es, key: OFFER.key }; }, offerOnce: offerOnce,
       current: current, choose: choose, chooseNone: chooseNone, isNone: isNone, clear: clear, step: step, hint: hint, view: function () { return last; }, leading: function () { return !!lead; },
       celebrate: function () { if (f) celebrate = CELEBRATE_FOR; },
       onChange: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (x) { return x !== fn; }); }; },
-      create: create, NEED: NEED, OFFER: OFFER, CALL: CALL, HINT_RUN: HINT_RUN };
+      create: create, NEED: NEED, OFFER: OFFER, CALL: CALL, POINT: POINT, HINT_RUN: HINT_RUN };
   }
 
   SA.friend = create();

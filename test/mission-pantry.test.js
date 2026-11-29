@@ -162,6 +162,33 @@ test('place: whatever the run seed (AS-0447), the hollow tree is on dry bosque g
   }
 });
 
+// AS-0489: the same validity rules over many seeds, with a scatter of solids (trees, rocks, huts) to keep clear. Each seed builds the placement and checks it.
+test('place: 80 seeds with a scatter of solids: the tree is dry, inside the map, clear of every solid, and the whole family is placed inside it', () => {
+  const { SA } = setup();
+  const spec = SA.data.get('missions', 'ladrones').pantry, M = SA.map, B = M.BOUNDS, sp = SA.station.spawn();
+  const solidRng = seededRng(489), solids = [], range = M.biomeRange('bosque');
+  for (let i = 0; i < 30; i++) solids.push([range.lo + solidRng() * (range.hi - range.lo), B.minZ + solidRng() * (B.maxZ - B.minZ), 0.6 + solidRng() * 2.4]);
+  const bad = [];
+  for (let n = 1; n <= 80; n++) {
+    const seed = n * 104729 + 489, r = SA.missionPantry.place(spec, seed, { solids }), t = r && r.tree;
+    if (!r) { bad.push(seed + ': no placement'); continue; }
+    const why = [];
+    if (M.biomeAt(t.x) !== 'bosque') why.push('wrong biome');
+    if (t.x < B.minX || t.x > B.maxX || t.z < B.minZ || t.z > B.maxZ) why.push('outside the map');
+    if (M.isWater(t.x, t.z) || M.nearWater(t.x, t.z, 4) || M.groundHeight(t.x, t.z) < M.WATER_LEVEL + 0.6) why.push('not dry');
+    if (SA.station.inFootprint(t.x, t.z, 4)) why.push('in the station');
+    if (Math.hypot(t.x - sp.x, t.z - sp.z) < 22) why.push('too near the start');
+    for (const o of solids) if (Math.hypot(o[0] - t.x, o[1] - t.z) < o[2]) why.push('on a solid ' + o.join(','));
+    if (r.family.length !== 2 + spec.family.babies) why.push('family size ' + r.family.length);
+    for (const f of r.family) {
+      if (!Number.isFinite(f.x) || !Number.isFinite(f.z) || Math.hypot(f.x - t.x, f.z - t.z) >= 1.9) why.push('family outside the hollow');
+      for (const o of solids) if (Math.hypot(o[0] - f.x, o[1] - f.z) < o[2]) why.push('family on a solid');
+    }
+    if (why.length) bad.push(seed + ': ' + why.join(', '));
+  }
+  assert.deepEqual(bad, [], 'failing seeds');
+});
+
 test('the whole mission: reach the tree (goTo), then photograph the family with la cámara: sticker, stars, album, spoken words', () => {
   const ctx = startLadrones(setup());
   const { SA, pantry, said, cheers, photos, missions } = ctx, t = pantry.current().tree;

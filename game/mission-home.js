@@ -31,7 +31,7 @@
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var SPOT_R = 3.2, PHOTO_REACH = 11, EDGE = 8, TRIES = 900, MIN_FROM_START = 16, MAX_FROM_START = 60, FLAT = 0.4, SOLID_GAP = 6;
+  var SPOT_R = 3.2, PHOTO_REACH = 11, EDGE = 8, TRIES = 4000,   /* AS-0489: seed 733592 with a 30-solid scatter ran out of 900 tries; the first 450 keep the near-start cap, so earlier seeds place the same */ MIN_FROM_START = 16, MAX_FROM_START = 60, FLAT = 0.4, SOLID_GAP = 6;
   // Where the family waits, in the spot's own frame (x = right, z = out toward the way you come from): the adult beside the spot, the kits around her.
   var SLOTS = { adult: [3.9, 0.4], baby: [[3.0, 1.9], [4.9, 1.7], [2.9, -1.1], [5.0, -0.6], [3.9, 2.8]] };
   var SCALE = { adult: 0.8, baby: 0.8 };      // the kits are already small (babyParts)
@@ -92,7 +92,7 @@
     for (var t = 0; t < TRIES; t++) {
       var x = range.lo + EDGE + rand() * (range.hi - range.lo - 2 * EDGE), z = M.BOUNDS.minZ + EDGE + rand() * (M.BOUNDS.maxZ - M.BOUNDS.minZ - 2 * EDGE);
       var d = Math.hypot(x - S.x, z - S.z);
-      if (d < MIN_FROM_START || (t < TRIES / 2 && d > MAX_FROM_START) || !spotOk(x, z, biome, solids) || !ringFits(spec, seed, x, z, solids)) continue;
+      if (d < MIN_FROM_START || (t < 450 && d > MAX_FROM_START) || !spotOk(x, z, biome, solids) || !ringFits(spec, seed, x, z, solids)) continue;
       var spot = { x: x, y: M.groundHeight(x, z), z: z, r: SPOT_R, face: Math.atan2(S.x - x, S.z - z) };
       var f = spec.family, family = [];
       var add = function (role, animal, slot, inside) {

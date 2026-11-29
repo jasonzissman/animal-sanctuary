@@ -55,7 +55,7 @@
       if (c.current) {
         card.appendChild(el('div', 'position:absolute;top:4px;left:6px;font-size:1.6rem;line-height:1;color:#2f9e44;', '✓'));
         if (!c.none) {   // the current friend can still be renamed (AS-0169 name card)
-          var ren = el('button', BTN + 'position:absolute;top:4px;right:4px;width:56px;height:56px;font-size:1.6rem;', '✏️');
+          var ren = el('button', BTN + 'position:absolute;top:2px;right:2px;width:48px;height:48px;font-size:1.4rem;', '✏️');   // AS-0470: 48px so it clears the picture in a 150px card
           ren.type = 'button';
           ren.setAttribute('aria-label', 'Cambiar el nombre');
           ren.addEventListener('click', function (e) {

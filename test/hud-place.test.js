@@ -152,6 +152,24 @@ test('the render overlays and audio-ui register in SA.hud and, all shown togethe
   }
 });
 
+// AS-0485: the bed hint chip stacks with a toast / reach cue / hotbar chip in compact mode (phone and short tablet) without touching
+// each other, the hotbar, the touch buttons or the mission step pill, and every box stays on-screen.
+test('compact mode: the bed hint chip, toast, reach cue and hotbar chip stack clear of the hotbar, buttons and step pill', () => {
+  for (const [w, h] of [[375, 667], [768, 500]]) {
+    const { SA } = boot(w, h);
+    assert.equal(SA.hud.mode({ width: w, height: h }), 'compact');
+    for (const shown of [['bedHint', 'toast'], ['bedHint', 'reachCue'], ['bedHint', 'toast', 'reachCue', 'hotbarChip', 'pickingChip', 'pickupsToast']]) {
+      const vis = ['hotbar', 'stars', 'stepTop', 'snapshot', 'joystick', 'orbitPad', 'use', 'jump', 'climb'].concat(shown);
+      const lay = SA.hud.layout({ width: w, height: h }, vis);
+      for (const id of vis) assert.ok(SA.hud.onScreen(lay[id], w, h), `${w}x${h} ${id} on-screen`);
+      for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) {
+        assert.ok(!SA.hud.overlaps(lay[vis[i]], lay[vis[j]]), `${w}x${h} [${shown}]: ${vis[i]} vs ${vis[j]}`);
+      }
+      assert.ok(lay.bedHint.width >= 180 && lay.bedHint.height >= 28, `${w}x${h} bedHint size`);
+    }
+  }
+});
+
 test('the reach cue only takes its transient slot while shown (nothing is pushed when hidden)', () => {
   const { SA, ctx } = boot(1280, 800);
   ctx.document = fakeDoc();

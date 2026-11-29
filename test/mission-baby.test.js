@@ -105,6 +105,54 @@ test('using or hearing the pig says animal.voice through SA.audio.say (AS-0271)'
   assert.equal(none.voice(), null);
 });
 
+test('mamá answers with her own voice once, after the baby is found (AS-0495)', () => {
+  const s = setup();
+  const said = [];
+  const audio = { say: (k) => said.push(k) };
+  const baby = s.SA.missionBaby.create({ missions: s.missions, spawn: s.spawn, runtime: s.rt, audio, track: () => {} });
+  const babyVoice = s.SA.data.get('animals', s.cur.baby.id).voice;
+  const mamaVoice = s.SA.data.get('animals', s.cur.mama.id).voice;
+  const player = { x: s.cur.baby.x - 2, z: s.cur.baby.z, heading: -Math.PI / 2, lift: 0 };
+  baby.update(0.016, player, []);
+  baby.use();
+  assert.deepEqual(said, [babyVoice], 'only the baby calls at the moment it is found');
+  const delay = s.SA.missionBaby.MAMA_REPLY_DELAY;
+  const pill = loadGame(['game/sa.js', 'game/mission-reunion.js']).missionReunion.START_DELAY_MS / 1000;
+  assert.ok(delay >= pill, `mamá waits at least as long as the spoken step line the reunion also waits for (${delay} >= ${pill})`);
+  for (let t = 0; t < delay - 0.2; t += 0.05) baby.update(0.05, player, []);
+  assert.deepEqual(said, [babyVoice], 'mamá waits until the spoken step line has finished');
+  for (let i = 0; i < 60; i++) baby.update(0.05, player, []);
+  assert.deepEqual(said, [babyVoice, mamaVoice], 'then mamá answers, once');
+  for (let i = 0; i < 200; i++) baby.update(0.05, player, []);
+  assert.equal(said.length, 2, 'never again');
+});
+
+test('mamá does not answer over the reunion family words (AS-0495)', () => {
+  const s = setup();
+  const said = [];
+  const audio = { say: (k) => said.push(k) };
+  const mamaVoice = s.SA.data.get('animals', s.cur.mama.id).voice;
+  const words = loadGame(['game/sa.js', 'game/mission-reunion.js']).missionReunion.WORDS;
+  assert.ok(!words.includes(mamaVoice), 'her call is not one of the family words');
+  // The reunion happens before her reply is due: the reply is dropped for good.
+  const reunion = { check: () => true };
+  const baby = s.SA.missionBaby.create({ missions: s.missions, spawn: s.spawn, runtime: s.rt, audio, reunion, track: () => {} });
+  const player = { x: s.cur.baby.x - 2, z: s.cur.baby.z, heading: -Math.PI / 2, lift: 0 };
+  baby.update(0.016, player, []);
+  baby.use();
+  const v = baby.update(0.05, player, []);
+  assert.equal(v.reunion, true);
+  for (let i = 0; i < 100; i++) baby.update(0.05, player, []);
+  assert.ok(!said.includes(mamaVoice), 'no mamá voice once the reunion has begun');
+  // A reload straight onto the follow step resumes quietly: no found moment, so no reply either.
+  const s2 = setup();
+  s2.missions.advance();
+  const said2 = [];
+  const b2 = s2.SA.missionBaby.create({ missions: s2.missions, spawn: s2.spawn, runtime: s2.rt, audio: { say: (k) => said2.push(k) }, track: () => {} });
+  for (let i = 0; i < 100; i++) b2.update(0.05, { x: s2.cur.baby.x - 2, z: s2.cur.baby.z, heading: 0, lift: 0 }, []);
+  assert.deepEqual(said2, []);
+});
+
 test('it follows the player through SA.follow and keeps its distance', () => {
   const { baby, cur } = setup();
   // The piglet starts on the river bank for this seed, so the player walks west, away from the water.

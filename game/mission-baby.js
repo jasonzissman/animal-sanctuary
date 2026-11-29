@@ -19,6 +19,11 @@
  *     view()           the last view
  * opts.audio overrides SA.audio (tests).
  * While following it heels at SA.heel.leader (beside-and-behind the player, left side), not on the raw footprints (AS-0472).
+ * Mamá answers (AS-0495): MAMA_REPLY_DELAY (2.0 s of update time) after the baby is found she says her own animal.voice once. The baby's
+ * call is cut short at once by the spoken follow-step line ('Llévalo con mamá', SA.audio.say replaces what is playing), so the reply waits
+ * longer than that line takes (at least SA.missionReunion.START_DELAY_MS, pinned in a test) and never talks over the instruction. It is
+ * dropped if the reunion has already begun, so it never overlaps the family words (SA.missionReunion.WORDS); a quick reunion
+ * therefore simply skips the reply (nothing punishes, nothing overlaps).
  * view.reunion is true on the one frame the baby reaches mamá (SA.missionReunion.check, AS-0235; opts.reunion overrides it).
  * A reload on a step after the follow step (the photo step) puts the baby beside mamá (AS-0273), where it was left.
  * Following runs only while the 'follow' step is current; a reload on that step resumes it quietly (no hop, no tracking).
@@ -27,7 +32,7 @@
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var EXCITE_DIST = 12, USE_REACH = 2.8, TAP_REACH = 3.5, SQUEAK_FAR = 2.4, SQUEAK_NEAR = 0.9, BESIDE_MAMA = 1.6;
+  var EXCITE_DIST = 12, USE_REACH = 2.8, TAP_REACH = 3.5, SQUEAK_FAR = 2.4, SQUEAK_NEAR = 0.9, BESIDE_MAMA = 1.6, MAMA_REPLY_DELAY = 2.0;
 
   function dist(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
 
@@ -41,6 +46,7 @@
   function create(opts) {
     opts = opts || {};
     var f = null, key = null, sawWaiting = false, excitedOnce = false, pendingHop = false, squeakIn = 0, last = null;
+    var mamaIn = -1;                                      // seconds until mamá answers (-1 = none pending)
     function missions() { return opts.missions || SA.missions; }
     function spawn() { return opts.spawn || SA.missionSpawn; }
     function runtime() { return opts.runtime || SA.missionRuntime; }
@@ -67,7 +73,7 @@
       return false;
     }
     var heelSide = -1;                                    // the baby heels on the player's left; the Mis amigos friend takes the right
-    function reset() { heelSide = -1; f = null; key = null; sawWaiting = false; excitedOnce = false; pendingHop = false; squeakIn = 0; last = null; }
+    function reset() { heelSide = -1; f = null; key = null; sawWaiting = false; excitedOnce = false; pendingHop = false; squeakIn = 0; last = null; mamaIn = -1; }
 
     function waitingSpawn() {
       var cur = spawn().current(), s = stepData();
@@ -112,6 +118,7 @@
       if (announce) {
         pendingHop = true;
         squeakIn = 0;
+        mamaIn = MAMA_REPLY_DELAY;
         track('mission.babyFound', { id: cur.id });
       }
     }
@@ -141,6 +148,9 @@
       // so the renderer bursts hearts and nuzzles. The step moves on, so the baby stops following and stays beside her.
       var reunion = false;
       if (follow && reunionMod()) { try { reunion = reunionMod().check(f, cur.mama); } catch (e) { reunion = false; } }
+      // Mamá answers once, a moment after the baby is found. The reunion (its family words) cancels a reply that is still waiting.
+      if (reunion) mamaIn = -1;
+      else if (mamaIn >= 0 && follow) { mamaIn -= dt || 0; if (mamaIn < 0) { mamaIn = -1; voice('mama'); } }
       var near = excitement(dist(f, cur.mama));
       var squeak = false;
       if (pendingHop) squeak = true;
@@ -161,6 +171,7 @@
 
   var api = create();
   api.EXCITE_DIST = EXCITE_DIST;
+  api.MAMA_REPLY_DELAY = MAMA_REPLY_DELAY;
   api.excitement = excitement;
   api.isExcited = isExcited;
   SA.missionBaby = api;

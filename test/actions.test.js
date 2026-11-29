@@ -27,9 +27,9 @@ function setup(kind) {
 test('the action table is validated: items, parts, verbs, reactions and sounds', () => {
   const { SA } = setup();
   const ids = SA.data.all('actions').map((a) => a.id);
-  assert.deepEqual([...ids], ['cepillar', 'curar', 'acariciar', 'desenredar', 'quitarespina', 'alimentar'], 'no lavar (AS-0455): the bottle does not wash');
+  assert.deepEqual([...ids], ['cepillar', 'darbeber', 'curar', 'acariciar', 'desenredar', 'quitarespina', 'alimentar'], 'no lavar (AS-0455): the bottle gives drinks, it does not wash');
   const tools = Object.fromEntries(SA.data.all('actions').map((a) => [a.id, a.item]));
-  assert.deepEqual({ ...tools }, { cepillar: 'cepillo', curar: 'venda', acariciar: 'hands', desenredar: 'hands', quitarespina: 'hands', alimentar: 'food' });
+  assert.deepEqual({ ...tools }, { cepillar: 'cepillo', darbeber: 'botella', curar: 'venda', acariciar: 'hands', desenredar: 'hands', quitarespina: 'hands', alimentar: 'food' });
   for (const a of SA.data.all('actions')) assert.ok(a.item === 'hands' || a.item === 'food' || SA.data.get('items', a.item), a.id);
   const base = SA.data.get('actions', 'curar');
   const bad = (patch, re) => assert.throws(() => SA.data.register('actions', [{ ...base, id: 'prueba', ...patch }]), re);

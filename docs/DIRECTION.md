@@ -836,8 +836,12 @@ current; when your change sets or changes something future tickets must follow, 
   place with an uneven limp (`SA.gait.limp`, the first paw hardly swings) and a thorn bit shows on one paw; done: `fx.free(id, cue)`.
   A new need is a data row plus a cue (add a cue = add it to `CUES` and give ambient/care-fx a look for it).
   Removed (AS-0454, Jason: "stuck in mud makes no sense"): the `sunk` cue, the `sacardelbarro` action, the `barro` care kind and need,
-  the sunk puddle render and the barro/atascado vocab are gone. Old rescue-log rows with `need: 'mud'` stay valid; the "Héroe del barro"
-  badge stays until a later slice (AS-0394) swaps it for a water badge.
+  the sunk puddle render and the barro/atascado vocab are gone.
+  Built (AS-0456): thirst. Need `sed` 💧 (care task `darbeber`, kind `beber`; word `drink`; hint "tiene sed"; 💧 only ever means thirst) goes
+  only to animals of the biomes in the need's `biomes` field (desierto, selva) that have a `cabeza`; the scheduler is unchanged. Action `darbeber`
+  (item 🫗 `botella`, a single tap on *la cabeza*, reaction `nod`, sfx `splash`, says "¡Qué rica el agua!") clears it; stats and telemetry
+  count it like any care task. The "Héroe del barro" badge is now "Héroe del agua" 💧 (rule: need `drink`, 5). Save migration: the
+  badge id `heroe-del-barro` and rescue rows with `need: 'mud'` are renamed on every load (`RENAMED_BADGES`, `RENAMED_NEEDS` in `game/save.js`).
   Built (AS-0243): cue `tremble`. The existing `acariciar` action/care task (empty hands on *la barriga*, 3 rubs, only animals with a
   barriga) now carries `cue: 'tremble'` and `say: 'phrase:yasecalmo'` ("¡Ya se calmó!", gender-neutral). `ambient` shakes the held
   animal with a small fast jitter (position + roll, nothing accumulates) until `fx.free` clears the cue; care-fx adds no bits.

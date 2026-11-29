@@ -48,6 +48,7 @@
     }
 
     function fits(need, animal) {
+      if (need.biomes && need.biomes.indexOf(animal.biome) < 0) return false;
       if (need.part && !(animal.parts || []).some(function (p) { return p.part === need.part; })) return false;
       return !need.eats || eatsAnything(animal);
     }

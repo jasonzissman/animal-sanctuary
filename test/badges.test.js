@@ -46,14 +46,15 @@ test('species tiers fire at 1, 5 and 15 of that species only', () => {
 });
 
 test('need, biome and night rules count only matching rows', () => {
-  const { log } = setup();
+  const { SA, log } = setup();
   let all = [];
   for (let i = 0; i < 5; i++) all.push(...ids(rescue(log, { animalId: 'camello', need: 'thorn', biome: 'desierto' })));
   assert.ok(all.includes('doctora-de-patitas') && all.includes('explorador-del-desierto'));
-  assert.ok(!all.includes('heroe-del-barro') && !all.includes('explorador-del-bosque'));
+  assert.ok(!all.includes('heroe-del-agua') && !all.includes('explorador-del-bosque'));
   all = [];
-  for (let i = 0; i < 5; i++) all.push(...ids(rescue(log, { animalId: 'rana', need: 'mud', biome: 'selva', night: i < 3 })));
-  assert.ok(all.includes('heroe-del-barro') && all.includes('explorador-de-la-selva'));
+  for (let i = 0; i < 5; i++) all.push(...ids(rescue(log, { animalId: 'rana', need: 'drink', biome: 'selva', night: i < 3 })));
+  assert.ok(all.includes('heroe-del-agua') && all.includes('explorador-de-la-selva'), 'five drinks earn Héroe del agua (AS-0456)');
+  assert.ok(!SA.data.get('badges', 'heroe-del-barro'), 'the mud badge is gone');
   assert.equal(all.filter((id) => id === 'buho-nocturno').length, 1, '3 night rescues earn it once');
   assert.ok(!all.includes('doctora-de-patitas'), 'already earned before; not repeated');
 });

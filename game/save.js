@@ -43,6 +43,10 @@
   var STARTING_KIT = ['camara', 'cepillo', 'botella', 'venda'];
   var DEBOUNCE_MS = 500;
   var RENAMED_ITEMS = { esponja: 'botella' };   // AS-0455: la esponja became la botella de agua; old inventories (and the equipped item) are carried over on every load
+  // AS-0456: the "Héroe del barro" badge became "Héroe del agua" (5 drinks); a save that earned it keeps it under the new id, and the
+  // finished rescues of the removed mud need count as drinks, so the new badge's progress is carried over on every load.
+  var RENAMED_BADGES = { 'heroe-del-barro': 'heroe-del-agua' };
+  var RENAMED_NEEDS = { mud: 'drink' };
   var RETIRED_ITEMS = { flor: true, platano: true, zanahoria: true, pez: true };   // removed items (AS-0154 flor, AS-0155 other foods): dropped from saved inventories. (AS-0351: 'hoja' is a real item again, Mission 9's leaves.)
 
   var state = null;
@@ -254,7 +258,7 @@
       var row = { kind: word(e.kind) ? e.kind : '', mission: word(e.mission) ? e.mission : '' };
       if (word(e.animal)) row.animal = e.animal;
       if (word(e.animalId)) row.animalId = e.animalId;
-      if (word(e.need)) row.need = e.need;
+      if (word(e.need)) row.need = RENAMED_NEEDS[e.need] || e.need;
       if (word(e.biome)) row.biome = e.biome;
       if (typeof e.night === 'boolean') row.night = e.night;
       if (typeof e.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.date)) row.date = e.date;
@@ -285,6 +289,7 @@
   function normalizeBadges(b) {
     var out = [];
     (Array.isArray(b) ? b : []).forEach(function (id) {
+      id = RENAMED_BADGES[id] || id;
       if (typeof id === 'string' && /^[a-z][a-z0-9-]*$/.test(id) && out.indexOf(id) < 0) out.push(id);
     });
     return out;

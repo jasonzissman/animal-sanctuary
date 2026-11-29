@@ -7,7 +7,7 @@
  *   icon   short emoji (a species badge shows the animal plus its medal)
  *   tier   optional 'bronce' | 'plata' | 'oro' (species badges: 1 / 5 / 15 rescues)
  *   rule   { count, kind?, animalId?, need?, biome?, night? }: earned once the rescue log holds `count` rows matching every field given
- *                (animalId = that species, need = the predicament: thorn, mud, hungry, tangled; biome = where; night = true at night;
+ *                (animalId = that species, need = the predicament: thorn, drink, hungry, tangled; biome = where; night = true at night;
  *                kind = a story rescue such as 'reunion'). No field = any rescue.
  *          { album: 'all' }: earned once every real (non easter-egg) species is photographed (SA.album.progress()).
  */
@@ -76,7 +76,7 @@
     { id: 'noche-de-estrellas', es: 'Noche de estrellas', en: 'Starry night', icon: '🔭', rule: { kind: 'sky', count: 1 } },   // the mission 12 sticker (AS-0371)
     { id: 'fiesta-feliz', es: 'Fiesta feliz', en: 'Happy party', icon: '🎉', rule: { kind: 'party', count: 1 } },   // the mission 4 sticker (AS-0328)
     { id: 'doctora-de-patitas', es: 'Doctora de patitas', en: 'Paw doctor', icon: '🩹', rule: { need: 'thorn', count: 5 } },
-    { id: 'heroe-del-barro', es: 'Héroe del barro', en: 'Mud hero', icon: '🛁', rule: { need: 'mud', count: 5 } },
+    { id: 'heroe-del-agua', es: 'Héroe del agua', en: 'Water hero', icon: '💧', rule: { need: 'drink', count: 5 } },
     { id: 'chef-del-santuario', es: 'Chef del santuario', en: 'Sanctuary chef', icon: '🍓', rule: { need: 'hungry', count: 5 } },
     { id: 'explorador-del-bosque', es: 'Explorador del bosque', en: 'Forest explorer', icon: '🌲', rule: { biome: 'bosque', count: 5 } },
     { id: 'explorador-de-la-selva', es: 'Explorador de la selva', en: 'Jungle explorer', icon: '🌴', rule: { biome: 'selva', count: 5 } },

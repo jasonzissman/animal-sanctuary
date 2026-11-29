@@ -54,7 +54,7 @@
       var cue = task.cue || (task.tangled ? 'tangled' : null);
       var palette = task.kind === 'curar' ? scrapeMats : task.kind === 'cepillar' ? tangleMats
         : cue === 'tangled' ? leafMats : cue === 'limp' ? thornMats : scrapeMats;   // sore / tangled / leaf / thorn (no dirty spots since AS-0455)
-      var count = task.kind === 'acariciar' ? 0 : task.spots;      // petting la barriga has nothing to clear
+      var count = task.kind === 'acariciar' || task.kind === 'beber' ? 0 : task.spots;      // petting la barriga / a drink has nothing to clear
       if (cue && ambient && ambient.setCue) ambient.setCue(group.name, cue);   // the bird hops / the animal limps
       else if (cue === 'tangled' && ambient && ambient.setTangled) ambient.setTangled(group.name, true);
       for (var i = 0; task.part && i < count; i++) {

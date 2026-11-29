@@ -33,6 +33,9 @@
  * Among hits within PICK_DEPTH of the nearest one the SMALLEST pick volume wins (ojos beat cabeza, patas beat
  * cuerpo); ties go to the nearest. Parts far behind the first surface are ignored, so you cannot tap an eye
  * through the back of the head.
+ * choosePick(hits, near?) (AS-0400): with `near(hit)` (px from the pointer to the part's projected centre, SA.pickZone) the pick
+ * volumes are screen-enlarged and overlap, so among those eligible hits the part NEAREST the pointer wins (ties: smallest
+ * volume, then nearest surface). Without `near` the smallest volume wins as before.
  *
  * placements(animals, opts) -> { <animalId>: { x, z, y, rotY } } deterministic spots on dry ground in each
  * animal's biome (uses SA.map). opts.avoid = [[x,z],...] points (e.g. trees) to keep clear of.
@@ -173,15 +176,17 @@
     return out;
   }
 
-  function choosePick(hits) {
+  function choosePick(hits, near) {
     if (!hits || !hits.length) return null;
-    var limit = hits[0].distance + PICK_DEPTH, best = null;
+    var limit = hits[0].distance + PICK_DEPTH, best = null, bd = 0;
     hits.forEach(function (h) {
       if (h.distance > limit || !h.object || !h.object.userData) return;
       var v = h.object.userData.pickVolume;
       if (v === undefined) return;
+      var d = near ? near(h) : 0;   // AS-0400: px from the pointer to the part's centre; without it the smallest volume wins
+      if (!(d >= 0)) d = Infinity;
       var bv = best && best.object.userData.pickVolume;
-      if (!best || v < bv || (v === bv && h.distance < best.distance)) best = h;
+      if (!best || d < bd || (d === bd && (v < bv || (v === bv && h.distance < best.distance)))) { best = h; bd = d; }
     });
     return best || hits[0];
   }

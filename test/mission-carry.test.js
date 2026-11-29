@@ -90,6 +90,21 @@ test('place keeps clear of solids', () => {
   for (const p of [r.item, r.to]) for (const s of solids) assert.ok(Math.hypot(p.x - s[0], p.z - s[1]) >= s[2]);
 });
 
+test('AS-0322: sync avoids a solid supplied through the solids callback (the callback returns the list, as scene.js passes it)', () => {
+  const ctx = setup();
+  finishMama(ctx.missions);
+  assert.equal(ctx.missions.start('huevo').ok, true);
+  const run = ctx.missions.active();
+  // Park a solid right on the egg spot of this run's unobstructed placement (same seed).
+  const free = ctx.SA.missionCarry.place(run.mission.carry, run.seed, { solids: [] });
+  const list = [[free.item.x, free.item.z, 1]];
+  ctx.thing.setSolids(() => list);                 // scene.js: function () { return obstacles(); }
+  const cur = ctx.thing.sync();
+  assert.ok(cur, 'still placed');
+  for (const p of [cur.item, cur.to]) for (const s of list) assert.ok(Math.hypot(p.x - s[0], p.z - s[1]) >= s[2] + 1, 'clear of the solid');
+  assert.notEqual(cur.item.x, free.item.x);
+});
+
 test('sync: places when the mission starts, clears when it is abandoned', () => {
   const ctx = setup();
   assert.equal(ctx.thing.sync(), null);

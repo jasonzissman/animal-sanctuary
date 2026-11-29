@@ -16,13 +16,14 @@
  *                      hop (true once: the happy hop), squeak (true when it should squeak now) }; null with no mission spawn
  *     view()           the last view
  * view.reunion is true on the one frame the baby reaches mamá (SA.missionReunion.check, AS-0235; opts.reunion overrides it).
+ * A reload on a step after the follow step (the photo step) puts the baby beside mamá (AS-0273), where it was left.
  * Following runs only while the 'follow' step is current; a reload on that step resumes it quietly (no hop, no tracking).
  * Telemetry: mission.babyFound { id }, mission.babyExcited { id } (first time per run it gets excited).
  */
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var EXCITE_DIST = 12, USE_REACH = 2.8, TAP_REACH = 3.5, SQUEAK_FAR = 2.4, SQUEAK_NEAR = 0.9;
+  var EXCITE_DIST = 12, USE_REACH = 2.8, TAP_REACH = 3.5, SQUEAK_FAR = 2.4, SQUEAK_NEAR = 0.9, BESIDE_MAMA = 1.6;
 
   function dist(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
 
@@ -51,6 +52,15 @@
       var a;
       try { a = missions().active(); } catch (e) { return null; }
       return a && a.stepData ? a.stepData : null;
+    }
+    // True once the mission is past its baby 'follow' step (a reload on the photo step, AS-0273): the baby already reached mamá.
+    function pastFollow(cur) {
+      var a;
+      try { a = missions().active(); } catch (e) { return false; }
+      var steps = a && a.mission && a.mission.steps;
+      if (!steps) return false;
+      for (var i = 0; i < steps.length && i < a.step; i++) if (steps[i].kind === 'follow' && steps[i].animal === cur.baby.id) return true;
+      return false;
     }
     function reset() { f = null; key = null; sawWaiting = false; excitedOnce = false; pendingHop = false; squeakIn = 0; last = null; }
 
@@ -95,6 +105,11 @@
         lift: 0, moving: false, excited: 0, hop: false, squeak: false }); }
       var follow = !!s && s.kind === 'follow' && s.animal === cur.baby.id;
       if (!f && follow) begin(cur, sawWaiting);
+      // A reload after the follow step: the baby was never built as a follower, so stand it beside mamá (not at its spawn spot).
+      if (!f && !follow && pastFollow(cur)) {
+        f = follower().create({ x: cur.mama.x + BESIDE_MAMA, z: cur.mama.z, heading: -Math.PI / 2 });
+        key = cur.key;
+      }
       if (!f) return (last = null);
       if (follow && player) {
         if (typeof solids === 'function') solids = solids();

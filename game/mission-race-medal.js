@@ -16,8 +16,8 @@
   'use strict';
   var SA = root.SA = root.SA || {};
   var RAD = Math.PI / 180;
-  // 2.6 (not 3.0): at the default chase view 3.0 puts the ribbon tips past 85% of the half fov (AS-0363); the disc still clears the head (1.55).
-  var LIFT = 2.6, SCALE = 1.5, BOB = 0.12, BELOW = 0.42, ABOVE = 0.93, MARGIN = 0.85;
+  // 2.45 / 1.3 (not 3.0 / 1.5): the chase view looks lower (AS-0546), so a taller medal puts the ribbon tips past 85% of the half fov (AS-0363); the disc still clears the head (1.55).
+  var LIFT = 2.45, SCALE = 1.3, BOB = 0.12, BELOW = 0.42, ABOVE = 0.93, MARGIN = 0.85;
 
   function span() { return { bottom: LIFT - BOB - BELOW * SCALE, top: LIFT + BOB + ABOVE * SCALE }; }
 

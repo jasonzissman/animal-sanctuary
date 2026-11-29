@@ -86,6 +86,9 @@ current; when your change sets or changes something future tickets must follow, 
   camisa/camiseta/sudadera, bottoms shorts/trousers/skirt, shoes sneaker/boot (`shape` in the data), accessory sombrero/gafas, and the boy (broader) / girl
   (slimmer, lashes) build. `SA.avatar.style(avatar)` is the pure option→part mapping; variants are built lazily and then only shown/hidden by `setLook`.
   **Adding an avatar option = a data entry (with `icon`, and `shape` for shoes) plus its builder in `avatar-styles.js`** (a test fails if one is missing).
+- **The avatar stays framed above the bottom HUD (AS-0546).** The default chase view keeps the avatar's head, chest, hips and knees on screen and above
+  the hotbar while standing, walking and running, at desktop, 4:3 tablet and landscape-phone sizes (pure check: `SA.cameraFit`, `game/camera-fit.js`;
+  `test/camera-fit.test.js`). It is tuned with `SA.camera.DEFAULTS.lookY` (0.4): change a chase default only with that test passing.
 - **One camera: the chase camera.** Everything happens from behind the player: finding animals, care, reveals. No
   overhead, close-up or focus views, and no camera that leaves the player. To draw attention to something, turn the
   player and chase camera toward it. In code: `SA.render.createCameraRig` is chase-only (the classic top-down mode,

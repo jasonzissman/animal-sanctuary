@@ -123,7 +123,7 @@ test('camello: long forward neck, head held high, hump on the back, thin legs wi
   assert.equal(legs.length, 4);
   for (const l of legs) assert.ok(l.size[0] <= 0.2 && l.size[1] > 1.2, 'thin and long');
   assert.equal(of('patas').filter((s) => s.builder === 'sphere').length, 4, 'knee bumps');
-  const feet = of('patas').filter((s) => s.builder === 'box');
+  const feet = of('patas').filter((s) => s.builder === 'ellipsoid');   // AS-0535: rounded, no longer boxes
   assert.equal(feet.length, 4);
   for (const f of feet) assert.ok(f.size[0] > legs[0].size[0] && f.size[1] < 0.2, 'wide flat feet');
   const belly = of('barriga')[0];

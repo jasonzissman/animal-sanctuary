@@ -52,7 +52,8 @@
   // finished rescues of the removed mud need count as drinks, so the new badge's progress is carried over on every load.
   var RENAMED_BADGES = { 'heroe-del-barro': 'heroe-del-agua' };
   var RENAMED_NEEDS = { mud: 'drink' };
-  var RETIRED_ITEMS = { flor: true, platano: true, zanahoria: true, pez: true, espina: true };   // removed items (AS-0154 flor, AS-0155 other foods, AS-0460 espina: a pulled thorn is not kept): dropped from saved inventories (and unequipped). (AS-0351: 'hoja' is a real item again, Mission 9's leaves.)
+  var RETIRED_PROPS = { roca: true };   // AS-0383: the placeable rock is gone; old placed rocks are dropped on load (scenery rocks are decor, not props)
+  var RETIRED_ITEMS = { flor: true, platano: true, zanahoria: true, pez: true, espina: true, roca: true };   // removed items (AS-0154 flor, AS-0155 other foods, AS-0460 espina: a pulled thorn is not kept, AS-0383 roca: no collectible rocks): dropped from saved inventories (and unequipped). (AS-0351: 'hoja' is a real item again, Mission 9's leaves.)
 
   var state = null;
   var dirty = false;
@@ -153,7 +154,7 @@
     out.version = VERSION;
     out.stars = count(s.stars, d.stars);
     out.unlockedAnimals = Array.isArray(s.unlockedAnimals) ? s.unlockedAnimals.slice() : d.unlockedAnimals;
-    out.placedProps = Array.isArray(s.placedProps) ? s.placedProps.slice() : d.placedProps;
+    out.placedProps = Array.isArray(s.placedProps) ? s.placedProps.filter(function (r) { return !(isObj(r) && RETIRED_PROPS[r.prop]); }) : d.placedProps;
     var r = isObj(s.rounds) ? s.rounds : {};
     out.rounds = Object.assign({}, r, { completed: count(r.completed, 0), streak: count(r.streak, 0) });
     var st = isObj(s.settings) ? s.settings : {};

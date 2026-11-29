@@ -31,7 +31,7 @@
 
   function create(opts) {
     opts = opts || {};
-    var listeners = [], f = null, fid = null, still = 0, idleT = 0, celebrate = 0, lead = null, last = null;
+    var heelSide = 1, listeners = [], f = null, fid = null, still = 0, idleT = 0, celebrate = 0, lead = null, last = null;
 
     function audio() { return opts.audio || SA.audio; }
     function track(type, fields) {
@@ -153,7 +153,9 @@
       if (!f || fid !== c.id) startFollower(player);
       if (lead) { var r = runStep(dt, solids); if (r) return r; }
       var px = f.x, pz = f.z;
-      SA.follow.step(f, player, solids, dt);
+      var lead2 = SA.heel ? SA.heel.leader(player, solids, heelSide) : player;   // AS-0399: heel beside-and-behind, never between the camera and you
+      if (SA.heel && lead2.side) heelSide = lead2.side;
+      SA.follow.step(f, lead2, solids, dt);
       var moved = Math.hypot(f.x - px, f.z - pz) > 0.001 || f.moving || f.pop || num(player.lift, 0) > 0.05;
       if (celebrate > 0) { celebrate = Math.max(0, celebrate - dt); f.lift = Math.abs(Math.sin(celebrate * 9)) * 0.5; return view('celebrate'); }
       if (moved) { still = 0; idleT = 0; return view('follow'); }

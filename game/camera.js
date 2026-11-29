@@ -9,15 +9,16 @@
   var SA = root.SA;
 
   var DEFAULTS = {
-    minDist: 4, maxDist: 55, tiltDeg: 55, fovDeg: 45, wheelK: 0.0012,
+    minDist: 4.8, maxDist: 55, tiltDeg: 55, fovDeg: 45, wheelK: 0.0012,
     minPitch: 10, maxPitch: 89, yawPerPx: 0.3, pitchPerPx: 0.2, yawKeySpeed: 90, pitchKeySpeed: 45,
     // Third-person chase camera (AS-0393): over the shoulder, ~6 m behind the player and ~3.2 m up, looking at a point 7 m ahead
     // at chest height. The view axis then dips only ~8 deg (see viewPitch), so the horizon sits in the upper third of the screen,
     // the ground 15-20 m ahead is visible and the avatar's feet stay just on screen. chaseDist is measured from that look point,
     // not from the player. minBack: the camera never sits closer than this behind the player, whatever the zoom or tilt.
-    chaseDist: 13.4, chasePitch: 14, lookAhead: 7, lookY: 1.4, minBack: 2, followRate: 10, turnRate: 6, offsetDecay: 1.5,
+    chaseDist: 13.4, chasePitch: 14, lookAhead: 7, lookY: 1.4, minBack: 2.4, followRate: 10, turnRate: 6, offsetDecay: 1.5,
+    // AS-0399: every "closest the camera can get" value (minDist, minBack, minClear) is 20% larger than before (4 / 2 / 1.5).
     // Collision: the camera stays camMargin outside obstacle circles but never comes closer than minClear to the player.
-    camMargin: 0.6, minClear: 1.5, clearInRate: 14, clearOutRate: 2.5,
+    camMargin: 0.6, minClear: 1.8, clearInRate: 14, clearOutRate: 2.5,
   };
   var RAD = Math.PI / 180;
 

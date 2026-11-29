@@ -217,7 +217,15 @@
     return r;
   }
 
-  var MIN_CENTRE = 4.5;       // preferred centre distance between two animals, on top of the hard body gap
+  /** AS-0284: true when (x, z) is on a climbable SA.peaks mound (its drawn base footprint plus `pad`), so no home lands on a mountain. */
+  function onPeak(x, z, pad) {
+    var P = SA.peaks;
+    if (!P) return false;
+    var r = P.BASE_R + P.PAD + (pad || 0);
+    return P.LIST.some(function (p) { return Math.hypot(x - p.x, z - p.z) < r; });
+  }
+
+  var MIN_CENTRE = 4.5;      // preferred centre distance between two animals, on top of the hard body gap
 
   var QUAD_EDGE = 3, QUAD_Z_EDGE = 4;   // margin kept inside a quadrant (strip borders and the map edge)
   var QUAD_ORDER = [[-1, -1], [1, 1], [1, -1], [-1, 1]];   // [x half, z half]: a biome's 2nd animal lands diagonally from its 1st
@@ -271,6 +279,7 @@
         if (SA.forestStreams && SA.forestStreams.inWater(x, z, 0.8)) continue;   // never start in a forest stream (AS-0301)
         if (SA.lookouts && SA.lookouts.near(x, z, 0.5)) continue;   // nor under a lookout tower (AS-0160)
         if (SA.mountainPlan && SA.mountainPlan.inField(x, z, 0.5)) continue;   // nor in the montaña's boulder field (AS-0309)
+        if (onPeak(x, z, 1)) continue;   // nor on a climbable peak mound (AS-0284)
         if (SA.fallenLogs && SA.fallenLogs.near(x, z, 1) || SA.desertPlan && SA.desertPlan.near(x, z, 1)) continue;   // nor on a fallen log (AS-0302) or the desierto's arch/oasis (AS-0308)
         if (SA.surfaces && SA.surfaces.near(x, z, 1)) continue;   // nor on a river bridge (AS-0158)
         if (t < 600) {   // flat enough to stand on (no step over 0.6 within 1 unit); the last tries give in so a steep quadrant still gets an animal
@@ -337,6 +346,7 @@
           if (SA.lookouts && SA.lookouts.near(x, z, 0.5)) continue;   // nor under a lookout tower (AS-0160)
           if (SA.fallenLogs && SA.fallenLogs.near(x, z, 1) || SA.desertPlan && SA.desertPlan.near(x, z, 1)) continue;   // nor on a fallen log (AS-0302) or the desierto's arch/oasis (AS-0308)
           if (SA.mountainPlan && SA.mountainPlan.inField(x, z, 0.5)) continue;   // nor in the montaña's boulder field (AS-0309)
+          if (onPeak(x, z, 1)) continue;   // nor on a climbable peak mound (AS-0284)
           if (SA.surfaces && SA.surfaces.near(x, z, 1)) continue;   // nor on a river bridge (AS-0158)
           if (t < 450 && (Math.abs(M.groundHeight(x + 1, z) - h) > 0.6 || Math.abs(M.groundHeight(x, z + 1) - h) > 0.6)) continue;
           if (SA.station && SA.station.inFootprint(x, z, 1.5)) continue;
@@ -362,5 +372,5 @@
   }
 
   SA.animalPlan = { LIMB_SHAPES: LIMB_SHAPES, PICK_SCALE: PICK_SCALE, BIG_PICK_SCALE: BIG_PICK_SCALE, DEFAULT_RADIUS: DEFAULT_RADIUS, plan: plan, choosePick: choosePick, pickRadius: pickRadius, quadrants: quadrants, placements: placements,
-    subAreas: subAreas, herdPlacements: herdPlacements };
+    subAreas: subAreas, herdPlacements: herdPlacements, onPeak: onPeak };
 })(typeof window !== 'undefined' ? window : globalThis);

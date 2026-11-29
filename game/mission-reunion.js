@@ -7,7 +7,8 @@
  * Nothing here names an animal id: the step row says who follows.
  *
  *   SA.missionReunion.REUNION_DIST (2.6)   distance between baby and mamá that counts as together
- *   SA.missionReunion.WORDS                the vocab keys spoken, in order
+ *   SA.missionReunion.START_DELAY_MS (1700) wait before the family words, so the pill's step line finishes first
+ *   SA.missionReunion.WORDS              the vocab keys spoken, in order
  *   SA.missionReunion.check(baby, mama)    positions { x, z } -> true on the frame the reunion happens (the step moved on), else false
  *   SA.missionReunion.create({ missions?, runtime?, log?, audio?, wordSeq?, later?, track? })   an instance (tests); onReunion(result)
  * Telemetry: mission.reunion { id }.
@@ -64,6 +65,7 @@
 
   var api = create();
   api.REUNION_DIST = REUNION_DIST;
+  api.START_DELAY_MS = START_DELAY_MS;
   api.WORDS = WORDS.slice();
   SA.missionReunion = api;
 })(typeof window !== 'undefined' ? window : globalThis);

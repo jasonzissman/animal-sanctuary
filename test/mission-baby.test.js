@@ -117,8 +117,10 @@ test('mamá answers with her own voice once, after the baby is found (AS-0495)',
   baby.use();
   assert.deepEqual(said, [babyVoice], 'only the baby calls at the moment it is found');
   const delay = s.SA.missionBaby.MAMA_REPLY_DELAY;
+  const pill = loadGame(['game/sa.js', 'game/mission-reunion.js']).missionReunion.START_DELAY_MS / 1000;
+  assert.ok(delay >= pill, `mamá waits at least as long as the spoken step line the reunion also waits for (${delay} >= ${pill})`);
   for (let t = 0; t < delay - 0.2; t += 0.05) baby.update(0.05, player, []);
-  assert.deepEqual(said, [babyVoice], 'mamá waits until the baby call has finished');
+  assert.deepEqual(said, [babyVoice], 'mamá waits until the spoken step line has finished');
   for (let i = 0; i < 60; i++) baby.update(0.05, player, []);
   assert.deepEqual(said, [babyVoice, mamaVoice], 'then mamá answers, once');
   for (let i = 0; i < 200; i++) baby.update(0.05, player, []);

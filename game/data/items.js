@@ -45,7 +45,6 @@
     item('charca', '💧', 'la charca', 'pond', 'f', 'habitat', false),
     item('puente', '🌉', 'el puente', 'bridge', 'm', 'habitat', false),
     item('fresa', '🍓', 'la fresa', 'strawberry', 'f', 'food', true),
-    item('roca', '🪨', 'la roca', 'rock', 'f', 'find', true),
     item('espina', '🌵', 'la espina', 'thorn', 'f', 'find', true),      // pulled out of a paw (action quitarespina)
     item('pluma', '🪶', 'la pluma', 'feather', 'f', 'find', false),     // AS-0336: the feather Mission 6 finds near the mountain trail
     item('bellota', '🌰', 'la bellota', 'acorn', 'f', 'find', false),   // AS-0348: the shiny acorn the mouse family gives back in Mission 8
@@ -53,6 +52,8 @@
     item('palo', '🪵', 'el palo', 'stick', 'm', 'find', true),
     item('hoja', '🍃', 'la hoja', 'leaf', 'f', 'find', true),
     item('hierba', '🌾', 'la hierba', 'soft grass', 'f', 'find', true),
+    // AS-0450: the shade Mission 5 carries to the camel; on the hotbar only while carried (the carry step adds it, the deliver drops it)
+    item('sombrilla', '⛱️', 'la sombrilla', 'umbrella', 'f', 'find', false),
     item('carta', '✉️', 'la carta', 'letter', 'f', 'find', false)    // AS-0364: the scientist's letter Mission 11 carries to the lookout tower
   ];
 

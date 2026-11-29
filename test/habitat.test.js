@@ -35,7 +35,8 @@ function spot(SA, propId, biome, skip = 0) {
 test('props data: six sandbox props plus the hollow-tree mission prop, with Spanish article names, costs, builders, biomes and vocab entries', () => {
   const SA = setup();
   const props = SA.data.all('props');
-  assert.deepEqual([...props.map((p) => p.id)].sort(), ['arbol', 'arbolhueco', 'charca', 'flores', 'puente', 'roca', 'sombrilla']);
+  assert.deepEqual([...props.map((p) => p.id)].sort(), ['arbol', 'arbolhueco', 'charca', 'flores', 'puente', 'sombrilla']);
+  assert.equal(SA.data.get('props', 'ro' + 'ca'), null, 'no placeable rock (AS-0450)');
   assert.deepEqual([...props.filter((p) => p.mission).map((p) => p.id)], ['arbolhueco'], 'only the hollow tree is a mission prop (never in the tray)');
   assert.equal(SA.data.get('props', 'arbol').name.es, 'el árbol');
   for (const p of props) {
@@ -46,11 +47,11 @@ test('props data: six sandbox props plus the hollow-tree mission prop, with Span
 
 test('props validation rejects bad data with a clear error', () => {
   const SA = setup();
-  const good = SA.data.get('props', 'roca');
+  const good = SA.data.get('props', 'flores');
   const bad = (patch, field) => assert.throws(() => SA.data.register('props', [{ ...good, id: 'x' + Math.random().toString(36).slice(2).replace(/[0-9]/g, 'q'), ...patch }]), new RegExp(field));
   bad({ cost: 0 }, 'cost');
   bad({ cost: 1.5 }, 'cost');
-  bad({ name: { es: 'roca', en: 'rock' } }, 'name.es');
+  bad({ name: { es: 'flor', en: 'flower' } }, 'name.es');
   bad({ biomes: ['luna'] }, 'biomes\\[0\\]');
   bad({ where: 'sky' }, 'where');
   bad({ builder: '' }, 'builder');
@@ -59,23 +60,23 @@ test('props validation rejects bad data with a clear error', () => {
 
 test('check: snaps to the grid and reports stars, biome, terrain, bounds, occupied and unknown', () => {
   const SA = setup(10);
-  const s = spot(SA, 'roca', 'bosque');
+  const s = spot(SA, 'flores', 'bosque');
   assert.equal(SA.habitat.snap(s.x + 0.4), s.x);
-  const c = SA.habitat.check('roca', s.x + 0.4, s.z - 0.3);
+  const c = SA.habitat.check('flores', s.x + 0.4, s.z - 0.3);
   assert.deepEqual([c.ok, c.x, c.z], [true, s.x, s.z]);
   assert.equal(SA.habitat.check('nope', s.x, s.z).reason, 'unknown');
-  assert.equal(SA.habitat.check('roca', -130, 0).reason, 'bounds');
-  assert.equal(SA.habitat.check('roca', NaN, 0).reason, 'bounds');
+  assert.equal(SA.habitat.check('flores', -130, 0).reason, 'bounds');
+  assert.equal(SA.habitat.check('flores', NaN, 0).reason, 'bounds');
   // the river centre is water: land props cannot go there, a bridge can
   const wet = { x: SA.map.riverX(0), z: 0 };
-  assert.equal(SA.habitat.check('roca', wet.x, wet.z).reason, 'terrain');
+  assert.equal(SA.habitat.check('flores', wet.x, wet.z).reason, 'terrain');
   assert.equal(SA.habitat.check('puente', wet.x, wet.z).ok, true);
   // the bridge is bosque-only, and needs water
-  const sel = spot(SA, 'roca', 'selva');
+  const sel = spot(SA, 'flores', 'selva');
   assert.equal(SA.habitat.check('puente', sel.x, sel.z).reason, 'biome');
   assert.equal(SA.habitat.check('puente', s.x, s.z).reason, 'terrain');
   SA.save.update({ stars: 0 });
-  assert.equal(SA.habitat.check('roca', s.x, s.z).reason, 'stars');
+  assert.equal(SA.habitat.check('flores', s.x, s.z).reason, 'stars');
 });
 
 test('place spends stars, saves the record, and refuses an occupied cell', () => {
@@ -87,7 +88,7 @@ test('place spends stars, saves the record, and refuses an occupied cell', () =>
   assert.deepEqual({ ...r.prop }, { id: 'p1', prop: 'arbol', x: s.x, z: s.z });
   assert.equal(SA.save.get().stars, 3);
   assert.equal(SA.save.get().placedProps.length, 1);
-  assert.deepEqual({ ...SA.habitat.place('roca', s.x + 0.2, s.z) }, { status: 'rejected', reason: 'occupied' });
+  assert.deepEqual({ ...SA.habitat.place('flores', s.x + 0.2, s.z) }, { status: 'rejected', reason: 'occupied' });
   assert.equal(SA.save.get().stars, 3, 'a rejected placement costs nothing');
 });
 
@@ -104,13 +105,13 @@ test('remove refunds the stars; a second removal is "missing"; ids stay unique',
   const SA = setup(5);
   const a = spot(SA, 'arbol', 'bosque', 0), b = spot(SA, 'arbol', 'bosque', 1);
   SA.habitat.place('arbol', a.x, a.z);
-  SA.habitat.place('roca', b.x, b.z);
+  SA.habitat.place('flores', b.x, b.z);
   const r = SA.habitat.remove('p2');
   assert.deepEqual([r.status, r.refund, r.stars], ['removed', 1, 3]);
   assert.equal(SA.habitat.remove('p2').status, 'missing');
-  assert.equal(SA.habitat.place('roca', b.x, b.z).prop.id, 'p2');
+  assert.equal(SA.habitat.place('flores', b.x, b.z).prop.id, 'p2');
   SA.habitat.remove('p1');
-  assert.equal(SA.habitat.place('roca', a.x, a.z).prop.id, 'p3');
+  assert.equal(SA.habitat.place('flores', a.x, a.z).prop.id, 'p3');
 });
 
 test('placed props persist across a reload of the save (and survive a corrupt entry)', () => {
@@ -133,10 +134,10 @@ test('placed props persist across a reload of the save (and survive a corrupt en
 test('limits the number of props', () => {
   const SA = setup(1000);
   const rec = [];
-  for (let i = 0; i < SA.habitat.MAX_PROPS; i++) rec.push({ id: 'p' + (i + 1), prop: 'roca', x: -2000 - i, z: 0 });
+  for (let i = 0; i < SA.habitat.MAX_PROPS; i++) rec.push({ id: 'p' + (i + 1), prop: 'flores', x: -2000 - i, z: 0 });
   SA.save.update({ placedProps: rec });
-  const s = spot(SA, 'roca', 'bosque');
-  assert.equal(SA.habitat.check('roca', s.x, s.z).reason, 'full');
+  const s = spot(SA, 'flores', 'bosque');
+  assert.equal(SA.habitat.check('flores', s.x, s.z).reason, 'full');
 });
 
 test('rayToGround finds the terrain point under a camera ray', () => {
@@ -293,8 +294,8 @@ test('sandbox: tapping a placed prop of the armed kind removes it and refunds; a
 
 test('sandbox: restore adds every saved prop to the scene', () => {
   const SA = setup(5);
-  const s = spot(SA, 'roca', 'bosque');
-  SA.habitat.place('roca', s.x, s.z);
+  const s = spot(SA, 'flores', 'bosque');
+  SA.habitat.place('flores', s.x, s.z);
   const { box, log } = controller(SA);
   box.restore();
   assert.deepEqual(log.filter((l) => l[0] === 'add'), [['add', 'p1']]);
@@ -348,14 +349,14 @@ test('render props: builds each prop from data, removes it, and 50 props stay li
   const props = SA.render.createProps(THREE, { canvas, camera });
   for (const p of SA.data.all('props')) assert.ok(SA.render.propBuilders[p.builder], 'builder for ' + p.id);
   SA.data.all('props').forEach((p, i) => assert.ok(props.add({ id: 'q' + i, prop: p.id, x: i * 2, z: 0 })));
-  assert.equal(props.count(), 7);
-  assert.equal(props.add({ id: 'q0', prop: 'roca', x: 0, z: 0 }), null, 'duplicate id ignored');
+  assert.equal(props.count(), 6);
+  assert.equal(props.add({ id: 'q0', prop: 'flores', x: 0, z: 0 }), null, 'duplicate id ignored');
   assert.equal(props.add({ id: 'zz', prop: 'dragon', x: 0, z: 0 }), null, 'unknown prop ignored');
   assert.equal(props.remove('q0'), true);
   assert.equal(props.remove('q0'), false);
-  assert.equal(props.count(), 6);
+  assert.equal(props.count(), 5);
   for (let i = 0; i < 50; i++) props.add({ id: 'b' + i, prop: SA.data.all('props')[i % 4].id, x: -30 + (i % 10) * 2, z: -10 + Math.floor(i / 10) * 2 });
-  assert.equal(props.count(), 56);
+  assert.equal(props.count(), 55);
   assert.ok(props.group.children.length < 100);
 
   // taps: dragging never acts; a tap on a placed prop removes it, a tap on empty ground goes to onGround
@@ -388,7 +389,7 @@ test('habitat.preview: snapped spot with green/red validity, null without a usab
   assert.ok(!ok.reason);
   const far = SA.habitat.preview('arbol', { x: 500, z: 0 });
   assert.deepEqual([far.valid, far.reason], [false, 'bounds']);
-  const other = spot(SA, 'roca', 'bosque');
+  const other = spot(SA, 'flores', 'bosque');
   assert.equal(SA.habitat.preview('arbol', other).valid, SA.habitat.check('arbol', other.x, other.z).ok);
   SA.habitat.place('arbol', s.x, s.z);
   const taken = SA.habitat.preview('arbol', s);

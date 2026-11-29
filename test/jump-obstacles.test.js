@@ -113,12 +113,12 @@ test('trees, cacti, peaks and animals block however high you are', () => {
   assert.ok(Math.hypot(p.x, p.z - 5) >= o[0][2] + R - 1e-6, 'a big animal blocks mid-jump');
 });
 
-test('placed rock props are low solids too; ponds and trees are not', () => {
+test('no placeable prop is a low solid any more (AS-0450 dropped the rock); ponds and trees block outright', () => {
   SA.save.reset(); SA.save.update({ stars: 50 });
-  const pts = SA.blocking.solidProps([{ prop: 'roca', x: 1, z: 2 }, { prop: 'arbol', x: 3, z: 4 }, { prop: 'charca', x: 5, z: 6 }]);
-  assert.equal(pts[0].length, 4);
+  const pts = SA.blocking.solidProps([{ prop: 'arbol', x: 3, z: 4 }, { prop: 'charca', x: 5, z: 6 }]);
+  assert.equal(pts[0].length, 3);
   assert.equal(pts[1].length, 3);
-  assert.equal(pts[2].length, 3);
+  assert.equal(SA.data.get('props', 'roca'), null);
 });
 
 test('height validation: only solid items, a sane number', () => {

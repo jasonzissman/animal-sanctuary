@@ -3,7 +3,8 @@
  *
  *   SA.habitat.snap(v)                       grid-snaps a world coordinate (GRID units)
  *   SA.habitat.check(propId, x, z)           -> { ok, reason?, x, z } for the snapped spot. reason is one of
- *                                            unknown | bounds | terrain | biome | occupied | full | stars
+ *                                            unknown | bounds | terrain | biome | building | occupied | full | stars
+ *                                            (building: within ~1.5 m of the station / a tower, or in the door approach: game/habitat-clearance.js)
  *   SA.habitat.preview(propId, {x,z})        -> { x, z, valid, reason? } snapped spot + green/red validity for the ghost, or null
  *   SA.habitat.place(propId, x, z)           validates, spends the stars and saves a record in save.placedProps:
  *                                            { status: 'placed', prop: { id, prop, x, z }, stars } | { status: 'rejected', reason }
@@ -39,6 +40,7 @@
     if (def.biomes.indexOf(SA.map.biomeAt(sx)) < 0) return out('biome');
     var ok = def.where === 'shore' ? (SA.map.isWater(sx, sz) || SA.map.nearWater(sx, sz, 2)) : onLand(sx, sz);
     if (!ok) return out('terrain');
+    if (SA.habitatClearance && SA.habitatClearance.blocked(def.radius, sx, sz)) return out('building');   // AS-0538: no half-buried props
     var placed = list();
     if (placed.some(function (r) { return r.x === sx && r.z === sz; })) return out('occupied');
     if (placed.length >= MAX_PROPS) return out('full');

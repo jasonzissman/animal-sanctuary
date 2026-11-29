@@ -245,6 +245,7 @@ globalThis.SA_MANIFEST = {
     'game/ui/shutter-button.js',
     'game/ui/viewfinder.js',
     'game/data/props.js',
+    'game/habitat-clearance.js',
     'game/habitat.js',
     'game/prop-avoid.js',
     'game/blocking.js',

@@ -318,7 +318,7 @@
     var needIcons = SA.render.createNeedIcons ? SA.render.createNeedIcons(THREE, { scene: scene, animals: animals }) : null;   // floating emoji over animals that need help (AS-0245)
     var nameLabels = SA.render.createNameLabels ? SA.render.createNameLabels(THREE, { scene: scene, animals: animals }) : null;   // 'Luna la rápida' over a named animal you are near (AS-0169)
     var careFx = SA.render.createCareFx(THREE, { animals: animals, ambient: ambient });
-    var partHintFx = SA.render.createPartHintFx ? SA.render.createPartHintFx(THREE, { animals: animals }) : null;   // AS-0492
+    var partHintFx = SA.render.createPartHintFx ? SA.render.createPartHintFx(THREE, { animals: animals, picking: picking }) : null;   // AS-0492
     var shineFx = SA.render.createShineFx && SA.shine ? SA.render.createShineFx(THREE, { animals: animals }) : null;   // a brushed animal looks brighter with a sheen (AS-0463)
     var shineSparkles = SA.render.createShineSparkles && SA.shine ? SA.render.createShineSparkles(THREE, { scene: scene, animals: animals }) : null;   // burst + lingering ✨ glints (AS-0464)
     // Animals asleep (AS-0171): floating "Z z z" above them and a soft snore when you are near.

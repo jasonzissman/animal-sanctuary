@@ -111,3 +111,26 @@ test('AS-0492: the renderer pulses every mesh of the asked-for part, then restor
   assert.equal(fx.active(), false);
   assert.deepEqual([left.material, right.material, tail.material], own, 'back to the originals');
 });
+
+test('AS-0492: the hint never writes into picking glow or base materials, and restores picking\'s expected glow', () => {
+  class Mat { constructor() { this.emissiveIntensity = 0.28; } clone() { return new Mat(); } }
+  class Color { constructor(c) { this.c = c; } }
+  const base = new Mat(), hoverGlow = new Mat();
+  const mesh = { userData: { part: 'patas', baseMaterial: base }, material: base, visible: true };
+  const group = { children: [mesh] };
+  let hovered = false;
+  const picking = { restGlow: (m) => { m.material = hovered ? hoverGlow : base; } };
+  const SA = loadGame(['game/sa.js', 'game/part-hint.js', (S) => { S.render = { instances: { get: () => group } }; }, 'game/render/part-hint-fx.js']);
+  const fx = SA.render.createPartHintFx({ Color }, { animals: {}, picking });
+  SA.partHint.trigger({ animalId: 'x', part: 'patas', kind: 'espina' }, { status: 'wrong', part: 'cola' });
+  fx.update(0.016);
+  hovered = true; mesh.material = hoverGlow;   // the child aims at the glowing part: picking swaps in its shared hover glow
+  fx.update(0.016);
+  assert.notEqual(mesh.material, hoverGlow, 'the hint wins while fresh');
+  assert.equal(hoverGlow.emissiveIntensity, 0.28, 'shared hover glow untouched');
+  assert.equal(base.emissiveIntensity, 0.28, 'shared base untouched');
+  SA.partHint.clear();
+  fx.update(0.016);
+  assert.equal(mesh.material, hoverGlow, 'back to the hover glow picking expects');
+  assert.equal(hoverGlow.emissiveIntensity, 0.28);
+});

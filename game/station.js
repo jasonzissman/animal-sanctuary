@@ -12,6 +12,7 @@
  *         badgesBoard: { x, y, z, width, height, depth, facing }  the "Insignias" board on the front wall's inner face, left of the doorway, facing +z (AS-0239)
  *         photoBoard: { x, y, z, width, height, depth, facing }  the photo-proof board on the WEST wall's inner face, facing +x; width runs along z (AS-0207)
  *         bed:    { x, z, w, d, h }   the bed inside, against the east wall (AS-0170); lamp: { x, y, z } the porch lamp by the door
+ *         plinth: box   the slab under and round the walls (AS-0427): lies wholly on the flat pad, top 0.05 above the floor level
  *         bench:  { x, z, w, d },  crates: [{ x, z, size }],  walls: [box], scientist: { x, z } (her post), spawn: { x, z, heading } }
  *     a box is { x0, x1, z0, z1, y0, y1 } in world units. Door and window are gaps/openings; the walls leave the doorway open.
  *   SA.station.posterSpots()       -> [{ id, wall, x, y, z, facing, width, height }] free spots for ~1.5 m posters at eye height on the inner wall faces (AS-0426)
@@ -43,7 +44,12 @@
   // there span >1 m over that area), so it stands on a levelled PAD: SA.map.groundHeight calls SA.station.pad(x, z, h), which flattens the
   // ground to SITE.floorY under the building, bench, crates and the spawn strip and blends back to the natural hills over PAD_BLEND metres.
   // The site is fixed (dry, bosque side of x = 0, clear of the river and the lake); nothing here reads the terrain, so there is no recursion.
-  var SITE = { cx: -8.5, cz: 7, floorY: 0.6 }, PAD_BLEND = 3.5;
+  // AS-0427: PAD_BLEND is 5 (was 3.5): the shallow basin in front of the spawn (natural ground ~ -0.7, 1.3 m below the pad) is now reached by a
+  // ramp that never exceeds ~0.4 rise per metre (was 0.58), so no hard seam shows. Wider would start to lift the river bank west of the pad.
+  var SITE = { cx: -8.5, cz: 7, floorY: 0.6 }, PAD_BLEND = 5;
+  // The plinth (AS-0427): the low stone slab round the walls. It must lie wholly on the flat pad, so its top stands PLINTH_TOP above the level
+  // ground (never buried, never floating) and its foot PLINTH_DEPTH below it. Margins are beyond the wall centre lines (front is larger: a step).
+  var PLINTH_TOP = 0.05, PLINTH_DEPTH = 1.2, PLINTH_SIDE = 0.6, PLINTH_FRONT = 0.9;
   var cached = null;
 
   function box(x0, x1, z0, z1, y0, y1) { return { x0: x0, x1: x1, z0: z0, z1: z1, y0: y0, y1: y1 }; }
@@ -96,6 +102,7 @@
       // The porch lamp (AS-0170): on the front wall's outer face between the door and the window; it glows warm at night.
       lamp: { x: cx + 1.35, y: y0 + 2.1, z: fz - t - 0.12 },
       crates: crates, walls: walls,
+      plinth: box(wx0 - PLINTH_SIDE, wx1 + PLINTH_SIDE, wz0 - PLINTH_FRONT, wz1 + PLINTH_SIDE, y0 - PLINTH_DEPTH, y0 + PLINTH_TOP),   // AS-0427
       // The scientist's post (SA.npc reads it). The kid spawns straight in front of her, looking at her (heading 0 = +z, toward
       // the building), so she fills the view with the doorway just left of her (AS-0212).
       scientist: { x: cx + SCI_X, z: fz - t - SCI_GAP },

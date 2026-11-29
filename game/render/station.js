@@ -42,8 +42,9 @@
     g.userData.climbId = 'station';   // the Space-target outline finds the building by its climb target's id
     var x0 = L.cx - L.halfW, x1 = L.cx + L.halfW, z0 = L.cz - L.halfD, z1 = L.cz + L.halfD, yTop = y0 + L.wallH;
 
-    // Plinth: a low slab that hides the slope under the floor, plus a floor so the doorway looks into a room.
-    g.add(slab(THREE, m.plinth, x0 - 0.6, x1 + 0.6, y0 - 1.2, y0 + 0.05, z0 - 0.9, z1 + 0.6));
+    // Plinth: a low slab on the levelled pad (its box is in the layout, AS-0427), plus a floor so the doorway looks into a room.
+    var pl = L.plinth;
+    g.add(slab(THREE, m.plinth, pl.x0, pl.x1, pl.y0, pl.y1, pl.z0, pl.z1));
     g.add(slab(THREE, m.floor, x0, x1, y0, y0 + 0.08, z0, z1));
 
     // Walls: the solid pieces come from the layout (the doorway is the gap in the front wall).

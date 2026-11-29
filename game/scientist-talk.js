@@ -34,7 +34,8 @@
     fill: { es: '¡Llena!', icon: '💧', key: 'phrase:pasollena' },
     goTo: { es: '¡Ve allí!', icon: '📍', key: 'phrase:pasove' },   // keyed by the runner's kind name (AS-0329: was 'go-to', never matched)
     talk: { es: '¡Habla!', icon: '💬', key: 'phrase:pasohabla' },
-    photo: { es: 'Tómale una foto', icon: '📷', key: 'phrase:tomalefoto' }
+    photo: { es: 'Tómale una foto', icon: '📷', key: 'phrase:tomalefoto' },
+    recover: { es: '¡Mañana estará mejor!', icon: '🌙', key: 'phrase:pasorecupera' }   // AS-0335: the animal rests until the next session
   };
 
   // English scaffold text (shown only when the English toggle is on) comes from the vocab entry of the line's key.

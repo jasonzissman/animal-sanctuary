@@ -231,6 +231,7 @@
   add('phrase', 'pasorecoge', '¡Recoge!', 'Collect it!');
   add('phrase', 'pasove', '¡Ve allí!', 'Go there!');
   add('phrase', 'pasohabla', '¡Habla!', 'Talk to them!');   // the talk step of a mission (AS-0329)
+  add('phrase', 'pasorecupera', '¡Mañana estará mejor!', 'Better tomorrow!');   // the 'recover' step: the sick animal rests (AS-0335)
   // The pig's voice (animal.voice): the sow grunts, the piglet squeaks at a higher pitch (speech.js uses entry.pitch).
   add('phrase', 'oinc', 'Oinc, oinc', 'Oink oink');
   add('phrase', 'pio', '¡Pío pío!', 'Cheep cheep!').pitch = BABY_PITCH;   // el patito's call when it hatches (AS-0315)

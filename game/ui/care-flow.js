@@ -11,6 +11,7 @@
  *                                     spots away; any other pairing = boing + the tool and part names toasted and spoken (no
  *                                     penalty). The last rub celebrates, awards the star (in SA.care), calls onDone after NEXT_MS.
  *                                     On a feed task the item must be a food from the inventory: it is given and used up.
+ *                                     A wrong PART (res.part !== task.part) also lights up the asked-for part for ~1.5 s (SA.partHint, AS-0492).
  *   flow.rebrush(pick) -> boolean     a brush on an already-shiny animal with no task on it: small sparkle + happy hop + phrase, no task (AS-0464);
  *                                     the controllers (game/ui/prompt.js, mission-flow.js) call it first and stop when it is true
  *   flow.onFeed(foodId)              feed task: a tray food was tapped; the asked food is counted aloud, anything else
@@ -162,6 +163,7 @@
         if (!(res.reason === 'tool' && !res.item && res.part === cur.part && toolHint(cur))) {
           wrongPairing(cur.animalId, res.item, res.itemLabel, res.part);
           pulseNeeded(cur, res);
+          if (SA.partHint) SA.partHint.trigger(cur, res);   // AS-0492: the asked-for part glows ~1.5 s after the funny reaction
         }
       } else if (res.status === 'done') {
         finish(res);

@@ -433,6 +433,8 @@
     return {
       pickAt: pickAt,
       useTarget: useTarget,
+      // AS-0492: put a mesh back to the glow level picking expects now (tap 2, hover 1, else its own material).
+      restGlow: function (mesh) { setGlow(mesh, isTapped(mesh) ? 2 : restLevel(mesh)); },
       setShutter: function (fn) { shutter = typeof fn === 'function' ? fn : null; },
       target: targetHit,
       update: function (dt) {

@@ -11,6 +11,11 @@ current; when your change sets or changes something future tickets must follow, 
   (nearest the pointer, then the smallest volume) applies, so a wrong part is still picked and gets its funny reaction. Generic and data-driven:
   no animal-id special cases. `test/pick-sim.test.js` sweeps cola/garras/joroba/pelo/manchas (about 43-89% -> ~100% with the task).
 
+- **A wrong part tap shows the right part (AS-0492).** After the funny wrong-part reaction in a care task, the asked-for part pulses a warm
+  yellow glow for ~1.5 s (no text). `SA.partHint` (`game/part-hint.js`, pure) decides: `decide(task, res)` hints only on a wrong tap on a
+  different part of an active, non-feed task (never on correct taps or with no task; a right part with the wrong tool keeps its tool hint);
+  `SA.render.createPartHintFx` (`game/render/part-hint-fx.js`) draws it. Emits `care.part_hint { part, tapped }`. No animal-id special cases.
+
 - **Third-person exploration game.** You play a kid character in a free-roam world, with the camera behind and a
   little above them. You walk up to animals to do things. The old top-down/orbit view is no longer the main view;
   the orbit keys and buttons now swing the camera around the player.

@@ -11,7 +11,9 @@
  *                                         what is said: { bridge: 'near' | 'far' } are the two ends of the REAL river bridge (SA.surfaces.bridges) that gives
  *                                         the shortest walk to the tower (so "Ve al puente" reaches a bridge and "Cruza el río" is its far bank), and
  *                                         { at, turn: 'left' | 'right' } is a point `at` of the way from the last leg to the tower (`turnsOk`: the tower really
- *                                         is on that hand of the way you were walking). Bridge ends have a generous radius (LEG_R 4 m).
+ *                                         is on that hand of the way you were walking). With `swing` (m) the point itself is shifted that far to that hand
+ *                                         (a real "a la derecha"; `turnsOk` checks the point), and `closeTo` (m) puts it that close to the tower ("cerca de
+ *                                         la torre"; AS-0366). Bridge ends have a generous radius (LEG_R 4 m).
  *   SA.missionLetter.onTop(tower, p)      -> true when p stands on the tower platform (inside its half-width, feet above topY - 1.5)
  *   SA.missionLetter.sync(opts?)          the current state | null; reads SA.missions.active() and places on a new mission/seed
  *   SA.missionLetter.update(player)       polled each frame (SA.missionRuntime calls it): once the letter is handed over by the scientist it is put in the hand
@@ -104,9 +106,15 @@
         heading = { x: X.dx, z: X.dz };
       } else {
         var at = typeof g.at === 'number' ? g.at : 0.5;
-        base = { x: prev.x + (t.x - prev.x) * at, z: prev.z + (t.z - prev.z) * at };
-        if (g.turn) turnsOk = turnsOk && leftOf(prev, heading.x, heading.z, t) === (g.turn === 'left');
+        var dx = t.x - prev.x, dz = t.z - prev.z, dl = Math.hypot(dx, dz) || 1;
+        base = { x: prev.x + dx * at, z: prev.z + dz * at };
+        if (typeof g.closeTo === 'number') base = { x: t.x - dx / dl * g.closeTo, z: t.z - dz / dl * g.closeTo };     // "cerca": this close to the tower
+        if (g.turn && g.swing) {     // a real turn: the point is shifted to that hand of the way you were walking
+          var hl = Math.hypot(heading.x, heading.z) || 1, sg = g.turn === 'left' ? 1 : -1;
+          base = { x: base.x + sg * heading.z / hl * g.swing, z: base.z - sg * heading.x / hl * g.swing };
+        }
         p = spotFor(base, RINGS, avoid, TURN_GAP);
+        if (g.turn) turnsOk = turnsOk && (g.swing ? !!p && leftOf(prev, heading.x, heading.z, p) : leftOf(prev, heading.x, heading.z, t)) === (g.turn === 'left');
         if (p) heading = { x: p.x - prev.x, z: p.z - prev.z };
       }
       if (!p) return null;

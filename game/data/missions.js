@@ -74,7 +74,8 @@
            tower's platform (`place`, a 'goTo' step that only counts on top), the mailbox id (`box`, the 'give' step's `to`) and the spoken-direction `legs`
            (1..6 legs, each a 'goTo' step { place }): { place, bridge: 'near' | 'far' } is an end of the real river bridge on the way to the tower
            (SA.surfaces.bridges), otherwise { place, at?: 0..1 of the way from the last leg to the tower, turn?: 'left' | 'right' (which hand the tower is on
-           as you walk on from the last leg) }. game/mission-letter.js places the waypoints (never drawn, never an arrow). `say.give` / `say.photo` are vocab keys spoken once.
+           as you walk on from the last leg), swing?: 1..20 m (AS-0366: with `turn`, the point itself is shifted that far to that hand of the way you were
+           walking, so "a la derecha" is a real right turn), closeTo?: 5..20 m (the point is that close to the tower, "cerca de la torre") }. game/mission-letter.js places the waypoints (never drawn, never an arrow). `say.give` / `say.photo` are vocab keys spoken once.
            A step may carry `noArrow: true` (AS-0364): the mission compass is hidden while that step is current (a listen-and-find step).
            AS-0365: such a step may add `hintAfter: n` (whole number >= 1, default 2): after n taps on 🔊 a faint pointer toward its target appears (game/mission-directions.js).
   night   optional boolean (AS-0371): the mission can only START at night (SA.daynight isNight); by day SA.missions.start answers { ok: false, reason: 'night' }
@@ -267,6 +268,8 @@
         if (g.bridge === undefined && g.at === undefined) fail(gf + '.at', 'is needed when the leg has no bridge');
         if (g.at !== undefined && (typeof g.at !== 'number' || !(g.at > 0 && g.at < 1))) fail(gf + '.at', 'must be a number between 0 and 1 (how far along the way from the last leg to the tower)');
         if (g.turn !== undefined && g.turn !== 'left' && g.turn !== 'right') fail(gf + '.turn', 'must be "left" or "right" (which hand the tower is on)');
+        if (g.swing !== undefined && (typeof g.swing !== 'number' || !(g.swing > 0 && g.swing <= 20) || !g.turn)) fail(gf + '.swing', 'must be a number of metres (0..20) and needs a turn: the point is shifted to that hand');
+        if (g.closeTo !== undefined && (typeof g.closeTo !== 'number' || !(g.closeTo >= 5 && g.closeTo <= 20))) fail(gf + '.closeTo', 'must be a number of metres (5..20): the point is that close to the tower ("cerca")');
         if (!m.steps.some(function (s) { return s.kind === 'goTo' && s.place === g.place; })) fail(gf, 'needs a matching goTo step { place }');
       });
       if (le.say !== undefined && (!le.say || typeof le.say !== 'object' || Array.isArray(le.say))) fail('letter.say', 'must be { give?, photo? } vocab keys');
@@ -456,12 +459,15 @@
     { id: 'mensaje', n: 11, es: 'Mensaje perdido', en: 'The lost message', icon: '✉️',
       intro: { es: '¡Lleva la carta!', en: 'Deliver the letter!', icon: '✉️' },
       letter: { item: 'carta', place: 'torre', box: 'buzon', biome: 'bosque',
-        legs: [{ place: 'puente', bridge: 'near' }, { place: 'rio', bridge: 'far' }, { place: 'izquierda', at: 0.5, turn: 'left' }],
+        legs: [{ place: 'puente', bridge: 'near' }, { place: 'rio', bridge: 'far' }, { place: 'izquierda', at: 0.5, turn: 'left' },
+          { place: 'derecha', at: 0.6, turn: 'right', swing: 7 }, { place: 'cerca', at: 0.9, closeTo: 6 }],   // AS-0366: a real right turn, then "near the tower"
         say: { give: 'thing:carta', photo: 'thing:torre' } },
       steps: [{ kind: 'talk', who: 'scientist', gives: 'carta', line: { es: 'Toma la carta', icon: '✉️', en: 'Take the letter' } },
         { kind: 'goTo', place: 'puente', noArrow: true, line: { es: 'Ve al puente', icon: '🌉', en: 'Go to the bridge' } },
         { kind: 'goTo', place: 'rio', noArrow: true, line: { es: 'Cruza el río', icon: '🌊', en: 'Cross the river' } },
         { kind: 'goTo', place: 'izquierda', noArrow: true, line: { es: 'A la izquierda', icon: '⬅️', en: 'To the left' } },
+        { kind: 'goTo', place: 'derecha', noArrow: true, line: { es: 'A la derecha', icon: '➡️', en: 'To the right' } },
+        { kind: 'goTo', place: 'cerca', noArrow: true, line: { es: 'Cerca de la torre', icon: '🗼', en: 'Near the tower' } },
         { kind: 'goTo', place: 'torre', noArrow: true, line: { es: 'Sube la torre', icon: '🗼', en: 'Climb the tower' } },
         { kind: 'give', item: 'carta', to: 'buzon', line: { es: 'Entrega la carta', icon: '📬', en: 'Hand over the letter' } },
         { kind: 'photo', target: 'torre', line: { es: 'Foto desde arriba', icon: '📷', en: 'Photo from the top' } }],

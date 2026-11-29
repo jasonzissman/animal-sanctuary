@@ -45,14 +45,20 @@ test('data: mission 11 follows mission 10, one intro line of <= 4 words, spoken 
   assert.equal(m.n, 11);
   assert.equal(m.id, 'mensaje');
   assert.ok(m.intro.es.split(/\s+/).length <= 4 && m.intro.icon);
-  assert.deepEqual(Array.from(m.steps.map((s) => s.kind)), ['talk', 'goTo', 'goTo', 'goTo', 'goTo', 'give', 'photo']);
-  m.steps.forEach((s) => assert.ok(s.line.es.split(/\s+/).length <= 4 && s.line.icon, s.line.es));
-  assert.deepEqual(Array.from(m.steps.slice(1).map((s) => s.noArrow === true)), [true, true, true, true, false, false], 'the legs and the climb have no compass arrow');
+  assert.deepEqual(Array.from(m.steps.map((s) => s.kind)), ['talk', 'goTo', 'goTo', 'goTo', 'goTo', 'goTo', 'goTo', 'give', 'photo']);
+  m.steps.forEach((s) => assert.ok(s.line.es.split(/\s+/).length <= 6 && s.line.icon, s.line.es));
+  assert.deepEqual(Array.from(m.steps.slice(1).map((s) => s.noArrow === true)), [true, true, true, true, true, true, false, false], 'the legs and the climb have no compass arrow');
   assert.equal(m.steps[1].line.es, 'Ve al puente');
   assert.equal(m.steps[2].line.es, 'Cruza el río');
-  assert.equal(m.steps[4].place, m.letter.place);
-  assert.equal(m.steps[5].to, m.letter.box);
-  assert.equal(m.steps[6].target, m.letter.place, 'a place, so a photo of an animal never completes it');
+  // AS-0366: a right turn and a "near the tower" leg, each spoken through a registered phrase clip.
+  assert.deepEqual(Array.from(m.letter.legs.map((g) => g.place)), ['puente', 'rio', 'izquierda', 'derecha', 'cerca']);
+  assert.ok(m.letter.legs.some((g) => g.turn === 'right') && m.letter.legs.some((g) => g.closeTo));
+  assert.equal(m.steps[4].line.es, 'A la derecha');
+  assert.equal(m.steps[5].line.es, 'Cerca de la torre');
+  for (const s of m.steps.slice(1, 7)) assert.ok(SA.vocab.keyForText(s.line.es), s.line.es + ' has a phrase key');
+  assert.equal(m.steps[6].place, m.letter.place);
+  assert.equal(m.steps[7].to, m.letter.box);
+  assert.equal(m.steps[8].target, m.letter.place, 'a place, so a photo of an animal never completes it');
   m.letter.legs.forEach((g) => assert.ok(m.steps.some((s) => s.kind === 'goTo' && s.place === g.place)));
   SA.missionRun.validate(m.steps);
   for (const k of ['phrase:izquierda', 'phrase:derecha', 'phrase:cerca', 'phrase:lejos', 'phrase:cruzar', 'thing:puente', 'thing:torre', 'thing:carta', 'item:carta', ...Object.values(m.letter.say)]) assert.ok(SA.vocab.get(k), k);
@@ -74,6 +80,11 @@ test('data: the letter field and the noArrow flag are validated with clear error
   assert.throws(() => SA.data.register('missions', [row({ ...good, legs: [] })]), /letter\.legs/);
   assert.throws(() => SA.data.register('missions', [row({ ...good, legs: [{ place: 'puente', at: 1.5 }] })]), /legs\[0\]\.at/);
   assert.throws(() => SA.data.register('missions', [row({ ...good, legs: [{ place: 'puente', at: 0.4, turn: 'up' }] })]), /turn/);
+  assert.doesNotThrow(() => SA.data.register('missions', [row({ ...good, legs: [{ place: 'puente', at: 0.4, turn: 'right', swing: 6 }] })]));
+  assert.doesNotThrow(() => SA.data.register('missions', [row({ ...good, legs: [{ place: 'puente', at: 0.9, closeTo: 9 }] })]));
+  assert.throws(() => SA.data.register('missions', [row({ ...good, legs: [{ place: 'puente', at: 0.4, swing: 6 }] })]), /swing/);
+  assert.throws(() => SA.data.register('missions', [row({ ...good, legs: [{ place: 'puente', at: 0.4, turn: 'left', swing: 50 }] })]), /swing/);
+  assert.throws(() => SA.data.register('missions', [row({ ...good, legs: [{ place: 'puente', at: 0.9, closeTo: 1 }] })]), /closeTo/);
   assert.throws(() => SA.data.register('missions', [row({ ...good, legs: [{ place: 'puente', bridge: 'middle' }] })]), /bridge/);
   assert.throws(() => SA.data.register('missions', [row({ ...good, legs: [{ place: 'puente' }] })]), /legs\[0\]\.at/);
   assert.throws(() => SA.data.register('missions', [row({ ...good, legs: [{ place: 'otro', at: 0.4 }] })]), /matching goTo/);
@@ -94,10 +105,10 @@ function checkLayout(SA, spec, seed) {
   const a = SA.missionLetter.place(spec, seed), b = SA.missionLetter.place(spec, seed);
   assert.ok(a, 'a layout exists for seed ' + seed);
   assert.deepEqual(json(a), json(b));
-  assert.equal(a.legs.length, 3);
+  assert.equal(a.legs.length, 5);
   const tw = SA.lookouts.towers().find((t) => t.id === a.tower.id);
   assert.equal(tw.biome, 'bosque');
-  const S = SA.station.spawn(), M = SA.map, [puente, rio, izq] = a.legs;
+  const S = SA.station.spawn(), M = SA.map, [puente, rio, izq, der, cerca] = a.legs;
   a.legs.forEach((g) => assert.ok(!M.isWater(g.x, g.z), g.place + ' is on dry ground'));
   // "Ve al puente": the waypoint is at the end of a real river bridge (the end deck is at most a few metres away), on the start's side of the river.
   const near = (g) => SA.surfaces.bridges().some((d) => Math.hypot(g.x - d.x, g.z - d.z) <= d.halfLen + 3.5);
@@ -118,6 +129,17 @@ function checkLayout(SA, spec, seed) {
   // Stepping into the far-bank circle from the bridge does not already count as the left turn (the legs never skip each other).
   const k = rio.r / Math.hypot(dir.x, dir.z), entry = { x: rio.x - dir.x * k, z: rio.z - dir.z * k };
   assert.ok(Math.hypot(entry.x - izq.x, entry.z - izq.z) > izq.r + 1);
+  // AS-0366 "A la derecha": the point is really on the right of the way you were walking (from the left-turn point), not just claimed.
+  const hand = (from, head, q) => (q.x - from.x) * head.z - (q.z - from.z) * head.x;      // > 0: left (heading +z has +x on its left)
+  assert.ok(hand(izq, { x: izq.x - rio.x, z: izq.z - rio.z }, der) < 0, 'right of the way walked');
+  assert.ok(M.isWater(der.x, der.z) === false && der.r >= 3);
+  // "Cerca de la torre": close to the tower and nearer than the earlier legs; the whole route stays in order and apart.
+  const dist = (g) => Math.hypot(g.x - a.tower.x, g.z - a.tower.z);
+  assert.ok(dist(cerca) <= 20 && dist(cerca) >= 3.5, 'near the tower: ' + dist(cerca));
+  assert.ok(dist(cerca) <= 12, 'close, and nearer than the far bank is allowed to be: ' + dist(cerca));
+  for (let i = 0; i < a.legs.length; i++) for (let j = i + 1; j < a.legs.length; j++) {
+    assert.ok(Math.hypot(a.legs[i].x - a.legs[j].x, a.legs[i].z - a.legs[j].z) > 3, a.legs[i].place + ' / ' + a.legs[j].place + ' are apart');
+  }
   // The box stands on the platform, away from the ladder.
   assert.ok(Math.abs(a.box.x - tw.x) <= 2 && Math.abs(a.box.z - tw.z) <= 2);
   assert.ok((a.box.x - tw.x) * tw.face.x + (a.box.z - tw.z) * tw.face.z < 0);
@@ -150,8 +172,8 @@ test('flow: letter -> three spoken legs -> climb -> handover -> photo completes 
   const shown = [];
   const pill = SA.missionPill.create({ view: { showStep: (s) => shown.push(s.text) }, audio: { say: (t) => pillSaid.push(t) }, missions, focus: { active: () => 'mission' } });
   const legs = cur.legs;
-  const lines = ['Ve al puente', 'Cruza el río', 'A la izquierda', 'Sube la torre'];
-  const keys = ['phrase:paso-ve-al-puente', 'phrase:paso-cruza-el-rio', 'phrase:paso-a-la-izquierda', 'phrase:paso-sube-la-torre'];
+  const lines = ['Ve al puente', 'Cruza el río', 'A la izquierda', 'A la derecha', 'Cerca de la torre', 'Sube la torre'];
+  const keys = ['phrase:paso-ve-al-puente', 'phrase:paso-cruza-el-rio', 'phrase:paso-a-la-izquierda', 'phrase:paso-a-la-derecha', 'phrase:paso-cerca-de-la-torre', 'phrase:paso-sube-la-torre'];
   for (let i = 0; i < legs.length; i++) {
     assert.equal(step(ctx).place, legs[i].place);
     assert.equal(step(ctx).noArrow, true);

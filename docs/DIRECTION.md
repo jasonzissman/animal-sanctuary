@@ -558,7 +558,9 @@ current; when your change sets or changes something future tickets must follow, 
   `SA.missionLetter` (`game/mission-letter.js`, pure) keeps it in the hand (inventory + `SA.carry`, put back after a reload) until the mailbox. Each leg is a
   plain `goTo` step. **The spoken line must be true in the world, because nothing is drawn:** the tower is on the far side of the river from the start;
   `bridge: 'near'|'far'` legs are the two ends of the real `SA.surfaces.bridges()` deck on the shortest walk (r 4 m); an `at`/`turn` leg is a point `at` of the
-  way from the last leg to the tower, and `turn` is checked (`turnsOk`, tested) against the way you were walking. The pill speaks each leg's line when it starts and
+  way from the last leg to the tower, and `turn` is checked (`turnsOk`, tested) against the way you were walking. AS-0366: the route is puente, río, izquierda,
+  **derecha** (`turn: 'right', swing: 7`: the point is really shifted to the right of the way walked) and **cerca de la torre** (`closeTo: 6`: that close to
+  the tower), each line a registered `phrase:paso-…` clip. The pill speaks each leg's line when it starts and
   🔊 repeats it (no new audio path).
   **`noArrow: true` on a step (a data flag, not a mission id) makes `SA.missionRuntime.target()` return null, so the compass hides;** the legs and the tower
   climb use it. The tower step only counts when you stand on the platform (`SA.missionLetter.onTop`); then the `give` step hands the letter over

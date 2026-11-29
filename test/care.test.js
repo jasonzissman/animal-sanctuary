@@ -37,6 +37,32 @@ test('care task data validates and only names parts that exist', () => {
   assert.throws(() => SA.data.register('careTasks', [{ ...ok, id: 'v', parts: ['barriga'] }]), /does not work on/);
 });
 
+test('AS-0458: a care task may declare biomes; beber is only offered in warm/dry biomes', () => {
+  const { SA, care } = setup();
+  const ok = { kind: 'espina', action: 'quitarespina', parts: ['patas'], prompt: 'Quita la espina de {part}', rubs: 2, spotsPerRub: 1, chance: 1 };
+  assert.throws(() => SA.data.register('careTasks', [{ ...ok, id: 'b1', biomes: [] }]), /biomes/);
+  assert.throws(() => SA.data.register('careTasks', [{ ...ok, id: 'b2', biomes: ['luna'] }]), /biomes/);
+  assert.throws(() => SA.data.register('careTasks', [{ ...ok, id: 'b3', biomes: 'bosque' }]), /biomes/);
+  const beber = SA.data.get('careTasks', 'darbeber');
+  assert.deepEqual([...beber.biomes].sort(), ['desierto', 'selva']);
+  const animals = SA.data.all('animals').filter((a) => !a.easterEgg && a.parts.some((p) => p.part === 'cabeza'));
+  assert.ok(animals.some((a) => beber.biomes.includes(a.biome)) && animals.some((a) => !beber.biomes.includes(a.biome)));
+  for (const a of animals) {
+    for (let i = 0; i < 20; i++) {
+      const t = care.maybeStart(a.id, true, 'beber');
+      if (beber.biomes.includes(a.biome)) assert.equal(t && t.taskId, 'darbeber', 'allowed in ' + a.biome);
+      else assert.equal(t, null, 'excluded in ' + a.biome + ' (' + a.id + ')');
+    }
+  }
+  // tasks without biomes are unchanged: every animal with el pelo can still be brushed, in any biome
+  for (const a of SA.data.all('animals').filter((x) => !x.easterEgg && x.parts.some((p) => p.part === 'pelo'))) {
+    assert.ok(care.maybeStart(a.id, true, 'cepillar'), 'cepillar offered to ' + a.id);
+  }
+  // unforced rolls never offer beber outside its biomes
+  const out = animals.find((a) => !beber.biomes.includes(a.biome));
+  for (let i = 0; i < 100; i++) { const t = care.maybeStart(out.id); assert.ok(!t || t.kind !== 'beber'); }
+});
+
 test('maybeStart targets a part the animal really has, for every animal, with agreeing Spanish', () => {
   const { SA, care } = setup();
   const def = SA.data.get('careTasks', 'cepillar');

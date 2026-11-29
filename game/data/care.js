@@ -11,6 +11,7 @@
  *   rubs        rubs/taps on the part needed to finish
  *   spotsPerRub spots drawn per rub (each rub clears this many)
  *   chance      0..1 probability that a care task follows a correct Scout & Spot pick
+ *   biomes      optional [biome id]: only animals living in one of these biomes are offered the task (AS-0458); absent = every animal
  */
 (function (root) {
   'use strict';
@@ -24,6 +25,9 @@
     if (typeof t.chance !== 'number' || t.chance < 0 || t.chance > 1) fail('chance', 'must be a number from 0 to 1');
     var action = SA.data.get('actions', t.action);
     if (!action) fail('action', 'unknown action ' + JSON.stringify(t.action) + ' (see game/data/actions.js)');
+    if (t.biomes !== undefined && (!Array.isArray(t.biomes) || !t.biomes.length || t.biomes.some(function (b) { return !SA.data.get('biomes', b); }))) {
+      fail('biomes', 'must be a non-empty array of known biome ids');
+    }
     if (t.kind === 'alimentar') {
       if (action.item !== 'food') fail('action', 'a feed task needs the "food" action');
       return validateFeed(t);
@@ -63,7 +67,7 @@
     // `action` names the tool action (game/data/actions.js) that does the task: the right item on the right part progresses it.
     // Thirst: la botella on the head gives one drink (a single tap); the need "sed" (game/data/needs.js) starts it.
     { id: 'darbeber', kind: 'beber', action: 'darbeber', prompt: 'Dale agua a {part}', rubs: 1, spotsPerRub: 1, chance: 0.5,
-      parts: ['cabeza'] },
+      parts: ['cabeza'], biomes: ['desierto', 'selva'] },   // the 💧 appears only in warm/dry biomes (same list as the need "sed")
     { id: 'cepillar', kind: 'cepillar', action: 'cepillar', prompt: 'Cepilla {part}', rubs: 3, spotsPerRub: 2, chance: 0.5,
       parts: ['pelo'] },
     { id: 'acariciar', kind: 'acariciar', action: 'acariciar', prompt: 'Acaricia {part}', rubs: 3, spotsPerRub: 1, chance: 0.5,

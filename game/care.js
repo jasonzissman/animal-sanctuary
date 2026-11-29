@@ -3,6 +3,7 @@
  *
  *   var care = SA.care.create({ rng?, now?, level?, track? })      (same option meaning as SA.round.create)
  *   care.maybeStart(animalId, force?, kind?) -> task | null
+ *       Tasks that declare `biomes` (game/data/care.js, AS-0458) are only offered to animals living in one of them.
  *       With the task's `chance` (or always when force) picks a part from the task data that the animal really has:
  *       { id, taskId, kind, animalId, part, text: 'Limpia las patas', rubs, remaining, spots, misses, done }
  *       A feed task has no part: { ..., kind: 'alimentar', food: 'fresa', count: 3, given: 0, tray: [foodIds],
@@ -152,6 +153,7 @@
       // diet has no food (only fresas exist: carnívoro, insectívoro) never gets a feed task
       var feeds = SA.data.all('foods').some(function (f) { return eats(f, animal.traits.diet); });
       var defs = SA.data.all('careTasks').filter(function (d) {
+        if (d.biomes && d.biomes.indexOf(animal.biome) < 0) return false;   // AS-0458: a task may be limited to some biomes (beber: warm/dry only)
         return (!kind || d.kind === kind) && (d.kind === 'alimentar' ? feeds : d.parts.some(function (k) { return has.indexOf(k) >= 0; }));
       });
       if (!defs.length) return null;

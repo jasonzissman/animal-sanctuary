@@ -267,6 +267,11 @@ current; when your change sets or changes something future tickets must follow, 
   The pure `SA.seenAnimals` (`seen-animals.js`) derives the seen set from existing save data only (album, photos, proofs, rescues incl. the census mission's
   animals; no new tracking) and gives `model()`: seen animals first (icon + Spanish name with article), then unseen as silhouettes (no name), and `count` 'N / total'
   (easter eggs show once seen but are not counted). `render/station-vistos.js` draws up to 8 of them on a canvas texture beside a box-built paw and block letters, redrawn on coming back into the station.
+  **"Para grandes 🔒" poster (AS-0441):** the grown-up controls that the removed 🎒/⚙️ menus used to hold. It hangs on `SA.station.grownupSpot()` (the third poster spot);
+  `SA.station.grownupTarget()` (`source: 'grownup'`) is a Use target and `scene.js openGrownup()` opens `SA.grownupView` (`ui/grownup-view.js`). The page first shows only a big
+  hold button: the panel (feedback → `SA.settings.sendFeedback`, difficulty pin → `setDifficulty`, graphics → `setQuality`, "Borrar progreso" with a confirm → `resetProgress`
+  then a page reload) appears after a ~2 s press-and-hold (pointer, touch or held Enter/Space); letting go early starts over, and closing locks it again. The pure timing is
+  `SA.grownupGate` (`grownup-gate.js`: time passed in, `press/release/progress/update`, plus the icon+Spanish choice lists). Kids never see this panel by accident; keep new grown-up settings here.
   Touch controls only on touch (AS-0196, `game/touch.js`, pure): `SA.touch.get(win)` is true on `(pointer: coarse)` or after the
   first touch/pen pointerdown (a mouse never counts). The joystick, orbit pad and jump button show only then; the climb and use
   buttons also need to be able to act (`SA.touch.visible(touch, canAct)`: something climbable in reach / a usable target). E, C and

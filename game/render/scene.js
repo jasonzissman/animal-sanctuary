@@ -143,6 +143,12 @@
       try { if (root.SAT && root.SAT.track) root.SAT.track('station.open', { source: 'vistos' }); } catch (e) { /* telemetry never blocks */ }
       return SA.seenView.open();
     }
+    // The "Para grandes" poster's Use (AS-0441): open the hold-gated grown-up page, once.
+    function openGrownup() {
+      if (!SA.grownupView || !SA.grownupView.current || !SA.grownupView.current() || SA.grownupView.current().isOpen()) return false;
+      try { if (root.SAT && root.SAT.track) root.SAT.track('station.open', { source: 'grownup' }); } catch (e) { /* telemetry never blocks */ }
+      return SA.grownupView.open();
+    }
     // The "Mis amigos" board's Use (AS-0468): open the friends board, once.
     function openAmigos() {
       if (!SA.friendsBoardView || !SA.friendsBoardView.current || !SA.friendsBoardView.current() || SA.friendsBoardView.current().isOpen()) return false;
@@ -169,6 +175,7 @@
         if (board && board.source === 'armario') return !!SA.wardrobe && SA.wardrobe.open();   // the wardrobe overlay (AS-0431): no station card
         if (board && board.source === 'fotos') return openAlbum();   // the "Mis fotos" poster (AS-0439) opens the photo album
         if (board && board.source === 'amigos') return openAmigos();   // the "Mis amigos" board (AS-0468) opens the friends board
+        if (board && board.source === 'grownup') return openGrownup();   // the "Para grandes" poster (AS-0441) opens the hold-gated grown-up page
         if (board && board.source === 'vistos') return openSeen();   // the "Animales vistos" poster (AS-0440) opens the seen list
         if (!SA.station || !SA.station.toggle) return false;
         SA.station.toggle(board && board.source ? board.source : 'board');   // the Insignias board opens with source 'badges' (AS-0239)
@@ -212,6 +219,12 @@
     if (station && station.userData.vistosPoster && SA.render.createStationBoardTap && SA.station && SA.station.vistosTarget && SA.station.vistosTarget()) {
       SA.render.createStationBoardTap(THREE, { canvas: renderer.domElement, camera: camera, node: station.userData.vistosPoster.group,
         getPlayer: rig.getPlayer, target: SA.station.vistosTarget(), act: openSeen,
+        hitsAnimal: function (x, y) { return !!picking.pickAt(x, y) || !!(scientistTap && scientistTap.hits(x, y)); } });
+    }
+    // A tap on the "Para grandes" poster opens the hold-gated grown-up page (AS-0441).
+    if (station && station.userData.grownupPoster && SA.render.createStationBoardTap && SA.station && SA.station.grownupTarget && SA.station.grownupTarget()) {
+      SA.render.createStationBoardTap(THREE, { canvas: renderer.domElement, camera: camera, node: station.userData.grownupPoster.group,
+        getPlayer: rig.getPlayer, target: SA.station.grownupTarget(), act: openGrownup,
         hitsAnimal: function (x, y) { return !!picking.pickAt(x, y) || !!(scientistTap && scientistTap.hits(x, y)); } });
     }
     // A tap on a photo-board page arrow turns the page (AS-0278).
@@ -259,6 +272,7 @@
       if (kind === 'board' && ref && ref.id === 'station-armario') return station && station.userData && station.userData.armario ? station.userData.armario.group : null;
       if (kind === 'board' && ref && ref.id === 'station-fotos') return station && station.userData && station.userData.fotosPoster ? station.userData.fotosPoster.group : null;
       if (kind === 'board' && ref && ref.id === 'station-amigos') return station && station.userData && station.userData.amigosBoard ? station.userData.amigosBoard.group : null;
+      if (kind === 'board' && ref && ref.id === 'station-grownup') return station && station.userData && station.userData.grownupPoster ? station.userData.grownupPoster.group : null;
       if (kind === 'board' && ref && ref.id === 'station-vistos') return station && station.userData && station.userData.vistosPoster ? station.userData.vistosPoster.group : null;
       if (kind === 'board' && ref && ref.id === 'station-badges') return station && station.userData && station.userData.badgesBoard ? station.userData.badgesBoard.group : null;
       if (kind === 'board') return station && station.userData && station.userData.board ? station.userData.board.group : null;

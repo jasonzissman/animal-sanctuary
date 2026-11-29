@@ -8,6 +8,7 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/data/foods.js', 'game/data/items.js', 'game/data/badges.js', 'game/save.js', 'game/map.js', 'game/station.js', 'game/inventory.js', 'game/photo.js',
   'game/badges.js', 'game/rescue-log.js', 'game/data/step-kinds.js', 'game/mission-run.js', 'game/data/missions.js', 'game/missions.js',
   'game/focus.js', 'game/mission-pill.js', 'game/carry.js', 'game/mission-carry.js', 'game/mission-runtime.js', 'game/mission-hatch.js', 'game/photo-frame.js', 'game/photo-missions.js', 'game/space-target.js'];
+FILES.push('game/data/names.js', 'game/names.js');   // AS-0505: the photo step offers the name card
 
 const at = (p, dx = 0, dz = 0) => ({ x: p.x + dx, z: p.z + dz, heading: 0, y: 0 });
 
@@ -161,6 +162,25 @@ test('the family photo: needs la cámara in hand and being near the nest; it com
   assert.equal(ctx.hatch.snap(at(nest)).status, 'none', 'a second shot does nothing');
   assert.equal(ctx.hatch.update(1), 'done');
   assert.equal(ctx.hatch.view().phase, 'done', 'the family stays by the nest');
+});
+
+test('AS-0505: the family photo offers the baby the name card once (data-driven id), and a naming failure never blocks the mission', () => {
+  const ctx = placed(setup());
+  const offers = [];
+  ctx.SA.names.onRescued((id) => offers.push(id));
+  ctx.hatch.update(0); ctx.hatch.update(10);
+  assert.deepEqual(offers, [], 'not offered at the hatch, only at the photo');
+  equipCamera(ctx.SA);
+  assert.equal(ctx.hatch.snap(at(ctx.thing.current().to)).status, 'complete');
+  assert.deepEqual(offers, [ctx.SA.data.get('missions', 'huevo').carry.hatch.baby], 'the hatched baby is offered the name card');
+  assert.equal(ctx.SA.names.rescuedOnce('patito'), false, 'at most once per animal per session');
+
+  const bad = placed(setup());
+  bad.SA.names.rescuedOnce = () => { throw new Error('naming broke'); };
+  bad.hatch.update(0); bad.hatch.update(10);
+  equipCamera(bad.SA);
+  assert.equal(bad.hatch.snap(at(bad.thing.current().to)).status, 'complete', 'the mission still completes');
+  assert.equal(bad.missions.active(), null);
 });
 
 test('AS-0325: the family photo goes into the album under the duckling, and an album failure never blocks the mission', () => {

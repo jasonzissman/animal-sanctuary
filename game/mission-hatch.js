@@ -20,6 +20,7 @@
  *   SA.missionHatch.family(nest, seed?) -> { mama, baby }  PURE: where mamá and the hatchling stand beside the nest
  *   SA.missionHatch.onHatch / onSticker  hooks (main.js): the hatch moment { baby, mama }; the sticker earned { mission, badges }
  *   SA.missionHatch.create({ missions?, carry?, runtime?, log?, audio?, inventory?, later?, track? })   a separate instance (tests)
+ * The photo step also offers the name card for the baby once per session via SA.names.rescuedOnce(spec.baby) (AS-0505).
  * Telemetry: hatch.start, hatch.done { id }, hatch.photo { id }.
  */
 (function (root) {
@@ -158,6 +159,7 @@
       var rec = { earned: [] };
       try { rec = (opts.log || SA.rescueLog).record({ kind: 'hatch', mission: a.id, animal: spec.baby, key: a.id }) || rec; } catch (e) { /* the log never blocks play */ }
       say('phrase:familia');
+      try { if (SA.names) SA.names.rescuedOnce(spec.baby); } catch (e) { /* naming never breaks play (AS-0505) */ }
       if (api.onSticker) { try { api.onSticker({ mission: a.id, badges: rec.earned || [] }); } catch (e) { /* the view never breaks play */ } }
       return r;
     }

@@ -461,3 +461,26 @@ test('AS-0376 / AS-0445: with no mission running there is no confirm and every m
   assert.match(view.confirm.style.cssText, /display:none/);
   assert.equal(view.element.children.length, 12);
 });
+
+test('AS-0265: a locked "Próximamente" card trails the list only when every built mission is done, and tapping it does nothing', () => {
+  const { SA, said, cards } = board(2);
+  SA.station.open('use');
+  assert.equal(cards().length, 2, 'missions left: no trailing card');
+  SA.station.close();
+  SA.missions.start('m1'); SA.missions.complete(); SA.missionsDialogue.markSeen();
+  SA.station.open('use');
+  assert.equal(cards().length, 2, 'one mission still left: no trailing card');
+  SA.station.close();
+  SA.missions.start('m2'); SA.missions.complete(); SA.missionsDialogue.markSeen();
+  assert.equal(SA.missions.comingSoon(), true);
+  SA.station.open('use');
+  assert.equal(cards().length, 3, 'two done rows + the trailing card');
+  const soon = cards()[2];
+  assert.ok(texts(soon).includes('Próximamente'));
+  assert.ok(texts(soon).includes('🔒'), 'has an icon');
+  assert.match(soon.style.cssText, /grayscale/, 'locked look');
+  assert.equal(find(soon, (n) => n.listeners.click), undefined, 'no tap handler anywhere on it');
+  assert.equal(soon.listeners.click, undefined);
+  assert.equal(said.length, 0, 'nothing is spoken');
+  assert.equal(SA.missions.active(), null);
+});

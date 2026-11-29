@@ -128,6 +128,8 @@
         // AS-0486: an always-on item at count 0 (la fresa) stays on the bar dimmed, with "0".
         var empty = s.count === 0;
         if (empty) { b.style.opacity = '0.45'; b.setAttribute('data-sa-empty', '1'); }
+        // AS-0451: a habitat item the player cannot afford yet is dimmed (icon only; a tap still arms it and the ghost reaction explains).
+        if (s.affordable === false) { b.style.opacity = '0.45'; b.setAttribute('data-sa-unaffordable', '1'); }
         var tag = typeof s.cost === 'number' ? String(s.cost) : (s.count > 1 || empty ? String(s.count) : '');
         if (tag) {
           var badge = doc.createElement('span');

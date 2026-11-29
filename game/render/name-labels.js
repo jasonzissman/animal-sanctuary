@@ -5,6 +5,9 @@
  *                               (SA.render.instances.byId: the herd instance 'conejo#2') is visible and within SHOW_RANGE of the player gets
  *                               its label, bobbing over its head; the label fades out towards FADE_FROM. No player or no names hides all.
  *
+ * AS-0569: with opts.camera + opts.canvas every label is sized each frame by SA.nameLabelFit (a small, fixed screen size however close the
+ * camera is; hidden when the anchor is within ~2.5 units of the camera) and hidden when its pill would overlap the player avatar's screen box.
+ *
  * AS-0386: opts.friend (the animal friend's render group, SA.render.createFriend().group; userData.top = its height) also gets its name
  * ('Luna la rápida', SA.friend.current().text) floating over it while it is drawn near the player. The text is read every frame, so a
  * rename shows at once; the friend's herd twin does not get a second label.
@@ -35,6 +38,40 @@
     group.name = 'nameLabels';
     opts.scene.add(group);
     var textures = {}, sprites = {}, t = 0, shown = 0;
+    var fitView = null;   // this frame's camera maths (AS-0569); null without a camera/canvas: labels then keep their natural size
+
+    // AS-0569: per frame, the camera pose + viewport + the player avatar's screen box, used to cap every pill's size and hide it up close.
+    function beginFit(player) {
+      fitView = null;
+      var cam = opts.camera, cv = opts.canvas, F = SA.nameLabelFit, CF = SA.cameraFit;
+      if (!cam || !cam.position || !F || !CF || !cv || !cv.clientHeight) return;
+      if (cam.updateMatrixWorld) cam.updateMatrixWorld();
+      var dir = cam.getWorldDirection(new THREE.Vector3()), ep = cam.position;
+      var size = { width: cv.clientWidth || cv.clientHeight * 1.6, height: cv.clientHeight };
+      var pose = { eye: { x: ep.x, y: ep.y, z: ep.z }, look: { x: ep.x + dir.x, y: ep.y + dir.y, z: ep.z + dir.z }, fovDeg: cam.fov };
+      var box = null;
+      if (player) {
+        var py = typeof player.y === 'number' ? player.y : (SA.map && SA.map.groundHeight ? SA.map.groundHeight(player.x, player.z) : 0);
+        var top = CF.project(pose, size, { x: player.x, y: py + 1.7, z: player.z }), foot = CF.project(pose, size, { x: player.x, y: py, z: player.z });
+        if (top.depth > 0.5 && foot.depth > 0.5) {
+          var hh = Math.abs(foot.y - top.y), hw = hh * 0.35, cx = (top.x + foot.x) / 2;
+          box = { x0: cx - hw, x1: cx + hw, y0: Math.min(top.y, foot.y), y1: Math.max(top.y, foot.y) };
+        }
+      }
+      fitView = { pose: pose, size: size, box: box, cam: cam };
+    }
+
+    // Sizes the sprite at its (already set) position; false = hide it (too close to the camera, or it would sit over the avatar).
+    function fitSprite(sprite) {
+      if (!fitView) return true;
+      var F = SA.nameLabelFit, p = sprite.position, c = fitView.cam.position;
+      var d = Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z), r = F(d, fitView.cam.fov, fitView.size.height, fitView.size.width);
+      if (!r.visible) return false;
+      sprite.scale.set(r.scale * F.ASPECT, r.scale, 1);
+      if (!fitView.box) return true;
+      var s = SA.cameraFit.project(fitView.pose, fitView.size, p);
+      return !(s.depth > 0 && F.overlaps(F.rect(s.x, s.y, r.scale, d, fitView.cam.fov, fitView.size.height), fitView.box));
+    }
 
     function textureFor(text) {
       if (textures[text] !== undefined) return textures[text];
@@ -78,6 +115,7 @@
       t += dt > 0 ? dt : 0;
       var live = {};
       shown = 0;
+      beginFit(player);
       var fr = null, fv = null;   // the animal friend (AS-0386): its label follows the friend's own model
       try {
         fr = SA.friend && SA.friend.current();
@@ -89,12 +127,11 @@
         var frec = fd <= SHOW_RANGE ? spriteFor('friend', fr.text, null, fh) : null;
         if (frec) {
           frec.h = fh;
-          live.friend = true;
           frec.sprite.visible = true;
           frec.sprite.material.opacity = fd <= FADE_FROM ? 1 : Math.max(0, (SHOW_RANGE - fd) / (SHOW_RANGE - FADE_FROM));
           var gy = SA.map && SA.map.groundHeight ? SA.map.groundHeight(fv.x, fv.z) : 0;
           frec.sprite.position.set(fv.x, gy + (fv.lift || 0) + fh + LIFT + Math.sin(t * BOB_SPEED) * BOB, fv.z);
-          shown++;
+          if (fitSprite(frec.sprite)) { live.friend = true; shown++; }
         }
       } else fv = null;
       if (player && SA.names && opts.animals) {
@@ -106,11 +143,10 @@
           if (d > SHOW_RANGE) return;
           var rec = spriteFor(f.id, f.text, g);
           if (!rec) return;
-          live[f.id] = true;
           rec.sprite.visible = true;
           rec.sprite.material.opacity = d <= FADE_FROM ? 1 : Math.max(0, (SHOW_RANGE - d) / (SHOW_RANGE - FADE_FROM));
           rec.sprite.position.set(g.position.x, g.position.y + rec.h + LIFT + Math.sin(t * BOB_SPEED) * BOB, g.position.z);
-          shown++;
+          if (fitSprite(rec.sprite)) { live[f.id] = true; shown++; }
         });
       }
       Object.keys(sprites).forEach(function (id) { if (!live[id]) sprites[id].sprite.visible = false; });

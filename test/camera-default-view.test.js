@@ -48,20 +48,21 @@ test('fresh boot: shallow view axis, look point well ahead, camera ~6 m behind, 
   const { rig, placed, SA } = make();
   settle(rig);
   const pl = rig.getPlayer(), D = SA.camera.DEFAULTS;
-  assert.ok(dip(placed) >= 7 && dip(placed) <= 12, 'view axis dips ' + dip(placed));
-  assert.ok(D.lookAhead >= 6 && D.lookAhead <= 8 && D.lookY >= 1.3 && D.lookY <= 1.5);
+  assert.ok(dip(placed) >= 7 && dip(placed) <= 13, 'view axis dips ' + dip(placed));
+  assert.ok(D.lookAhead >= 6 && D.lookAhead <= 8 && D.lookY >= 0.2 && D.lookY <= 0.8);
   assert.ok(ahead(placed, pl) >= 6, 'look point ' + ahead(placed, pl) + ' m ahead');
   assert.ok(back(placed, pl) >= 5 && back(placed, pl) <= 7, 'camera ' + back(placed, pl) + ' m behind the player');
   const vp = SA.camera.viewPitch(rig.getState(), D.lookY);
-  assert.ok(vp >= 7 && vp <= 12, 'viewPitch ' + vp);
+  assert.ok(vp >= 7 && vp <= 13, 'viewPitch ' + vp);
   // Horizon in the upper third of the screen; the avatar's feet stay on screen; the ground 15-20 m ahead is clearly visible.
   const horizon = 0.5 - Math.tan(dip(placed) / DEG) / (2 * Math.tan(22.5 / DEG));
   assert.ok(horizon > 0.2 && horizon < 0.4, 'horizon at ' + horizon);
   assert.ok(screenY(placed, pl, 0) < 1, 'feet at ' + screenY(placed, pl, 0));
   assert.ok(screenY(placed, pl, 15) < 0.56 && screenY(placed, pl, 15) > horizon + 0.05, '15 m ahead lands at ' + screenY(placed, pl, 15));
-  // Old vs new: the screen centre used to be ~10 m ahead of the player; now it is well beyond 15 m.
+  // AS-0546: the avatar now sits in the lower-middle so its torso and legs clear the HUD (see camera-fit.test.js): the screen centre is ~9 m ahead
+  // (still not the old ~10 m's worse view of the far ground: 15 m and 25 m ahead are both clearly visible below the horizon).
   const centre = (placed.pos.y - pl.y) / Math.tan(dip(placed) / DEG) - back(placed, pl);
-  assert.ok(centre >= 15 && centre > OLD.centreAhead + 4, 'screen centre is ' + centre + ' m ahead (was ' + OLD.centreAhead + ')');
+  assert.ok(centre >= 8 && screenY(placed, pl, 25) > horizon + 0.03, 'screen centre is ' + centre + ' m ahead (was ' + OLD.centreAhead + ')');
   assert.ok(back(placed, pl) > OLD.back + 1.5);
 });
 
@@ -119,7 +120,7 @@ test('collision pull-in keeps the view angle: never steeper than open ground', (
   const wall = make([[pl.x - Math.sin(h) * 3.2, pl.z - Math.cos(h) * 3.2, 1]]); settle(wall.rig);
   assert.ok(back(wall.placed, pl) < back(open.placed, pl) - 1, 'the camera was pulled in');
   assert.ok(Math.abs(dip(wall.placed) - dip(open.placed)) < 2, 'open ' + dip(open.placed) + ' pulled ' + dip(wall.placed));
-  assert.ok(dip(wall.placed) < 12);
+  assert.ok(dip(wall.placed) < 13);
 });
 
 test('pulledHeight: full reach gives the full height; none gives the look height; monotonic in between', () => {

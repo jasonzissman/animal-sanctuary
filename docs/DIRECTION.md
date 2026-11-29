@@ -835,11 +835,9 @@ current; when your change sets or changes something future tickets must follow, 
   "¡Ya camina bien!") + care task kind `espina` "Quita la espina de las patas" (2 tugs, only animals with patas): the animal steps in
   place with an uneven limp (`SA.gait.limp`, the first paw hardly swings) and a thorn bit shows on one paw; done: `fx.free(id, cue)`.
   A new need is a data row plus a cue (add a cue = add it to `CUES` and give ambient/care-fx a look for it).
-  Built (AS-0242): cue `sunk`. Action `sacardelbarro` (empty hands on *las patas*, says "¡Ya salió del barro!"; vocab `phrase:barro` =
-  "el barro") + care task kind `barro` "Saca las patas del barro" (3 tugs, only animals with patas). `ambient` lowers the animal by
-  `rig.sunkBy` (0.1 + up to 0.08 more, slowly, capped) and eases it back up when the cue clears; `care-fx` draws a flat brown puddle
-  (group `userData.sunkPuddle`) that stays on the ground while the animal sinks, with 3 mud lumps (one splashes off per tug) and
-  shrinks away on `free`.
+  Removed (AS-0454, Jason: "stuck in mud makes no sense"): the `sunk` cue, the `sacardelbarro` action, the `barro` care kind and need,
+  the sunk puddle render and the barro/atascado vocab are gone. Old rescue-log rows with `need: 'mud'` stay valid; the "Héroe del barro"
+  badge stays until a later slice (AS-0394) swaps it for a water badge.
   Built (AS-0243): cue `tremble`. The existing `acariciar` action/care task (empty hands on *la barriga*, 3 rubs, only animals with a
   barriga) now carries `cue: 'tremble'` and `say: 'phrase:yasecalmo'` ("¡Ya se calmó!", gender-neutral). `ambient` shakes the held
   animal with a small fast jitter (position + roll, nothing accumulates) until `fx.free` clears the cue; care-fx adds no bits.
@@ -875,7 +873,7 @@ current; when your change sets or changes something future tickets must follow, 
   `sync({ animals, excludeIds })` keeps ~1 in 4 animals needy (cap `MAX` 4, never on the mission's animals, `COOLDOWN_MS` after a fix,
   new need on a different animal), `tasks()` feeds `SA.nearbyTask`, `hint(id)` gives icon + vocab keys, `shouldCall(id, ms)` is true once
   per `CALL_GAP_MS` (20 s) per animal, `resolve(id)` clears it; paused while `SA.focus.allowsSmall()` is false. Needs are data in
-  `game/data/needs.js` (care task, icon, gendered hint key, `word` = the `need` the rescue log records: hungry/thorn/mud/tangled/scared).
+  `game/data/needs.js` (care task, icon, gendered hint key, `word` = the `need` the rescue log records: hungry/thorn/tangled/scared).
   **Wired (AS-0245, slice 2/3):** `SA.encounterFlow` (`game/ui/encounter-flow.js`, pure glue built in `SA.prompt.start`) feeds the scheduler's
   tasks to `SA.taskGate` (option `encounters`), so an encounter shows its prompt only within `NEAR` and is highlighted by the one shared
   task ring (sky blue). Coming near calls `start(id)`: the existing care task is offered forced and quiet (`careFlow.offer(id, true, kind, true)`),
@@ -926,7 +924,7 @@ current; when your change sets or changes something future tickets must follow, 
   la familia, ¡La familia está junta!) about 1.7 s later so the new step line is heard first.
 - **Rescue log and badges (AS-0235, AS-0167):** the save has an optional `rescues: [{ kind, mission, animal?, key?, animalId?, need?, biome?,
   night?, date? }]` (capped 200, `SA.rescueLog.record` in `game/rescue-log.js`): one row per finished rescue. A care/encounter rescue
-  records `{ animalId, need ('thorn'|'mud'|'hungry'|'tangled'), biome, night }`; a story rescue records a `kind` (the reunion logs `reunion`,
+  records `{ animalId, need ('thorn'|'hungry'|'tangled'|'scared'; old rows may hold 'mud'), biome, night }`; a story rescue records a `kind` (the reunion logs `reunion`,
   idempotent per mission + seed). `save.badges` holds earned badge ids. Badges are data rows in `game/data/badges.js`
   (`rule: { count, kind?, animalId?, need?, biome?, night? }` counts rows matching every field; `{ album: 'all' }` reads
   `SA.album.progress()`); species get bronce/plata/oro at 1/5/15. `SA.badges` (`game/badges.js`) gives `check(rescues?)` (ids earned for the

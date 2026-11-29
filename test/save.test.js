@@ -31,6 +31,20 @@ function setup({ storage = fakeStorage() } = {}) {
   return { SA, save: SA.save, storage, listeners, timers, fire };
 }
 
+test('an old save with a rescue that fixed a mud-stuck animal loads cleanly (the stuck-in-mud need is gone, AS-0454)', () => {
+  const old = { version: 7, stars: 5, unlockedAnimals: ['conejo'], rescues: [{ kind: '', mission: '', animalId: 'tortuga', need: 'mud', biome: 'bosque', night: false }],
+    encounters: { tortuga: { need: 'barro' } } };   // needs live in memory only; any stray key is ignored, never an error
+  const { save, storage } = setup({ storage: fakeStorage({ [KEY]: JSON.stringify(old) }) });
+  const s = plain(save.load());
+  assert.equal(s.stars, 5);
+  assert.deepEqual(s.unlockedAnimals, ['conejo']);
+  assert.equal(s.rescues.length, 1);
+  assert.equal(s.rescues[0].animalId, 'tortuga');
+  assert.equal(storage._m.has(CORRUPT), false, 'a save that mentions mud is not treated as corrupt');
+  assert.equal(s.rescues[0].need, 'mud', 'the finished-rescue history is kept (the Héroe del barro badge still reads it)');
+  assert.equal(save.get().stars, 5);
+});
+
 test('first load returns defaults and writes nothing', () => {
   const { save, storage } = setup();
   const s = save.load();

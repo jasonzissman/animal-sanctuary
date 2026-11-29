@@ -95,9 +95,10 @@
 
   /** Turn the part to point along z for forward/back anchored cones and cylinders. */
   function orientation(def, builder) {
-    var long = builder === 'cone' || builder === 'cylinder';
+    var long = builder === 'cone' || builder === 'cylinder' || builder === 'tube' || builder === 'curl' || builder === 'capsule';
     if (long && def.anchor === 'front') return HALF_PI;
-    if (long && def.anchor === 'back') return builder === 'cone' ? -HALF_PI : HALF_PI;
+    // a cone / tube / curl points its tip back (thick end at the body); a cylinder / capsule is symmetric
+    if (long && def.anchor === 'back') return builder === 'cylinder' || builder === 'capsule' ? HALF_PI : -HALF_PI;
     return 0;
   }
 

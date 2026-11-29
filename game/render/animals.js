@@ -41,7 +41,59 @@
     return new THREE.LatheGeometry(limbProfile(shape).map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 10);
   }
 
+  // AS-0533: rounded builders for living things. All are unit geometry (height 1 along y, widest radius 0.5), scaled by the part.
+  var TUBE = { baseR: 0.5, tipR: 0.16, bend: 0.3, sides: 10 };   // a tapered tube bends toward +z by `bend` at its tip
+  var CURL = { turns: 1.6, radius: 0.32, tube: 0.13, steps: 28, sides: 6 };   // a pig tail spiral that fits the unit box
+  var LEAF = { steps: 8, sides: 10, skew: 0.75, round: 0.7 };                  // widest a little below the middle, soft points at both ends
+
+  /** Lathe profile [[radius, y], ...] (bottom to top) of a tube: rounded wide base, a straight taper, a rounded tip. Pure. */
+  function tubeProfile() {
+    var pts = [], i, a, capH = TUBE.baseR * 0.4, domeH = TUBE.tipR * 0.8, yTip = 0.5 - domeH;
+    for (i = 0; i <= CAP_STEPS; i++) { a = (i / CAP_STEPS) * QUARTER; pts.push([TUBE.baseR * Math.sin(a), -0.5 + capH * (1 - Math.cos(a))]); }
+    for (i = 0; i <= CAP_STEPS; i++) { a = (i / CAP_STEPS) * QUARTER; pts.push([TUBE.tipR * Math.cos(a), yTip + domeH * Math.sin(a)]); }
+    return pts;
+  }
+
+  /** Lathe profile of a leaf: a smooth almond, widest low, closing to a point at both ends. Pure. */
+  function leafProfile() {
+    var pts = [], i, t;
+    for (i = 0; i <= LEAF.steps; i++) {
+      t = i / LEAF.steps;
+      pts.push([0.5 * Math.pow(Math.sin(Math.PI * Math.pow(t, LEAF.skew)), LEAF.round), -0.5 + t]);
+    }
+    return pts;
+  }
+
+  function lathe(THREE, prof, sides) {
+    return new THREE.LatheGeometry(prof.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), sides);
+  }
+
+  function tubeGeometry(THREE) {
+    var geo = lathe(THREE, tubeProfile(), TUBE.sides), pos = geo.attributes.position, i, t;
+    for (i = 0; i < pos.count; i++) {
+      t = Math.max(0, pos.getY(i) + 0.5);
+      pos.setZ(i, pos.getZ(i) + TUBE.bend * t * t);
+    }
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  function curlGeometry(THREE) {
+    var pts = [], i, t, a, r;
+    for (i = 0; i <= CURL.steps; i++) {
+      t = i / CURL.steps; a = t * CURL.turns * 2 * Math.PI; r = CURL.radius * (1 - 0.55 * t);
+      pts.push(new THREE.Vector3(r * Math.cos(a), -0.5 + CURL.tube + t * (1 - 2 * CURL.tube), r * Math.sin(a)));
+    }
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), CURL.steps * 2, CURL.tube, CURL.sides, false);
+  }
+
   function unitGeometry(THREE, builder, shape) {
+    if (builder === 'capsule') return limbGeometry(THREE, 'capsule');
+    if (builder === 'ellipsoid') return new THREE.SphereGeometry(0.5, 16, 12);
+    if (builder === 'tube') return tubeGeometry(THREE);
+    if (builder === 'curl') return curlGeometry(THREE);
+    if (builder === 'leaf') return lathe(THREE, leafProfile(), LEAF.sides);
     if (builder === 'cylinder' && (shape === 'tapered' || shape === 'capsule')) return limbGeometry(THREE, shape);
     if (builder === 'paw' || builder === 'claw') return new THREE.SphereGeometry(0.5, 10, 7);   // AS-0406: rounded paw / claw pad, flattened by the part scale
     if (builder === 'webbed') {   // AS-0411: a flat triangular prism; its apex (the ankle) points back, the wide edge (the toes) forward
@@ -162,6 +214,8 @@
 
   SA.render.limbProfile = limbProfile;
   SA.render.unitGeometry = unitGeometry;
+  SA.render.tubeProfile = tubeProfile;
+  SA.render.leafProfile = leafProfile;
 
   SA.render.buildAnimals = function (THREE, opts) {
     var build = SA.render.animalBuilder(THREE);

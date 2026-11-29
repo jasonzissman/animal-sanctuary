@@ -282,7 +282,7 @@
       var inv = opts.inventory || SA.inventory;
       if (!inv || inv.equipped() !== 'camara') return { status: 'nocamera' };
       if (player && Math.hypot(player.x - cur.bank.x, player.z - cur.bank.z) > SNAP_REACH) return { status: 'far' };
-      sfx('shutter');
+      if (!(shot && shot.silent)) sfx('shutter');
       var r = null;
       try { r = (opts.runtime || SA.missionRuntime).report({ type: 'photo', target: cur.spec.animal }); } catch (e) { r = null; }
       if (!r || (r.status !== 'complete' && r.status !== 'step')) return r || { status: 'none' };

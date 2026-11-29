@@ -4,7 +4,8 @@
  * A mission module with a 'photo' step (SA.missionHatch, Party, Doctor, Log, Nest, Pantry, Home, Race, Letter) says what the step is about:
  *   mod.photoSubjects() -> [{ id, x, z, y? }]   non-empty only while that photo step is current and not yet taken. `id` is an animal id, or
  *                                               'place:<place>' for a thing that is not an animal (the big tree, the mailbox on the lookout)
- *   mod.snap(player)                            the step's own finish (sound, album, rescue log, sticker, mission complete)
+ *   mod.snap(player, shot?)                     the step's own finish (sound, album, rescue log, sticker, mission complete). `shot` = { recorded?, silent? }
+ *                                               from the shutter: `silent` skips snap's own 'shutter' SFX (the shutter already clicked, AS-0421)
  * SA.photoMissions joins them for the camera's shutter:
  *   SA.photoMissions.subjects()     [{ id, position: { x, y, z } }]  what SA.photo.subjects frames (y defaults to the ground + a little, or + `high`)
  *   SA.photoMissions.ids()          the subject ids of the current photo step, [] when there is none
@@ -48,7 +49,7 @@
         var e = list[i];
         if (e.id !== pick.animalId) continue;
         // a shutter pick is already in the album (SA.photo.shoot recorded it), so the module must not record it again
-        try { r = e.mod.snap({ x: e.x, y: e.y, z: e.z }, { recorded: pick.recorded === true }); } catch (err) { r = null; }
+        try { r = e.mod.snap({ x: e.x, y: e.y, z: e.z }, { recorded: pick.recorded === true, silent: true }); } catch (err) { r = null; }
         if (r && (r.status === 'complete' || r.status === 'step')) return r;
       }
       return null;

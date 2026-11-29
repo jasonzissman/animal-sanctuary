@@ -181,7 +181,7 @@
         .map(function (id) { return { id: id, x: cur.tree.x, z: cur.tree.z, y: cur.tree.y }; });
     }
 
-    function snap(player) {
+    function snap(player, shot) {
       sync();
       var s = stepOf();
       if (!cur || !s || s.kind !== 'photo' || s.target !== cur.spec.place || cur.snapped) return { status: 'none' };
@@ -189,7 +189,7 @@
       if (!inv || inv.equipped() !== 'camara') return { status: 'nocamera' };
       var p = player || last;
       if (p && Math.hypot(p.x - cur.tree.x, p.z - cur.tree.z) > PHOTO_REACH) return { status: 'far' };
-      try { var au = audio(); if (au && au.sfx) au.sfx('shutter'); } catch (e) { /* sound is best effort */ }
+      if (!(shot && shot.silent)) try { var au = audio(); if (au && au.sfx) au.sfx('shutter'); } catch (e) { /* sound is best effort */ }
       var a = null;
       try { a = missions().active(); } catch (e) { a = null; }
       var r = report({ type: 'photo', target: s.target });

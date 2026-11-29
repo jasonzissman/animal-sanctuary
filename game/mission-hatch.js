@@ -149,7 +149,7 @@
       var inv = opts.inventory || SA.inventory;
       if (!inv || inv.equipped() !== 'camara') return { status: 'nocamera' };
       if (player && Math.hypot(player.x - cur.to.x, player.z - cur.to.z) > SNAP_REACH) return { status: 'far' };
-      sfx('shutter');
+      if (!(shot && shot.silent)) sfx('shutter');
       var r = runtime().report({ type: 'photo', target: spec.baby });
       if (r.status !== 'complete' && r.status !== 'step') return r;
       st.phase = 'done';

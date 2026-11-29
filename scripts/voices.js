@@ -28,7 +28,11 @@ export const CENSUS_KEYS = [
   ...['saltan', 'nadan', 'vuelan', 'trepan', 'caminan lento', 'corren', 'reptan'].map((v) => 'movement:' + v),
   ...['herbívor', 'carnívor', 'omnívor', 'insectívor'].flatMap((s) => ['o', 'os', 'a', 'as'].map((e) => 'adj:' + s + e))
 ];
-export const CORE_KEYS = ['number:un', 'number:una', ...CENSUS_KEYS];
+// Day/night keys (AS-0370): the greeting main.js speaks on load (phrase:buenasnoches/buenosdias, then thing:luna|sol and
+// thing:estrellas), the bed's thing:noche/thing:sol, and thing:cielo from Mission 12's sky say-map. The phrase: ones are
+// already core through the phrase group; the thing: ones must be listed because the thing group is full-run only.
+export const NIGHT_KEYS = ['phrase:buenasnoches', 'phrase:buenosdias', ...['noche', 'luna', 'estrellas', 'sol', 'cielo'].map((t) => 'thing:' + t)];
+export const CORE_KEYS = ['number:un', 'number:una', ...CENSUS_KEYS, ...NIGHT_KEYS];
 /** True when a vocab key belongs in the core (classroom) clip set. */
 export const isCoreKey = (key) => CORE_GROUPS.includes(key.split(':')[0]) || CORE_KEYS.includes(key);
 export const SIZE_BUDGET = 3 * 1024 * 1024;

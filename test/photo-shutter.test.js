@@ -4,7 +4,7 @@ import { loadGame } from './helpers/vm.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
   'game/data/foods.js', 'game/data/items.js', 'game/save.js', 'game/inventory.js', 'game/map.js', 'game/peaks.js', 'game/station.js', 'game/npc.js',
-  'game/player.js', 'game/picking.js', 'game/album.js', 'game/photo.js', 'game/photo-frame.js', 'game/photo-shutter.js', 'game/ui/shutter-button.js',
+  'game/player.js', 'game/picking.js', 'game/album.js', 'game/photo.js', 'game/photo-frame.js', 'game/photo-shutter.js', 'game/ui/shutter-button.js', 'game/hud.js',
   'game/data/step-kinds.js', 'game/mission-run.js', 'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-spawn.js',
   'game/mission-runtime.js', 'game/data/badges.js', 'game/badges.js', 'game/rescue-log.js', 'game/mission-reunion.js'];
 
@@ -176,4 +176,43 @@ test('the shutter button sits above the hotbar, centred, and is a no-op without 
   assert.deepEqual(JSON.parse(JSON.stringify(p)), { left: 458, top: 506, size: 84 });
   assert.equal(SA.shutterButton.place({ width: 400, height: 700 }, null, true).size, 64);
   assert.equal(SA.shutterButton.create(null, { shoot() {} }).element, null);
+});
+
+// AS-0419: the pure key decision. With la cámara in hand Space / E / Enter are the shutter (Space never jumps); otherwise they pass through.
+test('keyAction(): camera equipped means shutter (Space included), never jump', () => {
+  const { SA } = setup();
+  const eq = { equipped: true, paused: false };
+  for (const k of [key(' '), key(' ', { code: 'Space' }), key('Spacebar', { code: 'Space' }), key('Enter'), key('e'), key('E')]) {
+    assert.equal(SA.photoShutter.keyAction(k, eq), 'shoot', JSON.stringify(k));
+  }
+  assert.equal(SA.photoShutter.keyAction(key(' ', { repeat: true }), eq), 'swallow', 'a held Space is stopped (no hop) but takes no second photo');
+  assert.equal(SA.photoShutter.keyAction(key(' '), { equipped: false, paused: false }), 'pass', 'no camera: Space is the hop');
+  assert.equal(SA.photoShutter.keyAction(key(' '), { equipped: true, paused: true }), 'pass', 'a board is open: not ours');
+  assert.equal(SA.photoShutter.keyAction(key(' ', { ctrlKey: true }), eq), 'pass');
+  assert.equal(SA.photoShutter.keyAction(key(' ', { target: { tagName: 'BUTTON' } }), eq), 'pass', 'a focused button keeps its own Space');
+  assert.equal(SA.photoShutter.keyAction(key('w'), eq), 'pass');
+  assert.equal(SA.photoShutter.keyAction(null, eq), 'pass');
+  assert.equal(SA.photoShutter.keyAction(key(' '), null), 'pass');
+});
+
+test('onKey(): Space with the camera is taken (photo, caller stops the hop); without it the key passes', () => {
+  const t = setup();
+  assert.equal(t.shutter.onKey(key(' ', { code: 'Space' })), false, 'camera not equipped: Space stays a hop');
+  assert.equal(t.sounds.length, 0);
+  t.SA.inventory.equip('camara');
+  assert.equal(t.shutter.onKey(key(' ', { code: 'Space' })), true);
+  assert.deepEqual(t.sounds, ['shutter']);
+});
+
+// AS-0419: the 📷 button never overlaps the feed tray, the hotbar or a touch button, on tablet, phone and small landscape screens.
+test('the shutter button overlaps no other HUD rect at tablet and phone sizes', () => {
+  const { SA } = setup();
+  const ids = ['hotbar', 'feedTray', 'joystick', 'orbitPad', 'use', 'jump', 'climb'];
+  for (const [w, h] of [[768, 1024], [1024, 768], [1280, 800], [820, 1180], [375, 667], [414, 896], [667, 375], [320, 568]]) {
+    const L = SA.hud.layout({ width: w, height: h }, SA.hud.IDS.filter((id) => SA.hud.ZONES.floating.indexOf(id) < 0));
+    const p = SA.shutterButton.place({ width: w, height: h }, L.hotbar, w < 560, { tray: L.feedTray, avoid: ids.map((id) => L[id]) });
+    const r = { left: p.left, top: p.top, width: p.size, height: p.size };
+    assert.ok(SA.hud.onScreen(r, w, h), `${w}x${h}: on screen ${JSON.stringify(r)}`);
+    for (const id of ids) assert.equal(SA.hud.overlaps(r, L[id]), false, `${w}x${h}: 📷 overlaps ${id}`);
+  }
 });

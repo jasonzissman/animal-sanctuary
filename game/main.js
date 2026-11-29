@@ -154,6 +154,10 @@
     var hintCompass = null;
     try { if (SA.compassView) hintCompass = SA.compassView.create({ doc: root.document, runtime: rt, rig: stage.rig, camera: stage.camera, faint: true }); }
     catch (e) { report('hintCompass.start', e); }
+    // Mission 10 countdown numerals (AS-0360): a big 3 · 2 · 1 · ¡Ya! in step with the spoken countdown.
+    var raceCount = null;
+    try { if (SA.raceCountView) raceCount = SA.raceCountView.create({ doc: root.document }); }
+    catch (e) { report('raceCount.start', e); }
     // Icon-only rotate/tilt buttons so touch players can orbit the camera (same path as Q/E/R/F).
     try { if (SA.orbitPad) SA.orbitPad.create(root.document, stage.rig, root); } catch (e) { report('orbitPad.start', e); }
     // Virtual joystick (bottom-left, shown at the first touch) so touch players can walk without a keyboard.
@@ -369,6 +373,7 @@
       if (ctl && ctl.updatePill) { try { ctl.updatePill(); } catch (e) { ctl.updatePill = null; report('missionPill.update', e); } }
       if (compass) { try { compass.update(dt); } catch (e) { compass = null; report('compass.update', e); } }
       if (hintCompass) { try { hintCompass.update(dt); } catch (e) { hintCompass = null; report('hintCompass.update', e); } }
+      if (raceCount) { try { raceCount.update(dt); } catch (e) { raceCount = null; report('raceCount.update', e); } }
       if (hintFlow) { try { hintFlow.update(dt); } catch (e) { hintFlow = null; report('hintFlow.update', e); } }
       if (rerollWatch) { try { rerollWatch.update(dt); } catch (e) { rerollWatch = null; report('reroll.update', e); } }
       if (root.SAT && root.SAT.frame) { try { root.SAT.frame(dt); } catch (e) { /* telemetry never stops the loop */ } }

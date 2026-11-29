@@ -21,12 +21,19 @@
  *       .pose()          -> poseAt(...) now (at the start while counting down)       .eating() -> 0..1 how much of the carrot stop has passed (0 when not eating)
  *       .ate()           -> true once the carrot has been eaten (it is back after a reset)
  *       .reset()         back to the countdown (what a lost race does)
+ *       .shown()         AS-0360: the beat the big on-screen numeral shows right now: 'number:3' | 'number:2' | 'number:1' | 'phrase:ya' | null. It follows the spoken
+ *                        beats exactly, '¡Ya!' stays for YA_HOLD seconds of the running race, and it is null while waiting, after a win and after a reset.
+ *   SA.racePace.numeral(key) -> '3' | '2' | '1' | '¡Ya!' | null   the glyph for a beat key (the only text the countdown HUD shows)
  */
 (function (root) {
   'use strict';
   var SA = root.SA;
   var DEF = { speed: 8, stopAt: 0.5, stopFor: 12, beat: 0.9, wait: 8 };
   var BEATS = ['number:3', 'number:2', 'number:1', 'phrase:ya'];
+  var GLYPHS = { 'number:3': '3', 'number:2': '2', 'number:1': '1', 'phrase:ya': '¡Ya!' };
+  var YA_HOLD = 0.8;      // seconds "¡Ya!" stays up after the race starts
+
+  function numeral(key) { return Object.prototype.hasOwnProperty.call(GLYPHS, key) ? GLYPHS[key] : null; }
 
   function num(v, lo, hi, d) { return typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; }
 
@@ -74,11 +81,15 @@
   function create(opts) {
     opts = opts || {};
     var pace = normalize(opts.pace), path = measure(opts.points), m = { state: 'countdown', t: 0, waiting: true, losses: 0, pace: pace, path: path };
-    var cd = 0, began = false, tEat = pace.stopAt * path.length / pace.speed, flags = { eat: false, dash: false };
+    var cd = 0, began = false, tEat = pace.stopAt * path.length / pace.speed, flags = { eat: false, dash: false }, shownKey = null;
 
-    function reset() { m.state = 'countdown'; m.t = 0; m.waiting = true; cd = 0; began = false; flags = { eat: false, dash: false }; }
+    function reset() { m.state = 'countdown'; m.t = 0; m.waiting = true; cd = 0; began = false; shownKey = null; flags = { eat: false, dash: false }; }
 
     m.reset = reset;
+    m.shown = function () {
+      if (m.state === 'won' || (m.state === 'running' && m.t >= YA_HOLD)) return null;
+      return shownKey;
+    };
     m.pose = function () { return poseAt(path, pace, m.state === 'countdown' ? 0 : m.t); };
     m.eating = function () {
       return m.state !== 'countdown' && pace.stopFor > 0 && m.t > tEat && m.t < tEat + pace.stopFor ? (m.t - tEat) / pace.stopFor : 0;
@@ -93,12 +104,12 @@
       if (m.state === 'countdown') {
         if (!began) {
           if (!ctx.atStart) return ev;                       // the countdown waits until the player is at the start line
-          began = true; m.waiting = false; cd = 0; ev.push({ type: 'beat', key: BEATS[0] });
+          began = true; m.waiting = false; cd = 0; shownKey = BEATS[0]; ev.push({ type: 'beat', key: BEATS[0] });
         } else {
           var before = Math.floor(cd / pace.beat + 1e-9);
           cd += dt;
           var after = Math.floor(cd / pace.beat + 1e-9);
-          for (var b = before + 1; b <= after && b < BEATS.length; b++) ev.push({ type: 'beat', key: BEATS[b] });
+          for (var b = before + 1; b <= after && b < BEATS.length; b++) { shownKey = BEATS[b]; ev.push({ type: 'beat', key: BEATS[b] }); }
           if (after >= BEATS.length - 1) { m.state = 'running'; m.t = 0; ev.push({ type: 'go' }); }
         }
         return ev;
@@ -114,5 +125,5 @@
     return m;
   }
 
-  SA.racePace = { normalize: normalize, measure: measure, finishTime: finishTime, poseAt: poseAt, carrotAt: carrotAt, create: create, DEFAULTS: DEF, BEATS: BEATS };
+  SA.racePace = { normalize: normalize, measure: measure, finishTime: finishTime, poseAt: poseAt, carrotAt: carrotAt, create: create, numeral: numeral, DEFAULTS: DEF, BEATS: BEATS, YA_HOLD: YA_HOLD };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -24,8 +24,9 @@
  *                                  'buen-corredor' (onSticker hook for main.js)
  *   SA.missionRace.onMedal = fn({ losses })   AS-0356 hook for main.js: called once when the race is won (fanfare + "¡Ganaste!" are already played here;
  *                                  view().medal then stays true until the mission ends, so the finish photo shows the medal the renderer hangs over the player)
- *   SA.missionRace.view()          -> { talk, photo, arrived, medal, passed: [flag indexes], race: { state, waiting, losses, mode, eat, ate, x, y, z, rotY, carrot } | null } | null
- *                                  current() / onChange(fn) / setSolids(listOrFn)   (race: the rabbit's pose while a goTo race is on; the renderer draws it)
+ *   SA.missionRace.view()          -> { talk, photo, arrived, medal, passed: [flag indexes], race: { state, waiting, losses, mode, eat, ate, count, x, y, z, rotY, carrot } | null } | null
+ *                                  current() / onChange(fn) / setSolids(listOrFn)   (race: the rabbit's pose while a goTo race is on; the renderer draws it;
+ *                                  count: AS-0360 the countdown beat key the big numeral HUD shows ('number:3'..'phrase:ya') or null; race is null off the goTo step / when abandoned)
  *   SA.missionRace.create({ missions?, audio?, report?, track?, solids?, photo?, rescueLog?, inventory?, now? })   a separate instance (tests)
  */
 (function (root) {
@@ -280,7 +281,7 @@
       var s = stepOf();
       var R = cur.race, pose = R && isGoTo(s) ? R.pose() : null, rc = null;
       if (pose) {
-        rc = { state: R.state, waiting: R.waiting, losses: R.losses, mode: R.state === 'countdown' ? 'wait' : pose.mode, eat: R.eating(), ate: R.ate(), x: pose.x, z: pose.z, rotY: pose.rotY, carrot: cur.carrot };
+        rc = { state: R.state, waiting: R.waiting, losses: R.losses, mode: R.state === 'countdown' ? 'wait' : pose.mode, eat: R.eating(), ate: R.ate(), count: R.shown ? R.shown() : null, x: pose.x, z: pose.z, rotY: pose.rotY, carrot: cur.carrot };
         rc.y = SA.map && SA.map.groundHeight ? SA.map.groundHeight(pose.x, pose.z) : cur.rabbit.y;
       }
       return { talk: isTalk(s), photo: isPhoto(s), arrived: !!cur.said.arrive, medal: !!cur.medal, passed: cur.passed.slice(), race: rc };

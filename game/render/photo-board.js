@@ -19,7 +19,8 @@
 
   SA.render.createPhotoBoard = function (THREE, opts) {
     opts = opts || {};
-    var gen = 0, pics = [];      // gen: a load that finishes after a rebuild is ignored; pics: the textures/materials/geometries of the current cards, for dispose
+    var gen = 0, pics = [], loaded = [];  // loaded: the photoCard of each card whose picture is showing, for Use (AS-0564)
+    // gen: a load that finishes after a rebuild is ignored; pics: the textures/materials/geometries of the current cards, for dispose
     var B = SA.station.layout().photoBoard, group = new THREE.Group(), cards = null, lastSig = null, shown = 0, mats = {};
     function mat(color) {
       var k = String(color);
@@ -76,14 +77,14 @@
         word.group.position.set(0, bands.label.y, pz);     // block text is centred on its origin: the label sits in the middle of its own band
         g.add(word.group);
       }
-      if (c.picId) loadPicture(c.picId, g, art, bands.pic, z - 0.05);
+      if (c.picId) loadPicture(c, g, art, bands.pic, z - 0.05);
       return g;
     }
 
     /** Read the picture from the store and, once the image has loaded, show it on a plane in the photo band and hide the drawn art. Any failure
      *  (no store, no picture, no document, a throwing store, an image error) leaves the drawn card. Never throws. */
-    function loadPicture(picId, g, art, band, pz) {
-      var mine = gen, st = opts.store || SA.photoStore, doc = opts.doc || (typeof root.document !== 'undefined' ? root.document : null);
+    function loadPicture(c, g, art, band, pz) {
+      var picId = c.picId, mine = gen, st = opts.store || SA.photoStore, doc = opts.doc || (typeof root.document !== 'undefined' ? root.document : null);
       if (!st || typeof st.get !== 'function' || !doc) return;
       function show(src) {
         if (mine !== gen || typeof src !== 'string' || !src) return;
@@ -94,9 +95,11 @@
           plane.rotation.y = Math.PI;                 // a plane faces +z; the board's front is -z
           plane.position.set(band.x, band.y, pz);
           plane.userData.photo = picId;
+          // AS-0564: only a card whose picture has loaded can be opened big: the plane carries what the viewer needs (the data URL, the label, the vocab key).
+          plane.userData.photoCard = { picId: picId, src: src, label: c.label || '', key: c.animalId ? 'animal:' + c.animalId : (c.label || '') };
           img.onload = function () {
             if (mine !== gen) return;
-            tex.needsUpdate = true; g.add(plane); art.visible = false;
+            tex.needsUpdate = true; g.add(plane); art.visible = false; loaded.push(plane.userData.photoCard);
           };
           img.onerror = function () { /* keep the drawn card */ };
           img.src = src;
@@ -126,7 +129,7 @@
       if (!cards) return;
       group.remove(cards);
       cards.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
-      gen++;
+      gen++; loaded = [];
       pics.forEach(function (r) { try { r.tex.dispose(); r.mat.dispose(); r.geo.dispose(); } catch (e) { /* ignore */ } });
       pics = [];
       cards = null;
@@ -151,32 +154,50 @@
       rebuild();
     }
     update();
-    return { group: group, update: update, cardCount: function () { return shown; } };
+    return { group: group, update: update, cardCount: function () { return shown; }, pictures: function () { return loaded.slice(); } };
   };
 
-  /** SA.render.createPhotoBoardTap(THREE, { canvas, camera, node, getPlayer, hitsAnimal }) -> { tapAt(x, y) }: a tap on a page arrow turns the
-   *  board's page (SA.photoBoard.turn, AS-0278). Only the arrows' invisible pick volumes are raycast; ignored while taps are paused, when an
-   *  animal is in front, or when the player is too far from the board. */
+  /** SA.render.createPhotoBoardTap(THREE, { canvas, camera, node, getPlayer, hitsAnimal, photos?, open? }) -> { tapAt(x, y), use() }: a tap on a page
+   *  arrow turns the board's page (SA.photoBoard.turn, AS-0278); a tap on a card whose picture is showing opens it in the big Mis fotos viewer
+   *  (AS-0564; a card without a picture does nothing). use() (Use while the board is outlined) opens the first showing picture of
+   *  opts.photos (the createPhotoBoard result). Only the arrows' pick volumes and the picture planes are used; ignored while taps are paused,
+   *  when an animal is in front, or when the player is too far from the board. opts.open(card) replaces the default viewer (tests). */
   SA.render.createPhotoBoardTap = function (THREE, opts) {
     var canvas = opts.canvas, camera = opts.camera, node = opts.node, B = SA.station.layout().photoBoard;
     var raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2(), tracker = SA.picking.createTapTracker();
+    /** AS-0564: open one card's picture in the shared big viewer (SA.albumView, the Mis fotos one). false for no card / no picture / no viewer. */
+    function openCard(c) {
+      if (!c || typeof c.src !== 'string' || !c.src) return false;
+      try {
+        if (opts.open) return !!opts.open(c);
+        return !!(SA.albumView && SA.albumView.showPicture && SA.albumView.showPicture(c.src, c.label, c.key));
+      } catch (e) { return false; }
+    }
+    /** Use while the board is outlined (AS-0564): opens the first card on the page that has its picture showing. */
+    function useBoard() {
+      if (SA.picking.isPaused() || !opts.photos || !opts.photos.pictures) return false;
+      return openCard(opts.photos.pictures()[0]);
+    }
     function tapAt(x, y) {
-      if (SA.picking.isPaused() || !SA.photoBoard.hasArrows()) return false;
+      if (SA.picking.isPaused()) return false;
       if (opts.hitsAnimal && opts.hitsAnimal(x, y)) return false;
       var r = canvas.getBoundingClientRect();
       if (!r.width || !r.height) return false;
       ndc.set(((x - r.left) / r.width) * 2 - 1, -(((y - r.top) / r.height) * 2 - 1));
       raycaster.setFromCamera(ndc, camera);
-      var hits = raycaster.intersectObject(node, true), i, dir = 0;
-      for (i = 0; i < hits.length && !dir; i++) if (hits[i].object.userData && hits[i].object.userData.photoArrow) dir = hits[i].object.userData.photoArrow;
-      if (!dir || !SA.station.canTapBoard(opts.getPlayer ? opts.getPlayer() : null, { x: B.x, z: B.z })) return false;
-      SA.photoBoard.turn(dir);
-      return true;
+      var hits = raycaster.intersectObject(node, true), i, dir = 0, card = null, u;
+      for (i = 0; i < hits.length && !dir && !card; i++) {
+        u = hits[i].object.userData || {};
+        if (u.photoArrow) dir = u.photoArrow; else if (u.photoCard) card = u.photoCard;
+      }
+      if ((!dir && !card) || !SA.station.canTapBoard(opts.getPlayer ? opts.getPlayer() : null, { x: B.x, z: B.z })) return false;
+      if (dir) { SA.photoBoard.turn(dir); return true; }
+      return openCard(card);
     }
     canvas.addEventListener('pointerdown', function (e) { tracker.down(e.pointerId, e.clientX, e.clientY); });
     canvas.addEventListener('pointermove', function (e) { tracker.move(e.pointerId, e.clientX, e.clientY); });
     canvas.addEventListener('pointercancel', function () { tracker.cancel(); });
     canvas.addEventListener('pointerup', function (e) { var t = tracker.up(e.pointerId, e.clientX, e.clientY); if (t) tapAt(t.x, t.y); });
-    return { tapAt: tapAt };
+    return { tapAt: tapAt, use: useBoard };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

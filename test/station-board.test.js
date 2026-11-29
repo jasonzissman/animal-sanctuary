@@ -24,7 +24,7 @@ test('the board target is the board centre, one stable object with a reach', () 
   assert.equal(b.reach, SA.spaceTarget.BOARD_REACH);
   assert.equal(SA.station.BOARD_REACH, SA.spaceTarget.BOARD_REACH);
   assert.equal(SA.station.boardTarget(), b);
-  assert.equal(SA.station.boardTargets().length, 8, 'the missions board, the Insignias board (AS-0239), the bed (AS-0170), the wardrobe (AS-0431), the Mis fotos (AS-0439), Animales vistos (AS-0440), Mis amigos (AS-0468) and Para grandes (AS-0441) posters');
+  assert.equal(SA.station.boardTargets().length, 9, 'the missions board, the Insignias board (AS-0239), the bed (AS-0170), the wardrobe (AS-0431), the Mis fotos (AS-0439), Animales vistos (AS-0440), Mis amigos (AS-0468) and Para grandes (AS-0441) posters, the photo board (AS-0564)');
   assert.equal(SA.station.boardTargets()[0], b);
   assert.equal(SA.station.boardTargets(), SA.station.boardTargets(), 'a stable list: nothing allocated per frame');
   assert.equal(SA.station.doorTarget, undefined, 'the door frame is no target any more');

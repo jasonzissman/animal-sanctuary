@@ -83,7 +83,8 @@ test('renderers: InstancedMesh flowers with shared materials and one shaft mater
   class Mesh extends Obj { constructor(g, m) { super(); Object.assign(this, { geometry: g, material: m }); log.meshes.push(this); } }
   const geo = class { constructor() { log.allocs++; } };
   const T = { Group: Obj, Object3D: Obj, Color, InstancedMesh: Inst, Mesh, MeshPhongMaterial: class { constructor(o) { Object.assign(this, o); } },
-    MeshBasicMaterial: class { constructor(o) { Object.assign(this, o); } }, CylinderGeometry: geo, SphereGeometry: geo, DoubleSide: 2, AdditiveBlending: 2 };
+    MeshBasicMaterial: class { constructor(o) { Object.assign(this, o); } }, CylinderGeometry: geo, SphereGeometry: geo, DoubleSide: 2, AdditiveBlending: 2,
+    BufferGeometry: class { constructor() { this.attrs = {}; } setAttribute(k, a) { this.attrs[k] = a; } setIndex(i) { this.index = i; } }, BufferAttribute: class { constructor(a, n) { this.array = a; this.itemSize = n; } } };
   const R = loadGame([...BASE, 'game/render/jungle-flowers.js', 'game/render/jungle-clearing.js', 'game/daynight.js']);
   const scene = new Obj(), fv = R.render.createJungleFlowers(T, { scene }), cv = R.render.createJungleClearings(T, { scene });
   assert.equal(scene.children.length, 2);
@@ -99,8 +100,45 @@ test('renderers: InstancedMesh flowers with shared materials and one shaft mater
   const before = log.allocs;
   for (let i = 0; i < 120; i++) cv.update(1 / 60);
   assert.equal(log.allocs, before, 'nothing allocated per frame');
-  assert.ok(log.meshes[0].material.opacity > 0 && log.meshes[0].material.opacity <= 0.12);
+  const op = log.meshes[0].material.opacity;
+  assert.ok(op > 0 && op <= 0.25);
   assert.equal(cv.stats().shafts, clearings.length);
+  assert.equal(cv.stats().drawCalls, clearings.length, 'still one draw call per clearing (all rays in one mesh)');
+  assert.equal(log.meshes[0].material.vertexColors, true);
+  assert.ok(log.meshes[0].geometry.attrs.color.array.length === log.meshes[0].geometry.attrs.position.array.length);
+  // night fade: at full dark the shared material goes to zero
+  const clock = R.daynight.instance(), real = clock.dark;
+  clock.dark = () => 1; cv.update(1 / 60);
+  assert.equal(log.meshes[0].material.opacity, 0, 'invisible at night');
+  clock.dark = real; cv.update(1 / 60);
+  assert.ok(log.meshes[0].material.opacity > 0);
+});
+
+test('sun rays: slanted toward the sun, fade to zero at the top and across the edges, under the canopy', () => {
+  const R = loadGame([...BASE, 'game/render/jungle-clearing.js']);
+  const sun = { x: -30, y: 50, z: 20 };
+  const giantH = Math.min(...R.junglePlan.get().giants.map((g) => g.height));
+  for (const c of clearings) {
+    const d = R.render.sunRays(c, sun), n = d.positions.length / 3;
+    assert.equal(d.colors.length, d.positions.length);
+    assert.ok(d.indices.length % 3 === 0 && d.indices.every((i) => i >= 0 && i < n));
+    assert.ok(d.top > 4 && d.top <= giantH * 0.7, 'ends well under the canopy: ' + d.top);
+    const vert = (i) => ({ x: d.positions[i * 3], y: d.positions[i * 3 + 1], z: d.positions[i * 3 + 2], k: Math.max(d.colors[i * 3], d.colors[i * 3 + 1], d.colors[i * 3 + 2]) });
+    const vs = Array.from({ length: n }, (_, i) => vert(i));
+    const maxY = Math.max(...vs.map((v) => v.y)), minY = Math.min(...vs.map((v) => v.y));
+    assert.ok(minY >= c.y, 'never below the grass');
+    assert.ok(vs.filter((v) => v.y > maxY - 1e-6).every((v) => v.k === 0), 'every vertex at the top is black (no visible top edge)');
+    assert.ok(vs.filter((v) => v.y < minY + 0.1).every((v) => v.k <= 0.3), 'faint foot');
+    assert.ok(Math.max(...vs.map((v) => v.k)) > 0.9, 'the body is bright');
+    // each ray (12 vertices): the centre column leans toward the sun, the side columns are black
+    assert.equal(n % 12, 0);
+    for (let r = 0; r < n / 12; r++) {
+      const base = vs[r * 12 + 1], tip = vs[r * 12 + 10];
+      assert.ok(tip.x < base.x - 1 && tip.z > base.z + 0.5, 'leans toward the sun (-x, +z)');
+      assert.ok(Math.abs((tip.x - base.x) / (tip.y - base.y) - sun.x / sun.y) < 1e-9);
+      for (let row = 0; row < 4; row++) assert.ok(vs[r * 12 + row * 3].k === 0 && vs[r * 12 + row * 3 + 2].k === 0, 'soft side edges');
+    }
+  }
 });
 
 test('load order and scene wiring', () => {

@@ -144,6 +144,24 @@ test('place: a hidden hollow tree on flat dry ground in the bosque with mamá, p
   assert.equal(pantry.current(), null);
 });
 
+test('place: whatever the run seed (AS-0447), the hollow tree is on dry bosque ground, hidden from the station, with the family inside, clear of solids', () => {
+  const { SA } = setup();
+  const spec = SA.data.get('missions', 'ladrones').pantry, sp = SA.station.spawn();
+  for (let seed = 1; seed <= 60; seed++) {
+    const run = seed * 7919, r = SA.missionPantry.place(spec, run), t = r && r.tree;
+    assert.ok(r, 'seed ' + run);
+    assert.equal(SA.map.biomeAt(t.x), 'bosque', 'seed ' + run);
+    assert.equal(SA.map.isWater(t.x, t.z), false, 'seed ' + run);
+    assert.ok(Math.hypot(t.x - sp.x, t.z - sp.z) >= 22, 'seed ' + run + ': hidden away from the station');
+    assert.equal(r.family.length, 5, 'seed ' + run);
+    for (const f of r.family) assert.ok(Math.hypot(f.x - t.x, f.z - t.z) < 1.9, 'seed ' + run + ': inside the hollow');
+    assert.deepEqual(json(SA.missionPantry.place(spec, run)), json(r), 'seed ' + run + ': deterministic');
+    const avoided = SA.missionPantry.place(spec, run, { solids: [[t.x, t.z, 6]] });
+    assert.ok(avoided, 'seed ' + run + ': a tree is still found around a solid');
+    assert.ok(Math.hypot(avoided.tree.x - t.x, avoided.tree.z - t.z) >= 9, 'seed ' + run + ': a solid at the first spot pushes the tree elsewhere');
+  }
+});
+
 test('the whole mission: reach the tree (goTo), then photograph the family with la cámara: sticker, stars, album, spoken words', () => {
   const ctx = startLadrones(setup());
   const { SA, pantry, said, cheers, photos, missions } = ctx, t = pantry.current().tree;

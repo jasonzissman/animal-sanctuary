@@ -143,6 +143,27 @@ test('place: a marked spot on flat dry bosque ground with an adult and 3 kits be
   assert.equal(home.current(), null, 'no spot and no family once the mission is not running');
 });
 
+test('place: whatever the run seed (AS-0447), the build spot is on dry bosque ground, a walk from the station, with the family beside it, clear of solids', () => {
+  const { SA } = setup();
+  const spec = SA.data.get('missions', 'hogar').home, sp = SA.station.spawn();
+  for (let seed = 1; seed <= 60; seed++) {
+    const run = seed * 7919, r = SA.missionHome.place(spec, run), s = r && r.spot;
+    assert.ok(r, 'seed ' + run);
+    assert.equal(SA.map.biomeAt(s.x), 'bosque', 'seed ' + run);
+    assert.equal(SA.map.isWater(s.x, s.z), false, 'seed ' + run);
+    assert.ok(Math.hypot(s.x - sp.x, s.z - sp.z) >= 16, 'seed ' + run + ': a walk away from the station');
+    assert.equal(r.family.length, 4, 'seed ' + run);
+    for (const f of r.family) {
+      const d = Math.hypot(f.x - s.x, f.z - s.z);
+      assert.ok(d > s.r * 0.6 && d < 7, 'seed ' + run + ': beside the spot: ' + d);
+    }
+    assert.deepEqual(json(SA.missionHome.place(spec, run)), json(r), 'seed ' + run + ': deterministic');
+    const avoided = SA.missionHome.place(spec, run, { solids: [[s.x, s.z, 3]] });
+    assert.ok(avoided, 'seed ' + run + ': a spot is still found around a solid');
+    assert.ok(Math.hypot(avoided.spot.x - s.x, avoided.spot.z - s.z) >= 9, 'seed ' + run + ': a solid at the first spot pushes the build spot elsewhere');
+  }
+});
+
 test('the whole mission: walk to the spot (goTo), then photograph the family with la cámara: sticker, stars, album, spoken words', () => {
   const ctx = startHogar(setup());
   const { SA, home, said, cheers, photos, missions } = ctx, s = home.current().spot;

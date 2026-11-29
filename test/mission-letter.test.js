@@ -84,8 +84,15 @@ test('data: the letter field and the noArrow flag are validated with clear error
 test('place: the spoken legs are true: the bridge is a real bridge, the river is crossed, the tower is on the left after crossing', () => {
   const { SA } = setup();
   const spec = SA.data.get('missions', 'mensaje').letter;
-  const a = SA.missionLetter.place(spec, 7), b = SA.missionLetter.place(spec, 7);
-  assert.ok(a, 'a layout exists');
+  // AS-0447: the layout depends on the run seed, so check it over many fixed seeds (7 is the original one).
+  for (const seed of [7, ...Array.from({ length: 30 }, (_, i) => (i + 1) * 7919)]) checkLayout(SA, spec, seed);
+  assert.equal(SA.missionLetter.place({ legs: [] }, 1) && 0, 0);
+  assert.equal(SA.missionLetter.place(null, 1), null);
+});
+
+function checkLayout(SA, spec, seed) {
+  const a = SA.missionLetter.place(spec, seed), b = SA.missionLetter.place(spec, seed);
+  assert.ok(a, 'a layout exists for seed ' + seed);
   assert.deepEqual(json(a), json(b));
   assert.equal(a.legs.length, 3);
   const tw = SA.lookouts.towers().find((t) => t.id === a.tower.id);
@@ -114,9 +121,7 @@ test('place: the spoken legs are true: the bridge is a real bridge, the river is
   // The box stands on the platform, away from the ladder.
   assert.ok(Math.abs(a.box.x - tw.x) <= 2 && Math.abs(a.box.z - tw.z) <= 2);
   assert.ok((a.box.x - tw.x) * tw.face.x + (a.box.z - tw.z) * tw.face.z < 0);
-  assert.equal(SA.missionLetter.place({ legs: [] }, 1) && 0, 0);
-  assert.equal(SA.missionLetter.place(null, 1), null);
-});
+}
 
 test('onTop: only on the platform and high enough', () => {
   const { SA } = setup();

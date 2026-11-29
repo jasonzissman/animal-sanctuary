@@ -87,10 +87,12 @@ test('pickClue accepts clues several animals satisfy; the answer is always one o
   // Two identical-trait animals: a trait clue now matches both of them.
   const a = animal('a', [['cola', 1.5]], { movement: 'salta', color: 'verde', size: 'grande' });
   const b = animal('b', [['cola', 1.5]], { movement: 'salta', color: 'verde', size: 'grande' });
-  const both = SA.clues.pickClue({ animals: [a, b] }, () => 0.5);
-  assert.ok(both);
-  assert.ok(SA.clues.matches(both, a) && SA.clues.matches(both, b));
   const c = animal('c', [['cola', 0.2]], { movement: 'salta', color: 'verde', size: 'pequeño' });
+  const both = SA.clues.candidates([a, b, c]).find((x) => x.answerIds.length === 2);
+  assert.ok(both);
+  assert.ok(SA.clues.matches(both, a) && SA.clues.matches(both, b) && !SA.clues.matches(both, c));
+  // AS-0494: a clue that ALL animals in play satisfy is dropped (no distractor left)
+  assert.equal(SA.clues.candidates([a, b], ['trait']).length, 0);
   const rng = SA.clues.makeRng(7);
   const shown = new Set();
   for (let i = 0; i < 60; i++) {
@@ -251,11 +253,13 @@ test('real data gives "gris" and "nada" clues several matching animals (AS-0264)
   const swims = all.filter((a) => a.traits.movement === 'nada' || (a.traits.alsoMoves || []).includes('nada')).map((a) => a.id);
   assert.ok(grey.length >= 4, `grey: ${grey}`);   // before AS-0264 only conejo and perezoso were grey
   for (const id of ['conejo', 'perezoso', 'cabra', 'murcielago']) assert.ok(grey.includes(id), id);
-  const greyClue = SA.clues.candidates(grey, null).find((c) => c.key === 'trait-color:gris');
+  const nonGrey = all.find((a) => a.traits.color !== 'gris').id;   // AS-0494: a distractor must remain in play
+  const nonSwim = all.find((a) => !swims.includes(a.id)).id;
+  const greyClue = SA.clues.candidates([...grey, nonGrey], null).find((c) => c.key === 'trait-color:gris');
   assert.ok(greyClue && greyClue.answerIds.length >= 4);
   assert.ok(swims.length >= 4, `swims: ${swims}`);
   for (const id of ['rana', 'serpiente']) assert.ok(swims.includes(id), id);
-  const clue = SA.clues.candidates(swims, null).find((c) => c.key === 'trait-movement:nada');
-  assert.ok(clue && clue.answerIds.length >= 4);
+  const clue = SA.clues.candidates([...swims, nonSwim], null).find((c) => c.key === 'trait-movement:nada');
+  assert.ok(clue && clue.answerIds.length >= 4 && !clue.answerIds.includes(nonSwim));
   for (const id of swims) assert.ok(SA.clues.matches(clue, id), id);
 });

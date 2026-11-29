@@ -77,20 +77,36 @@
       } catch (e) { /* telemetry never breaks play */ }
     }
 
+    // AS-0494: pick a clue, re-picking while it matches EVERY animal in play (a trivial pick). Rejected keys are only
+    // excluded for this call; the caller restores cluesState.recent afterwards.
+    function pickNonTrivial(all) {
+      for (var tries = 0; tries < 12; tries++) {
+        var c = SA.clues.pickClue(cluesState, rng);
+        if (!c) return null;
+        var hits = all.filter(function (a) { return SA.clues.matches(c, a); }).length;
+        if (all.length < 2 || hits < all.length) return c;
+        cluesState.recent = cluesState.recent.concat(c.key);
+      }
+      return null;
+    }
+
     function start() {
       var biome = typeof opts.biome === 'function' ? opts.biome() : opts.biome;
       cluesState.animals = candidatesForBiome(animals(), biome);
       cluesState.level = levelNow();
-      var clue = SA.clues.pickClue(cluesState, rng);
+      var all = animals();
+      var saved = cluesState.recent;
+      var clue = pickNonTrivial(all);
       if (!clue) {                       // everything was used recently: forget history and try again
-        cluesState.recent = [];
-        clue = SA.clues.pickClue(cluesState, rng);
+        cluesState.recent = saved = [];
+        clue = pickNonTrivial(all);
       }
+      cluesState.recent = saved;
       if (!clue) { round = null; return null; }
       SA.clues.remember(cluesState, clue);
       seq += 1;
       var level = levelNow();
-      var ids = animals().filter(function (a) { return SA.clues.matches(clue, a); }).map(function (a) { return a.id; });
+      var ids = all.filter(function (a) { return SA.clues.matches(clue, a); }).map(function (a) { return a.id; });
       if (ids.indexOf(clue.answer.animalId) < 0) ids.unshift(clue.answer.animalId);   // any animal in play that fits is right
       round = { id: 'r' + seq + ':' + clue.key, clue: clue, answerId: clue.answer.animalId, answerIds: ids,
         answerPart: typeof clue.answer.part === 'string' ? clue.answer.part : null, level: level,

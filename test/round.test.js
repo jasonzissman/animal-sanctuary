@@ -284,3 +284,45 @@ test('biomeForRig follows the walking player, not the chase camera target, and f
   assert.equal(SA.round.biomeForRig(null), null);
   assert.equal(SA.round.biomeForRig({}), null);
 });
+
+// --- AS-0494: a clue never matches every animal in play (swim clues after alsoMoves) ---
+const canSwim = (a) => !!a.traits && (a.traits.movement === 'nada' || (a.traits.alsoMoves || []).includes('nada'));
+
+test('AS-0494: swim clues keep at least one non-matching animal over many seeds and levels', () => {
+  const SA = loadGame(FILES);
+  SA.save.reset();
+  const all = SA.data.all('animals').filter((a) => !a.story && !a.easterEgg);
+  const swimmers = all.filter(canSwim);
+  const others = all.filter((a) => !canSwim(a));
+  assert.ok(swimmers.length >= 3 && others.length >= 1);
+  let swimRounds = 0;
+  for (const level of [1, 2, 3]) {
+    for (let seed = 1; seed <= 150; seed++) {
+      // swimmer-heavy pools (the risky case) plus mixed pools
+      const pool = [...swimmers, ...others.slice(0, seed % 3)];
+      const g = SA.round.create({ animals: pool, rng: SA.clues.makeRng(seed), level, track: () => {} });
+      for (let n = 0; n < 4; n++) {
+        const r = g.start();
+        assert.ok(r, `seed ${seed} round ${n}`);
+        const hits = pool.filter((a) => SA.clues.matches(r.clue, a)).length;
+        assert.ok(hits >= 1 && hits < pool.length, `seed ${seed} ${r.clue.key}: ${hits}/${pool.length} match`);
+        assert.ok(r.answerIds.length < pool.length);
+        if (/:nada$/.test(r.clue.key)) swimRounds++;
+        g.cancel();
+      }
+    }
+  }
+  assert.ok(swimRounds > 0, 'swim clues still appear when a distractor exists');
+});
+
+test('AS-0494: candidates drop a clue every animal satisfies; a lone animal or a mixed pool keeps it', () => {
+  const SA = loadGame(FILES);
+  const all = SA.data.all('animals').filter((a) => !a.story && !a.easterEgg);
+  const swimmers = all.filter(canSwim).slice(0, 2);
+  const other = all.find((a) => !canSwim(a));
+  const hasSwim = (list) => SA.clues.candidates(list, ['trait']).some((c) => c.key.endsWith(':nada'));
+  assert.equal(swimmers.length, 2);
+  assert.equal(hasSwim(swimmers), false);
+  assert.equal(hasSwim(swimmers.slice(0, 1)), true);
+  assert.equal(hasSwim([...swimmers, other]), true);
+});

@@ -96,7 +96,8 @@ test('walking on the slopes (the feet follow the ground with a lag) is never bel
 test('the chase camera stays above and in front of the rock while climbing, on the summit and coming down', () => {
   const dist = C.DEFAULTS.chaseDist, pitch = C.DEFAULTS.chasePitch * Math.PI / 180;
   const check = (s, camY, yawOff, label) => {
-    const back = s.heading + Math.PI + yawOff, h = dist * Math.cos(pitch);
+    // The camera sits chaseDist*cos(pitch) behind the look point, which is lookAhead in front of the player (AS-0393).
+    const back = s.heading + Math.PI + yawOff, h = dist * Math.cos(pitch) - C.DEFAULTS.lookAhead;
     const cx = s.x + h * Math.sin(back), cz = s.z + h * Math.cos(back);
     const cy = P.cameraY(cx, M.cameraHeight(dist * Math.sin(pitch) + camY, cx, cz), cz, s.x, s.y + 1, s.z, 0.4);
     assert.ok(cy >= P.surfaceY(cx, cz) + 0.4 - 1e-9, `${label}: camera in the rock`);

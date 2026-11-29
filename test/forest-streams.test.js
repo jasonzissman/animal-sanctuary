@@ -138,3 +138,85 @@ test('with the real three.js: one water ribbon on the wave shader and one Instan
     assert.ok(lift > 0.05 && lift < 0.2, `ribbon lift ${lift}`);
   }
 });
+
+// Wet bank tint and foam edge (AS-0304).
+const TC = loadGame([...BASE, 'game/forest-streams.js', 'game/terrain-color.js']);
+
+test('wetBank is a smooth 0..1 falloff of the distance to a stream', () => {
+  const T = TC.terrain;
+  assert.equal(T.wetBank(0), 1);
+  assert.equal(T.wetBank(1), 1);
+  assert.equal(T.wetBank(T.WET_REACH), 0);
+  assert.equal(T.wetBank(Infinity), 0);
+  assert.equal(T.wetBank(NaN), 0);
+  let prev = 1;
+  for (let d = 1; d <= T.WET_REACH; d += 0.1) { const s = T.wetBank(d); assert.ok(s <= prev + 1e-9 && s >= 0 && s <= 1, `d=${d}`); prev = s; }
+  const o = { r: 0.5, g: 0.6, b: 0.4 };
+  T.applyWet(o, 0);
+  assert.deepEqual(o, { r: 0.5, g: 0.6, b: 0.4 });
+  T.applyWet(o, 1);
+  assert.ok(o.r < 0.5 && o.g < 0.6 && o.b < 0.4, 'wet ground is darker');
+});
+
+test('terrain vertex colours beside a stream are darker than the same spot without streams, and unchanged far away', () => {
+  const T = TC.terrain, st = TC.forestStreams.streams()[0];
+  const bare = loadGame([...BASE, 'game/terrain-color.js']).terrain;
+  const m = Math.floor(st.points.length / 2), mid = st.points[m], a = st.points[m - 1];
+  const dx = mid[0] - a[0], dz = mid[1] - a[1], l = Math.hypot(dx, dz), nx = -dz / l, nz = dx / l;
+  const lum = (c) => c.r + c.g + c.b;
+  for (const off of [0.3, 1.2, 2.0]) {
+    const x = mid[0] + nx * off, z = mid[1] + nz * off;
+    assert.ok(TC.forestStreams.distance(x, z) < T.WET_REACH);
+    assert.ok(lum(T.groundColor(x, z, 0, 7)) < lum(bare.groundColor(x, z, 0, 7)), `offset ${off}`);
+  }
+  let checked = 0;
+  for (let x = -50; x < -2; x += 3.7) for (let z = -20; z < 20; z += 3.1) {
+    if (TC.forestStreams.distance(x, z, T.WET_REACH) >= T.WET_REACH) { assert.deepEqual({ ...T.groundColor(x, z, 0, 7) }, { ...bare.groundColor(x, z, 0, 7) }); checked++; }
+  }
+  assert.ok(checked > 10);
+});
+
+test('the wet-bank tint fades smoothly past a stream\'s bounding box and source tip (no abrupt cut-off)', () => {
+  const T = TC.terrain, FS = TC.forestStreams;
+  assert.equal(FS.distance(1e4, 1e4, T.WET_REACH), Infinity);
+  for (const st of FS.streams()) {
+    const ends = [st.points[0], st.points[st.points.length - 1]];
+    for (const q of st.points) ends.push(q);   // every vertex: covers the bbox extremes in all four directions
+    for (const q of ends) for (const [ux, uz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      let prev = null;
+      for (let d = 0; d <= 4; d += 0.25) {
+        const x = q[0] + ux * d, z = q[1] + uz * d, s = T.wetBank(FS.distance(x, z, T.WET_REACH));
+        if (prev !== null) assert.ok(Math.abs(s - prev) < 0.45, `jump ${prev} -> ${s} at (${x}, ${z})`);
+        prev = s;
+      }
+    }
+  }
+});
+
+test('with the real three.js: a thin foam strip hugs both banks of every stream', () => {
+  const ctx = vm.createContext({ console });
+  ctx.window = ctx; ctx.self = ctx;
+  for (const f of ['game/vendor/three.min.js', ...BASE, 'game/forest-streams.js', 'game/terrain-color.js', 'game/render/world.js', 'game/render/forest-streams.js']) {
+    vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
+  }
+  const { THREE } = ctx, world = ctx.SA.render.buildWorld(THREE), scene = new THREE.Scene();
+  const r = ctx.SA.render.createForestStreams(THREE, { scene, world });
+  const foam = r.meshes.find((m) => m.name === 'forest-stream-foam'), streams = ctx.SA.forestStreams.streams();
+  assert.ok(foam && r.group.children.includes(foam));
+  const segs = streams.reduce((n, s) => n + s.points.length - 1, 0);
+  assert.equal(r.stats().foamTriangles, segs * 2 * 2, 'two triangles per segment on each of the two banks');
+  const p = foam.geometry.attributes.position;
+  for (let i = 0; i < p.count; i += 2) {   // (inner, outer) pairs: a thin strip just above the ground
+    const wi = Math.hypot(p.getX(i) - p.getX(i + 1), p.getZ(i) - p.getZ(i + 1));
+    assert.ok(wi > 0.1 && wi < 0.3, `strip width ${wi}`);
+    const lift = p.getY(i) - ctx.SA.map.groundHeight(p.getX(i), p.getZ(i));
+    assert.ok(lift > 0.05 && lift < 0.2, `foam lift ${lift}`);
+  }
+  // Both banks: foam vertices sit on both sides of a mid-stream centre line.
+  const st = streams[0], m = Math.floor(st.points.length / 2), mid = st.points[m], a = st.points[m - 1];
+  const nx = -(mid[1] - a[1]), nz = mid[0] - a[0], sides = new Set();
+  for (let i = 0; i < p.count; i += 2) {
+    if (Math.hypot(p.getX(i) - mid[0], p.getZ(i) - mid[1]) < 1.2) sides.add(Math.sign((p.getX(i) - mid[0]) * nx + (p.getZ(i) - mid[1]) * nz));
+  }
+  assert.ok(sides.has(1) && sides.has(-1), 'foam on both banks');
+});

@@ -36,6 +36,30 @@
     return geo;
   }
 
+  // Foam edge (AS-0304): a thin white strip on each bank, centred on the water's edge (FOAM_IN inside the water, FOAM_OUT on the bank).
+  var FOAM_IN = 0.06, FOAM_OUT = 0.12, FOAM_LIFT = 0.1;
+
+  function foamGeometry(THREE, list) {
+    var M = SA.map, F = SA.forestStreams, pos = [], idx = [];
+    list.forEach(function (st) {
+      var pts = st.points;
+      [1, -1].forEach(function (side) {   // one strip per bank: vertices (inner, outer) per stream point
+        var base = pos.length / 3;
+        pts.forEach(function (p, i) {
+          var a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+          var nx = -dz / l * side, nz = dx / l * side, hw = F.halfAt(i);
+          var ix = p[0] + nx * (hw - FOAM_IN), iz = p[1] + nz * (hw - FOAM_IN), ox = p[0] + nx * (hw + FOAM_OUT), oz = p[1] + nz * (hw + FOAM_OUT);
+          pos.push(ix, M.groundHeight(ix, iz) + FOAM_LIFT, iz, ox, M.groundHeight(ox, oz) + FOAM_LIFT, oz);
+          if (i > 0) { var q = base + (i - 1) * 2, c = base + i * 2; idx.push(q, q + 1, c, q + 1, c + 1, c); }
+        });
+      });
+    });
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    return geo;
+  }
+
   function stoneGeometry(THREE) {
     var g = new THREE.CylinderGeometry(0.85, 1, 1, 7, 1);   // flat top at y = 0.5, a slightly wider foot
     g.translate(0, 0.5, 0);                                  // y 0..1, scaled by the stone's top height
@@ -74,11 +98,16 @@
     var stones = [];
     list.forEach(function (st) { stones = stones.concat(st.stones); });
     var stoneM = stoneMesh(THREE, stones);
-    group.add(water, stoneM);
+    var foam = new THREE.Mesh(foamGeometry(THREE, list), new THREE.MeshBasicMaterial({ color: '#f4fbff', transparent: true, opacity: 0.85, side: THREE.DoubleSide,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    foam.name = 'forest-stream-foam';
+    foam.renderOrder = 2;
+    foam.frustumCulled = false;
+    group.add(water, foam, stoneM);
     opts.scene.add(group);
     return {
-      group: group, meshes: [water, stoneM],
-      stats: function () { return { streams: list.length, stones: stones.length, waterTriangles: water.geometry.index.count / 3 }; },
+      group: group, meshes: [water, stoneM, foam],
+      stats: function () { return { streams: list.length, stones: stones.length, waterTriangles: water.geometry.index.count / 3, foamTriangles: foam.geometry.index.count / 3 }; },
     };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

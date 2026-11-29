@@ -349,6 +349,8 @@ current; when your change sets or changes something future tickets must follow, 
   and the player wades freely (AS-0109). Stones are low solids `[x, z, r, h]` (`stoneSolids()`, added to `scene.js` obstacles): hop on and stand on top.
   Animals keep out: `wander.js`, `animal-plan.js`, `decor-plan.js` and `ground-cover-plan.js` call `SA.forestStreams.inWater(x, z, pad)`.
   New scenery planners should check it next to `SA.forestPaths.onPath`.
+  **Wet banks and foam (AS-0304):** `terrain-color.js` darkens the ground by `SA.terrain.wetBank(SA.forestStreams.distance(x, z))` (full within 1 m of
+  the centre line, smooth falloff to 0 at 3.2 m), and `render/forest-streams.js` adds one merged white foam strip mesh (`forest-stream-foam`) on both banks.
 - **Fallen logs (AS-0302).** `SA.fallenLogs` (pure, seeded, `game/fallen-logs.js`, loads after `forest-streams.js`) lies 2 logs across each forest
   path (long enough to span the dirt strip) plus 2 off-path, on gentle dry ground clear of the spawn, station and streams. A log is a capsule
   (`ax,az -> bx,bz`, radius `r` 0.3-0.4) with a standing height `h` = 1.8 r (the top above the ground; a normal hop clears it). `solids()` turns

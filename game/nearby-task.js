@@ -4,9 +4,11 @@
  *   var nt = SA.nearbyTask.create({ focus? });          one instance remembers the task it shows (hysteresis)
  *   nt.update({ player: { x, z, heading }, animals: [{ id, x, z, traits, parts, ... }],
  *               tasks: [{ kind: 'clue', id, fits(animal) }, { kind: 'encounter', id, animalId }] })
- *     -> { kind, taskId, animalId, dist } | null        call once per frame; null = show nothing
+ *     -> { kind, taskId, animalId, instanceId, dist } | null        call once per frame; null = show nothing
  *   An animal's place is `x`,`z` or `position: { x, z }`. Heading: forward = (sin heading, cos heading), as SA.player.
- *   A task with `fits` is a clue (its anchor is the nearest fitting animal); one with `animalId` is an encounter.
+ *   A task with `fits` is a clue (its anchor is the nearest fitting animal); one with `animalId` is an encounter. A herd animal
+ *   may carry `instanceId` ('conejo#2', AS-0287; `id` stays the species): an encounter task with `instanceId` anchors to that
+ *   instance only, so far members of the same species never show or hide it. instanceId in the result defaults to the id.
  *
  * Rules
  *   - A clue starts only when an animal it fits is within NEAR and roughly in view (VIEW_HALF_ANGLE; closer than CLOSE counts as
@@ -58,11 +60,13 @@
     animals.forEach(function (a) {
       if (!a || typeof a.id !== 'string') return;
       var isEncounter = typeof task.animalId === 'string';
-      if (isEncounter ? a.id !== task.animalId : !fitsAnimal(task, a)) return;
+      var key = typeof a.instanceId === 'string' ? a.instanceId : a.id;
+      // AS-0287: an encounter with an instanceId belongs to that one herd instance; without one it is the nearest of the species.
+      if (isEncounter ? (typeof task.instanceId === 'string' ? key !== task.instanceId : a.id !== task.animalId) : !fitsAnimal(task, a)) return;
       var d = distance(player, a);
       if (d > limit) return;
       if (needView && !isEncounter && !inView(player, a, d)) return;
-      if (!best || d < best.dist) best = { kind: isEncounter ? 'encounter' : 'clue', taskId: task.id, animalId: a.id, dist: d };
+      if (!best || d < best.dist) best = { kind: isEncounter ? 'encounter' : 'clue', taskId: task.id, animalId: a.id, instanceId: key, dist: d };
     });
     return best;
   }

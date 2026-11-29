@@ -530,7 +530,7 @@
         var sh = gate.shown();
         if (!sh) return null;
         var cur = o.mission.current();
-        return { animalId: sh.animalId, kind: sh.kind, done: !!(cur && cur.done) };
+        return { animalId: sh.animalId, instanceId: sh.instanceId || sh.animalId, kind: sh.kind, done: !!(cur && cur.done) };
       };
     }
     if (SA.missionPill) {

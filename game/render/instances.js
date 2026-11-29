@@ -7,7 +7,9 @@
  *   inst.get(animals, key)             the group for `key`: an instanceId, else the species' one instance. A species id resolves to
  *                                      the instance tapped last (inst.tapped, for TAPPED_MS), else the one nearest inst.near, else the first.
  *   inst.tapped(animalId, instanceId)  remember the instance the player just tapped, so species-keyed reactions play on it
- *   inst.setNear(x, z)                 the player's position (set each frame by the nearby-task gate); null clears it
+ *   inst.pin(animalId, instanceId)     AS-0287: while an encounter helps one herd instance, a species id resolves to it (beats tap and
+ *                                      distance); inst.unpin(animalId) releases it
+ *   inst.setNear(x, z)                the player's position (set each frame by the nearby-task gate); null clears it
  *   inst.keyOf(g)                      the instance key of a group (its name)
  *   inst.nearest(animals, ids)         the visible group nearest the player among every instance of the species in `ids` (id or array;
  *                                      any matching species counts, AS-0122); without a player position, inst.get of the first id
@@ -22,6 +24,7 @@
   var TAPPED_MS = 8000;
   var last = {};            // animalId -> { id, at }
   var near = null;          // { x, z }
+  var pinned = {};          // animalId -> instanceId an encounter is helping (AS-0287); beats taps and distance
 
   function kids(animals) { return (animals && animals.children) || []; }
 
@@ -41,6 +44,7 @@
     if (exact) return exact;
     var list = of(animals, key);
     if (!list.length) return animals && animals.getObjectByName ? animals.getObjectByName(key) || null : null;   // e.g. a story animal elsewhere in the group, or a stub
+    if (pinned[key]) { var pg = byId(animals, pinned[key]); if (pg) return pg; }   // AS-0287: the instance being helped
     var t = last[key];
     if (t && inst.now() - t.at < TAPPED_MS) { var g = byId(animals, t.id); if (g) return g; }
     if (near) {
@@ -73,7 +77,9 @@
     byId: byId, of: of, get: get, nearest: nearest,
     tapped: function (animalId, instanceId) { if (animalId && instanceId) last[animalId] = { id: instanceId, at: inst.now() }; },
     setNear: function (x, z) { if (x === null || x === undefined) near = null; else { near = near || { x: 0, z: 0 }; near.x = x; near.z = z; } },
+    pin: function (animalId, instanceId) { if (animalId && instanceId) pinned[animalId] = instanceId; },
+    unpin: function (animalId) { delete pinned[animalId]; },
     keyOf: function (g) { return g ? g.name : null; },
-    reset: function () { last = {}; near = null; },
+    reset: function () { last = {}; near = null; pinned = {}; },
   };
 })(typeof window !== 'undefined' ? window : globalThis);

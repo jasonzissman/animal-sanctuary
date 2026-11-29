@@ -77,11 +77,12 @@
       shown = 0;
       (needs || []).forEach(function (n) {
         if (!n || typeof n.animalId !== 'string' || !n.icon) return;
-        var g = opts.animals ? SA.render.instances.get(opts.animals, n.animalId) : null;   // AS-0255: the nearest instance of the species
+        var key = typeof n.instanceId === 'string' ? n.instanceId : n.animalId;   // AS-0287: the needy instance (a species id: its nearest one)
+        var g = opts.animals ? SA.render.instances.get(opts.animals, key) : null;
         if (!g || !g.visible) return;
-        var rec = spriteFor(n.animalId, n.icon, g);
+        var rec = spriteFor(key, n.icon, g);
         if (!rec) return;
-        live[n.animalId] = true;
+        live[key] = true;
         rec.sprite.visible = true;
         rec.sprite.position.set(g.position.x, g.position.y + rec.h + LIFT + Math.sin(t * BOB_SPEED) * BOB, g.position.z);
         shown++;

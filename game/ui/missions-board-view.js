@@ -96,7 +96,7 @@
     function sayLine() { var v = D.view(talk); if (v) say(v.line.es); }
 
     function button(text, fn) {
-      var b = el('button', BTN, text);
+      var b = el('button', BTN + 'box-sizing:border-box;flex:1 1 auto;min-width:0;max-width:100%;overflow-wrap:anywhere;', text);
       b.type = 'button';
       b.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); fn(); });
       return b;
@@ -124,7 +124,9 @@
       if (c.en) text.appendChild(el('div', 'font-size:.8rem;font-weight:400;', c.waiting ? SA.missionsBoard.ESPERA_NOCHE_EN : c.en));
       node.appendChild(text);
       if (c.state === 'active') {
-        var acts = el('span', 'display:flex;flex-wrap:wrap;gap:8px;');
+        // AS-0446: on a narrow card the pair takes its own full-width line and wraps (one button per line); each button may shrink
+        // below its text width and wrap the text, so nothing is ever clipped by the list's overflow-x:hidden.
+        var acts = el('span', 'display:flex;flex-wrap:wrap;gap:8px;flex:1 1 auto;min-width:0;max-width:100%;box-sizing:border-box;');
         acts.appendChild(button('▶️ ' + SA.missionsBoard.CONTINUAR, function () { say(SA.missionsBoard.CONTINUAR); closeMenu(); }));
         acts.appendChild(button('✖️ ' + SA.missionsBoard.ABANDONAR, function () { SA.missions.abandon(); freeSmall(); render(); }));
         node.appendChild(acts);

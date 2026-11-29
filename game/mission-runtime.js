@@ -28,8 +28,9 @@
  *       grant(reward)      the reward of the FIRST completion (stars; default adds to save.stars); never called on a replay
  *       celebrate(result)   the finish cheer (default: the fanfare, then the instance's `celebrateHook(result)`, which main.js sets to
  *                           the toast + confetti); the instance's `onStars(total)` refreshes the star badge after a reward
- * The run state (a collect count) lives in memory, keyed by mission id + seed; the step index lives in the save, so a reload
- * resumes on the saved step with the count restarted.
+ * The run state lives in memory, keyed by mission id + seed; the step index lives in the save. AS-0506: a multi-count step's count
+ * (collect) is saved too, as missions.have = { key, step, n }, so a reload resumes at the same count; SA.missions clears it on a step
+ * change, completion, abandon or restart. Counts a module saves itself (ownSave: stargaze, Mission 12) are left to that module.
  */
 (function (root) {
   'use strict';
@@ -48,6 +49,30 @@
       } catch (e) { /* telemetry never breaks play */ }
     }
 
+    // AS-0506: the count of a multi-count step (collect) is saved as missions.have = { key, step, n } and restored when the run is rebuilt after
+    // a reload. Kinds that save their own count (ownSave, stargaze) are skipped. Cleared by SA.missions on every step change / end / restart.
+    function store() { return opts.save || SA.save; }
+    function countRow(s) {
+      var r = null;
+      try { r = s && SA.data && SA.data.get('stepKinds', s.kind); } catch (e) { r = null; }
+      return r && r.progress && !r.ownSave ? r : null;
+    }
+    function restore(a, k) {
+      try {
+        var row = countRow(a.stepData), h = store().get().missions;
+        h = h && h.have;
+        if (!row || !h || h.key !== k || h.step !== a.step) return;
+        var n = Math.floor(h.n);
+        if (n >= 1 && n < a.stepData[row.progress.total]) run = Object.assign({}, run, { progress: n });
+      } catch (e) { /* a saved count never breaks play */ }
+    }
+    function persist(a) {
+      try {
+        if (!countRow(a.stepData)) return;
+        store().update({ missions: { have: { key: a.id + ':' + a.seed, step: a.step, n: run.progress } } });
+      } catch (e) { /* saving never breaks play */ }
+    }
+
     // The run state follows the saved active mission; a new mission (or replay seed) or a saved step change rebuilds it.
     function sync() {
       var a = missions().active();
@@ -56,6 +81,7 @@
       if (k !== key || !run || run.index !== a.step) {
         run = engine().start(a.mission.steps, a.step);
         key = k;
+        restore(a, k);
       }
       return a;
     }
@@ -92,6 +118,7 @@
       if (r.advanced) gave(before);
       run = r.state;
       if (r.progressed) {
+        persist(a);
         track('mission.progress', { id: a.id, step: a.step, have: run.progress });
         return { status: 'progress', have: run.progress };
       }

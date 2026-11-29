@@ -62,7 +62,8 @@
     // null is written explicitly because the save deep-merges objects (an old stamp would otherwise stay).
     function act(id, step, seed, replay, wait) { return { id: id, step: step, seed: seed, replay: replay, wait: wait || null }; }
     function write(done, active, waiting, completions) {
-      store().update({ missions: { done: done, active: active, waiting: waiting || null, completions: completions || 0 } });
+      // have: null clears the saved step count (AS-0506, SA.missionRuntime) on every start / advance / complete / abandon: a count only lives within one step.
+      store().update({ missions: { done: done, active: active, waiting: waiting || null, completions: completions || 0, have: null } });
     }
     // AS-0371: night rows (`night: true`) only start at night. opts.isNight() overrides; the default reads the shared day/night clock (true when there is none).
     function isNight() {

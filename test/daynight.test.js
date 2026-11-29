@@ -158,7 +158,7 @@ test('the station has a bed inside and a porch lamp; the bed is a solid low box 
   assert.ok(L.bed.z + L.bed.d / 2 < L.cz + L.halfD - L.wallT / 2 + 1e-9, 'nor inside the back wall');
 });
 
-test('sleep view: at night it fades, skips to dawn and says the word; by day it only says el sol', () => {
+test('sleep view: at night it fades, skips to dawn and says the word; by day it says Es de día', () => {
   const SA = load();
   const said = [];
   SA.audio = { say: (k) => said.push(k) };
@@ -168,6 +168,7 @@ test('sleep view: at night it fades, skips to dawn and says the word; by day it 
   const run = () => { while (timers.length) timers.shift()(); };
   const ctx = vm.createContext({ console }); ctx.window = ctx;
   ctx.SA = SA;
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'game/bed.js'), 'utf8'), ctx);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'game/ui/sleep-view.js'), 'utf8'), ctx);
   const clock = SA.daynight.create({ t: 500000, save: false });
   const view = ctx.SA.sleepView.create(doc, { clock, setTimeout: (f) => timers.push(f) });
@@ -177,7 +178,7 @@ test('sleep view: at night it fades, skips to dawn and says the word; by day it 
   assert.equal(clock.phase(), 'dawn');
   assert.ok(said.includes('thing:noche'));
   assert.equal(view.go(), false, 'dawn: nothing to sleep through');
-  assert.ok(said.includes('thing:sol'));
+  assert.ok(said.includes('phrase:esdedia'));
 });
 
 function threeCtx(files) {

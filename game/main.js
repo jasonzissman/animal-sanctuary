@@ -164,6 +164,9 @@
     // Big icon-only "use" button for touch (shows while SA.spaceUse has a target: part, tree, pickup, board; same path as E / Enter).
     var useBtn = null;
     try { if (SA.useButton) useBtn = SA.useButton.create(root.document, stage.picking, root, stage.spaceUse); } catch (e) { report('useButton.start', e); }
+    // The Use hint near the station bed (AS-0381): "🛏️ Dormir" at night, dimmed with 🌙 by day; using it by day answers "Es de día".
+    var bedHint = null;
+    try { if (SA.bedHint) bedHint = SA.bedHint.create(root.document, stage.spaceUse); } catch (e) { report('bedHint.start', e); }
     // The camera's shutter (AS-0416): with la cámara equipped, Enter / E / Space, a tap in the 3D view and the big 📷 button all take a photo
     // of what is in view (flash, sound, album, the mission); E / Enter then never open the use chooser. The capture phase runs first.
     var shutterBtn = null;
@@ -335,6 +338,7 @@
       if (habitatBox) { try { habitatBox.sync(); } catch (e) { habitatBox = null; report('sandbox.sync', e); } }
       if (shutterBtn) { try { shutterBtn.update(); } catch (e) { shutterBtn = null; report('shutterButton.update', e); } }
       if (useBtn) { try { useBtn.update(); } catch (e) { useBtn = null; report('useButton.update', e); } }
+      if (bedHint) { try { bedHint.update(); } catch (e) { bedHint = null; report('bedHint.update', e); } }
       if (greeting && greeting.isOpen()) { try { greeting.update(stage.rig.getPlayer()); } catch (e) { greeting = null; report('greeting.update', e); } }
       if (cheer) { try { cheer.update(dt); } catch (e) { cheer = null; report('cheer.update', e); } }
       if (envelope) { try { envelope.update(dt); } catch (e) { envelope = null; report('envelope.update', e); } }

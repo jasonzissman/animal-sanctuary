@@ -10,7 +10,7 @@
  * Zones (stacking rules):
  *   topLeft       the mission prompt (a small pill: <= 6% of the height, <= 45% of the width), then the star badge below it            (stack down)
  *   topRight      the snapshot card only (no 🎒 menu, ⚙️ settings, 🔊 mute, 🏡 or 📖 buttons: AS-0438)   (right-aligned)
- *   transient     toast, pickupsToast, hotbarChip, pickingChip, reachCue      (stack down in the strip left of the right column,
+ *   transient     toast, pickupsToast, hotbarChip, pickingChip, reachCue, bedHint (AS-0381)      (stack down in the strip left of the right column,
  *                 under the star badge; each shows only while it has a message, so nothing is ever pushed off-screen)
  *   bottomCenter  the hotbar at the very bottom, the feed tray above it       (stack up, centred)
  *   bottomLeft    the joystick                                                (stack up, above the tray if it reaches it)
@@ -31,13 +31,13 @@
     regular: {
       prompt: [0, 0], stepTop: [0, 0], stepCentre: [0, 0], stars: [110, 52],
       snapshot: [130, 130], toast: [360, 56], pickupsToast: [300, 52], hotbarChip: [260, 44], pickingChip: [380, 64],
-      reachCue: [300, 52], hotbar: [712, 72], feedTray: [535, 152], joystick: [136, 136], orbitPad: [120, 120],
+      reachCue: [300, 52], bedHint: [300, 52], hotbar: [712, 72], feedTray: [535, 152], joystick: [136, 136], orbitPad: [120, 120],
       use: [84, 84], jump: [84, 84], climb: [72, 72], hintArrow: [72, 72], clickFx: [64, 64],
     },
     compact: {
       prompt: [0, 0], stepTop: [0, 0], stepCentre: [0, 0], stars: [90, 40],
       snapshot: [84, 100], toast: [360, 36], pickupsToast: [300, 32], hotbarChip: [260, 28], pickingChip: [380, 36],
-      reachCue: [300, 32], hotbar: [712, 48], feedTray: [535, 100], joystick: [88, 88], orbitPad: [96, 96],
+      reachCue: [300, 32], bedHint: [300, 32], hotbar: [712, 48], feedTray: [535, 100], joystick: [88, 88], orbitPad: [96, 96],
       use: [52, 52], jump: [52, 52], climb: [44, 44], hintArrow: [48, 48], clickFx: [44, 44],
     },
   };
@@ -51,7 +51,7 @@
   var ZONES = {
     topLeft: ['prompt', 'stars'],
     topRight: ['snapshot'],
-    transient: ['toast', 'pickupsToast', 'hotbarChip', 'pickingChip', 'reachCue'],
+    transient: ['toast', 'pickupsToast', 'hotbarChip', 'pickingChip', 'reachCue', 'bedHint'],
     bottomCenter: ['hotbar', 'feedTray'],
     bottomLeft: ['joystick'],
     bottomRight: ['orbitPad', 'use', 'jump', 'climb'],

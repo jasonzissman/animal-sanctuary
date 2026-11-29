@@ -214,6 +214,7 @@
         var setStars = function (n) { if (ctl && ctl.setStars) ctl.setStars(n); view.setStars(n); };
         habitatBox = SA.sandbox.create({ scene: stage.props, view: { toast: view.toast, setStars: setStars } });
         stage.props.bind({ active: habitatBox.active, selected: habitatBox.selected, onGround: habitatBox.onGround, onPropTap: habitatBox.onPropTap });
+        if (stage.spaceUse && stage.spaceUse.setHabitat) stage.spaceUse.setHabitat({ active: habitatBox.active, useAhead: habitatBox.useAhead });   // E / Enter builds ahead (AS-0449)
         habitatBox.restore();
       }
     } catch (e) { report('sandbox.start', e); }

@@ -235,6 +235,7 @@ globalThis.SA_MANIFEST = {
     'game/photo-board.js',
     'game/ghost-refresh.js',
     'game/ghost-state.js',
+    'game/habitat-front.js',
     'game/sandbox.js',
     'game/ui/sandbox-view.js',
     'game/render/props.js',

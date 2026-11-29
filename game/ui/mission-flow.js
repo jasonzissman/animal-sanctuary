@@ -21,6 +21,7 @@
  *   photo: "Tómale una foto" + camera badge). Option `pin` = { pin(id), unpin(id) } (the render ambient system): the found animal
  *   is pinned (stops wandering) from the find until the photo is taken, or until the mission is replaced (begin / reroll).
  *   flow.onCareDone(task)   the care-flow onDone hook (task.taskId says which help task ended)
+ *   flow.onCareFinish(task) the care-flow onFinish hook (a task just ended, ~2 s before onDone): Replay then says the upcoming card (AS-0267)
  *   flow.replay()     says the current step again; flow.hint() the silhouette; flow.canReroll()/reroll() only in the find step
  *   flow.game         the round-like adapter (current, hint, biomeHint, pointerHint, hasBiomePool) for SA.hintFlow and SA.reroll
  */
@@ -106,7 +107,7 @@
     // o.gated (AS-0225): a clue round starts only near a fitting animal. begin() with no animal then just clears the card (and drops a
     // finished mission); SA.taskGate calls begin(animalId) when the nearby-task rule says that animal is near and in view.
     function begin(animalId) {
-      if (SA.focus && !SA.focus.allowsSmall()) return null;      // no new clue round while a story mission runs
+      if (SA.focus && !SA.focus.allowsSmall()) { unpin(); return null; }      // no new clue round while a story mission runs (and no animal held)
       if (o.gated && typeof animalId !== 'string') {
         if (mission.cancel) mission.cancel();
         unpin();
@@ -155,6 +156,17 @@
       if (!m || m.done) { begin(); return; }
       mission.taskDone(task && task.taskId);
       startNextTask();
+    }
+
+    // AS-0267: a help task just finished; its card stays on screen ~2 s before onCareDone. Replay in that gap must not repeat the old
+    // card: it says the photo card when this was the last task, and stays quiet when another task (not yet drawn) is next.
+    function onCareFinish(task) {
+      var m = cur();
+      if (!m || m.done || m.step !== 'help') return;
+      var id = task && task.taskId;
+      var left = m.tasks.filter(function (x) { return !x.done && x.id !== id; }).length;
+      var card = left ? null : SA.missionCard.forStep({ step: 'photo', done: false, answerId: m.answerId, answerIds: m.answerIds });
+      cardKey = card ? card.key : '';
     }
 
     function celebrate(animalId, starCount) {
@@ -296,7 +308,7 @@
     }
 
     return { begin: begin, pause: pause, onPick: onPick, replay: replay, hint: hint, canReroll: canReroll, reroll: reroll, equipCamera: equipCamera,
-      onCareDone: onCareDone,
+      onCareDone: onCareDone, onCareFinish: onCareFinish,
       game: { current: mission.current, hint: function () { hint(); return cur(); }, biomeHint: biomeHint, pointerHint: pointerHint,
         hasBiomePool: mission.hasBiomePool } };
   }

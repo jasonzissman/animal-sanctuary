@@ -73,12 +73,16 @@
       startNow(c.id);
     }
 
+    // AS-0267: the board abandons without going through the rescue flow, so tell SA.focus now (not at the next frame): it flips to
+    // 'free' and main.js begins the small-task flow again, which releases any animal the rescue mission had pinned.
+    function freeSmall() { try { if (SA.focus && SA.focus.update) SA.focus.update(); } catch (e) { /* never breaks play */ } }
+
     // Confirmed: switch to the restarted mission (the running one is dropped only if start refuses it as busy).
     function confirmSwitch() {
       var id = ask;
       ask = null;
       var r = SA.missions.start(id);
-      if (r && !r.ok && r.reason === 'busy') { SA.missions.abandon(); r = SA.missions.start(id); }
+      if (r && !r.ok && r.reason === 'busy') { SA.missions.abandon(); freeSmall(); r = SA.missions.start(id); }
       if (r && r.ok) closeMenu(); else render();
     }
 
@@ -122,7 +126,7 @@
       if (c.state === 'active') {
         var acts = el('span', 'display:flex;flex-wrap:wrap;gap:8px;');
         acts.appendChild(button('▶️ ' + SA.missionsBoard.CONTINUAR, function () { say(SA.missionsBoard.CONTINUAR); closeMenu(); }));
-        acts.appendChild(button('✖️ ' + SA.missionsBoard.ABANDONAR, function () { SA.missions.abandon(); render(); }));
+        acts.appendChild(button('✖️ ' + SA.missionsBoard.ABANDONAR, function () { SA.missions.abandon(); freeSmall(); render(); }));
         node.appendChild(acts);
       } else if (c.action) {
         var b = button(c.waiting ? '🌙' : c.action === 'start' ? '⭐ ' + c.label : c.label, function () { tapAction(c); });

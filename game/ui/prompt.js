@@ -483,6 +483,7 @@
     if (!careFlow && o.careFx !== undefined && SA.careFlow && SA.care) {
       careFlow = SA.careFlow.create({ care: SA.care.create(), view: view, fx: o.careFx, audio: o.audio, later: o.later,
         react: function (id, name) { if (o.fx && o.fx.play) o.fx.play(id, name); },
+        onFinish: function (task) { if (ctl && ctl.onCareFinish) ctl.onCareFinish(task); },      // AS-0267: Replay in the gap names the upcoming card
         onDone: function (task) {
           // A 'help' mission step ends with its care task (SA.missionRuntime, AS-0230).
           if (SA.missionRuntime && task) { try { SA.missionRuntime.report({ type: 'helped', animal: task.animalId, careTask: task.taskId }); } catch (e) { /* missions never break play */ } }

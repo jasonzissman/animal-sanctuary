@@ -68,6 +68,17 @@ test('a save holding la esponja migrates it to la botella (AS-0455), keeping its
   assert.deepEqual(plain(setup(fakeStorage({ [KEY]: JSON.stringify(both) })).inventory.list().map((i) => i.id)), ['botella']);
 });
 
+test('AS-0383: an old save holding rocks (inventory, equipped, placed props) loads cleanly with them dropped', () => {
+  const old = { version: 7, stars: 3, placedProps: [{ id: 'p1', prop: 'roca', x: 4, z: 4 }, { id: 'p2', prop: 'arbol', x: 8, z: 8 }],
+    inventory: { items: [{ id: 'camara', count: 1 }, { id: 'roca', count: 5 }, { id: 'fresa', count: 2 }], equipped: 'roca' } };
+  const SA = setup(fakeStorage({ [KEY]: JSON.stringify(old) }));
+  assert.deepEqual(plain(SA.inventory.list().map((i) => i.id)), ['camara', 'fresa']);
+  assert.equal(SA.inventory.has('roca'), false);
+  assert.equal(SA.inventory.equipped(), null);
+  assert.deepEqual(plain(SA.save.get().placedProps.map((r) => r.prop)), ['arbol']);
+  assert.equal(SA.save.get().stars, 3);
+});
+
 test('a save holding la venda migrates it to las pinzas (AS-0459), keeping its slot and equipped state; the hotbar size is unchanged', () => {
   const old = { version: 7, stars: 2, inventory: { items: [{ id: 'camara', count: 1 }, { id: 'cepillo', count: 1 }, { id: 'botella', count: 1 },
     { id: 'venda', count: 1 }, { id: 'fresa', count: 2 }], equipped: 'venda' } };

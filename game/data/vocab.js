@@ -68,7 +68,8 @@
   // Day and night (AS-0170): the greetings at each change of the sky and the words that go with them.
   add('phrase', 'buenasnoches', '¡Buenas noches!', 'Good night!');
   add('phrase', 'buenosdias', '¡Buenos días!', 'Good morning!');
-  add('phrase', 'shh', '¡Shh! Está durmiendo', 'Shh! It is sleeping');   // AS-0171: using an animal that is asleep
+  add('phrase', 'esdedia', 'Es de día. Duerme por la noche.', "It is daytime. Sleep at night.");   // AS-0381: using the station bed by day
+  add('phrase', 'shh','¡Shh! Está durmiendo', 'Shh! It is sleeping');   // AS-0171: using an animal that is asleep
   add('phrase', 'eligeamigo', '¡Elige un amigo en el tablero!', 'Pick a friend on the board!');   // AS-0469: the scientist points at the Mis amigos board
   add('phrase', 'amigoacompanar', 'Uno de tus amigos quiere acompañarte.', 'One of your friends wants to come along.');   // AS-0175: the animal friend
   add('phrase', 'poraqui', '¡Por aquí!', 'This way!');

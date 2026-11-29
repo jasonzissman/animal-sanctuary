@@ -1,6 +1,6 @@
 /* SA.sleepView.create(doc, { clock?, setTimeout? }) -> { go() }: the station bed (AS-0170). Using the bed (E / Enter or a tap) at dusk or night
  * fades the screen to a dark "😴 Zzz" card, skips the clock to the start of dawn behind it (SA.daynight sleep()) and fades back in to a bright
- * morning (the clock itself says "¡Buenos días!"). By day or at dawn the bed only says "el sol": there is nothing to sleep through. Staying up
+ * morning (the clock itself says "¡Buenos días!"). By day or at dawn the bed answers "Es de día. Duerme por la noche 🌙" (SA.bed.notNow): nothing to sleep through. Staying up
  * is simply not using the bed. DOM only, harmless without one. SA.sleepView.use() is what the scene calls (it works before create() too).
  */
 (function (root) {
@@ -30,7 +30,10 @@
       var c = clock();
       if (!c || busy) return false;
       var p = c.phase();
-      if (p !== 'dusk' && p !== 'night') { try { SA.audio.say('thing:sol'); } catch (e) { /* the voice is optional */ } return false; }
+      if (p !== 'dusk' && p !== 'night') {   // by day (or dawn): a friendly "not now" (AS-0381), the clock is untouched
+        if (SA.bed) SA.bed.notNow(); else { try { SA.audio.say('thing:sol'); } catch (e) { /* the voice is optional */ } }
+        return false;
+      }
       busy = true;
       build();
       try { SA.audio.say('thing:noche'); } catch (e) { /* the voice is optional */ }

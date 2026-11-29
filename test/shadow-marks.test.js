@@ -61,8 +61,13 @@ test('the research station meshes cast the sun shadow when passed as a caster', 
   assert.ok(meshes >= 60 && cast >= 60, `station meshes cast (${cast}/${meshes})`);
 });
 
-test('scene.js passes the station as a caster and wires mission animals to sunShadow.mark', () => {
+test('scene.js passes the station as a caster and wires every placed-animal renderer to sunShadow.mark', () => {
   const scene = fs.readFileSync(path.join(ROOT, 'game/render/scene.js'), 'utf8');
   assert.match(scene, /casters: \[[^\]]*\bstation\b[^\]]*\]/);
-  assert.match(scene, /onSpawn: function \(node\) \{ if \(sunShadow\) sunShadow\.mark\(node\)/);
+  assert.match(scene, /function markCaster\(node\) \{ if \(sunShadow\) sunShadow\.mark\(node\); \}/);
+  for (const f of ['createMissionSpawn', 'createMissionHatch', 'createMissionPantry', 'createMissionHome', 'createMissionFriends', 'createFriend']) {
+    const at = scene.indexOf(`SA.render.${f}(THREE`);
+    assert.ok(at > 0, `${f} is created in scene.js`);
+    assert.match(scene.slice(at, scene.indexOf(': null;', at)), /onSpawn: markCaster/, `${f} gets the onSpawn hook`);
+  }
 });

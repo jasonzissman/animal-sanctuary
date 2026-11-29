@@ -5,6 +5,7 @@
  *   - the egg cracking (zigzag cracks, a harder and harder wobble), then two shell halves: the lid pops off and the duckling
  *     (el patito) grows out of the nest with a hop, then idles beside mamá.
  *   - no mesh tap (AS-0420): the family photo is the shutter's (SA.photoMissions calls SA.missionHatch.snap).
+ *   - opts.onSpawn(node) (AS-0501, optional): called for mamá and the duckling each time they are built (marks sun-shadow casters).
  * Nothing here names an animal id: the species come from the mission row. update(dt) once per frame; returns the group.
  */
 (function (root) {
@@ -87,6 +88,7 @@
       lid.visible = cup.visible = false;
       group.add(trailGroup, mama, baby, crackEgg, lid, cup);
       familyPick = [bigPick(baby, 'baby'), bigPick(mama, 'mama')];
+      if (opts.onSpawn) { opts.onSpawn(mama); opts.onSpawn(baby); }   // AS-0501: the sun shadow marks them as casters
     }
 
     // AS-0317: one generous invisible box per animal (sizes from SA.missionHatch.pickSize) so small fingers hit the family; in no animal's

@@ -71,6 +71,7 @@
         var m = build(spec, { id: spec.id, x: f.x, z: f.z, y: f.y, rotY: f.rotY });
         m.scale.set(f.scale, f.scale, f.scale);
         group.add(m);
+        if (opts.onSpawn) opts.onSpawn(m);   // AS-0501: the sun shadow marks the family as casters
         rabbits.push({ m: m, x: f.x, y: f.y, z: f.z, cx: f.x, cy: f.y, cz: f.z, rotY: f.rotY, inside: f.inside, baby: f.role === 'baby', phase: i * 1.7 });
       });
     }

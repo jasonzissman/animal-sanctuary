@@ -376,7 +376,7 @@
     }
 
     // Instanced grass tufts and tiny plants (AS-0294): soft, so in no obstacle list; the instance pool is recycled around the player.
-    var groundCover = SA.render.createGroundCover && SA.groundCoverPlan ? SA.render.createGroundCover(THREE, { scene: scene, getPlayer: rig.getPlayer }) : null;
+    var groundCover = SA.render.createGroundCover && SA.groundCoverPlan ? SA.render.createGroundCover(THREE, { scene: scene, getPlayer: rig.getPlayer, getCamera: function () { return camera.position; } }) : null;
 
     // Foam along the water edges plus instanced pebbles and reeds on the banks (AS-0298): soft, static, in no obstacle list.
     if (SA.render.createWaterBanks && SA.waterBanks) {

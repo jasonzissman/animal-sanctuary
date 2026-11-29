@@ -14,6 +14,9 @@
  *       (stops when full). Allocates nothing, so the renderer can call it as the player walks.
  *       Plants (not grass) also skip any spot inside a solid decor item's footprint (SA.decorPlan seed 42, radius from game/data/decor.js x placed size;
  *       opts.decor overrides the list). Load after game/decor-plan.js and game/data/decor.js. AS-0297.
+ *   SA.groundCoverPlan.NEAR / nearScale(dist, band) / fadeAt(x, z, px, pz, cx?, cz?)   AS-0575: the near-fade. Cover within NEAR.player.hide of the
+ *       player or NEAR.camera.hide of the camera is hidden, growing smoothly to full size at `full` (0..1 factor), so tall blades and leaves never
+ *       cover the avatar's legs or the lens. The renderer applies it whenever it refills the pools.
  * Ground cover is soft: it is never an obstacle (SA.blocking and the decor list never see it). game/render/ground-cover.js draws it.
  */
 (function (root) {
@@ -172,5 +175,24 @@
   /** Instances the renderer reserves for one pool: grass is a fixed 1400; a plant gets ~45% of its entries (about 3x what select() ever returns). */
   function poolSize(kind, entryCount) { return kind === 'grass' ? 1400 : Math.ceil(entryCount * 0.45) + 32; }
 
-  SA.groundCoverPlan = { poolSize: poolSize, RULES: RULES, CELL: CELL, plants: plants, palette: palette, plan: plan, solidDecor: solidDecor, makeGrid: makeGrid, select: select };
+  // AS-0575: nothing tall close to the avatar or the lens (data constants, metres). The camera sits ~3 m up, so its band is wider.
+  var NEAR = { player: { hide: 1.4, full: 3.6 }, camera: { hide: 2.0, full: 4.5 } };
+
+  /** Size factor 0..1 for ground cover `dist` from the player or camera: 0 (hidden) inside band.hide, smooth up to 1 at band.full. Junk -> 1. */
+  function nearScale(dist, band) {
+    if (typeof dist !== 'number' || !isFinite(dist) || !band) return 1;
+    if (dist <= band.hide) return 0;
+    if (dist >= band.full) return 1;
+    var t = (dist - band.hide) / (band.full - band.hide);
+    return t * t * (3 - 2 * t);
+  }
+
+  /** The smaller of the player and camera factors for a tuft at (x, z); cx / cz are optional (NaN or undefined: no camera band). */
+  function fadeAt(x, z, px, pz, cx, cz) {
+    var f = nearScale(Math.hypot(x - px, z - pz), NEAR.player);
+    if (f > 0 && typeof cx === 'number' && typeof cz === 'number' && isFinite(cx + cz)) f = Math.min(f, nearScale(Math.hypot(x - cx, z - cz), NEAR.camera));
+    return f;
+  }
+
+  SA.groundCoverPlan = { NEAR: NEAR, nearScale: nearScale, fadeAt: fadeAt, poolSize: poolSize, RULES: RULES, CELL: CELL, plants: plants, palette: palette, plan: plan, solidDecor: solidDecor, makeGrid: makeGrid, select: select };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -307,8 +307,10 @@ test('the race: "¡Tres, dos, uno, ya!" is spoken, the tree cannot be won before
   assert.equal(step(ctx).kind, 'goTo', 'at the tree before the race starts: nothing');
   wait(ctx, { x: g.x, z: g.z, y: g.y }, 10);
   assert.equal(race.view().race.waiting, true, 'the countdown waits for the start line');
+  assert.equal(race.view().race.count, null, 'AS-0360: no numeral while it waits');
   assert.equal(said.includes('number:3'), false);
   wait(ctx, { x: s.x, z: s.z, y: s.y }, 1.3);
+  assert.equal(race.view().race.count, 'number:2', 'AS-0360: the numeral matches the last spoken word');
   assert.deepEqual(said.filter((k) => COUNT.test(k)), ['number:3', 'number:2'], 'spoken one by one');
   wait(ctx, { x: g.x, z: g.z, y: g.y }, 0.5);       // a sneaky early arrival at "uno" still wins nothing
   assert.equal(step(ctx).kind, 'goTo');
@@ -317,6 +319,9 @@ test('the race: "¡Tres, dos, uno, ya!" is spoken, the tree cannot be won before
   assert.deepEqual(said.filter((k) => COUNT.test(k)), ['number:3', 'number:2', 'number:1', 'phrase:ya']);
   assert.equal(race.view().race.state, 'running');
   assert.equal(race.view().race.mode, 'run');
+  assert.equal(race.view().race.count, 'phrase:ya', 'AS-0360: ¡Ya! is up as the race starts...');
+  wait(ctx, { x: s.x, z: s.z, y: s.y }, 1);
+  assert.equal(race.view().race.count, null, '...and the numeral is gone a moment later');
   const len = Math.hypot(g.x - s.x, g.z - s.z), speed = ctx.SA.player.SPEED;       // walk the straight line at the player's normal speed
   let sawEat = false;
   for (let t = 0; t < len / speed + 1 && step(ctx).kind === 'goTo'; t += 0.1) {

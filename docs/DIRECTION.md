@@ -829,7 +829,9 @@ current; when your change sets or changes something future tickets must follow, 
 - **Small parts have a minimum tap zone (AS-0400).** Every invisible pick volume is grown each pick/hover (never the drawn mesh) so
   no side is under `SA.pickZone.MIN_PX` (44 px; `TOUCH_PX` 64 for a finger) on screen, capped at 1 m (`game/pick-zone.js`, pure;
   `render/picking.js` `fitVolumes` keeps the planned size in `userData.basePick`). Zones then overlap, so `SA.animalPlan.choosePick(hits,
-  near)` picks, among hits just behind the nearest surface, the part whose projected centre is nearest the pointer. Reach and
+  near)` picks, among hits just behind the nearest surface, the part whose projected centre is nearest the pointer, **measured in
+  units of the zone's own screen radius** (`SA.pickZone.weighted`, AS-0473) so a big body keeps taps well inside it and a thin leg
+  still wins taps near it. `MIN_PX` 44 / `TOUCH_PX` 64 were checked offline (`test/pick-zone-geometry.test.js`) and kept. Reach and
   `partsActive` rules are unchanged.
 - **Forgiving aim.** The nearest in-reach part within a generous radius highlights and stays highlighted, so being a
   few pixels off the feet still counts. A 7-year-old should never fight the aim. Built (AS-0081): `SA.aim` (game/aim.js,

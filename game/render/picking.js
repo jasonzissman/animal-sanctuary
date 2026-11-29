@@ -75,10 +75,16 @@
     }
 
     // px from the pointer to a hit part's centre on screen: with overlapping enlarged zones the nearest part wins (choosePick).
+    // AS-0473: that distance is weighted by the zone's own on-screen size (SA.pickZone.weighted), so big masses keep taps well inside them.
     function nearFn(r, clientX, clientY) {
       return function (h) {
-        wv.setFromMatrixPosition(h.object.matrixWorld).project(camera);
-        return Math.hypot(r.left + (wv.x * 0.5 + 0.5) * r.width - clientX, r.top + (-wv.y * 0.5 + 0.5) * r.height - clientY);
+        var o = h.object, scale = o.parent && o.parent.scale ? o.parent.scale.x : 1;
+        wv.setFromMatrixPosition(o.matrixWorld);
+        var depth = camera.position.distanceTo(wv);
+        var radius = SA.pickZone.zoneRadiusPx([o.scale.x, o.scale.y, o.scale.z], { depth: depth, fov: camera.fov || 50, viewH: r.height, scale: scale });
+        wv.project(camera);
+        var px = Math.hypot(r.left + (wv.x * 0.5 + 0.5) * r.width - clientX, r.top + (-wv.y * 0.5 + 0.5) * r.height - clientY);
+        return SA.pickZone.weighted(px, radius);
       };
     }
 

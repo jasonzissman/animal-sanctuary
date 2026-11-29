@@ -259,3 +259,41 @@ test('AS-0287: with far and near instances, the gate shows the need only beside 
   assert.equal(r.instanceId, t.instanceId);
   assert.equal(r.animalId, species.id);
 });
+
+test('AS-0480: a herd instance that is asleep gets no need and loses one it had; awake herd-mates still get needs', () => {
+  const species = loadGame(FILES).data.all('animals').find((a) => !a.easterEgg);
+  const mk = (seed) => {
+    const SA = loadGame([...FILES, 'game/sleep.js']);
+    SA.save.reset();
+    return { SA, enc: SA.encounters.create({ rng: SA.clues.makeRng(seed), now: () => 1000, focus: { allowsSmall: () => true } }) };
+  };
+  const list = herd(species.id, 8);
+  const keys = list.map((h) => h.instanceId);
+
+  // 1. Half the herd is in bed: only the awake half can hold a need.
+  let { SA, enc } = mk(3);
+  assert.ok(SA.sleep && SA.sleep.asleep, 'SA.sleep is loaded');
+  const awakeKeys = keys.slice(4), asleepKeys = keys.slice(0, 4);
+  asleepKeys.forEach((k) => SA.sleep.set(k, true));
+  enc.sync({ animals: list, excludeIds: [] });
+  const held = enc.tasks().map((t) => t.instanceId);
+  assert.ok(held.length > 0 && held.every((k) => awakeKeys.includes(k)), 'only awake instances get a need: ' + held);
+  asleepKeys.forEach((k) => assert.equal(enc.need(k), null, k + ' is asleep: no need'));
+
+  // 2. A need on an instance that then falls asleep is dropped; an awake herd-mate gets one instead.
+  ({ SA, enc } = mk(5));
+  enc.sync({ animals: list, excludeIds: [] });
+  const first = enc.tasks();
+  assert.ok(first.length >= 1);
+  const sleeper = first[0].instanceId;
+  SA.sleep.set(sleeper, true);
+  enc.sync({ animals: list, excludeIds: [] });
+  assert.equal(enc.need(sleeper), null, 'the sleeper lost its need');
+  assert.ok(enc.tasks().length >= 1, 'an awake herd-mate has a need');
+  assert.ok(enc.tasks().every((t) => t.animalId === species.id && !SA.sleep.asleep(t.instanceId)));
+
+  // 3. When it wakes it is a candidate again.
+  SA.sleep.set(sleeper, false);
+  enc.sync({ animals: list, excludeIds: [] });
+  assert.ok(enc.tasks().length >= 1);
+});

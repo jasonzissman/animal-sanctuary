@@ -115,7 +115,10 @@
         list.push({ key: key, animal: animal });
       });
       // AS-0171: a sleeping animal has no needs (a need on it is dropped below, like one that left play)
-      if (SA.sleep) list = list.filter(function (c) { return SA.sleep.awake([c.animal]).length > 0; });
+      // AS-0480: also per instance, a herd member the renderer put to bed (SA.sleep.asleep('conejo#2')) gets no need while its awake herd-mates do.
+      if (SA.sleep) list = list.filter(function (c) {
+        return SA.sleep.awake([c.animal]).length > 0 && !(SA.sleep.asleep && SA.sleep.asleep(c.key));
+      });
       var skip = {};
       (input.excludeIds || []).forEach(function (id) { skip[id] = true; });
       var skipped = function (c) { return !!(skip[c.key] || skip[c.animal.id]); };

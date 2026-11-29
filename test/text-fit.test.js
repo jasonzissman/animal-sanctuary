@@ -85,3 +85,49 @@ test('place() sets font, wrapping and line-height on an element; no text leaves 
   SA.textFit.place(e2, { width: 300, height: 52 }, { text: 'Hola', maxFont: 20 });
   assert.equal(e2.style.whiteSpace, 'nowrap');
 });
+
+// AS-0474: the mission/clue pill (`prompt`, free roam) and the step pills (`stepTop`, `stepCentre`) size their text with SA.textFit.place.
+// The spec below mirrors game/ui/prompt.js fitBar: font <= 0.34 x height, padding .5em, border .1em, gap .35em, then the icon (1.76em),
+// the camera badge (1.47em) and the key hint as fixed em widths beside the text.
+const PILL_FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
+  'game/data/vocab.js', 'game/data/foods.js', 'game/data/items.js', 'game/data/actions.js', 'game/data/care.js', 'game/care.js',
+  'game/mission.js', 'game/data/missions.js', 'game/missions.js', 'game/hud.js', 'game/text-fit.js'];
+const pillSpec = (text, rect, { camera = false, keyHint = '' } = {}) => {
+  let extra = 1.76 + 0.35 + (camera ? 1.47 + 0.35 : 0);
+  if (keyHint) extra += SA.textFit.em(keyHint) * 0.6 + 0.7 + 0.35;
+  return { text, box: rect, maxFont: rect.height * 0.34, padEm: 0.5, borderEm: 0.1, gapEm: 0.35, extraEm: extra, lineHeight: 1.05 };
+};
+
+test('a 6-word Spanish line fits the prompt, stepTop and stepCentre pills at phone, tablet and desktop sizes', () => {
+  const six = 'Busca el zorro de orejas grandes';
+  const shipped = [];
+  const M = loadGame(PILL_FILES);
+  for (const m of M.data.all('missions')) for (const s of m.steps) if (s.line) shipped.push(s.line.es);
+  assert.ok(shipped.length > 10, 'the shipped mission step lines are included');
+  for (const [sizeName, [width, height]] of Object.entries(SIZES)) {
+    const layout = SA.hud.layout({ width, height });
+    if (width < 375) continue;      // a 320px-wide stepTop pill is only 92px wide: the HUD layout, not the text, is the limit there
+    const lines = [six, ...shipped];
+    for (const id of ['prompt', 'stepTop', 'stepCentre']) {
+      for (const text of lines) {
+        for (const extras of [{}, { camera: true }, { keyHint: '⏎ / tap' }]) {
+          const r = SA.textFit.fit(pillSpec(text, layout[id], extras));
+          assert.ok(r.fits, `${id} @ ${sizeName} (${width}x${height}, box ${layout[id].width}x${layout[id].height}) "${text}" ${JSON.stringify(extras)}`);
+        }
+      }
+    }
+  }
+});
+
+test('the 375px-wide phone pill shrinks or wraps a 6-word line instead of clipping', () => {
+  const rect = SA.hud.layout({ width: 375, height: 667 }).prompt;
+  const text = 'Busca el zorro de orejas grandes';
+  const r = SA.textFit.fit(pillSpec(text, rect));
+  assert.ok(r.fits && r.font >= 9, JSON.stringify(r));
+  assert.ok(r.lines * r.font * 1.05 <= rect.height, 'the wrapped lines stay inside the pill height');
+  const el = { style: {} };
+  SA.textFit.place(el, rect, pillSpec(text, rect));
+  assert.equal(el.style.fontSize, r.font + 'px');
+  assert.equal(el.style.whiteSpace, r.wrap ? 'normal' : 'nowrap');
+  assert.equal(el.style.lineHeight, '1.05');
+});

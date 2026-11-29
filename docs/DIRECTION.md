@@ -233,6 +233,8 @@ current; when your change sets or changes something future tickets must follow, 
   their `SA.hud` rect; the TEXT adapts: `SA.textFit.place(el, rect, spec)` (pure maths in `game/text-fit.js`, generous width estimate) picks the
   largest font at which the icon + phrase (+ English line) fit on one line, else wraps to two. A new short-text box must call it from its
   `onPlace`, and `test/text-fit.test.js` must list it with its longest vocab phrase at phone, tablet and 1920x1080 sizes.
+  The mission/clue pill (`prompt`) and the step pills (`stepTop`, `stepCentre`) are one DOM bar sized the same way (AS-0474, `fitBar` in
+  `game/ui/prompt.js`; icon and camera badge are em of the bar's font so the centre-to-top glide still scales them; `spec.extraEm` counts them).
   Settings state (`SA.settings`: english, difficulty, quality, muted) stays as pure logic with safe defaults; the album opens from code
   (`SA.albumView.open()` opens the one the game created); habitat building is hotbar items. Useful bits return as station posters.
   **"Mis fotos 📷" poster (AS-0439, slice 2 of AS-0379):** hangs on `SA.station.fotosSpot()` (the first free poster spot); `SA.station.fotosTarget()`

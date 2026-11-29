@@ -118,6 +118,27 @@ test('a walker next to a held animal slides around it or pauses, never through t
   }
 });
 
+test('AS-0500: ambient othersOf refills one scratch array per walker (no allocation per step) with the live others', () => {
+  const SA = loadGame(FILES);
+  SA.picking = { onPick() {} };
+  const captured = [], create = SA.wander.create;
+  SA.wander.create = function (o) { captured.push(o.others); return create.call(this, o); };
+  const animals = SA.data.all('animals').filter((a) => !a.perch).slice(0, 3);
+  const children = animals.map((a, i) => ({
+    name: a.id, userData: { animalId: a.id }, position: { x: 60 + i * 10, y: 0, z: 0 }, rotation: { y: 0 },
+    scale: { x: 1, y: 1, z: 1, set(x, y, z) { this.x = x; this.y = y; this.z = z; } }, children: [],
+  }));
+  SA.render.createAmbient({ animals: { children }, avoid: [] });
+  assert.equal(captured.length, 3);
+  const a = captured[0](), first = JSON.stringify(a);
+  const b = captured[0]();
+  assert.equal(a, b, 'same array every call');
+  assert.equal(b.length, 2, 'the other two walkers, not itself');
+  assert.equal(JSON.stringify(b), first, 'same live values');
+  assert.notEqual(captured[1](), a, 'one scratch array per walker');
+  assert.equal(captured[1]().length, 2);
+});
+
 test('ambient gives each ground walker the others\' radii: real animals at their placements keep the gap', () => {
   const SA = loadGame(FILES);
   SA.picking = { onPick() {} };

@@ -93,6 +93,33 @@ test('AS-0284: no montana home (herd or single placement) lies on a climbable pe
   assert.ok(!SA.animalPlan.onPeak(0, 0, 0));
 });
 
+test('AS-0288: herd placement is independent of list order and of unrelated species', () => {
+  const { SA, byId, world } = load();
+  const key = (list) => {
+    const m = {};
+    for (const s of list) m[s.instanceId] = JSON.stringify(s);
+    return m;
+  };
+  const base = key(SA.animalPlan.herdPlacements(world, {}));
+  // reversed and rotated lists: every instance lands exactly where it did, and the output follows the input order
+  const reversed = SA.animalPlan.herdPlacements(world.slice().reverse(), {});
+  assert.deepEqual(key(reversed), base);
+  assert.deepEqual(Array.from(reversed, (s) => s.animalId), Array.from(world).reverse().flatMap((a) => Array(a.herd).fill(a.id)));
+  assert.deepEqual(key(SA.animalPlan.herdPlacements(world.slice(3).concat(world.slice(0, 3)), {})), base);
+  // a new species (a clone under a new id, listed first or last) leaves every other species where it was
+  for (const front of [true, false]) {
+    const extra = { ...world[0], id: front ? 'aaa-nuevo' : 'zzz-nuevo' };
+    const list = front ? [extra].concat(world) : world.concat([extra]);
+    const got = key(SA.animalPlan.herdPlacements(list, {}));
+    const others = Object.keys(base).filter((id) => !id.startsWith(extra.id));
+    assert.equal(Object.keys(got).length, others.length + extra.herd);
+    if (!front) others.forEach((id) => assert.equal(got[id], base[id], id));
+    else assert.ok(Object.keys(got).filter((id) => !id.startsWith(extra.id)).length === others.length);
+  }
+  // constraints still hold for the shuffled list
+  for (const s of reversed) assert.equal(SA.map.biomeAt(s.x), byId[s.animalId].biome, s.instanceId);
+});
+
 test('herdPlacements: deterministic, and a missing herd means one instance; placements() is unchanged', () => {
   const a = load(), b = load();
   const run = (g) => JSON.parse(JSON.stringify(g.SA.animalPlan.herdPlacements(g.world, { avoid: [[10, 10]] })));

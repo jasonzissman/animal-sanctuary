@@ -458,8 +458,8 @@
         { type: 'stars', min: 10 },
         { type: 'sameTap', target: 'tree', biome: 'bosque', count: 5 }
       ] } },
-    // AS-0268: three more desert species (desierto now has 5). Listed LAST on purpose: herd homes are drawn from one shared seeded
-    // sequence in list order (SA.animalPlan.herdPlacements), so appending leaves every earlier species exactly where it was.
+    // AS-0268: three more desert species (desierto now has 5). Herd homes are seeded per species/instance from a hash of the id
+    // (AS-0288, SA.animalPlan.herdPlacements), so list order does not shift where the other species stand.
     { id: 'zorrodesierto', feet: 'paw', name: { es: 'zorro del desierto', en: 'fennec fox', gender: 'm' }, icon: '🦊', biome: 'desierto', herd: 4,
       traits: { size: 'pequeño', color: 'amarillo', movement: 'corre', diet: 'omnívoro', legs: 4 },
       parts: [

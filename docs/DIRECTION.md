@@ -428,6 +428,8 @@ current; when your change sets or changes something future tickets must follow, 
   fitting species); the easter-egg reveal shows every instance. Herd placement (AS-0254): the animal data field `herd` (1-5, default 1; regular
   species declare 3-5) and `SA.animalPlan.herdPlacements(animals, opts)` give `{ instanceId: '<id>#<n>', animalId, x, z, y, rotY,
   radius }` per instance, each with its own home in a different sub-area (`subAreas`, 2 x 3) of the biome strip, same clearances.
+  AS-0288: each instance draws from its own rng seeded by a hash of `<id>#<n>`, its first sub-area comes from a hash of the id,
+  and species are placed in id order, so list order never moves a species (adding one only nudges a spot it would collide with).
 - **Name the animals you rescue: 'Luna la rápida' (AS-0169).** After a rescue photo (`SA.missionFlow` calls `SA.names.rescued(animalId)`, main.js opens the
   card ~1.5 s later) a skippable '¿Cómo se llama?' card offers 3 spoken names, then 3 adjective cards (words that fit its traits first, plus fun extras).
   `SA.names` (game/names.js, pure; data in game/data/names.js: kinds `names`, `nameAdjectives`) `compose(name, adj, gender)` agrees article and ending with the

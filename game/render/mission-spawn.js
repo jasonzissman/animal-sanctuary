@@ -4,6 +4,7 @@
  * tear above its head, bobs and whimpers softly (quieter the further you are); mamá idles, turning her head back and forth,
  * worried. Everything is data-driven: the species come from the mission row, never from an animal id here.
  *               baby = SA.missionBaby (AS-0234): once found, the baby hops, squeaks, follows you and bounces near mamá.
+ *               opts.onSpawn(node) (AS-0293): called for the baby and for mamá each time they are built (marks sun-shadow casters).
  *               opts.solids may be the walk-list function; SA.missionBaby resolves it.
  *   update(dt)   once per frame; returns the group it manages (children: the baby and mamá)
  */
@@ -50,6 +51,7 @@
       mama.userData.baseRot = cur.mama.rotY;
       tear = makeTear();
       group.add(baby, mama, tear);
+      if (opts.onSpawn) { opts.onSpawn(baby); opts.onSpawn(mama); }   // AS-0293: the sun shadow marks them as casters
     }
 
     // Once found the baby hops, squeaks, follows the player (SA.missionBaby -> SA.follow) and bounces near mamá (AS-0234).

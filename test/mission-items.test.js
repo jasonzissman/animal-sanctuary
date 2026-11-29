@@ -84,6 +84,30 @@ test('Mission 9: three stackable finds are held but only ONE rides in the slot, 
   assert.deepEqual(finds(SA), []);
 });
 
+test('AS-0488: progress() counts the held items of the current collect step; the slot and signature follow it', () => {
+  const SA = setup();
+  assert.equal(SA.missionItems.progress(), null, 'no mission running');
+  activate(SA, 'hogar', 0);                                        // collect 3 palos
+  assert.deepEqual(plain(SA.missionItems.progress()), { item: 'palo', have: 0, n: 3 });
+  SA.inventory.add('palo');
+  assert.deepEqual(plain(SA.missionItems.progress()), { item: 'palo', have: 1, n: 3 });
+  const slot = () => SA.hotbar.slots().find((s) => s.id === 'palo');
+  assert.equal(slot().progress, 1, 'a single palo still gets a digit');
+  const sig1 = SA.hotbar.signature();
+  SA.inventory.add('palo');
+  assert.equal(slot().progress, 2);
+  assert.notEqual(SA.hotbar.signature(), sig1, 'the view re-renders when one more is gathered');
+  SA.inventory.add('palo', 5);
+  assert.equal(SA.missionItems.progress().have, 3, 'capped at n');
+  go(SA, 2);                                                       // collect hierba (n 1): no count
+  SA.inventory.add('hierba');
+  assert.equal(SA.missionItems.progress(), null);
+  assert.equal(SA.hotbar.slots().find((s) => s.id === 'hierba').progress, undefined);
+  go(SA, 3);                                                       // goTo: no item named
+  assert.equal(SA.missionItems.progress(), null);
+  assert.equal(SA.hotbar.slots().filter((s) => s.id !== 'palo').every((s) => s.progress === undefined), true, 'tools carry no progress');
+});
+
 test('Mission 8: the gift acorn (a mission `keeps` item no step names) shows until the mission ends', () => {
   const SA = setup();
   activate(SA, 'ladrones', 4);

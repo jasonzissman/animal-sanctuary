@@ -9,6 +9,8 @@
  *   SA.missionItems.forSteps(steps, from, keeps?) -> [item id]   ordered: the current step's item first, no duplicates
  *   SA.missionItems.needed(missions?)            -> [item id]   for the active mission (default SA.missions); [] with none running
  *   SA.missionItems.isFind(id)                   true for a known item of kind 'find'
+ *   SA.missionItems.progress(missions?, inv?)    -> { item, have, n } | null   AS-0488: the current step's find item when it needs n >= 2, and how many
+ *       are held (capped at n): the hotbar mission slot shows `have` as a digit badge. null when the step names no find item or needs just one.
  *   SA.missionItems.release(keep?, inventory?)   remove every held 'find' item not in `keep` (default: needed()) -> [removed ids]
  *       SA.missions calls it when a mission completes, is abandoned or (re)starts; the carry/deliver/give modules already remove an item
  *       when it is delivered, so this is the safety net that keeps a leftover pluma from sitting in the bag.
@@ -37,6 +39,16 @@
     return a ? forSteps(a.mission.steps, a.step, a.mission.keeps) : [];
   }
 
+  function progress(missions, inventory) {
+    var a = null, inv = inventory || SA.inventory;
+    try { a = (missions || SA.missions).active(); } catch (e) { a = null; }
+    var st = a && a.mission && a.mission.steps ? a.mission.steps[a.step] : null;
+    if (!st || !isFind(st.item) || !(st.n >= 2) || !inv) return null;
+    var have = 0;
+    try { have = Number(inv.count(st.item)) || 0; } catch (e) { have = 0; }
+    return { item: st.item, have: Math.max(0, Math.min(have, st.n)), n: st.n };
+  }
+
   function release(keep, inventory) {
     var inv = inventory || SA.inventory, gone = [];
     if (!inv) return gone;
@@ -49,5 +61,5 @@
     return gone;
   }
 
-  SA.missionItems = { forSteps: forSteps, needed: needed, isFind: isFind, release: release };
+  SA.missionItems = { forSteps: forSteps, needed: needed, progress: progress, isFind: isFind, release: release };
 })(typeof window !== 'undefined' ? window : globalThis);

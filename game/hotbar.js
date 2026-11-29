@@ -59,10 +59,14 @@
     }
     var defs = SA.data.all('items').filter(function (def) { return def.kind !== 'find' && (def.kind === 'habitat' || def.always || held[def.id] > 0); }).concat(finds);
     var stars = starCount();
+    // AS-0488: the mission slot also carries `progress` (a digit for the badge, even at 1) while the current step gathers n >= 2 of that item.
+    var prog = SA.missionItems && SA.missionItems.progress ? SA.missionItems.progress() : null;
     var out = defs.slice(0, MAX_SLOTS).map(function (def, i) {
       var cost = costOf(def);
-      return { slot: i + 1, id: def.id, count: held[def.id] || (def.kind === 'habitat' ? 1 : 0), icon: def.icon, equipped: def.id === eq, kind: def.kind, cost: cost,
+      var s = { slot: i + 1, id: def.id, count: held[def.id] || (def.kind === 'habitat' ? 1 : 0), icon: def.icon, equipped: def.id === eq, kind: def.kind, cost: cost,
         affordable: affordable(cost, stars) };
+      if (def.kind === 'find' && prog && prog.item === def.id) s.progress = prog.have;
+      return s;
     });
     // AS-0549: ✋ la mano is always the FIRST slot (slot 0, key 0, not counted in MAX_SLOTS) and is equipped whenever nothing else is held.
     var hand = SA.data.get('items', HAND);
@@ -129,7 +133,7 @@
   }
 
   function signature() {
-    return slots().map(function (s) { return s.id + ':' + s.count + (s.equipped ? '*' : '') + (s.affordable ? '' : '$'); }).join('|');
+    return slots().map(function (s) { return s.id + ':' + s.count + (typeof s.progress === 'number' ? '/' + s.progress : '') + (s.equipped ? '*' : '') + (s.affordable ? '' : '$'); }).join('|');
   }
 
   SA.hotbar = { MAX_SLOTS: MAX_SLOTS, slots: slots, affordable: affordable, armedProp: armedProp, slotItem: slotItem, pressKey: pressKey, tapSlot: tapSlot, nameChip: nameChip, signature: signature,

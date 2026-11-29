@@ -3,6 +3,7 @@
  * There is no HUD button (AS-0438): the page opens from code (open()/toggle(); the "Mis fotos" station poster will call it) as a full-screen page of cards, one per species:
  *   photographed = the animal icon, its Spanish name (with article) and a row of its body parts as icon chips;
  *   not yet photographed = a dark silhouette with "?".
+ * AS-0564: showPicture(src, label, key?) / SA.albumView.showPicture opens the same big viewer (on document.body) for any picture, e.g. a photo board card.
  * Saved pictures (SA.albumPics.load: first + newest 3) replace the icon on a photographed card; tap one to see it bigger in an overlay with
  * a big ✕ and a 🔊. No picture / no storage keeps the icon card. A 🔊 next to the name also says it.
  * Two tabs under the title: 🐾 Animales (the cards above) and 🏅 Pegatinas (the sticker book, SA.stickersPage; AS-0168). open('pegatinas')
@@ -92,7 +93,7 @@
     var bigSay = null;
     bigBar.appendChild(bigClose);
     big.appendChild(bigImg); big.appendChild(bigBar);
-    page.appendChild(big);
+    doc.body.appendChild(big);                      // AS-0564: on the body (not in the page) so the photo board can open it while the album is closed
     // AS-0553: an explicit width/height from SA.album.bigSize (as large as fits above the ✕/🔊 bar); old 240 px pictures are scaled up.
     function fitBig() {
       var z = SA.album.bigSize(root.innerWidth || (doc.documentElement && doc.documentElement.clientWidth) || 800,
@@ -101,19 +102,33 @@
       bigImg.style.height = z.h + 'px';
     }
     if (root.addEventListener) root.addEventListener('resize', function () { if (big.style.display !== 'none') fitBig(); });
-    function showBig(e, pic) {
+    var standalone = false;                          // the viewer is open without the album page (the photo board, AS-0564): it pauses picking itself
+    function present(src, alt, key) {
       fitBig();
-      bigImg.src = pic.src;
-      bigImg.setAttribute('alt', e.es);
+      bigImg.src = src;
+      bigImg.setAttribute('alt', alt);
       if (bigSay) bigBar.removeChild(bigSay);
-      bigSay = speaker(e);
-      bigSay.style.width = bigSay.style.height = '88px';
-      bigSay.style.fontSize = '2.6rem';
+      bigSay = el('button', BTN + 'width:88px;height:88px;font-size:2.6rem;border-radius:.6em;', '🔊');
+      bigSay.type = 'button';
+      bigSay.setAttribute('aria-label', 'Escuchar');
+      bigSay.addEventListener('click', function (ev) { ev.stopPropagation(); say(key); });
       bigBar.appendChild(bigSay);
       big.style.display = 'flex';
-      say(SA.album.speakKey(e));
+      say(key);
     }
-    function hideBig() { big.style.display = 'none'; bigImg.src = ''; }
+    function showBig(e, pic) { present(pic.src, e.es, SA.album.speakKey(e)); }
+    function hideBig() {
+      big.style.display = 'none'; bigImg.src = '';
+      if (standalone) { standalone = false; if (o.onToggle && !opened) o.onToggle(false); }
+    }
+    /** AS-0564: open the big viewer on any picture (a data URL) with a label to say; works with the album page closed. false for no picture. */
+    function showPicture(src, label, key) {
+      if (typeof src !== 'string' || !src) return false;
+      if (!opened && !standalone) { standalone = true; if (o.onToggle) o.onToggle(true); }
+      present(src, String(label || ''), key || label);
+      return true;
+    }
+    ['pointerdown', 'mousedown', 'touchstart'].forEach(function (ev) { big.addEventListener(ev, function (e) { e.stopPropagation(); }); });
     bigClose.addEventListener('click', function (ev) { ev.stopPropagation(); hideBig(); });
     big.addEventListener('click', hideBig);
     var token = 0;
@@ -215,12 +230,13 @@
     close.addEventListener('click', function () { setOpen(false); });
     var api = { open: function (which) { if (which === 'pegatinas' || which === 'animales') tab = which; if (opened) build(); else setOpen(true); },
       tab: function () { return tab; }, close: function () { setOpen(false); },
-      toggle: function () { setOpen(!opened); }, isOpen: function () { return opened; }, element: page };
+      toggle: function () { setOpen(!opened); }, isOpen: function () { return opened; }, element: page,
+      showPicture: showPicture, isBigOpen: function () { return big.style.display !== 'none'; }, hidePicture: hideBig, bigElement: big };
     current = api;
     return api;
   }
 
   // The album the game created (main.js): the "Mis fotos" station poster opens it by name (AS-0439) without holding a reference.
   var current = null;
-  SA.albumView = { create: create, open: function (which) { if (!current) return false; current.open(which); return true; }, current: function () { return current; } };
+  SA.albumView = { create: create, showPicture: function (src, label, key) { return !!current && current.showPicture(src, label, key); }, open: function (which) { if (!current) return false; current.open(which); return true; }, current: function () { return current; } };
 })(typeof window !== 'undefined' ? window : globalThis);

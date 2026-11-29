@@ -231,6 +231,36 @@ test('view: pictures replace the icon, tap opens the big overlay with ✕ and �
 });
 
 // AS-0553: the enlarged picture is as big as fits, leaving the ✕/🔊 bar (88 px + 12 px gap) visible below it.
+test('AS-0564: showPicture opens the same big viewer with the album closed, pauses picking via onToggle, ✕ closes it, 🔊 says the label', () => {
+  const SA = setup();
+  const said = [], toggles = [];
+  SA.audio = { say: (k) => said.push(k) };
+  const doc = fakeDoc();
+  const v = SA.albumView.create(doc, { onToggle: (on) => toggles.push(on) });
+  assert.equal(v.showPicture('', 'Misión 1'), false, 'no picture: nothing opens');
+  assert.equal(SA.albumView.showPicture(JPEG, 'Misión 1'), true);
+  assert.equal(v.isOpen(), false, 'the album page stays closed');
+  assert.equal(v.isBigOpen(), true);
+  assert.deepEqual(toggles, [true]);
+  const bigImg = walk(doc.body).find((n) => n.tag === 'img' && n.attrs.alt === 'Misión 1');
+  assert.equal(bigImg.src, JPEG);
+  assert.equal(parseInt(bigImg.style.width, 10), SA.album.bigSize(800, 600, 4 / 3).w);
+  const overlay = walk(doc.body).find((n) => n.children.includes(bigImg));
+  assert.equal(overlay.style.display, 'flex');
+  assert.ok(doc.body.children.includes(overlay), 'on the body, not inside the hidden album page');
+  assert.deepEqual(said, ['Misión 1']);
+  const bar = overlay.children[1].children;
+  bar[1].fire('click');
+  assert.deepEqual(said, ['Misión 1', 'Misión 1']);
+  bar[0].fire('click');
+  assert.equal(overlay.style.display, 'none');
+  assert.deepEqual(toggles, [true, false]);
+  v.showPicture(JPEG, 'la tortuga', 'animal:tortuga');
+  assert.equal(said[said.length - 1], 'animal:tortuga');
+  v.hidePicture();
+  assert.equal(v.isBigOpen(), false);
+});
+
 test('bigSize: a 4:3 picture fills the viewport above the ✕/🔊 bar', () => {
   const SA = setup();
   for (const [vw, vh] of [[1280, 800], [1024, 768], [800, 1280], [390, 844]]) {

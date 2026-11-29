@@ -874,6 +874,11 @@ current; when your change sets or changes something future tickets must follow, 
   It shows the newest page of 8. **Paging (AS-0278):** with more than 8 proofs two big icon-only chevron arrows (no text) appear in the title
   strip; a tap (`SA.render.createPhotoBoardTap`, near the board) calls `SA.photoBoard.turn(-1|+1)`, and a new proof snaps back to the newest page.
   `render/block-text.js` now spells A-Z, 0-9 and accents (Á É Í Ó Ú Ñ).
+  **Tap a card to see its photo (AS-0564, slice 3 of AS-0554):** a card whose real picture has loaded (its plane carries `userData.photoCard`
+  `{ picId, src, label, key }`) opens in the same big viewer as Mis fotos: `SA.albumView.showPicture(src, label, key)` (the viewer's overlay lives on
+  `document.body`, so it works with the album page closed; it pauses picking itself). ✕ closes, 🔊 says the vocab key (`animal:<id>`) or the "Misión N" label.
+  Use: the board is a `SA.station.photoBoardTarget()` (source `fotosboard`, outlined whole); Use opens the first showing picture on the page.
+  A card without a picture does nothing; page-arrow taps are unchanged.
 - **Tasks while roaming.** Missions ("Busca un animal con orejas largas") sit on a card while you explore freely. You
   complete a find by taking a photo with *la cámara*, and the photo album rewards exploring.
   Built (AS-0084): the round IS the photo mission. The top card keeps the clue, Replay and a 📷 badge (tap = equip la cámara);

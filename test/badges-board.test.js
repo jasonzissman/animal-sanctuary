@@ -80,7 +80,7 @@ test('the Insignias board is a Use target on the front wall, opposite the missio
   assert.deepEqual([t.id, t.kind, t.source], ['station-badges', 'board', 'badges']);
   assert.equal(t.x, k.x);
   assert.equal(SA.station.badgesTarget(), t, 'one stable object');
-  assert.equal(SA.station.boardTargets().length, 8, 'plus the bed (AS-0170), the wardrobe (AS-0431), the Mis fotos (AS-0439), Animales vistos (AS-0440), Mis amigos (AS-0468) and Para grandes (AS-0441) posters');
+  assert.equal(SA.station.boardTargets().length, 9, 'plus the bed (AS-0170), the wardrobe (AS-0431), the Mis fotos (AS-0439), Animales vistos (AS-0440), Mis amigos (AS-0468) and Para grandes (AS-0441) posters and the photo board (AS-0564)');
   assert.equal(SA.station.boardTargets()[0], SA.station.boardTarget());
   assert.equal(SA.station.boardTargets()[1], t);
   assert.equal(SA.station.boardTargets(), SA.station.boardTargets(), 'stable list');

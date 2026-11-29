@@ -21,7 +21,8 @@
  *   SA.station.grownupSpot()           -> the poster spot the "Para grandes" poster hangs on (the third poster spot)
  *   SA.station.amigosTarget()        -> { id: 'station-amigos', kind: 'board', source: 'amigos', x, y, z, reach }: the "Mis amigos 🐾" board on the 'amigos' wall
  *                                         spot (AS-0468, SA.station.amigosSpot()). It opens the friends board (SA.friendsBoardView), not the station card
- *   SA.station.boardTargets()          -> [boardTarget(), badgesTarget(), bedTarget(), armarioTarget(), fotosTarget(), vistosTarget(), amigosTarget(), grownupTarget()] (the list SA.spaceUse feeds the chooser; stable array, nothing allocated)
+ *   SA.station.photoBoardTarget()      -> { id: 'station-photoboard', kind: 'board', source: 'fotosboard', ... }: the photo-proof board (AS-0564); Use opens a card's picture big
+ *   SA.station.boardTargets()        -> [boardTarget(), badgesTarget(), bedTarget(), armarioTarget(), fotosTarget(), vistosTarget(), amigosTarget(), grownupTarget()] (the list SA.spaceUse feeds the chooser; stable array, nothing allocated)
  *   SA.station.canTapBoard(player, target?) -> true when a tap on a board (default: the missions one) may open it (within TAP_REACH of it)
  *   SA.station.openSource()            -> the source the card was opened with ('board' | 'tap' | 'badges' | ...), null while closed
  *   SA.station.open(source?)           -> true when it newly opened, false when it already was open. Fires onOpen listeners and
@@ -39,7 +40,7 @@
 
   var BOARD_REACH = 3.0;  // the board is the Use target when the player is this close to it (SA.spaceTarget.BOARD_REACH)
   var TAP_REACH = 8;      // a tap on the board opens it from this far (generous: little hands, small screens; the room is ~11 deep, ~14 wide)
-  var board = null, badges = null, bed = null, armario = null, fotos = null, vistos = null, grownup = null, amigos = null, list = null, opened = false, openSource = null, openers = [], closers = [];
+  var board = null, badges = null, bed = null, armario = null, fotos = null, vistos = null, grownup = null, amigos = null, photoB = null, list = null, opened = false, openSource = null, openers = [], closers = [];
 
   function boardTarget() {
     if (!board) {
@@ -107,7 +108,15 @@
     }
     return amigos;
   }
-  function boardTargets() { return list || (list = [boardTarget(), badgesTarget(), bedTarget(), armarioTarget(), fotosTarget(), vistosTarget(), amigosTarget(), grownupTarget()].filter(Boolean)); }
+  // The photo board (AS-0564): Use while it is outlined opens a picture in the big Mis fotos viewer (source 'fotosboard').
+  function photoBoardTarget() {
+    if (!photoB) {
+      var P = SA.station.layout().photoBoard;
+      photoB = P ? { id: 'station-photoboard', kind: 'board', source: 'fotosboard', x: P.x, y: P.y, z: P.z, reach: BOARD_REACH } : null;
+    }
+    return photoB;
+  }
+  function boardTargets() { return list || (list = [boardTarget(), badgesTarget(), bedTarget(), armarioTarget(), fotosTarget(), vistosTarget(), amigosTarget(), grownupTarget(), photoBoardTarget()].filter(Boolean)); }
 
   function canTapBoard(p, target) {
     if (!p || typeof p.x !== 'number' || typeof p.z !== 'number' || !isFinite(p.x) || !isFinite(p.z)) return false;
@@ -151,6 +160,7 @@
   SA.station.grownupSpot = grownupSpot;
   SA.station.amigosTarget = amigosTarget;
   SA.station.amigosSpot = amigosSpot;
+  SA.station.photoBoardTarget = photoBoardTarget;
   SA.station.boardTargets = boardTargets;
   SA.station.openSource = function () { return opened ? openSource : null; };
   SA.station.canTapBoard = canTapBoard;

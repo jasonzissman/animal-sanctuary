@@ -132,6 +132,7 @@
     var boardTargets = SA.station && SA.station.boardTargets ? SA.station.boardTargets() : [];
     var npcTargets = scientist && SA.npc.useTargets ? SA.npc.useTargets() : [];
     // The "Mis fotos" poster's Use (AS-0439): open the existing photo album, once (a second press while it is open does nothing).
+    var photoTap = null;   // the photo board's tap/Use handler (AS-0564), set below
     function openAlbum() {
       if (!SA.albumView || !SA.albumView.current || !SA.albumView.current() || SA.albumView.current().isOpen()) return false;
       try { if (root.SAT && root.SAT.track) root.SAT.track('station.open', { source: 'fotos' }); } catch (e) { /* telemetry never blocks */ }
@@ -174,6 +175,7 @@
         if (board && board.source === 'bed') { if (SA.sleepView) SA.sleepView.use(); return true; }   // the bed sleeps until morning (AS-0170): no card
         if (board && board.source === 'armario') return !!SA.wardrobe && SA.wardrobe.open();   // the wardrobe overlay (AS-0431): no station card
         if (board && board.source === 'fotos') return openAlbum();   // the "Mis fotos" poster (AS-0439) opens the photo album
+        if (board && board.source === 'fotosboard') return !!photoTap && photoTap.use();   // the photo board (AS-0564): a picture opens in the big Mis fotos viewer
         if (board && board.source === 'amigos') return openAmigos();   // the "Mis amigos" board (AS-0468) opens the friends board
         if (board && board.source === 'grownup') return openGrownup();   // the "Para grandes" poster (AS-0441) opens the hold-gated grown-up page
         if (board && board.source === 'vistos') return openSeen();   // the "Animales vistos" poster (AS-0440) opens the seen list
@@ -227,9 +229,9 @@
         getPlayer: rig.getPlayer, target: SA.station.grownupTarget(), act: openGrownup,
         hitsAnimal: function (x, y) { return !!picking.pickAt(x, y) || !!(scientistTap && scientistTap.hits(x, y)); } });
     }
-    // A tap on a photo-board page arrow turns the page (AS-0278).
+    // A tap on a photo-board page arrow turns the page (AS-0278); a tap on a card opens its picture big (AS-0564).
     if (station && station.userData.photoBoard && SA.render.createPhotoBoardTap && SA.station && SA.photoBoard) {
-      SA.render.createPhotoBoardTap(THREE, { canvas: renderer.domElement, camera: camera, node: station.userData.photoBoard.group,
+      photoTap = SA.render.createPhotoBoardTap(THREE, { canvas: renderer.domElement, camera: camera, node: station.userData.photoBoard.group, photos: station.userData.photoBoard,
         getPlayer: rig.getPlayer, hitsAnimal: function (x, y) { return !!picking.pickAt(x, y) || !!(scientistTap && scientistTap.hits(x, y)); } });
     }
     // A tap on the "Mis amigos" board opens the friends board (AS-0468).
@@ -271,6 +273,7 @@
       if (kind === 'board' && ref && ref.id === 'station-bed') return station && station.userData && station.userData.night ? station.userData.night.group : null;
       if (kind === 'board' && ref && ref.id === 'station-armario') return station && station.userData && station.userData.armario ? station.userData.armario.group : null;
       if (kind === 'board' && ref && ref.id === 'station-fotos') return station && station.userData && station.userData.fotosPoster ? station.userData.fotosPoster.group : null;
+      if (kind === 'board' && ref && ref.id === 'station-photoboard') return station && station.userData && station.userData.photoBoard ? station.userData.photoBoard.group : null;
       if (kind === 'board' && ref && ref.id === 'station-amigos') return station && station.userData && station.userData.amigosBoard ? station.userData.amigosBoard.group : null;
       if (kind === 'board' && ref && ref.id === 'station-grownup') return station && station.userData && station.userData.grownupPoster ? station.userData.grownupPoster.group : null;
       if (kind === 'board' && ref && ref.id === 'station-vistos') return station && station.userData && station.userData.vistosPoster ? station.userData.vistosPoster.group : null;

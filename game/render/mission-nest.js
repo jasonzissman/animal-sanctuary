@@ -78,6 +78,7 @@
         group.add(m);
         if (c[0] === 'mama') { mama = m; return; }
         chick = m;
+        m.userData.photoSubject = true;     // AS-0349: the summit photo frames the chick, not mamá (same animal id)
         m.rotation.order = 'YXZ';
         m.children.forEach(function (w) { if (w.userData && w.userData.part === 'alas' && !w.userData.pick) wings.push({ m: w, rz: w.rotation.z }); });
         // The enlarged, invisible pick volume over the chick's body (kids have big fingers).

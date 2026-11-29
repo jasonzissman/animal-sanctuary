@@ -21,7 +21,7 @@ test('slots map the starting kit to 1-4 then the 4 habitat items 5-8 (with star 
   const { SA } = setup();
   const s = SA.hotbar.slots();
   assert.deepEqual(plain(s.map((x) => [x.slot, x.id, x.count, x.equipped])),
-    [[1, 'camara', 1, false], [2, 'cepillo', 1, false], [3, 'esponja', 1, false], [4, 'venda', 1, false],
+    [[1, 'camara', 1, false], [2, 'cepillo', 1, false], [3, 'botella', 1, false], [4, 'venda', 1, false],
       [5, 'arbol', 1, false], [6, 'flores', 1, false], [7, 'charca', 1, false], [8, 'puente', 1, false]]);
   assert.equal(s[0].icon, '📷');
   assert.deepEqual(plain(s.slice(4).map((x) => x.icon)), ['🌳', '🌼', '💧', '🌉']);
@@ -73,7 +73,7 @@ test('habitat items sit after the tools and before food and finds, are never sav
   SA.hotbar.pressKey('8');
   SA.save.flush();
   const again = setup(storage).SA;
-  assert.deepEqual(plain(again.save.get().inventory.items.map((i) => i.id)), ['camara', 'cepillo', 'esponja', 'venda', 'fresa', 'espina'], 'the save holds no habitat items');
+  assert.deepEqual(plain(again.save.get().inventory.items.map((i) => i.id)), ['camara', 'cepillo', 'botella', 'venda', 'fresa', 'espina'], 'the save holds no habitat items');
   assert.equal(again.hotbar.slots().filter((x) => x.kind === 'habitat').length, 4, 'the bar still shows them');
   assert.equal(again.inventory.equipped(), null, 'a reload never starts with a building item armed');
 });
@@ -109,7 +109,7 @@ test('keys 1-9 equip that slot; 0 empties hands; empty and out-of-range keys do 
 test('tapping a slot equips it, tapping it again unequips, other slots switch, bad slots are ignored', () => {
   const { SA } = setup();
   assert.equal(SA.hotbar.tapSlot(3).action, 'equip');
-  assert.equal(SA.inventory.equipped(), 'esponja');
+  assert.equal(SA.inventory.equipped(), 'botella');
   assert.equal(SA.hotbar.tapSlot(1).id, 'camara');
   assert.deepEqual({ ...SA.hotbar.tapSlot(1) }, { action: 'unequip', id: 'camara' });
   assert.equal(SA.inventory.equipped(), null);
@@ -155,7 +155,7 @@ test('the equipped slot survives a reload through the inventory save', () => {
   SA.hotbar.pressKey('3');
   assert.equal(SA.save.flush(), true);
   const again = setup(storage).SA;
-  assert.equal(again.inventory.equipped(), 'esponja');
+  assert.equal(again.inventory.equipped(), 'botella');
   assert.equal(again.hotbar.slots()[2].equipped, true);
   again.hotbar.tapSlot(3);
   again.save.flush();
@@ -183,7 +183,7 @@ test('hotbar view: one big icon button per item, count badge, highlighted equipp
   const v = view.hotbarView.create(doc);
   const bar = v.element;
   assert.equal(bar.children.length, 8);
-  assert.deepEqual(bar.children.map((b) => b.textContent.replace(/\d+$/, '')), ['📷', '🪮', '🧽', '🩹', '🌳', '🌼', '💧', '🌉']);
+  assert.deepEqual(bar.children.map((b) => b.textContent.replace(/\d+$/, '')), ['📷', '🪮', '🫗', '🩹', '🌳', '🌼', '💧', '🌉']);
   assert.deepEqual(bar.children.slice(4).map((b) => b.children[0].textContent), ['2', '1', '3', '3'], 'star cost shown as a small number');
   assert.equal(bar.children[0].attrs['aria-label'], 'la cámara');
   assert.ok(bar.children.every((b) => b.style.width === '72px' && b.style.height === '72px'));
@@ -221,7 +221,7 @@ test('hotbar view: one big icon button per item, count badge, highlighted equipp
 
 test('nameChip gives every starting item its Spanish name with the right article, a vocab key and the icon', () => {
   const { SA } = setup();
-  const expected = { camara: 'la cámara', cepillo: 'el cepillo', esponja: 'la esponja', venda: 'la venda' };
+  const expected = { camara: 'la cámara', cepillo: 'el cepillo', botella: 'la botella de agua', venda: 'la venda' };
   for (const [id, text] of Object.entries(expected)) {
     const c = SA.hotbar.nameChip(id);
     assert.equal(c.text, text);

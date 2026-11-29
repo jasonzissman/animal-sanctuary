@@ -5,7 +5,7 @@
  *     perks up and hops when the bridge locks;
  *   - the fallen log (bark trunk, pale cut ends, two branch stubs) that follows the pushed position, rocking a little while pushed.
  * AS-0320: with a `bank` the puppy is then carried in front of the player's chest, set down on a towel on the bank, and drawn WET
- * (a dark blue tint and falling drops) until the sponge dries it (a tap on it while the 'dry' step runs: SA.missionLog.rub).
+ * (a dark blue tint and falling drops) until the brush dries it (a tap on it while the 'dry' step runs: SA.missionLog.rub).
  * Nothing here names an animal or a mission. update(dt) once per frame (it also steps SA.missionLog); returns the group.
  */
 (function (root) {
@@ -127,7 +127,7 @@
       }
     }
 
-    // Wet look: the dark tint fades with each sponge tap; drops fall from the fur until it is seco.
+    // Wet look: the dark tint fades with each brush stroke; drops fall from the fur until it is seco.
     function wetLook(cur, at, dt) {
       var ps = cur.pupState || { wet: true, rubs: 0, need: 1 }, frac = ps.wet ? 1 - 0.7 * (ps.rubs / Math.max(1, ps.need)) : 0;
       if (drips) {
@@ -192,7 +192,7 @@
       return group;
     }
 
-    // A tap or click on the wet puppy on the bank rubs it with the sponge (SA.missionLog.rub). Without the sponge in hand it is equipped.
+    // A tap or click on the wet puppy on the bank brushes it (SA.missionLog.rub). Without el cepillo in hand it is equipped.
     // AS-0321: the same tap on the dry puppy with la cámara takes the finale photo (SA.missionLog.snap).
     function tapAt(x, y) {
       var cur = log.sync && log.sync();
@@ -203,7 +203,7 @@
       ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -(((y - r.top) / r.height) * 2 - 1)), opts.camera);
       if (!ray.intersectObjects(pup.userData.pickVolumes || [], false).length) return false;
       var who = opts.getPlayer && opts.getPlayer();
-      // Wet: the sponge rubs it; dry (AS-0321): la cámara takes its photo (SA.missionLog.snap). Either tool is equipped on the first tap.
+      // Wet: el cepillo brushes it; dry (AS-0321): la cámara takes its photo (SA.missionLog.snap). Either tool is equipped on the first tap.
       var res = cur.pupState.wet ? log.rub(who) : log.snap(who), item = res.status === 'noitem' ? res.item : res.status === 'nocamera' ? (SA.photo ? SA.photo.CAMERA : 'camara') : null;
       if (item && SA.inventory && SA.inventory.equip(item)) {
         try { SA.audio.say('item:' + item); } catch (e) { /* sound is best effort */ }      // the tool is now in hand: tap again

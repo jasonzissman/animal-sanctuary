@@ -41,7 +41,7 @@
     function vcall(name, arg) { if (typeof view[name] === 'function') view[name](arg); }
     function food(id) { return SA.data.get('foods', id); }
 
-    // The icon of the tool that fits the task (🪮 🧽 🩹), or an open hand: the prompt shows what to hold.
+    // The icon of the tool that fits the task (🪮 🩹), or an open hand: the prompt shows what to hold.
     function itemDef(id) { try { return id ? SA.data.get('items', id) : null; } catch (e) { return null; } }
     function toolIcon(task) {
       if (SA.missionCard) return SA.missionCard.helpIcon(task);      // the one step -> icon mapping (game/mission-card.js)

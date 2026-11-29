@@ -1,15 +1,15 @@
 /* Care tasks: registers kind "careTasks" (SA.data). Pure data + validator; no THREE.
  *
  * Task shape (JSON-serialisable):
- *   id, kind    'limpiar' (wash the muddy part with the sponge), 'curar' (tap the scraped part: bandage), 'cepillar' (brush
+ *   id, kind    'curar' (tap the scraped part: bandage), 'cepillar' (brush
  *               el pelo), 'acariciar' (rub la barriga with empty hands), 'desenredar' (tug a stuck leaf off a wing), 'espina' (pull a thorn out of a paw) or 'alimentar' (feed with counts; has its own
  *               fields, see the entry below, and needs game/data/foods.js)
  *   action      id from game/data/actions.js: the tool (item) and verb that do it; parts must be ones the action works on;
- *               the prompt starts with the action's imperative ("Lava las patas", "Cepilla el pelo")
- *   parts       part keys that may get muddy (the animal must actually have one of them)
+ *               the prompt starts with the action's imperative ("Cura las patas", "Cepilla el pelo")
+ *   parts       part keys the task may pick (the animal must actually have one of them)
  *   prompt      short Spanish prompt; "{part}" becomes the part's label with its article ("las patas")
- *   rubs        rubs/taps on the muddy part needed to finish
- *   spotsPerRub mud spots drawn per rub (each rub washes this many away)
+ *   rubs        rubs/taps on the part needed to finish
+ *   spotsPerRub spots drawn per rub (each rub clears this many)
  *   chance      0..1 probability that a care task follows a correct Scout & Spot pick
  */
 (function (root) {
@@ -17,7 +17,7 @@
   var SA = root.SA;
   var fail = SA.data.fail;
 
-  var KINDS = ['limpiar', 'curar', 'cepillar', 'acariciar', 'desenredar', 'espina', 'alimentar'];
+  var KINDS = ['curar', 'cepillar', 'acariciar', 'desenredar', 'espina', 'alimentar'];
 
   function validateCareTask(t) {
     if (KINDS.indexOf(t.kind) < 0) fail('kind', 'must be one of ' + KINDS.join(', ') + ' (got ' + JSON.stringify(t.kind) + ')');
@@ -61,8 +61,6 @@
   SA.data.defineKind('careTasks', validateCareTask);
   SA.data.register('careTasks', [
     // `action` names the tool action (game/data/actions.js) that does the task: the right item on the right part progresses it.
-    { id: 'limpiar', kind: 'limpiar', action: 'lavar', prompt: 'Lava {part}', rubs: 3, spotsPerRub: 2, chance: 0.5,
-      parts: ['patas', 'caparazon', 'cola', 'alas', 'pico', 'orejas'] },
     { id: 'curar', kind: 'curar', action: 'curar', prompt: 'Cura {part}', rubs: 1, spotsPerRub: 2, chance: 0.5,
       parts: ['patas', 'caparazon', 'cola', 'alas', 'pico', 'orejas'] },
     { id: 'cepillar', kind: 'cepillar', action: 'cepillar', prompt: 'Cepilla {part}', rubs: 3, spotsPerRub: 2, chance: 0.5,

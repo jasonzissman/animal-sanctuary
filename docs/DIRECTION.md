@@ -407,7 +407,7 @@ current; when your change sets or changes something future tickets must follow, 
   answer animal, calls (species sound + '¡Por aquí!') and returns. The station card shows a 'Mi amigo' row with 🔄 swap and ✏️ rename
   (`ui/friend-card.js`, source other than 'badges'); when posters on the walls replace the menu (AS-0379), move that row to a poster, same API.
   Story-mission hints (`SA.missionRuntime.target()`) do not lead yet.
-- **Small inventory (AS-0154, AS-0155).** Tools (cámara, cepillo, esponja, venda), la fresa as the only food, and rocks.
+- **Small inventory (AS-0154, AS-0155).** Tools (cámara, cepillo, botella, venda; AS-0455: 🫗 la botella de agua replaced la esponja, it gives water only, and there is no washing), la fresa as the only food, and rocks.
   No flor or hoja collectibles. Add items only when a mission needs them; fewer is better.
 - **Lots of animals.** Several of each species (3-5) spread around each biome, and >= 5 species per biome. Any instance
   counts for its species.
@@ -597,10 +597,10 @@ current; when your change sets or changes something future tickets must follow, 
   both `SA.missionCarry` and `SA.missionLog` for `locate` / `target` (the compass). A reload past the push step locks the log at once. The
   bridge stays after the mission, in memory only. `render/mission-log.js` draws the rock, log and the shivering, crying puppy (tear, whimper
   by distance), which hops when the bridge locks.
-  **Carry back and dry (AS-0320, slice 3 of AS-0182):** the row's `river` also names `bank` (`orilla`), `rubs` (3) and `action` (`lavar`,
-  the sponge). Steps continue with the generic `carry` (reaching the rock picks the puppy up via `SA.carry`; says `adj:mojado`), `deliver`
+  **Carry back and dry (AS-0320, slice 3 of AS-0182):** the row's `river` also names `bank` (`orilla`), `rubs` (3) and `action` (`cepillar`,
+  el cepillo; AS-0455 replaced the sponge: the step reads "Cepilla al perrito" 🪮). Steps continue with the generic `carry` (reaching the rock picks the puppy up via `SA.carry`; says `adj:mojado`), `deliver`
   (`to: orilla`: set down on a towel on the dry west bank, `thing:orilla`) and the new `dry` step kind (event `dried`): tapping the puppy with
-  la esponja in hand (it is equipped on the first tap, like la cámara) `SA.missionLog.rub()`s it; the last rub says `adj:seco` and moves on to
+  el cepillo in hand (it is equipped on the first tap, like la cámara) `SA.missionLog.rub()`s it; the last rub says `adj:seco` and moves on to
   the photo (AS-0321, below). State is `cur.pupState` `{ phase: rock|held|bank, wet, rubs, need }`. The render tints the puppy dark and drips drops while wet
   (own cloned materials), carries it in front of the chest, and fades the wet look with each rub. A reload on `deliver` re-holds it, on
   `dry` puts it on the towel. Nothing is keyed to `perrito`: the row's ids drive it.
@@ -768,7 +768,7 @@ current; when your change sets or changes something future tickets must follow, 
   silent. Easter-egg creatures only appear once photographed. `SA.album` (game/album.js, pure) reads/writes save `album: { animalId:
   'YYYY-MM-DD' }` (first-photo date, no images; `SA.photo.record` calls `SA.album.add`) and builds the cards from animal/part data
   (parts carry an optional `icon`); `game/ui/album-view.js` is the DOM page and pauses picking while open.
-- **Inventory and tools.** You start with *cámara, cepillo, esponja, venda* and find more (*fresas*; rocas dropped in AS-0450;
+- **Inventory and tools.** You start with *cámara, cepillo, botella, venda* (AS-0455: `SA.save` carries an old `esponja` over to `botella`) and find more (*fresas*; rocas dropped in AS-0450;
   no flor/hoja items: flowers are walk-through decor only; `SA.save` drops retired `flor`/`hoja`/`platano`/`zanahoria`/`pez` from old saves).
   Food (AS-0155): `fresa` is the only active food in `foods.js` (kind kept for later); strawberries grow on trees and ground bushes
   in every biome; feed tasks ask only for fresas (counts stay) and the tray is just fresas; carnívoro/insectívoro animals get no feed task. Equip an item from the hotbar (tap or 1-9) and use it with **Space, a mouse click or a tap** on
@@ -814,12 +814,12 @@ current; when your change sets or changes something future tickets must follow, 
   Built (AS-0108): `render/target-outline.js` draws a warm yellow, gently pulsing back-face shell (one shared material, no
   per-frame allocation) on `spaceUse.target()` only; it is also the climbable-tree cue, so never add a second highlight.
   Mouse hover glow is separate.
-- **Care is physical and silly.** Brush fur, wash with the sponge, bandage, rub *la barriga*, feed by hand, tug a leaf
+- **Care is physical and silly.** Brush fur (brushing is how an animal gets clean; AS-0455 removed washing), bandage, rub *la barriga*, feed by hand, tug a leaf
   off a tangled wing so the bird can fly. The wrong tool or part gets a funny reaction plus the Spanish words, never
   a penalty.
   Built (AS-0082): tool actions are data in `game/data/actions.js` (`{ id, item: itemId | "hands" | "food", parts, verb {es,
-  imperative}, reaction, sfx }`: cepillar=cepillo on *el pelo*, lavar=esponja, curar=venda, acariciar=empty hands on *la barriga*,
-  alimentar=any food item); each `careTasks` entry names its `action` and its prompt starts with that verb ("Lava las patas",
+  imperative}, reaction, sfx }`: cepillar=cepillo on *el pelo*, curar=venda, acariciar=empty hands on *la barriga*,
+  alimentar=any food item); each `careTasks` entry names its `action` and its prompt starts with that verb ("Cura las patas",
   "Cepilla el pelo", prompt shows the tool icon). `SA.care.tap({ animalId, part, item })` only progresses on the right tool AND part;
   anything else is `wrong` with `reason` `tool|part` and `careFlow` toasts and speaks `item:<id>` then `part:<key>` (never a
   penalty). Hand feeding: Space with a food equipped calls `care.feed(food, true)` and removes it from `SA.inventory` only when

@@ -64,7 +64,10 @@ test('data: mission 3 follows mission 2, one intro line of <= 4 words, steps pus
   assert.equal(m.steps[5].target, m.river.animal);
   assert.equal(m.steps[0].line.es, 'Empuja el tronco');
   assert.equal(m.steps[1].line.es, 'Cruza el río');
-  assert.deepEqual(Array.from(m.steps.slice(2).map((x) => x.line.es)), ['Recoge al perrito', 'Llévalo a la orilla', 'Sécalo', 'Foto del perrito']);
+  assert.deepEqual(Array.from(m.steps.slice(2).map((x) => x.line.es)), ['Recoge al perrito', 'Llévalo a la orilla', 'Cepilla al perrito', 'Foto del perrito']);
+  assert.equal(m.steps[4].line.icon, '🪮');
+  assert.equal(m.river.action, 'cepillar');
+  assert.equal(m.river.rubs, 3, 'three brush strokes');
   assert.equal(m.steps[2].item, m.river.animal);
   assert.equal(m.steps[3].to, m.river.bank);
   assert.equal(m.steps[4].item, m.river.animal);
@@ -213,7 +216,7 @@ test('crossing: reaching the rock over the locked log says the animal and its ba
   assert.equal(cheers.length, 0, 'the rescue is not over yet');
 });
 
-// The whole trip: push, cross, pick up, carry back over the log, set down on the towel, rub dry with the sponge.
+// The whole trip: push, cross, pick up, carry back over the log, set down on the towel, brush it fluffy with el cepillo.
 function finishRio(ctx) {
   const { SA, thing, rt } = ctx, c = thing.current(), at = (o) => Object.assign({ heading: EAST }, o);
   pushAcross(ctx);
@@ -221,14 +224,14 @@ function finishRio(ctx) {
   rt.update(at({ x: c.rock.x, z: c.rock.z }));                                      // picks the puppy up (carry)
   rt.update(at({ x: c.bank.x, z: c.bank.z }));                                      // sets it down (deliver)
   thing.update(at({ x: c.bank.x, z: c.bank.z }), 0.016);
-  SA.inventory.equip('esponja');
+  SA.inventory.equip('cepillo');
   for (let i = 0; i < c.pupState.need; i++) thing.rub(at({ x: c.bank.x + 1, z: c.bank.z }));
   SA.inventory.equip('camara');
   thing.snap(at({ x: c.bank.x + 1, z: c.bank.z }));                                 // the finale photo ends the mission (AS-0321)
   return c;
 }
 
-test('carry back and dry: pick up on the rock (mojado), set down on the bank, sponge it seco, then the mission completes once', () => {
+test('carry back and dry: pick up on the rock (mojado), set down on the bank, brush it seco, then the mission completes once', () => {
   const ctx = startRio(flow());
   const { SA, thing, missions, rt, said, cheers, tracked } = ctx, c = thing.current();
   assert.equal(c.pupState.phase, 'rock');
@@ -256,12 +259,12 @@ test('carry back and dry: pick up on the rock (mojado), set down on the bank, sp
   assert.equal(c.pupState.phase, 'bank');
   assert.equal(SA.carry.holds('perrito'), false);
   assert.ok(said.includes('thing:orilla'));
-  assert.equal(c.pupState.wet, true, 'still wet until the sponge is used');
+  assert.equal(c.pupState.wet, true, 'still wet until it is brushed');
   const p = { x: c.bank.x + 1, z: c.bank.z, heading: EAST };
-  SA.inventory.equip('cepillo');
-  assert.equal(thing.rub(p).status, 'noitem', 'the brush does not dry it');
+  SA.inventory.equip('botella');
+  assert.deepEqual({ ...thing.rub(p) }, { status: 'noitem', item: 'cepillo' }, 'the water bottle does not brush it (and no washing, AS-0455)');
   assert.equal(thing.rub({ x: c.bank.x + 30, z: c.bank.z }).status, 'far');
-  SA.inventory.equip('esponja');
+  SA.inventory.equip('cepillo');
   assert.equal(thing.rub(p).status, 'rub');
   assert.equal(c.pupState.wet, true);
   assert.equal(thing.rub(p).status, 'rub');
@@ -287,7 +290,7 @@ function toPhoto() {
   const p = { x: c.bank.x + 1, z: c.bank.z, heading: EAST };
   rt.update(p);
   rt.update(p);
-  SA.inventory.equip('esponja');
+  SA.inventory.equip('cepillo');
   for (let i = 0; i < 3; i++) thing.rub(p);
   assert.equal(ctx.missions.active().stepData.kind, 'photo');
   return Object.assign(ctx, { c, p });
@@ -298,7 +301,7 @@ test('finale: a photo of the dry puppy completes the mission once, pays the star
   const { SA, thing, missions, said, cheers, tracked, c, p } = ctx;
   const stars = SA.save.get().stars || 0, stickers = [];
   thing.onSticker = (e) => stickers.push(e);
-  assert.equal(thing.snap(p).status, 'nocamera', 'the sponge is in hand, not the camera');
+  assert.equal(thing.snap(p).status, 'nocamera', 'the brush is in hand, not the camera');
   assert.equal(thing.snap({ x: c.bank.x + 40, z: c.bank.z }).status, 'nocamera');
   SA.inventory.equip('camara');
   assert.equal(thing.snap({ x: c.bank.x + 40, z: c.bank.z }).status, 'far', 'too far from the puppy');
@@ -356,7 +359,7 @@ test('finale: the mission is replayable and the sticker is never earned a second
   const p2 = { x: c2.bank.x + 1, z: c2.bank.z, heading: EAST };
   rt.update(p2);
   rt.update(p2);
-  SA.inventory.equip('esponja');
+  SA.inventory.equip('cepillo');
   for (let i = 0; i < 3; i++) thing.rub(p2);
   SA.inventory.equip('camara');
   assert.equal(thing.snap(p2).status, 'complete');
@@ -383,7 +386,7 @@ test('finale resume: a reload on the photo step puts the dry puppy on the towel,
 test('steps advance in order: rubbing or walking to the bank early does nothing', () => {
   const ctx = startRio(flow());
   const { SA, thing, missions, rt } = ctx, c = thing.current();
-  SA.inventory.equip('esponja');
+  SA.inventory.equip('cepillo');
   assert.equal(thing.rub({ x: c.bank.x, z: c.bank.z }).status, 'none', 'no dry step yet');
   pushAcross(ctx);
   rt.update({ x: c.bank.x, z: c.bank.z, heading: EAST });

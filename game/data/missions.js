@@ -324,13 +324,13 @@
     // locks as a bridge, then walk over it to the rock. game/mission-log.js places the rock, puppy and log from `river`.
     { id: 'rio', n: 3, es: 'Rescate en el río', en: 'River rescue', icon: '🐶',
       intro: { es: '¡Salva al perrito!', en: 'Save the puppy!', icon: '🐶' },
-      // AS-0320: `bank` is where the puppy is set down (a towel lies there), `rubs` the sponge taps that dry it, `action` the care action used.
-      river: { animal: 'perrito', rock: 'roca', log: 'tronco', bank: 'orilla', rubs: 3, action: 'lavar' },
+      // AS-0320: `bank` is where the puppy is set down (a towel lies there), `rubs` the brush strokes (el cepillo, AS-0455) that dry it, `action` the care action used.
+      river: { animal: 'perrito', rock: 'roca', log: 'tronco', bank: 'orilla', rubs: 3, action: 'cepillar' },
       steps: [{ kind: 'push', item: 'tronco', line: { es: 'Empuja el tronco', icon: '🪵', en: 'Push the log' } },
         { kind: 'goTo', place: 'roca', line: { es: 'Cruza el río', icon: '🌊', en: 'Cross the river' } },
         { kind: 'carry', item: 'perrito', line: { es: 'Recoge al perrito', icon: '🐶', en: 'Pick up the puppy' } },
         { kind: 'deliver', item: 'perrito', to: 'orilla', line: { es: 'Llévalo a la orilla', icon: '🏞️', en: 'Take it to the bank' } },
-        { kind: 'dry', item: 'perrito', line: { es: 'Sécalo', icon: '🧽', en: 'Dry it off' } },
+        { kind: 'dry', item: 'perrito', line: { es: 'Cepilla al perrito', icon: '🪮', en: 'Brush the puppy' } },
         // AS-0321: the dry puppy wags its tail; a photo of it ends the mission (and earns the sticker).
         { kind: 'photo', target: 'perrito', line: { es: 'Foto del perrito', icon: '📷', en: 'Puppy photo' } }],
       reward: { stars: 2 } },

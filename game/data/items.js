@@ -37,7 +37,7 @@
   var items = [
     item('camara', '📷', 'la cámara', 'camera', 'f', 'tool', false),
     item('cepillo', '🪮', 'el cepillo', 'brush', 'm', 'tool', false),
-    item('esponja', '🧽', 'la esponja', 'sponge', 'f', 'tool', false),
+    item('botella', '🫗', 'la botella de agua', 'water bottle', 'f', 'tool', false),   // AS-0455: gives water only (no washing)
     item('venda', '🩹', 'la venda', 'bandage', 'f', 'tool', false),
     // AS-0448: habitat building on the hotbar (ids and names match game/data/props.js; the star cost comes from the prop). Never in the save.
     item('arbol', '🌳', 'el árbol', 'tree', 'm', 'habitat', false),

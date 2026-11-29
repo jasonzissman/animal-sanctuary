@@ -18,9 +18,9 @@
  *       'carry' step (item = the animal's id: reaching the rock picks the puppy up with SA.carry and says "mojado"), the 'deliver' step
  *       (to = the bank id: walk it back over the log; letting go within reach of the bank sets it down on its towel and says the bank's
  *       word) and the 'dry' step (item = the animal id, event 'dried'): tapping the puppy with the tool of the row's `action`
- *       (default 'lavar' = la esponja, game/data/actions.js) `rubs` times (default 3) makes it seco and says "seco". The puppy is
+ *       (default 'cepillar' = el cepillo, game/data/actions.js) `rubs` times (default 3) makes it seco and says "seco". The puppy is
  *       `cur.pupState` { phase: 'rock' | 'held' | 'bank', wet, rubs, need }; the render shows wet as a dark tint and drips.
- *   SA.missionLog.rub(player?)    -> { status: 'none' | 'far' | 'noitem' | 'rub' | 'done', have?, need? }  one sponge tap on the puppy
+ *   SA.missionLog.rub(player?)    -> { status: 'none' | 'far' | 'noitem' | 'rub' | 'done', have?, need? }  one brush stroke on the puppy
  *   Finale (AS-0321, slice 4 of AS-0182): once dry the puppy wags its tail (SA.wag, drawn by the render). The row ends with a 'photo' step
  *       (target = the animal id): SA.missionLog.snap(player?) is a tap on the puppy with la cámara in hand, within 9 of the bank. It sends
  *       the photo event (the runtime completes the mission and pays the reward), keeps the picture in the album (SA.photo.record) and
@@ -45,7 +45,7 @@
   var WEST = 7.7, EAST = 3.0;                 // the log centre starts this far west of the rock's centre and ends this far west of it
   var PUSH_SPEED = 2.2, TOUCH_BACK = 1.15, TOUCH_FWD = 0.25, TOUCH_SIDE = R + 0.65, FACING = 0.4;
   var ROCK_REACH = ROCK_R + 0.5, TRIES = 400;
-  var BANK_OFF = 1.0, BANK_REACH = 2.5, RUB_REACH = 4, RUBS = 3, SNAP_REACH = 9;   // the towel lies this far west of the log's start; sponge range; default rubs
+  var BANK_OFF = 1.0, BANK_REACH = 2.5, RUB_REACH = 4, RUBS = 3, SNAP_REACH = 9;   // the towel lies this far west of the log's start; brush range; default rubs
 
   function ok(spec) { return !!spec && typeof spec.rock === 'string' && typeof spec.log === 'string' && typeof spec.animal === 'string'; }
 
@@ -183,7 +183,7 @@
       return cur.phase;
     }
 
-    // The puppy's trip (AS-0320): picked up on the rock, set down on the bank's towel, then sponged dry.
+    // The puppy's trip (AS-0320): picked up on the rock, set down on the bank's towel, then brushed fluffy.
     function carrying(player, s) {
       var ps = cur.pupState, id = cur.spec.animal, c = carryApi();
       if (ps.phase === 'rock' && s && (s.kind === 'deliver' || s.kind === 'dry' || s.kind === 'photo')) {
@@ -206,13 +206,13 @@
 
     function tool() {
       var act = null;
-      try { act = SA.data.get('actions', cur.spec.action || 'lavar'); } catch (e) { act = null; }
-      return { item: (act && act.item) || 'esponja', sfx: (act && act.sfx) || 'splash' };
+      try { act = SA.data.get('actions', cur.spec.action || 'cepillar'); } catch (e) { act = null; }
+      return { item: (act && act.item) || 'cepillo', sfx: (act && act.sfx) || 'sparkle' };
     }
 
     function sfx(n) { try { var au = opts.audio || SA.audio; if (au && au.sfx) au.sfx(n); } catch (e) { /* sound is best effort */ } }
 
-    // One tap on the puppy with the sponge while the 'dry' step is current (the render calls this when the pup is tapped).
+    // One tap on the puppy with el cepillo while the 'dry' step is current (the render calls this when the pup is tapped).
     function rub(player) {
       var a = active(), s = a && a.stepData;
       if (!cur || !cur.bank || !s || s.kind !== 'dry' || cur.pupState.phase !== 'bank' || !cur.pupState.wet) return { status: 'none' };

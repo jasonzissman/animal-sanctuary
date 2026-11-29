@@ -49,7 +49,7 @@
     { id: 'deliver', event: 'delivered', required: { item: 'string', to: 'string' }, match: { item: 'item', to: 'to' } },
     { id: 'hatch', event: 'hatched', required: { item: 'string' }, match: { item: 'item' } },   // AS-0315: the placed egg hatches after a short wait
     { id: 'push', event: 'pushed', required: { item: 'string' }, match: { item: 'item' } },   // AS-0319: the log slides to its bridged spot and locks
-    { id: 'dry', event: 'dried', required: { item: 'string' }, match: { item: 'item' } },   // AS-0320: rub the wet animal dry with the sponge
+    { id: 'dry', event: 'dried', required: { item: 'string' }, match: { item: 'item' } },   // AS-0320: brush the wet animal fluffy with el cepillo (AS-0455)
     { id: 'invite', event: 'invited', required: { animal: 'string' }, match: { animal: 'animal' } },   // AS-0327: walk up to a friend, it then follows you
     { id: 'party', event: 'partied', required: { place: 'string' }, match: { place: 'place' } },   // AS-0328: the short party at the monkey's tree
     { id: 'touch', event: 'touched', required: { animal: 'string', part: 'string' }, match: { animal: 'animal', part: 'part' } },   // AS-0331: tap a body part (the sick camel's la frente)

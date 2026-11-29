@@ -6,7 +6,7 @@ import { shutterShot } from './helpers/shutter-shot.js';
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
   'game/data/foods.js', 'game/data/items.js', 'game/data/badges.js', 'game/save.js', 'game/map.js', 'game/station.js', 'game/inventory.js', 'game/photo.js',
   'game/badges.js', 'game/rescue-log.js', 'game/data/step-kinds.js', 'game/mission-run.js', 'game/data/missions.js', 'game/missions.js',
-  'game/focus.js', 'game/mission-pill.js', 'game/carry.js', 'game/mission-carry.js', 'game/mission-runtime.js', 'game/mission-hatch.js', 'game/photo-frame.js', 'game/photo-missions.js'];
+  'game/focus.js', 'game/mission-pill.js', 'game/carry.js', 'game/mission-carry.js', 'game/mission-runtime.js', 'game/mission-hatch.js', 'game/photo-frame.js', 'game/photo-missions.js', 'game/space-target.js'];
 
 const at = (p, dx = 0, dz = 0) => ({ x: p.x + dx, z: p.z + dz, heading: 0, y: 0 });
 
@@ -228,4 +228,46 @@ test('shutter: the duckling or mamá framed in range completes the family photo'
   assert.ok(ctx.sticker.badges.length > 0);
   assert.equal(ctx.cheers.length, 1);
   assert.equal(pm.ids().length, 0);
+});
+
+test('AS-0317: the duckling and mamá are E / Enter targets only while the photo step is current and the family is out', () => {
+  const ctx = placed(setup());
+  ctx.hatch.update(0);
+  assert.equal(ctx.hatch.useTargets().length, 0, 'the egg is still hatching');
+  ctx.hatch.update(10);
+  const ts = ctx.hatch.useTargets();
+  assert.equal(ts.map((t) => t.role).join(), 'baby,mama');
+  assert.ok(ts.every((t) => t.kind === 'npc' && t.source === 'hatch' && t.reach > 0));
+  const fam = ctx.hatch.view();
+  assert.deepEqual([ts[0].x, ts[0].z], [fam.baby.x, fam.baby.z]);
+  assert.deepEqual([ts[1].x, ts[1].z], [fam.mama.x, fam.mama.z]);
+  assert.equal(ctx.hatch.useTargets(), ts, 'stable objects, no allocation per frame');
+  const t = ctx.SA.spaceTarget.create().choose({ player: { x: fam.baby.x, z: fam.baby.z - 0.5, heading: 0 }, npcs: ts });
+  assert.equal(t.kind, 'npc');
+  assert.equal(t.ref.source, 'hatch');
+  equipCamera(ctx.SA);
+  assert.equal(ctx.hatch.use(at(ctx.thing.current().to, 2, 0)), true, 'E takes the photo, like a tap');
+  assert.equal(ctx.missions.active(), null);
+  assert.equal(ctx.hatch.useTargets().length, 0, 'gone once the photo is taken');
+});
+
+test('AS-0317: E without la cámara puts it in hand, a second press takes the photo; too far does nothing', () => {
+  const ctx = placed(setup());
+  ctx.hatch.update(0); ctx.hatch.update(10);
+  const nest = ctx.thing.current().to;
+  ctx.SA.inventory.unequip();
+  assert.equal(ctx.hatch.use(at(nest, 2, 0)), true);
+  assert.equal(ctx.SA.inventory.equipped(), 'camara');
+  assert.ok(ctx.said.includes('item:camara'));
+  assert.equal(ctx.hatch.use(at(nest, 30, 0)), false, 'far from the nest');
+  assert.ok(ctx.missions.active(), 'still the photo step');
+  assert.equal(ctx.hatch.use(at(nest, 2, 0)), true);
+  assert.equal(ctx.missions.active(), null);
+});
+
+test('AS-0317: the family pick volumes are generous', () => {
+  const { SA } = setup();
+  const baby = SA.missionHatch.pickSize('baby'), mama = SA.missionHatch.pickSize('mama');
+  assert.ok(baby.every((n) => n >= 1.2) && mama.every((n) => n >= 1.2));
+  assert.equal(SA.missionHatch.pickSize('nobody').join(), baby.join(), 'unknown roles get the baby size');
 });

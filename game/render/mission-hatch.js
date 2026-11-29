@@ -20,7 +20,7 @@
     var group = new THREE.Group();
     group.name = 'missionHatch';
     opts.scene.add(group);
-    var key = null, trailGroup = null, mama = null, baby = null, crackEgg = null, lid = null, cup = null, t = 0, popT = 0, seen = null;
+    var key = null, trailGroup = null, mama = null, baby = null, crackEgg = null, lid = null, cup = null, familyPick = [], t = 0, popT = 0, seen = null;
 
     function flat(c) { return new THREE.MeshPhongMaterial({ color: c, flatShading: true, shininess: 0 }); }
     function gh(x, z) { return SA.map && SA.map.groundHeight ? SA.map.groundHeight(x, z) : 0; }
@@ -68,6 +68,7 @@
     function clear() {
       while (group.children.length) group.remove(group.children[0]);
       trailGroup = mama = baby = crackEgg = lid = cup = null;
+      familyPick = [];
       popT = 0;
       seen = null;
     }
@@ -85,6 +86,19 @@
       lid = h.lid; cup = h.cup;
       lid.visible = cup.visible = false;
       group.add(trailGroup, mama, baby, crackEgg, lid, cup);
+      familyPick = [bigPick(baby, 'baby'), bigPick(mama, 'mama')];
+    }
+
+    // AS-0317: one generous invisible box per animal (sizes from SA.missionHatch.pickSize) so small fingers hit the family; in no animal's
+    // pickVolumes, so ordinary picking never sees it. Lives in the animal's own space: it follows the hop and the turns.
+    function bigPick(node, role) {
+      var sz = hatch.pickSize ? hatch.pickSize(role) : [1.5, 1.4, 1.5];
+      var m = new THREE.Mesh(new THREE.BoxGeometry(sz[0], sz[1], sz[2]), new THREE.MeshBasicMaterial({ visible: false }));
+      m.position.y = sz[1] / 2;
+      m.visible = false;
+      m.userData = { pick: true, familyPick: role };
+      node.add(m);
+      return m;
     }
 
     function update(dt) {
@@ -137,7 +151,7 @@
       if (!r.width || !r.height) return false;
       var ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -(((y - r.top) / r.height) * 2 - 1)), opts.camera);
-      var vols = (baby.userData.pickVolumes || []).concat(mama.userData.pickVolumes || []);
+      var vols = (baby.userData.pickVolumes || []).concat(mama.userData.pickVolumes || [], familyPick);
       if (!ray.intersectObjects(vols, false).length) return false;
       var res = hatch.snap(opts.getPlayer && opts.getPlayer());
       if (res.status === 'nocamera' && SA.inventory && SA.inventory.equip(SA.photo ? SA.photo.CAMERA : 'camara')) {
@@ -156,6 +170,7 @@
       });
     }
 
-    return { group: group, update: update, tapAt: tapAt, babyNode: function () { return baby; } };
+    return { group: group, update: update, tapAt: tapAt, babyNode: function () { return baby; },
+      familyNode: function (role) { return role === 'mama' ? mama : role === 'baby' ? baby : null; }, familyPick: function () { return familyPick; } };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

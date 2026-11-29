@@ -155,7 +155,8 @@
       // The waiting lost baby of a story mission (AS-0234) is one more npc target: E / Enter uses it to find it.
       npcs: function () {
         var baby = SA.missionBaby && SA.missionBaby.useTarget();
-        return baby ? npcTargets.concat([baby]) : npcTargets;
+        var fam = SA.missionHatch && SA.missionHatch.useTargets ? SA.missionHatch.useTargets() : [];   // the duckling and mamá for the family photo (AS-0317)
+        return baby || fam.length ? npcTargets.concat(baby ? [baby] : [], fam) : npcTargets;
       },
       openBoard: function (board) {
         if (board && board.source === 'bed') { if (SA.sleepView) SA.sleepView.use(); return true; }   // the bed sleeps until morning (AS-0170): no card
@@ -168,6 +169,7 @@
         return true;
       },
       talk: function (npc) {
+        if (npc && npc.source === 'hatch') return !SA.picking.isPaused() && SA.missionHatch.use(rig.getPlayer());   // the same action as a tap on the family (AS-0317)
         if (npc && npc.id === 'baby') return !SA.picking.isPaused() && !!SA.missionBaby && SA.missionBaby.use();
         return !SA.picking.isPaused() && SA.npc.talk('use');
       }, root: root }) : null;
@@ -233,6 +235,7 @@
         if (!found && ref && ref.kind === 'ladder' && lookoutsView) found = lookoutsView.nodeFor(ref.id);   // a lookout tower glows whole
         return found;
       }
+      if (kind === 'npc' && ref && ref.source === 'hatch') return missionHatch ? missionHatch.familyNode(ref.role) : null;   // the duckling or mamá glows (AS-0317)
       if (kind === 'npc' && ref && ref.id === 'baby') return missionAnimals ? missionAnimals.babyNode() : null;   // the lost baby (AS-0234)
       if (kind === 'npc') return scientist ? scientist.group : null;   // her pick volume is invisible, so only the model glows
       if (kind === 'board' && ref && ref.id === 'station-bed') return station && station.userData && station.userData.night ? station.userData.night.group : null;

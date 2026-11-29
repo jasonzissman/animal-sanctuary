@@ -166,6 +166,33 @@ test('walking up to the baby (the runtime finds it) still makes it hop and follo
   assert.equal(baby.update(0.016, player, []).hop, true);
 });
 
+test('a reload on the photo step places the baby beside mamá, not at its spawn spot (AS-0273)', () => {
+  const { baby, cur, missions, tracked } = setup();
+  missions.advance();
+  missions.advance();
+  assert.equal(stepKind(missions), 'photo');
+  const player = { x: cur.mama.x + 6, z: cur.mama.z, heading: 0, lift: 0 };
+  const v = baby.update(0.016, player, []);
+  assert.ok(v, 'the baby has a view');
+  assert.equal(v.following, true, 'drawn at its own position');
+  assert.ok(dist(v, cur.mama) < 3, `beside mama (${dist(v, cur.mama)})`);
+  assert.ok(dist(v, cur.baby) > 10, 'not at the original spawn');
+  assert.equal(v.hop, false);
+  assert.equal(tracked.some(([t]) => t === 'mission.babyFound'), false);
+  const x = v.x, z = v.z;
+  for (let i = 0; i < 60; i++) baby.update(0.016, { x: player.x + i, z: player.z, heading: 0, lift: 0 }, []);
+  assert.equal(baby.view().x, x, 'it stays put, it does not follow any more');
+  assert.equal(baby.view().z, z);
+});
+
+test('earlier steps are unchanged: on the find step the baby stays at its spawn spot', () => {
+  const { baby, cur } = setup();
+  const v = baby.update(0.016, { x: cur.baby.x + 5, z: cur.baby.z, heading: 0 }, []);
+  assert.equal(v.following, false);
+  assert.equal(v.x, cur.baby.x);
+  assert.equal(v.z, cur.baby.z);
+});
+
 test('abandoning the mission lets the baby go; nothing is a target any more', () => {
   const { baby, missions, spawn, cur } = setup();
   baby.update(0.016, { x: cur.baby.x + 2, z: cur.baby.z, heading: 0 }, []);

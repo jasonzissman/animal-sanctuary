@@ -7,6 +7,8 @@
  *          missions = { done: [id], active: null | { id, step, seed, replay, wait? }, celebrated?: [id], waiting?, completions? } (AS-0177, SA.missions;
  *          AS-0198 celebrated; absent until used). AS-0333: `wait` = { session, mark } stamps a mission sitting on a 'recover' step (it recovers on
  *          a new session or after `completions` passes `mark`); `waiting` is the same shape parked while another mission runs; optional, no version bump.
+ *          missions.census = { key, entries: [{ trait, value, n }], ticked: [[animalId]] } (AS-0344, SA.missionCensus): the running Mission 7 list and its
+ *          ticks, so a reload restores both; written while the census step runs, null-cleared after; optional, no version bump.
  *          carried = { mission, seed, x, z } (AS-0316, SA.missionCarry): the egg placed in its nest by a finished mission, so a reload draws it
  *          there again; optional, absent until placed, no version bump.
  *          rescues = [{ kind, mission, animal?, key?, animalId?, need?, biome?, night?, date? }] one row per finished rescue (AS-0235, AS-0167;
@@ -328,6 +330,23 @@
     return { mission: c.mission, seed: count(c.seed, 0), x: c.x, z: c.z };
   }
 
+  // Mission 7 census run (AS-0344): { key: '<mission>:<seed>', entries: [{ trait, value, n }], ticked: [[animalId]] } (SA.missionCensus). Shape only;
+  // SA.census.fromEntries / restoreState check the values against the data. Anything malformed is dropped (a fresh list is drawn).
+  function normalizeCensus(c) {
+    if (!isObj(c) || typeof c.key !== 'string' || !c.key || c.key.length > 60 || !Array.isArray(c.entries) || !c.entries.length || c.entries.length > 4) return null;
+    var entries = [];
+    for (var i = 0; i < c.entries.length; i++) {
+      var e = c.entries[i];
+      if (!isObj(e) || typeof e.trait !== 'string' || typeof e.value !== 'string') return null;
+      entries.push({ trait: e.trait, value: e.value, n: count(e.n, 1) });
+    }
+    var ticked = entries.map(function (e, i) {
+      var ids = Array.isArray(c.ticked) && Array.isArray(c.ticked[i]) ? c.ticked[i] : [];
+      return ids.filter(function (id, j) { return typeof id === 'string' && id.length <= 40 && ids.indexOf(id) === j; }).slice(0, 10);
+    });
+    return { key: c.key, entries: entries, ticked: ticked };
+  }
+
   function normalizeMissions(m) {
     var out = { done: [], active: null };
     if (!isObj(m)) return out;
@@ -351,6 +370,8 @@
     var w = m.waiting;   // AS-0333: a waiting mission parked while another one runs
     if (isObj(w) && typeof w.id === 'string' && ok.test(w.id)) out.waiting = mission(w);
     if (count(m.completions, 0) > 0) out.completions = count(m.completions, 0);   // finished missions this save has seen (replays count)
+    var c = normalizeCensus(m.census);
+    if (c) out.census = c;
     return out;
   }
 

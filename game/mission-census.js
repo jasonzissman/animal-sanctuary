@@ -13,6 +13,9 @@
  *        { status: 'again' }                   a fitting animal already counted: a soft pop, nothing lost
  *        { status: 'miss' }                    fits nothing: a gentle boing (never punishing; the list stays as it was)
  *   SA.missionCensus.view()        -> { list, progress, done } | null for a list card (the list text is list.es, spoken with list.vocabKeys)
+ *   Persistence (AS-0344): the list (trait/value/n rows) and the ticks are saved under missions.census, keyed 'missionId:seed'; sync() restores a
+ *   matching saved run after a reload (same list, same ticks) and draws a fresh list when there is none (old saves) or it does not validate.
+ *   Leaving the step clears the saved run. create({ ..., save? }) = the SA.save-like store (tests).
  *   Hooks: onTick(e) / onMiss(e) (toasts), onSticker({ mission, badges }) (the finish cheer; main.js sets it).
  *   The finish logs one rescue row { kind: 'census' } -> the sticker 'censo-completo'. Telemetry: census.start, census.tick, census.miss, census.done.
  *   SA.missionCensus.create({ missions?, census?, audio?, report?, rescueLog?, photo?, rng?, track? })   a separate instance (tests).
@@ -41,16 +44,45 @@
       try { var a = missions().active(); return a && a.stepData && a.stepData.kind === 'census' ? a : null; } catch (e) { return null; }
     }
 
+    // AS-0344: the run (list + ticks) lives in the save under missions.census so a reload restores it. SA.save has its own in-memory fallback.
+    function store() { return opts.save || SA.save; }
+    function saved() { try { var m = store().get().missions; return m && m.census ? m.census : null; } catch (e) { return null; } }
+    function persist() {
+      if (!cur) return;
+      try {
+        var rows = cur.list.entries.map(function (e) { return { trait: e.trait, value: e.value, n: e.n }; });
+        store().update({ missions: { census: { key: cur.key, entries: rows, ticked: cur.state.ticked } } });
+        stale = true;
+      } catch (e) { /* saving never breaks play */ }
+    }
+    var stale = true;          // a saved run may exist that is not ours (checked once per page load / after each run)
+    function clearSaved() {
+      if (!stale) return;
+      stale = false;
+      try { if (saved()) store().update({ missions: { census: null } }); } catch (e) { /* saving never breaks play */ }
+    }
+    function restore(key) {
+      var s = saved(), c = census();
+      if (!s || s.key !== key) return null;
+      try {
+        var list = c.fromEntries(s.entries);
+        return list ? { key: key, list: list, state: c.restoreState(list, s.ticked) } : null;
+      } catch (e) { return null; }
+    }
+
     function sync() {
       var a = activeCensus();
-      if (!a) { cur = null; return null; }
+      if (!a) { cur = null; clearSaved(); return null; }
       var key = a.id + ':' + a.seed;
       if (cur && cur.key === key) return cur;
       var c = census(), list = null;
+      var back = restore(key);
+      if (back) { cur = back; lastKey = back.list.key; track('census.restore', { id: a.id, key: back.list.key }); return cur; }
       try { list = c.generate(opts.rng || Math.random, { avoid: lastKey }); } catch (e) { list = null; }
       if (!list) { cur = null; return null; }
       cur = { key: key, list: list, state: c.newState(list) };
       lastKey = list.key;
+      persist();
       track('census.start', { id: a.id, key: list.key });
       return cur;
     }
@@ -87,6 +119,7 @@
       sfx('chime');
       say(entry.trait + ':' + entry.value);
       track('census.tick', { animal: animalId, trait: entry.trait, value: entry.value });
+      persist();
       var out = { status: 'tick', entry: entry, animal: animalId, done: c.isDone(run.state) };
       if (api.onTick) { try { api.onTick(out); } catch (e) { /* a toast never breaks play */ } }
       if (out.done) { out.status = 'done'; out.result = finish(a, animalId); }

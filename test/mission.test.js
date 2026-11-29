@@ -147,7 +147,7 @@ test('hint() counts; calls before start or after completion are ignored', () => 
   assert.equal(game.hint(), null);
   assert.equal(game.found('conejo').status, 'ignored');
   assert.equal(game.photo('conejo').status, 'ignored');
-  assert.equal(game.taskDone('curar').status, 'ignored');
+  assert.equal(game.taskDone('cepillar').status, 'ignored');
   const m = game.start();
   game.hint();
   assert.equal(m.hints, 1);

@@ -208,12 +208,12 @@ test('forgiving aim: the pointer a few pixels off the part still highlights it, 
   s.handlers.pointermove(ev(400 + 2, 300 + 1, { pointerType: 'mouse' }));
   s.picking.update(0.016);
   assert.equal(s.picking.target().part, hit.part);
-  s.SA.inventory = { equipped: () => 'venda' };
+  s.SA.inventory = { equipped: () => 'pinzas' };
   const picks = [];
   s.SA.picking.onPick((p) => picks.push(p));
   assert.equal(s.handlers.keydown, undefined, 'no Space key here: SA.spaceUse calls useTarget');
   assert.equal(s.picking.useTarget(), true);
-  assert.deepEqual({ ...picks[0] }, { animalId: part.animalId, part: part.part, item: 'venda' });
+  assert.deepEqual({ ...picks[0] }, { animalId: part.animalId, part: part.part, item: 'pinzas' });
   assert.equal(picks.length, 1);
   s.SA.inventory = { equipped: () => null };
   assert.equal(s.picking.useTarget(), true, 'the touch use button path');

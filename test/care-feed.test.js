@@ -57,14 +57,15 @@ test('fresa is the only food: data with es labels, gender, plural and vocab; car
 
 test('care task data validates the new kinds', () => {
   const { SA } = setup();
-  assert.deepEqual([...SA.data.all('careTasks').map((d) => d.kind)], ['curar', 'beber', 'cepillar', 'acariciar', 'desenredar', 'espina', 'alimentar']);
+  assert.deepEqual([...SA.data.all('careTasks').map((d) => d.kind)], ['beber', 'cepillar', 'acariciar', 'desenredar', 'espina', 'alimentar']);
   const feed = SA.data.get('careTasks', 'alimentar');
   assert.throws(() => SA.data.register('careTasks', [{ ...feed, id: 'a1', prompt: 'Dale {count} {food}' }]), /\{animal\}/);
   assert.throws(() => SA.data.register('careTasks', [{ ...feed, id: 'a2', maxCount: 6 }]), /maxCount/);
   assert.throws(() => SA.data.register('careTasks', [{ ...feed, id: 'a3', easyMax: 5, maxCount: 4 }]), /easyMax/);
-  const heal = SA.data.get('careTasks', 'curar');
-  assert.throws(() => SA.data.register('careTasks', [{ ...heal, id: 'h1', rubs: 2 }]), /rubs/);
-  assert.throws(() => SA.data.register('careTasks', [{ ...heal, id: 'h2', kind: 'bailar' }]), /kind/);
+  const drink = SA.data.get('careTasks', 'darbeber');
+  assert.throws(() => SA.data.register('careTasks', [{ ...drink, id: 'h1', rubs: 2 }]), /rubs/);
+  assert.throws(() => SA.data.register('careTasks', [{ ...drink, id: 'h2', kind: 'bailar' }]), /kind/);
+  assert.throws(() => SA.data.register('careTasks', [{ ...drink, id: 'h3', kind: 'curar' }]), /kind/, 'curar is retired (AS-0459)');
 });
 
 test('feed tasks ask for 1-3 at level 1 and 1-5 at level 2, with agreeing Spanish', () => {
@@ -326,36 +327,20 @@ test('flow (two-food): counts each food aloud on its own and the dots show one g
 test('feed with no task, or while a different kind of task is active, is ignored', () => {
   const { care, events } = setup();
   assert.equal(care.feed('fresa').status, 'ignored');
-  care.maybeStart('tortuga', true, 'curar');
+  care.maybeStart('tortuga', true, 'espina');
   assert.equal(care.feed('fresa').status, 'ignored');
   assert.equal(events.length, 0);
 });
 
-test('heal: "Cura las alas" is done by one tap on the named part; wrong parts are named and the task continues', () => {
-  const { SA, care, events } = setup();
+test('curar is gone (AS-0459): no animal is ever offered a scraped-part task, forced or random', () => {
+  const { SA, care } = setup();
   for (const a of realAnimals(SA)) {
-    const task = care.maybeStart(a.id, true, 'curar');
-    if (!task) continue;
-    assert.equal(task.kind, 'curar');
-    assert.equal(task.text, 'Cura ' + SA.data.get('parts', task.part).label.es);
-    assert.ok(a.parts.some((p) => p.part === task.part));
+    assert.equal(care.maybeStart(a.id, true, 'curar'), null, a.id);
+    for (let i = 0; i < 20; i++) {
+      const task = care.maybeStart(a.id, true);
+      if (task) { assert.notEqual(task.kind, 'curar'); assert.ok(!/^Cura /.test(task.text), task.text); }
+    }
   }
-  const task = care.maybeStart('tucan', true, 'curar');
-  const other = SA.data.get('animals', 'tucan').parts.map((p) => p.part).find((k) => k !== task.part);
-  events.length = 0;
-  const wrong = care.tap({ animalId: 'tucan', part: other, item: 'venda' });
-  assert.equal(wrong.status, 'wrong');
-  assert.equal(wrong.reason, 'part');
-  assert.equal(wrong.label, SA.data.get('parts', other).label.es);
-  assert.equal(care.active(), true);
-  assert.equal(SA.save.get().stars, 0);
-  const done = care.tap({ animalId: 'tucan', part: task.part, item: 'venda' });
-  assert.equal(done.status, 'done');
-  assert.equal(done.kind, 'curar');
-  assert.equal(done.stars, 1);
-  assert.equal(care.active(), false);
-  assert.deepEqual(events.filter((e) => e.type === 'part.tap').map((e) => e.correct), [false, true]);
-  assert.equal(events.filter((e) => e.type === 'round.complete').length, 1);
 });
 
 // ---- flow with stubs ----
@@ -405,19 +390,20 @@ test('flow (feed): shows the tray, counts aloud, bounces wrong food with a giggl
   assert.equal(f.timers.length, 1);
 });
 
-test('flow (heal): a tap bandages the part with a plus star; no rub target is set', () => {
+test('flow (thorn): a tug on the paw shows the hand icon, sets a rub target and draws no bandage', () => {
   const f = flowSetup();
-  const only = { ...f.care, maybeStart: (id) => f.care.maybeStart(id, true, 'curar') };
+  const only = { ...f.care, maybeStart: (id) => f.care.maybeStart(id, true, 'espina') };
   const flow = f.SA.careFlow.create({ care: only, view: { showCare: (r) => f.calls.push(['showCare', r]), celebrate() {}, confetti() {}, toast() {} },
-    fx: { show: () => f.calls.push(['show']), scrub: (n) => f.calls.push(['scrub', n]), hide() {}, bandage: () => f.calls.push(['bandage']) },
+    fx: { show: () => f.calls.push(['show']), scrub: (n) => f.calls.push(['scrub', n]), hide() {} },
     audio: { say() {}, sfx() {} }, later: (fn, ms) => f.timers.push([fn, ms]) });
-  assert.equal(flow.offer('tucan'), true);
+  assert.equal(flow.offer('conejo'), true);
   const task = f.care.current();
-  assert.equal(f.calls.find((c) => c[0] === 'showCare')[1].icon, '🩹');
-  assert.equal(f.SA.picking.hasRubTarget(), false);
-  const res = flow.onPick({ animalId: 'tucan', part: task.part, item: 'venda' });
+  assert.equal(f.calls.find((c) => c[0] === 'showCare')[1].icon, '✋');
+  assert.equal(f.SA.picking.hasRubTarget(), true);
+  let res = null;
+  for (let i = 0; i < task.rubs; i++) res = flow.onPick({ animalId: 'conejo', part: task.part });
   assert.equal(res.status, 'done');
-  assert.deepEqual(f.calls.filter((c) => c[0] === 'scrub' || c[0] === 'bandage').map((c) => c[0]), ['scrub', 'bandage']);
+  assert.ok(!f.calls.some((c) => c[0] === 'bandage'));
 });
 
 test('index.html loads foods.js after vocab/animals and before the care data', () => {
@@ -454,8 +440,8 @@ test('prompt view: feed tray renders food buttons, counts dots, bounces and hide
   view.hideFeed();
 });
 
-// ---- 3D: scrape + bandage and a feed task (no part) with the real vendored three.js ----
-test('care fx: heal draws a scrape then a bandage; a feed task only zooms the camera', () => {
+// ---- 3D: thorn bits (no scrape, no bandage) and a feed task (no part) with the real vendored three.js ----
+test('care fx: a thorn task draws thorn bits and clears them; there is no bandage; a feed task has no spots', () => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const ctx = vm.createContext({ console });
   ctx.window = ctx;
@@ -470,13 +456,12 @@ test('care fx: heal draws a scrape then a bandage; a feed task only zooms the ca
   const fx = SA.render.createCareFx(THREE, { animals, rig: new Proxy({}, { get: (_, n) => () => calls.push(n) }) });
   const group = animals.getObjectByName('tucan#0');
   const before = group.children.length;
-  assert.equal(fx.show({ kind: 'curar', animalId: 'tucan', part: 'alas', spots: 2 }), true);
+  assert.equal(fx.show({ kind: 'espina', cue: 'limp', animalId: 'tucan', part: 'patas', spots: 2 }), true);
   assert.equal(fx.spotCount(), 2);
   fx.scrub(0);
   assert.equal(fx.spotCount(), 0);
-  fx.bandage();
-  assert.equal(fx.spotCount(), 1);
-  assert.equal(group.children.length, before + 1);
+  assert.equal(fx.bandage, undefined, 'the bandage drawing is gone (AS-0459)');
+  assert.equal(group.children.length, before);
   fx.hide();
   assert.equal(group.children.length, before);
   assert.equal(fx.show({ kind: 'alimentar', animalId: 'tucan', part: null }), true);

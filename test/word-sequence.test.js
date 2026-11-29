@@ -171,7 +171,7 @@ test('non-feed replay still speaks the whole phrase', () => {
   SA.save.reset();
   const care = SA.care.create({ rng: SA.clues.makeRng(5), now: () => 1000, level: 1, track() {} });
   const said = [];
-  const only = { ...care, maybeStart: (id) => care.maybeStart(id, true, 'curar') };
+  const only = { ...care, maybeStart: (id) => care.maybeStart(id, true, 'desenredar') };
   const flow = SA.careFlow.create({ care: only, view: { showCare() {} }, fx: { show() {} }, audio: { say: (k) => said.push(k), sfx() {} },
     later() {} });
   flow.offer('tucan');

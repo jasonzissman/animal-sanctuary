@@ -3,7 +3,7 @@
  *
  * Action shape (JSON-serialisable):
  *   id         lowercase ASCII key
- *   item       what you hold to do it: an item id from game/data/items.js (cepillo, venda, botella), "hands" (empty hands,
+ *   item       what you hold to do it: an item id from game/data/items.js (cepillo, pinzas, botella), "hands" (empty hands,
  *              Space/click/tap with nothing equipped) or "food" (any food item from the inventory; it is used up)
  *   parts      part keys it works on ([] for feeding: the animal as a whole)
  *   verb       { es: 'cepillar', imperative: 'Cepilla' }  infinitive and the imperative used in task prompts
@@ -25,7 +25,6 @@
   var fail = SA.data.fail;
 
   var SFX = ['chime', 'boing', 'pop', 'splash', 'giggle', 'sparkle'];
-  var SORE = ['patas', 'caparazon', 'cola', 'alas', 'pico', 'orejas'];   // parts that can be hurt (curar)
   var CUES = ['tangled', 'limp', 'tremble'];     // visible cues while a help task runs; the render picks the animation by this value
 
   function itemKnown(id) {
@@ -56,7 +55,6 @@
   }
 
   SA.actions = {
-    SORE: SORE,
     CUES: CUES,
     // Does what the player holds (an item id, or nothing = hands) do this action? food items fit the "food" action.
     fits: function (action, itemId) {
@@ -72,7 +70,6 @@
     // Water: la botella on the head of a thirsty animal gives it one drink (a single tap); it says the water was nice.
     { id: 'darbeber', item: 'botella', parts: ['cabeza'], verb: { es: 'dar de beber', imperative: 'Dale' }, reaction: 'nod', sfx: 'splash',
       say: 'phrase:quericaagua' },
-    { id: 'curar', item: 'venda', parts: SORE, verb: { es: 'curar', imperative: 'Cura' }, reaction: 'nod', sfx: 'pop' },
     // Pet to calm: a scared animal trembles until three rubs of la barriga with empty hands calm it (gender-neutral phrase).
     { id: 'acariciar', item: 'hands', parts: ['barriga'], verb: { es: 'acariciar', imperative: 'Acaricia' }, reaction: 'boing', sfx: 'giggle',
       cue: 'tremble', say: 'phrase:yasecalmo' },

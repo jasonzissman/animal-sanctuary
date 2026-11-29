@@ -22,7 +22,7 @@ test('items data: starting tools, foods reusing foods.js ids, finds; articles ag
   const SA = setup();
   const items = SA.data.all('items');
   const ids = items.map((i) => i.id);
-  for (const id of ['camara', 'cepillo', 'botella', 'venda', 'fresa', 'espina']) {
+  for (const id of ['camara', 'cepillo', 'botella', 'pinzas', 'fresa', 'espina']) {
     assert.ok(ids.includes(id), id);
   }
   assert.ok(!ids.includes('esponja'), 'la esponja is gone (AS-0455)');
@@ -39,7 +39,7 @@ test('items data: starting tools, foods reusing foods.js ids, finds; articles ag
   assert.ok(items.filter((i) => i.kind === 'food').every((i) => SA.data.get('foods', i.id)));
   assert.ok(items.filter((i) => i.kind === 'tool').every((i) => !i.stackable));
   assert.equal(SA.data.get('vocab', 'item:espina').es, 'la espina');
-  assert.deepEqual(plain(SA.save.STARTING_KIT), ['camara', 'cepillo', 'botella', 'venda']);
+  assert.deepEqual(plain(SA.save.STARTING_KIT), ['camara', 'cepillo', 'botella', 'pinzas']);
   assert.ok(SA.save.STARTING_KIT.every((id) => SA.data.get('items', id).kind === 'tool'));
 });
 
@@ -57,9 +57,9 @@ test('items validation rejects bad data', () => {
 
 test('a save holding la esponja migrates it to la botella (AS-0455), keeping its slot, count and equipped state', () => {
   const old = { version: 7, stars: 4, inventory: { items: [{ id: 'camara', count: 1 }, { id: 'cepillo', count: 1 }, { id: 'esponja', count: 1 },
-    { id: 'venda', count: 1 }, { id: 'fresa', count: 2 }], equipped: 'esponja' } };
+    { id: 'pinzas', count: 1 }, { id: 'fresa', count: 2 }], equipped: 'esponja' } };
   const SA = setup(fakeStorage({ [KEY]: JSON.stringify(old) }));
-  assert.deepEqual(plain(SA.inventory.list().map((i) => i.id)), ['camara', 'cepillo', 'botella', 'venda', 'fresa']);
+  assert.deepEqual(plain(SA.inventory.list().map((i) => i.id)), ['camara', 'cepillo', 'botella', 'pinzas', 'fresa']);
   assert.equal(SA.inventory.has('esponja'), false);
   assert.equal(SA.inventory.equipped(), 'botella');
   assert.equal(SA.inventory.count('fresa'), 2);
@@ -68,9 +68,34 @@ test('a save holding la esponja migrates it to la botella (AS-0455), keeping its
   assert.deepEqual(plain(setup(fakeStorage({ [KEY]: JSON.stringify(both) })).inventory.list().map((i) => i.id)), ['botella']);
 });
 
-test('a new save starts with camera, brush, water bottle and bandage; nothing equipped', () => {
+test('a save holding la venda migrates it to las pinzas (AS-0459), keeping its slot and equipped state; the hotbar size is unchanged', () => {
+  const old = { version: 7, stars: 2, inventory: { items: [{ id: 'camara', count: 1 }, { id: 'cepillo', count: 1 }, { id: 'botella', count: 1 },
+    { id: 'venda', count: 1 }, { id: 'fresa', count: 2 }], equipped: 'venda' } };
+  const SA = setup(fakeStorage({ [KEY]: JSON.stringify(old) }));
+  assert.deepEqual(plain(SA.inventory.list().map((i) => i.id)), ['camara', 'cepillo', 'botella', 'pinzas', 'fresa']);
+  assert.equal(SA.inventory.has('venda'), false);
+  assert.equal(SA.inventory.equipped(), 'pinzas');
+  assert.equal(SA.save.get().stars, 2);
+  assert.equal(SA.save.STARTING_KIT.length, 4, 'the kit keeps its four tools');
+  const both = { ...old, inventory: { items: [{ id: 'venda', count: 1 }, { id: 'pinzas', count: 1 }], equipped: null } };
+  assert.deepEqual(plain(setup(fakeStorage({ [KEY]: JSON.stringify(both) })).inventory.list().map((i) => i.id)), ['pinzas']);
+});
+
+test('las pinzas: item and vocab are feminine plural, the icon is a placeholder (not 🌵 or 🪡), and la venda is gone', () => {
   const SA = setup();
-  assert.deepEqual(plain(SA.inventory.list()), ['camara', 'cepillo', 'botella', 'venda'].map((id) => ({ id, count: 1 })));
+  const it = SA.data.get('items', 'pinzas');
+  assert.equal(it.name.es, 'las pinzas');
+  assert.equal(it.gender, 'f');
+  assert.equal(it.kind, 'tool');
+  assert.ok(!['🌵', '🪡', '🩹'].includes(it.icon));
+  assert.equal(SA.data.get('vocab', 'item:pinzas').es, 'las pinzas');
+  assert.ok(!SA.data.all('items').some((i) => i.id === 'venda'));
+  assert.equal(SA.data.all('vocab').filter((v) => v.key === 'item:venda').length, 0, 'no vocab for la venda');
+});
+
+test('a new save starts with camera, brush, water bottle and tweezers; nothing equipped', () => {
+  const SA = setup();
+  assert.deepEqual(plain(SA.inventory.list()), ['camara', 'cepillo', 'botella', 'pinzas'].map((id) => ({ id, count: 1 })));
   assert.equal(SA.inventory.equipped(), null);
   assert.equal(SA.inventory.has('camara'), true);
   assert.equal(SA.inventory.count('fresa'), 0);
@@ -105,7 +130,7 @@ test('list() follows items.js order and ignores unknown ids kept in the save', (
   SA.inventory.add('espina');
   SA.inventory.add('fresa', 2);
   SA.save.update({ inventory: { items: [...SA.save.get().inventory.items, { id: 'mystery', count: 1 }] } });
-  assert.deepEqual(plain(SA.inventory.list().map((i) => i.id)), ['camara', 'cepillo', 'botella', 'venda', 'fresa', 'espina']);
+  assert.deepEqual(plain(SA.inventory.list().map((i) => i.id)), ['camara', 'cepillo', 'botella', 'pinzas', 'fresa', 'espina']);
   assert.equal(SA.inventory.list().find((i) => i.id === 'fresa').count, 2);
 });
 
@@ -127,7 +152,7 @@ test('equip works only for items you hold; removing the equipped item unequips i
   assert.equal(inv.equipped(), 'fresa');
   inv.remove('fresa');
   assert.equal(inv.equipped(), null);
-  inv.equip('venda');
+  inv.equip('pinzas');
   inv.unequip();
   assert.equal(inv.equipped(), null);
 });
@@ -143,7 +168,7 @@ test('inventory survives a reload (flush then load in a fresh game)', () => {
   assert.equal(b.inventory.count('fresa'), 3);
   assert.equal(b.inventory.has('botella'), false);
   assert.equal(b.inventory.equipped(), 'fresa');
-  assert.deepEqual(plain(b.inventory.list().map((i) => i.id)), ['camara', 'cepillo', 'venda', 'fresa']);
+  assert.deepEqual(plain(b.inventory.list().map((i) => i.id)), ['camara', 'cepillo', 'pinzas', 'fresa']);
 });
 
 test('a v2 save migrates: gets the starting kit, keeps everything else', () => {
@@ -152,14 +177,14 @@ test('a v2 save migrates: gets the starting kit, keeps everything else', () => {
   const SA = setup(fakeStorage({ [KEY]: JSON.stringify(old) }));
   assert.equal(SA.save.get().version, SA.save.VERSION);
   assert.equal(SA.save.get().stars, 9);
-  assert.deepEqual(plain(SA.inventory.list().map((i) => i.id)), ['camara', 'cepillo', 'botella', 'venda']);
+  assert.deepEqual(plain(SA.inventory.list().map((i) => i.id)), ['camara', 'cepillo', 'botella', 'pinzas']);
   assert.equal(SA.inventory.equipped(), null);
 });
 
 test('a v1 and an unversioned save also reach the starting kit', () => {
   for (const old of [{ version: 1, stars: 1 }, { stars: 1 }]) {
     const SA = setup(fakeStorage({ [KEY]: JSON.stringify(old) }));
-    assert.equal(SA.inventory.count('venda'), 1);
+    assert.equal(SA.inventory.count('pinzas'), 1);
   }
 });
 

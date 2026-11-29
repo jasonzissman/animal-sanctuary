@@ -124,13 +124,13 @@ test('after unlocking, the mouse joins Scout & Spot clues and care tasks like an
   const r = SA.round.create({ rng: SA.clues.makeRng(2), level: 1, biome: 'bosque', animals: ['raton', 'conejo', 'pato'] }).start();
   assert.match(r.clue.text, /^Busca (el animal|la criatura|los animales|las criaturas)/);
   const care = SA.care.create({ rng: SA.clues.makeRng(3), level: 1, track: () => {} });
-  for (const kind of ['curar', 'alimentar']) {
+  for (const kind of ['espina', 'alimentar']) {
     const t = care.maybeStart('raton', true, kind);
     assert.ok(t && t.animalId === 'raton', 'care task ' + kind);
   }
   SA.save.update({ unlockedAnimals: [] });
   assert.equal(care.maybeStart('raton', true), null, 'no care while the egg is hidden');
-  const clean = SA.data.all('careTasks').find((t) => t.kind === 'curar');
+  const clean = SA.data.all('careTasks').find((t) => t.kind === 'espina');
   assert.ok(clean.parts.some((p) => SA.data.get('animals', 'raton').parts.some((x) => x.part === p)));
 });
 

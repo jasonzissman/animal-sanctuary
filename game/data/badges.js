@@ -75,7 +75,7 @@
     { id: 'cartero-valiente', es: 'Cartero valiente', en: 'Brave letter carrier', icon: '✉️', rule: { kind: 'letter', count: 1 } },   // the mission 11 sticker (AS-0364)
     { id: 'noche-de-estrellas', es: 'Noche de estrellas', en: 'Starry night', icon: '🔭', rule: { kind: 'sky', count: 1 } },   // the mission 12 sticker (AS-0371)
     { id: 'fiesta-feliz', es: 'Fiesta feliz', en: 'Happy party', icon: '🎉', rule: { kind: 'party', count: 1 } },   // the mission 4 sticker (AS-0328)
-    { id: 'doctora-de-patitas', es: 'Doctora de patitas', en: 'Paw doctor', icon: '🩹', rule: { need: 'thorn', count: 5 } },
+    { id: 'doctora-de-patitas', es: 'Doctora de patitas', en: 'Paw doctor', icon: '🥢', rule: { need: 'thorn', count: 5 } },
     { id: 'heroe-del-agua', es: 'Héroe del agua', en: 'Water hero', icon: '💧', rule: { need: 'drink', count: 5 } },
     { id: 'chef-del-santuario', es: 'Chef del santuario', en: 'Sanctuary chef', icon: '🍓', rule: { need: 'hungry', count: 5 } },
     { id: 'explorador-del-bosque', es: 'Explorador del bosque', en: 'Forest explorer', icon: '🌲', rule: { biome: 'bosque', count: 5 } },

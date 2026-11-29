@@ -9,7 +9,7 @@ import fs from 'node:fs';
 const plain = (o) => JSON.parse(JSON.stringify(o));
 const KEY = 'santuario_save_v1';
 const CORRUPT = 'santuario_save_v1_corrupt';
-const KIT = ['camara', 'cepillo', 'botella', 'venda'].map((id) => ({ id, count: 1 }));
+const KIT = ['camara', 'cepillo', 'botella', 'pinzas'].map((id) => ({ id, count: 1 }));
 
 function fakeStorage(initial = {}) {
   const m = new Map(Object.entries(initial));
@@ -30,6 +30,30 @@ function setup({ storage = fakeStorage() } = {}) {
   const fire = () => timers.filter((t) => t.live).forEach((t) => { t.live = false; t.f(); });
   return { SA, save: SA.save, storage, listeners, timers, fire };
 }
+
+test('an old save holding la venda loads with las pinzas in the same slot, equipped state kept (AS-0459)', () => {
+  const old = { version: 7, stars: 3, inventory: { items: ['camara', 'cepillo', 'botella', 'venda'].map((id) => ({ id, count: 1 })), equipped: 'venda' } };
+  const { save } = setup({ storage: fakeStorage({ [KEY]: JSON.stringify(old) }) });
+  const s = plain(save.load());
+  assert.equal(s.stars, 3);
+  assert.deepEqual(s.inventory, { items: KIT, equipped: 'pinzas' });
+  assert.deepEqual(plain(save.STARTING_KIT), ['camara', 'cepillo', 'botella', 'pinzas']);
+});
+
+test('an old save with a pending curar task loads cleanly and drops that task, keeping the rest (AS-0459)', () => {
+  const old = { version: 7, stars: 6, unlockedAnimals: ['conejo'],
+    care: { task: { taskId: 'curar', kind: 'curar', animalId: 'conejo', part: 'patas' }, pending: [{ id: 'curar' }, { id: 'cepillar', animalId: 'conejo' }], note: 'kept' } };
+  const { save, storage } = setup({ storage: fakeStorage({ [KEY]: JSON.stringify(old) }) });
+  const s = plain(save.load());
+  assert.equal(s.stars, 6);
+  assert.deepEqual(s.unlockedAnimals, ['conejo']);
+  assert.equal(s.care.task, null, 'the pending curar task is dropped');
+  assert.deepEqual(s.care.pending, [{ id: 'cepillar', animalId: 'conejo' }], 'other pending tasks stay');
+  assert.equal(s.care.note, 'kept');
+  assert.equal(storage._m.has(CORRUPT), false, 'nothing is treated as corrupt or wiped');
+  const bad = plain(setup({ storage: fakeStorage({ [KEY]: JSON.stringify({ version: 7, care: 'curar' }) }) }).save.load());
+  assert.deepEqual(bad.care, {}, 'a non-object care value is dropped without an error');
+});
 
 test('an old save with a rescue that fixed a mud-stuck animal loads cleanly (the stuck-in-mud need is gone, AS-0454)', () => {
   const old = { version: 7, stars: 5, unlockedAnimals: ['conejo'], rescues: [{ kind: '', mission: '', animalId: 'tortuga', need: 'mud', biome: 'bosque', night: false }],

@@ -1,11 +1,11 @@
 /* Care tasks: registers kind "careTasks" (SA.data). Pure data + validator; no THREE.
  *
  * Task shape (JSON-serialisable):
- *   id, kind    'beber' (tap the head with the bottle: a drink), 'curar' (tap the scraped part: bandage), 'cepillar' (brush
+ *   id, kind    'beber' (tap the head with the bottle: a drink), 'cepillar' (brush
  *               el pelo), 'acariciar' (rub la barriga with empty hands), 'desenredar' (tug a stuck leaf off a wing), 'espina' (pull a thorn out of a paw) or 'alimentar' (feed with counts; has its own
  *               fields, see the entry below, and needs game/data/foods.js)
  *   action      id from game/data/actions.js: the tool (item) and verb that do it; parts must be ones the action works on;
- *               the prompt starts with the action's imperative ("Cura las patas", "Cepilla el pelo")
+ *               the prompt starts with the action's imperative ("Quita la espina de las patas", "Cepilla el pelo")
  *   parts       part keys the task may pick (the animal must actually have one of them)
  *   prompt      short Spanish prompt; "{part}" becomes the part's label with its article ("las patas")
  *   rubs        rubs/taps on the part needed to finish
@@ -17,7 +17,7 @@
   var SA = root.SA;
   var fail = SA.data.fail;
 
-  var KINDS = ['beber', 'curar', 'cepillar', 'acariciar', 'desenredar', 'espina', 'alimentar'];
+  var KINDS = ['beber', 'cepillar', 'acariciar', 'desenredar', 'espina', 'alimentar'];
 
   function validateCareTask(t) {
     if (KINDS.indexOf(t.kind) < 0) fail('kind', 'must be one of ' + KINDS.join(', ') + ' (got ' + JSON.stringify(t.kind) + ')');
@@ -37,7 +37,7 @@
     if (typeof t.prompt !== 'string' || t.prompt.indexOf('{part}') < 0) fail('prompt', 'must contain "{part}"');
     if (t.prompt.indexOf(action.verb.imperative + ' ') !== 0) fail('prompt', 'must start with the action verb "' + action.verb.imperative + '"');
     if (!Number.isInteger(t.rubs) || t.rubs < 1 || t.rubs > 10) fail('rubs', 'must be an integer from 1 to 10');
-    if ((t.kind === 'curar' || t.kind === 'beber') && t.rubs !== 1) fail('rubs', 'a heal or drink task is one tap on the part (rubs must be 1)');
+    if (t.kind === 'beber' && t.rubs !== 1) fail('rubs', 'a drink task is one tap on the part (rubs must be 1)');
     if (!Number.isInteger(t.spotsPerRub) || t.spotsPerRub < 1 || t.spotsPerRub > 4) fail('spotsPerRub', 'must be an integer from 1 to 4');
   }
 
@@ -61,8 +61,6 @@
   SA.data.defineKind('careTasks', validateCareTask);
   SA.data.register('careTasks', [
     // `action` names the tool action (game/data/actions.js) that does the task: the right item on the right part progresses it.
-    { id: 'curar', kind: 'curar', action: 'curar', prompt: 'Cura {part}', rubs: 1, spotsPerRub: 2, chance: 0.5,
-      parts: ['patas', 'caparazon', 'cola', 'alas', 'pico', 'orejas'] },
     // Thirst: la botella on the head gives one drink (a single tap); the need "sed" (game/data/needs.js) starts it.
     { id: 'darbeber', kind: 'beber', action: 'darbeber', prompt: 'Dale agua a {part}', rubs: 1, spotsPerRub: 1, chance: 0.5,
       parts: ['cabeza'] },

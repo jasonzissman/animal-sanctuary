@@ -143,10 +143,14 @@
       }
       doneId = null;
       if (id !== key) {
-        var g = opts.animals ? SA.render.instances.get(opts.animals, key) : null;   // AS-0255: an instanceId, or the nearest instance of a species id
+        var g = opts.animals ? SA.render.instances.forTask(opts.animals, key) : null;   // AS-0255 / AS-0479: the pinned instance, an instanceId, or the nearest of a species id
         if (!g || g.visible === false) { if (id) hide(); return; }
         show(g, task);
       } else if (target.visible === false) { hide(); return; }
+      else if (opts.animals && SA.picking && SA.picking.pinnedInstance && SA.picking.pinnedInstance()) {
+        var pg = SA.render.instances.forTask(opts.animals, key);   // the pin was set after the ring appeared: move onto the pinned animal
+        if (pg && pg !== target && pg.visible !== false) show(pg, task);
+      }
       layout(target);
       t += dt;
       animateRings();

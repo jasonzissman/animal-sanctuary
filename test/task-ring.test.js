@@ -194,3 +194,27 @@ test('no pick volume: the ring is outside the animals, has no pickVolumes, and c
   }
   assert.ok(cow.userData.pickVolumes.length === 1 && pig.userData.pickVolumes.length === 1);
 });
+
+// AS-0479: the ring stays on the pinned herd instance even when a herd mate is nearer.
+test('ring follows SA.picking.pinnedInstance() and keeps the nearest lookup without a pin', () => {
+  const { SA, THREE, animals, ring } = setup();
+  const herd = (name, x) => {
+    const g = new THREE.Group();
+    g.name = name; g.position.set(x, 0, 0); g.userData = { animalId: 'oveja', instanceId: name };
+    animals.add(g);
+    return g;
+  };
+  const a = herd('oveja#0', 0), b = herd('oveja#1', 40);
+  SA.render.instances.setNear(1, 0);
+  let pin = null;
+  SA.picking = { pinnedInstance: () => pin };
+  ring.update(0.016, { animalId: 'oveja', kind: 'clue' });
+  assert.equal(ring.group.position.x, a.position.x, 'no pin: the nearest instance');
+  pin = 'oveja#1';
+  ring.update(0.016, { animalId: 'oveja', kind: 'clue' });
+  assert.equal(ring.group.position.x, b.position.x, 'pinned: moves onto the pinned instance');
+  SA.render.instances.setNear(39, 0);
+  a.position.set(38, 0, 0);
+  ring.update(0.016, { animalId: 'oveja', kind: 'clue' });
+  assert.equal(ring.group.position.x, b.position.x, 'a nearer herd mate does not take the ring');
+});

@@ -36,19 +36,34 @@
     return g;
   }
 
-  /** AS-0518: the tall walls' dressing: a trim band at 40% height, a cornice under the roof and a row of upper windows on all four walls
-   *  (glass slabs through the wall, so they read from inside too). Decoration only: no collision, nothing to tap. */
+  /** AS-0518 / AS-0543: the tall walls' dressing: a trim band at 40% height, a cornice under the roof and a row of upper windows on all four walls.
+   *  The band and cornice are four thin strips hugging the OUTSIDE faces only (never a slab across the room, never past the inner faces), so the
+   *  inside is one open double-height space; window frames sit outside too and the glass is flush with the walls (no inside ledge).
+   *  Returns the dressing boxes { x0, x1, y0, y1, z0, z1 } (test/station-open.test.js checks none reaches the room). Decoration only. */
   function upperWalls(THREE, m, g, L, yTop) {
-    var t = L.wallT / 2, x0 = L.cx - L.halfW, x1 = L.cx + L.halfW, z0 = L.cz - L.halfD, z1 = L.cz + L.halfD, e = 0.06;
-    var bandY = L.floorY + L.wallH * 0.4, wy = bandY + 0.7, wh = 1.5, ww = 1.2, th = t * 2 + 0.16;
-    [bandY, yTop - 0.35].forEach(function (y) { g.add(slab(THREE, m.trim, x0 - t - e, x1 + t + e, y, y + 0.22, z0 - t - e, z1 + t + e)); });
-    function pane(x, z, alongX) {   // alongX: a front/back wall (wide in x); else a side wall (wide in z)
-      var sx = alongX ? ww : th, sz = alongX ? th : ww, f = 0.1;
-      g.add(slab(THREE, m.trim, x - sx / 2 - (alongX ? f : 0), x + sx / 2 + (alongX ? f : 0), wy - f, wy + wh + f, z - sz / 2 - (alongX ? 0 : f), z + sz / 2 + (alongX ? 0 : f)));
-      g.add(slab(THREE, m.glass, x - sx / 2, x + sx / 2, wy, wy + wh, z - sz / 2, z + sz / 2));
+    var t = L.wallT / 2, x0 = L.cx - L.halfW, x1 = L.cx + L.halfW, z0 = L.cz - L.halfD, z1 = L.cz + L.halfD, e = 0.06, boxes = [];
+    var bandY = L.floorY + L.wallH * 0.4, wy = bandY + 0.7, wh = 1.5, ww = 1.2, f = 0.1, hw = ww / 2;
+    function add(mat, a, b, c, d, p, q) { g.add(slab(THREE, mat, a, b, c, d, p, q)); boxes.push({ x0: a, x1: b, y0: c, y1: d, z0: p, z1: q }); }
+    [bandY, yTop - 0.35].forEach(function (y) {   // a ring of four strips just outside the walls' outer faces
+      add(m.trim, x0 - t - e, x1 + t + e, y, y + 0.22, z0 - t - e, z0 - t);   // front
+      add(m.trim, x0 - t - e, x1 + t + e, y, y + 0.22, z1 + t, z1 + t + e);   // back
+      add(m.trim, x0 - t - e, x0 - t, y, y + 0.22, z0 - t, z1 + t);           // west
+      add(m.trim, x1 + t, x1 + t + e, y, y + 0.22, z0 - t, z1 + t);           // east
+    });
+    // side: -1 = the front / west wall, +1 = the back / east wall. The frame is a thin plate on the outer face; the glass fills the wall's thickness.
+    function pane(x, z, alongX, side) {
+      var out = side * t, a = out + (side < 0 ? -0.08 : 0), b = out + (side > 0 ? 0.08 : 0);
+      if (alongX) {
+        add(m.trim, x - hw - f, x + hw + f, wy - f, wy + wh + f, z + a, z + b);
+        add(m.glass, x - hw, x + hw, wy, wy + wh, z - t - 0.04, z + t + 0.04);   // 4 cm proud each side: no z-fighting, no ledge
+      } else {
+        add(m.trim, x + a, x + b, wy - f, wy + wh + f, z - hw - f, z + hw + f);
+        add(m.glass, x - t - 0.04, x + t + 0.04, wy, wy + wh, z - hw, z + hw);
+      }
     }
-    [-5.2, -2.6, 2.6, 5.2].forEach(function (u) { pane(L.cx + u, z0, true); pane(L.cx + u, z1, true); });   // front and back
-    [-3.2, 0, 3.2].forEach(function (u) { pane(x0, L.cz + u, false); pane(x1, L.cz + u, false); });         // west and east
+    [-5.2, -2.6, 2.6, 5.2].forEach(function (u) { pane(L.cx + u, z0, true, -1); pane(L.cx + u, z1, true, 1); });   // front and back
+    [-3.2, 0, 3.2].forEach(function (u) { pane(x0, L.cz + u, false, -1); pane(x1, L.cz + u, false, 1); });         // west and east
+    return boxes;
   }
 
   SA.render.buildStation = function (THREE) {
@@ -78,7 +93,7 @@
     g.add(slab(THREE, m.glass, w.x - w.width / 2, w.x + w.width / 2, w.y, w.y + w.height, fz - t - 0.1, fz + t + 0.1));
 
     // AS-0518: the walls are 8.7 m tall: a trim band and a cornice break up the wall and a row of upper windows lights the room.
-    upperWalls(THREE, m, g, L, yTop);
+    g.userData.dressing = upperWalls(THREE, m, g, L, yTop);   // AS-0543: outside-only boxes, exposed for the test
 
     // Roof: a flat slab with an overhang, and a lower parapet-like cap.
     var o = L.roof.overhang;

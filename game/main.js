@@ -82,6 +82,14 @@
     // Gentle arrow toward the target animal when it is off-screen after ~10 s (counts as a hint when tapped).
     try { if (game) hintFlow = SA.hintFlow.create({ doc: root.document, game: game, animals: stage.animals, rig: stage.rig, camera: stage.camera }); }
     catch (e) { report('hintFlow.start', e); }
+    // Gentle stuck nudge (AS-0513): ~12 s without a correct answer replays the prompt and pulses the target's glow; ~20 s widens it.
+    var stuckFlow = null;
+    try {
+      if (game && ctl && SA.stuckFlow) {
+        stuckFlow = SA.stuckFlow.create({ game: game, care: ctl.careFlow, replay: function () { ctl.replay(); },
+          paused: function () { return SA.picking.isPaused(); } });
+      }
+    } catch (e) { report('stuckFlow.start', e); }
     // Camera settles in another biome for ~2 s with no pick yet: gently start a new round from there.
     var rerollWatch = null;
     try {
@@ -361,6 +369,7 @@
       if (friendLead) { try { friendLead.update(dt); } catch (e) { friendLead = null; report('friendLead.update', e); } }
       if (raceCount) { try { raceCount.update(dt); } catch (e) { raceCount = null; report('raceCount.update', e); } }
       if (hintFlow) { try { hintFlow.update(dt); } catch (e) { hintFlow = null; report('hintFlow.update', e); } }
+      if (stuckFlow) { try { stuckFlow.update(dt); } catch (e) { stuckFlow = null; report('stuckFlow.update', e); } }
       if (rerollWatch) { try { rerollWatch.update(dt); } catch (e) { rerollWatch = null; report('reroll.update', e); } }
       if (root.SAT && root.SAT.frame) { try { root.SAT.frame(dt); } catch (e) { /* telemetry never stops the loop */ } }
       if (SA.quality) { try { SA.quality.frame(dt, !!(root.document && root.document.hidden)); } catch (e) { /* quality never stops the loop */ } }

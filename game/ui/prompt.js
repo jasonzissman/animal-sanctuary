@@ -512,6 +512,7 @@
     var common = { view: view, fx: o.fx, audio: o.audio, later: o.later, biomeFx: o.biomeFx, care: careFlow, onProgress: o.onProgress, pin: o.pin };
     ctl = o.mission && SA.missionFlow ? SA.missionFlow.create(Object.assign({ mission: o.mission, gated: gated }, common))
       : createController(Object.assign({ game: o.game || SA.round.create() }, common));
+    ctl.careFlow = careFlow;      // AS-0513: SA.stuckFlow nudges a care task and counts it
     SA.picking.onPick(ctl.onPick);
     ctl.begin();
     // Easter-egg unlocks: a toast plus confetti (the 3D reveal and sounds are done by SA.unlockFlow).

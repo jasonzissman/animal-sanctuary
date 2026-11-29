@@ -284,6 +284,13 @@
       return m;
     }
 
+    function nudge() {      // AS-0513: a gentle stuck nudge was shown on the find step: one hint (SA.stuckFlow)
+      var m = cur();
+      if (!m || m.done) return null;
+      mission.hint();
+      return m;
+    }
+
     /** The biome reroll only happens while looking for the animal (never during help or the photo). */
     function canReroll() {
       var m = cur();
@@ -309,7 +316,7 @@
 
     return { begin: begin, pause: pause, onPick: onPick, replay: replay, hint: hint, canReroll: canReroll, reroll: reroll, equipCamera: equipCamera,
       onCareDone: onCareDone, onCareFinish: onCareFinish,
-      game: { current: mission.current, hint: function () { hint(); return cur(); }, biomeHint: biomeHint, pointerHint: pointerHint,
+      game: { current: mission.current, hint: function () { hint(); return cur(); }, biomeHint: biomeHint, pointerHint: pointerHint, nudge: nudge,
         hasBiomePool: mission.hasBiomePool } };
   }
 

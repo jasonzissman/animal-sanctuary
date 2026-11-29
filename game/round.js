@@ -167,6 +167,13 @@
       return round;
     }
 
+    /** AS-0513: a gentle stuck nudge was shown: counts one hint for this round (SA.stuckFlow). */
+    function nudge() {
+      if (!round || round.done) return null;
+      round.hints += 1;
+      return round;
+    }
+
     /** True when `biomeId` has enough animals of its own to roll a round from (else rounds use every animal). */
     function hasBiomePool(biomeId) {
       if (typeof biomeId !== 'string' || !biomeId) return false;
@@ -174,7 +181,7 @@
       return candidatesForBiome(list, biomeId) !== list;
     }
 
-    return { start: start, pick: pick, hasBiomePool: hasBiomePool, hint: hint, biomeHint: biomeHint, pointerHint: pointerHint, current: function () { return round; },
+    return { start: start, pick: pick, hasBiomePool: hasBiomePool, hint: hint, biomeHint: biomeHint, pointerHint: pointerHint, nudge: nudge, current: function () { return round; },
       cancel: function () { round = null; } };      // drops the round quietly: no miss, no round.complete (AS-0222)
   }
 

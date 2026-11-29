@@ -144,7 +144,7 @@ test('shine-fx: part materials are cloned lighter with a sheen, then restored ex
   const shared = new Mat(0x8a6a4a), eye = new Mat(0x111111), other = new Mat(0x8a6a4a);
   const mesh = (part, material, extra = {}) => ({ isMesh: true, material, userData: { part, ...extra } });
   const body = mesh('cuerpo', shared), ears = mesh('orejas', shared), pick = mesh('cuerpo', shared, { pick: true });
-  const decor = mesh('cuerpo', eye, { decor: true }), spot = { isMesh: true, material: eye, userData: { mud: true } };
+  const decor = mesh('cuerpo', eye, { decor: true }), spot = { isMesh: true, material: eye, userData: { spot: true } };
   const inst = { isMesh: true, isInstancedMesh: true, material: eye, userData: { part: 'cuerpo' } };
   const spotMat = new Mat(0x553322);
   const marks = { isMesh: true, isInstancedMesh: true, material: spotMat, userData: { decor: true, markings: 'spots' } };

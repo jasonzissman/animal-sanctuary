@@ -9,7 +9,9 @@
  *   SA.habitat.place(propId, x, z)           validates, spends the stars and saves a record in save.placedProps:
  *                                            { status: 'placed', prop: { id, prop, x, z }, stars } | { status: 'rejected', reason }
  *   SA.habitat.remove(placedId)              refunds the stars: { status: 'removed', refund, stars, prop } | { status: 'missing' }
- *   SA.habitat.list()                        valid placed records from the save (corrupt entries are skipped)
+ *   SA.habitat.cleanup()                     on load: removes saved props that break the building rule and refunds their stars:
+ *                                            { removed: [record], refund, stars } (never throws; junk records are kept as they are)
+ *   SA.habitat.list()                      valid placed records from the save (corrupt entries are skipped)
  *   SA.habitat.rayToGround(origin, dir)      -> { x, z } where a camera ray meets the terrain, or null
  */
 (function (root) {
@@ -87,6 +89,25 @@
     return { status: 'removed', refund: refund, stars: stars, prop: rec };
   }
 
+  // AS-0539: old saves may hold props inside or against the station / a tower / the door approach. Remove exactly those (only the
+  // 'building' rule counts; other reasons never remove anything) and refund their stars. Malformed records are left untouched.
+  // -> { removed: [record, ...], refund, stars }
+  function cleanup() {
+    var out = { removed: [], refund: 0, stars: 0 };
+    var s = SA.save.get(), all = Array.isArray(s.placedProps) ? s.placedProps : [];
+    out.stars = typeof s.stars === 'number' ? s.stars : 0;
+    if (!SA.habitatClearance) return out;
+    var drop = all.filter(function (r) {
+      return isRecord(r) && SA.habitatClearance.blocked(SA.data.get('props', r.prop).radius, r.x, r.z);
+    });
+    if (!drop.length) return out;
+    drop.forEach(function (r) { out.refund += SA.data.get('props', r.prop).cost || 0; });
+    out.removed = drop;
+    out.stars += out.refund;
+    SA.save.update({ stars: out.stars, placedProps: all.filter(function (r) { return drop.indexOf(r) < 0; }) });
+    return out;
+  }
+
   // The terrain is a gentle heightfield, so march the ray onto the y=0 plane then refine against groundHeight.
   function rayToGround(origin, dir) {
     if (!origin || !dir || dir.y >= -1e-6) return null;
@@ -99,5 +120,5 @@
     return isFinite(x) && isFinite(z) ? { x: x, z: z } : null;
   }
 
-  SA.habitat = { GRID: GRID, MAX_PROPS: MAX_PROPS, snap: snap, check: check, place: place, remove: remove, list: list, preview: preview, rayToGround: rayToGround };
+  SA.habitat = { GRID: GRID, MAX_PROPS: MAX_PROPS, snap: snap, check: check, place: place, remove: remove, cleanup: cleanup, list: list, preview: preview, rayToGround: rayToGround };
 })(typeof window !== 'undefined' ? window : globalThis);

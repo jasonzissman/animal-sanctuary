@@ -26,6 +26,7 @@
  *       5th arg `targets` (AS-0166, optional): walking off a top then asks SA.climb.landAssist (game/climb-assist.js) for a tree/peak/roof
  *       roughly ahead (~7 units, ~40 degrees, not much higher than you): a short hop (mode 'down', fall + assist) that lands ON its top
  *       (mode 'canopy' / 'top', same `land` frame). input.lift (the jump lift) raises the reachable height. No target = the fall above.
+ *       AS-0311: on the ground, a step that leaves the rope bridge's deck END (SA.ropeBridge.summitAfter) re-enters mode 'top' on that summit.
  *   SA.climb.edgeDistance(target, x, z) -> distance from the point to the target's base edge (0 inside): the one "in reach" measure.
  *       Infinity inside one of the target's optional `noClimb: [{ x0, x1, z0, z1 }]` ground zones (AS-0165: the station doorway and its
  *       room never climb), so nearest/start/auto-climb and the Space chooser all skip the target from there.
@@ -238,6 +239,17 @@
       from: from, to: a.to, safe: safeNear(nn, c.safe) } });
   }
 
+  /** AS-0311: walking off the rope bridge's end puts you back in 'top' mode on that summit (walk back onto the planks, or climb down), not on the cone. */
+  function summitTop(prev, g, sm, targets) {
+    var list = (targets || []).concat(SA.peaks && SA.peaks.targets ? SA.peaks.targets() : []), t = null;
+    for (var i = 0; i < list.length && !t; i++) if (list[i] && list[i].kind === 'peak' && list[i].id === sm.peak) t = list[i];
+    var n = norm(t);
+    if (!n) return null;
+    var safe = safeNear(n, { x: 2 * n.x - sm.x, z: 2 * n.z - sm.z });   // dry ground on the side away from the bridge
+    return copy(prev, { x: sm.x, z: sm.z, heading: g.heading, y: n.topY, climb: { mode: 'top', t: 1, dur: UP_TIME, tree: t, target: n,
+      from: { x: prev.x, z: prev.z, y: num(prev.y, 0) }, to: { x: sm.x, z: sm.z, y: n.topY }, safe: safe } });
+  }
+
   function step(state, input, dt, obstacles, targets) {
     state = state || SA.player.spawn();
     var c = state.climb;
@@ -245,6 +257,9 @@
       var g = SA.player.step(state, input, dt, obstacles);
       // Feet follow the terrain, eased so slopes feel natural (no prior y, e.g. at spawn, snaps straight to the ground).
       // On a peak's slope the feet never lag below the visible rock (AS-0214: followHeight may trail the ground by up to 0.5).
+      var sm = SA.ropeBridge && SA.ropeBridge.summitAfter ? SA.ropeBridge.summitAfter(state, g) : null;   // off the rope bridge's end onto a summit (AS-0311)
+      var top = sm && summitTop(state, g, sm, targets);
+      if (top) return top;
       return aboveRock({ x: g.x, z: g.z, heading: g.heading, y: SA.map.followHeight(state.y, groundAt(g.x, g.z, state.y), dt), climb: null });
     }
     dt = Math.max(0, Math.min(MAX_DT, num(dt, 0)));

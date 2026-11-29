@@ -104,3 +104,18 @@ test('heel.offscreen: behind the camera and junk are safe; the centre line is no
   assert.equal(SA.heel.offscreen(p, { x: 3, z: -1 }, { half: 0.3 }), true);
   assert.ok(SA.heel.offscreen({}, {}, {}) === false);
 });
+
+test('heel.slot: sides alternate, every pair waits a row further back; leader(back) moves the spot behind the player', () => {
+  const SA = setup();
+  const s = [0, 1, 2, 3].map((i) => SA.heel.slot(i));
+  assert.deepEqual(s.map((x) => x.side), [-1, 1, -1, 1]);
+  assert.deepEqual(s.map((x) => x.back), [0, 0, SA.heel.ROW, SA.heel.ROW]);
+  assert.equal(SA.heel.slot(0, 1).side, 1);
+  assert.deepEqual({ ...SA.heel.slot(-3, NaN) }, { side: -1, back: 0 });
+  const p = { x: 0, z: 3, heading: 0 };
+  const l = SA.heel.leader(p, [], -1, 1.6);
+  assert.ok(Math.abs(l.x + SA.heel.LANE) < 1e-9 && Math.abs(l.z - 1.4) < 1e-9, `beside and behind (${l.x}, ${l.z})`);
+  const spots = [0, 1, 2, 3].map((i) => SA.heel.leader(p, [], s[i].side, s[i].back));
+  for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) assert.ok(Math.hypot(spots[i].x - spots[j].x, spots[i].z - spots[j].z) > 1.5, `${i}/${j} apart`);
+  spots.forEach((q) => assert.ok(Math.abs(q.x) >= SA.heel.LANE - 1e-9, 'every lane is off the back line'));
+});

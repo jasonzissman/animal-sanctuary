@@ -143,10 +143,10 @@
       sync();
       var a = active();
       if (!cur) return (last = null);
-      var group = [], party = partying(a) || grace.active(), t = cur.tree;
+      var group = [], mine = [], party = partying(a) || grace.active(), t = cur.tree;
       cur.friends.forEach(function (fr, i) {
         if (!fr.f && isInvited(a, fr)) fr.f = follower().create({ x: fr.x, z: fr.z, heading: fr.rotY });
-        if (fr.f && isInvited(a, fr) && !party) group.push(fr.f);
+        if (fr.f && isInvited(a, fr) && !party) { group.push(fr.f); mine.push(fr); }
         if (fr.f && party) {          // the party (AS-0328): they stop following, gather in a ring round the tree and face it
           var ang = PARTY_ANGLE + i * PARTY_STEP, sx = t.x + Math.sin(ang) * PARTY_RING, sz = t.z + Math.cos(ang) * PARTY_RING, k = Math.min(1, (dt || 0) * 2.5);
           var dx = sx - fr.f.x, dz = sz - fr.f.z;
@@ -155,7 +155,17 @@
           fr.f.heading = Math.atan2(t.x - fr.f.x, t.z - fr.f.z);
         }
       });
-      if (group.length && player) follower().stepGroup(group, player, typeof solids === 'function' ? solids() : solids || [], dt || 0);
+      if (group.length && player) {
+        var walk = typeof solids === 'function' ? solids() : solids || [], H = SA.heel, leaders = null;
+        if (H) {                          // AS-0472: each friend heels in its own lane (sides alternate, rows behind), off the camera line
+          leaders = mine.map(function (fr, k) {
+            var sl = H.slot(k), l = H.leader(player, walk, fr.heelSide || sl.side, sl.back);
+            if (l.side) fr.heelSide = l.side;
+            return l;
+          });
+        }
+        follower().stepGroup(group, player, walk, dt || 0, leaders);
+      }
       last = cur.friends.map(function (fr) {
         var p = pos(fr);
         return { id: fr.id, x: p.x, z: p.z, heading: fr.f ? fr.f.heading : fr.rotY, lift: fr.f ? fr.f.lift || 0 : 0, moving: !!(fr.f && fr.f.moving),

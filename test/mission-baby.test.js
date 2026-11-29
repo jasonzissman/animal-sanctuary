@@ -5,7 +5,7 @@ import { loadGame } from './helpers/vm.js';
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/save.js',
   'game/map.js', 'game/peaks.js', 'game/station.js', 'game/npc.js', 'game/player.js', 'game/photo.js', 'game/data/step-kinds.js', 'game/mission-run.js',
   'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js', 'game/mission-spawn.js', 'game/mission-runtime.js',
-  'game/follow-unstick.js', 'game/follow.js', 'game/mission-baby.js'];
+  'game/follow-unstick.js', 'game/follow.js', 'game/heel.js', 'game/mission-baby.js'];
 
 function setup() {
   const SA = loadGame(FILES);
@@ -228,4 +228,17 @@ test('abandoning the mission lets the baby go; nothing is a target any more', ()
   assert.equal(baby.useTarget(), null);
   assert.equal(baby.use(), false);
   assert.equal(baby.canTap({ x: 0, z: 0 }), false);
+});
+
+test('AS-0472: the following baby heels beside the player (left lane), off the camera line', () => {
+  const { baby, cur, SA } = setup();
+  const player = { x: cur.baby.x - 2, z: cur.baby.z, heading: -Math.PI / 2, lift: 0 };   // walking west, away from the water
+  baby.update(0.016, player, []);
+  baby.use();
+  for (let i = 0; i < 400; i++) { player.x -= 0.07; baby.update(0.016, player, []); }
+  const v = baby.view(), h = player.heading;
+  const right = (v.x - player.x) * Math.cos(h) - (v.z - player.z) * Math.sin(h);   // sideways offset from the player's back line
+  assert.ok(right < -0.8, `left of the line, not on it (${right.toFixed(2)})`);
+  assert.equal(SA.heel.offscreen(player, v), true, 'out of the middle of the frame');
+  assert.ok(dist(v, player) < 4.5, 'and still close');
 });

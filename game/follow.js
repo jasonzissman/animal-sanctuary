@@ -285,12 +285,13 @@
     return followers;
   }
 
-  /** A group of followers (AS-0327): each one trails the player itself (own breadcrumbs, swims after the player) and avoids the others. */
-  function stepGroup(followers, player, solids, dt) {
+  /** A group of followers (AS-0327): each one trails the player itself (own breadcrumbs, swims after the player) and avoids the others.
+   *  `leaders` (optional, AS-0472) is one follow target per follower (e.g. SA.heel.leader spots); a missing entry means the player. */
+  function stepGroup(followers, player, solids, dt, leaders) {
     for (var i = 0; i < followers.length; i++) {
       var s = (solids || []).slice();
       for (var j = 0; j < followers.length; j++) if (j !== i) s.push(mate(followers[j]));
-      step(followers[i], player, s, dt);
+      step(followers[i], (leaders && leaders[i]) || player, s, dt);
     }
     return followers;
   }

@@ -8,7 +8,7 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/data/vocab.js', 'game/data/props.js','game/data/foods.js', 'game/data/items.js', 'game/save.js', 'game/map.js', 'game/peaks.js', 'game/station.js', 'game/player.js',
   'game/jump.js', 'game/npc.js', 'game/inventory.js', 'game/photo.js', 'game/desert-plan.js', 'game/data/step-kinds.js', 'game/mission-run.js',
   'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js', 'game/carry.js', 'game/mission-doctor.js', 'game/mission-runtime.js',
-  'game/scientist-talk.js'];
+  'game/scientist-talk.js', 'game/space-target.js'];
 
 function setup() {
   const SA = loadGame(FILES);
@@ -295,4 +295,39 @@ test('the scientist has a spoken line for the new step kinds', () => {
   assert.equal(SA.scientistTalk.STEPS.touch.key, 'phrase:pasotoca');
   assert.equal(SA.scientistTalk.STEPS.fill.key, 'phrase:pasollena');
   assert.ok(SA.vocab.get('phrase:pasotoca') && SA.vocab.get('phrase:pasollena'));
+});
+
+// AS-0334: E / Enter on the sick camel's forehead, the same action as a tap, for keyboard players.
+test('use: the camel is a Space/E npc target only on the unchecked touch step and near; use() touches la frente like a tap', () => {
+  const ctx = startDoctor(setup());
+  const { doctor, SA } = ctx, cur = doctor.current();
+  const chooser = SA.spaceTarget.create();
+  const pick = (p) => { const r = chooser.choose({ player: p, npcs: doctor.useTargets() }); return r && { kind: r.kind, ref: r.ref }; };
+  const near = { x: cur.animal.x + 2, z: cur.animal.z, heading: -Math.PI / 2 };
+  const far = { x: cur.animal.x + 9, z: cur.animal.z, heading: -Math.PI / 2 };
+  assert.equal(step(ctx), 'touch');
+  const ts = doctor.useTargets();
+  assert.equal(ts.length, 1);
+  assert.deepEqual([ts[0].kind, ts[0].source, ts[0].x, ts[0].z], ['npc', 'doctor', cur.animal.x, cur.animal.z]);
+  assert.ok(ts[0].reach <= doctor.TOUCH_REACH, 'near for E is never beyond what a tap accepts');
+  assert.equal(doctor.useTargets(), ts, 'stable list, no allocation per frame');
+  assert.equal(pick(far), null, 'not offered from far away');
+  const t = pick(near);
+  assert.equal(t.kind, 'npc');
+  assert.equal(t.ref.source, 'doctor');
+  assert.equal(doctor.use({ x: cur.animal.x + 30, z: cur.animal.z }), false, 'far: only asks to come closer, the step stays');
+  assert.equal(step(ctx), 'touch');
+  assert.equal(doctor.use(near), true);
+  assert.ok(ctx.said.includes('phrase:tienefiebre'));
+  assert.equal(step(ctx), 'carry', 'advanced like a tap');
+  assert.equal(doctor.view().checked, true);
+  assert.equal(doctor.useTargets().length, 0, 'not offered after the forehead step');
+  assert.equal(pick(near), null);
+  assert.equal(doctor.use(near), false, 'nothing to touch outside the step');
+});
+
+test('use: no target without the mission', () => {
+  const { doctor } = setup();
+  assert.equal(doctor.useTargets().length, 0);
+  assert.equal(doctor.use({ x: 0, z: 0 }), false);
 });

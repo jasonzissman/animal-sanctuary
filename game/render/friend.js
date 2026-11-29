@@ -19,7 +19,7 @@
     var group = new THREE.Group();
     group.name = 'animalFriend';
     opts.scene.add(group);
-    var key = null, node = null, t = 0, zs = [], butterfly = null, top = 1.2;
+    var key = null, node = null, t = 0, zs = [], butterfly = null, top = 1.2, ring = null, ringClock = 0;
 
     function makeZs() {
       if (zs.length || !SA.render.blockText) return;
@@ -38,13 +38,36 @@
     function rebuild(cur) {
       if (node) group.remove(node);
       node = null;
+      ring = null;
       if (!cur || !SA.data.get('animals', cur.animalId)) return;
       node = build(SA.data.get('animals', cur.animalId), { id: cur.animalId, x: 0, y: 0, z: 0, rotY: 0 });
       group.add(node);
       var box = new THREE.Box3().setFromObject(node);
       top = isFinite(box.max.y) ? Math.max(0.6, box.max.y) : 1.2;
       group.userData.top = top;   // the name label (render/name-labels.js, AS-0386) floats just above this
+      makeRing(SA.data.get('animals', cur.animalId));
+      syncRing();
       makeZs();
+    }
+
+    // AS-0403: the golden collar (SA.treasure 'collar-dorado'): a gold torus on the neck, placed by SA.collar.plan (data, never an id).
+    // A child of the animal node, so it follows its turn, hops and squash. Ownership is polled twice a second, not per frame.
+    function makeRing(animal) {
+      ring = null;
+      var plan = SA.collar && SA.collar.plan(animal);
+      if (!plan) return;
+      ring = new THREE.Mesh(new THREE.TorusGeometry(plan.r, plan.tube, 8, 20),
+        new THREE.MeshStandardMaterial({ color: 0xffc83a, emissive: 0x6b4a00, metalness: 0.6, roughness: 0.35, flatShading: true }));
+      ring.name = 'goldenCollar';
+      ring.position.set(0, plan.y, plan.z);
+      ring.rotation.x = plan.tilt;
+      node.add(ring);
+    }
+    function syncRing() {
+      if (!ring) return;
+      var own = false;
+      try { own = !!(SA.treasure && SA.treasure.has('collar-dorado')); } catch (e) { /* storage trouble: no collar */ }
+      ring.visible = own;
     }
 
     function hideFx() {
@@ -56,6 +79,8 @@
       var cur = thing.current(), k = cur ? cur.id : null;
       if (k !== key) { key = k; rebuild(cur); }
       t += Math.min(dt || 0, 0.1);
+      ringClock += dt || 0;
+      if (ringClock >= 0.5) { ringClock = 0; syncRing(); }
       var pl = opts.getPlayer ? opts.getPlayer() : null;
       var v = cur && pl ? thing.step(dt || 0, pl, typeof opts.solids === 'function' ? opts.solids() : opts.solids) : null;
       if (!v || !node) { group.visible = false; return group; }

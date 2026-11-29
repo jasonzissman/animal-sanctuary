@@ -155,6 +155,21 @@ test('photo: completes the mission once, puts the picture in the album, awards t
   assert.ok(ctx.tracked.some(([t]) => t === 'party.photo'));
 });
 
+test('AS-0421: a direct snap clicks the shutter once; the shutter\'s hit (SA.photoMissions.take) leaves the click to the shutter', () => {
+  const direct = atTree(setup());
+  play(direct, 15); equipCamera(direct.SA);
+  assert.equal(direct.party.snap(near).status, 'complete');
+  assert.equal(direct.sfx.filter((n) => n === 'shutter').length, 1, 'a tap on the subject keeps its own click');
+
+  const viaShutter = atTree(setup());
+  play(viaShutter, 15); equipCamera(viaShutter.SA);
+  const pm = viaShutter.SA.photoMissions.create({ modules: [viaShutter.party] });
+  assert.deepEqual(Array.from(pm.ids()), ['mono']);
+  viaShutter.sfx.push('shutter');   // what SA.photoShutter.shoot plays before it hits the subject
+  assert.equal(pm.take({ animalId: 'mono', item: 'camara', shutter: true, recorded: true }).status, 'complete');
+  assert.equal(viaShutter.sfx.filter((n) => n === 'shutter').length, 1, 'one click in total, not two');
+});
+
 test('replay: the mission can be played again from the board; the party runs again, no second reward or sticker', () => {
   const ctx = atTree(setup());
   play(ctx, 15); equipCamera(ctx.SA);

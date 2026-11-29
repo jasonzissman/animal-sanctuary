@@ -216,7 +216,7 @@
         .map(function (id) { return { id: id, x: cur.spot.x, z: cur.spot.z, y: cur.spot.y }; });
     }
 
-    function snap(player) {
+    function snap(player, shot) {
       sync();
       var s = stepOf();
       if (!isPhoto(s) || cur.snapped) return { status: 'none' };
@@ -224,7 +224,7 @@
       if (!inv || inv.equipped() !== 'camara') return { status: 'nocamera' };
       var p = player || last;
       if (p && Math.hypot(p.x - cur.spot.x, p.z - cur.spot.z) > PHOTO_REACH) return { status: 'far' };
-      try { var au = audio(); if (au && au.sfx) au.sfx('shutter'); } catch (e) { /* sound is best effort */ }
+      if (!(shot && shot.silent)) try { var au = audio(); if (au && au.sfx) au.sfx('shutter'); } catch (e) { /* sound is best effort */ }
       var a = active();
       var r = report({ type: 'photo', target: s.target });
       if (!r || (r.status !== 'complete' && r.status !== 'step')) return r || { status: 'none' };

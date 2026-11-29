@@ -40,6 +40,10 @@ test('take: a hit on a subject finishes the step through its module at the subje
   assert.deepEqual(JSON.parse(JSON.stringify(pm.take({ animalId: 'conejo', item: 'camara' }))), { status: 'step' });
   assert.equal(a.length, 1);
   assert.deepEqual(JSON.parse(JSON.stringify(b[0])), { x: 8, y: 0, z: 9 });
+  const shots = [];
+  SA.photoMissions.create({ modules: [{ photoSubjects: () => [{ id: 'conejo', x: 1, z: 2, y: 0 }], snap: (p, s) => { shots.push(s); return { status: 'complete' }; } }] })
+    .take({ animalId: 'conejo', recorded: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(shots)), [{ recorded: true, silent: true }], 'AS-0421: the shutter already clicked, so the module stays silent');
   assert.equal(pm.take({ animalId: 'ciervo' }), null, 'not a subject');
   assert.equal(pm.take(null), null);
   assert.equal(SA.photoMissions.create({ modules: [fake([{ id: 'conejo', x: 1, z: 2 }], [], 'nocamera')] }).take({ animalId: 'conejo' }), null, 'a refusal falls back to the plain camera pick');

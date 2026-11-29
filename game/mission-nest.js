@@ -246,7 +246,7 @@
       return [cur.spec.chick, cur.spec.mama].filter(function (id) { return typeof id === 'string'; })
         .map(function (id) { return { id: id, x: cur.nest.x, z: cur.nest.z, y: cur.nest.y }; });
     }
-    function snap(player) {
+    function snap(player, shot) {
       sync();
       var s = stepOf();
       if (!cur || !s || s.kind !== 'photo' || cur.snapped) return { status: 'none' };
@@ -254,7 +254,7 @@
       if (!inv2 || inv2.equipped() !== 'camara') return { status: 'nocamera' };
       var p = player || last;
       if (p && !framed(p)) return { status: 'far' };
-      try { var au = audio(); if (au && au.sfx) au.sfx('shutter'); } catch (e) { /* sound is best effort */ }
+      if (!(shot && shot.silent)) try { var au = audio(); if (au && au.sfx) au.sfx('shutter'); } catch (e) { /* sound is best effort */ }
       var a = null;
       try { a = missions().active(); } catch (e) { a = null; }
       var r = report({ type: 'photo', target: s.target });

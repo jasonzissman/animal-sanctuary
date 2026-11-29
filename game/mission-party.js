@@ -90,13 +90,13 @@
       return [{ id: s.target, x: fr.tree.x, z: fr.tree.z, y: fr.tree.y }];
     }
 
-    function snap(player) {
+    function snap(player, shot) {
       var a = active(), s = a && a.stepData;
       if (!fr || !spec || !s || s.kind !== 'photo' || st.phase !== 'photo' || st.snapped) return { status: 'none' };
       var inv = opts.inventory || SA.inventory;
       if (!inv || inv.equipped() !== 'camara') return { status: 'nocamera' };
       if (player && Math.hypot(player.x - fr.tree.x, player.z - fr.tree.z) > SNAP_REACH) return { status: 'far' };
-      try { var au = audio(); if (au && au.sfx) au.sfx('shutter'); } catch (e) { /* sound is best effort */ }
+      if (!(shot && shot.silent)) try { var au = audio(); if (au && au.sfx) au.sfx('shutter'); } catch (e) { /* sound is best effort */ }
       var r = runtime().report({ type: 'photo', target: s.target });
       if (!r || (r.status !== 'complete' && r.status !== 'step')) return r || { status: 'none' };
       st.snapped = true;

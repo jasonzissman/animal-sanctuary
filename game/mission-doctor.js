@@ -293,7 +293,7 @@
       return [{ id: cur.animal.id, x: cur.animal.x, z: cur.animal.z, y: cur.animal.y }];
     }
 
-    function snap(player) {
+    function snap(player, shot) {
       sync();
       var s = stepOf();
       if (!cur || !cur.healthy || !s || s.kind !== 'photo' || (s.target && s.target !== cur.animal.id) || cur.snapped) return { status: 'none' };
@@ -301,7 +301,7 @@
       if (!inv || inv.equipped() !== 'camara') return { status: 'nocamera' };
       var p = player || last;
       if (p && Math.hypot(p.x - cur.animal.x, p.z - cur.animal.z) > SNAP_REACH) return { status: 'far' };
-      try { var au = audio(); if (au && au.sfx) au.sfx('shutter'); } catch (e) { /* sound is best effort */ }
+      if (!(shot && shot.silent)) try { var au = audio(); if (au && au.sfx) au.sfx('shutter'); } catch (e) { /* sound is best effort */ }
       var a = null;
       try { a = missions().active(); } catch (e) { a = null; }
       var r = report({ type: 'photo', target: cur.animal.id });

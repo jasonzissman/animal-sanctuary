@@ -276,7 +276,7 @@
       return [{ id: 'place:' + cur.spec.place, x: cur.goal.x, z: cur.goal.z, y: cur.goal.y, high: 3 }];
     }
 
-    function snap(player) {
+    function snap(player, shot) {
       sync();
       var s = stepOf();
       if (!isPhoto(s) || cur.snapped) return { status: 'none' };
@@ -284,7 +284,7 @@
       if (!inv || inv.equipped() !== 'camara') return { status: 'nocamera' };
       var p = player || last;
       if (p && Math.hypot(p.x - cur.goal.x, p.z - cur.goal.z) > PHOTO_REACH) return { status: 'far' };
-      sfx('shutter');
+      if (!(shot && shot.silent)) sfx('shutter');
       var a = active();
       var r = report({ type: 'photo', target: s.target });
       if (!r || (r.status !== 'complete' && r.status !== 'step')) return r || { status: 'none' };

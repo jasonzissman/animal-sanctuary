@@ -10,6 +10,8 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/carry.js', 'game/mission-carry.js', 'game/mission-log.js', 'game/mission-runtime.js',
   'game/data/badges.js', 'game/badges.js', 'game/rescue-log.js', 'game/photo-frame.js', 'game/photo-missions.js', 'game/space-target.js'];
 
+FILES.push('game/data/names.js', 'game/names.js');   // AS-0369: the photo step offers the name card
+
 function setup() {
   const SA = loadGame(FILES);
   SA.save.reset();
@@ -332,7 +334,11 @@ test('finale: a photo of the dry puppy completes the mission once, pays the star
   SA.inventory.equip('camara');
   assert.equal(thing.snap({ x: c.bank.x + 40, z: c.bank.z }).status, 'far', 'too far from the puppy');
   assert.equal(missions.active().stepData.kind, 'photo');
+  const offers = [];
+  SA.names.onRescued((id) => offers.push(id));
   assert.equal(thing.snap(p).status, 'complete');
+  assert.deepEqual(offers, ['perrito'], 'AS-0369: the puppy is offered the name card, once');
+  assert.equal(SA.names.rescuedOnce('perrito'), false);
   assert.equal(missions.active(), null);
   assert.equal(missions.status('rio'), 'done');
   assert.equal(cheers.length, 1);

@@ -156,6 +156,18 @@ test('rescued() tells every listener and a throwing one never breaks the rest', 
   assert.deepEqual(got, ['conejo']);
 });
 
+test('rescuedOnce() (story missions, AS-0369) offers each animal id at most once and ignores junk', () => {
+  const { SA } = setup();
+  const got = [];
+  SA.names.onRescued((id) => got.push(id));
+  assert.equal(SA.names.rescuedOnce('perrito'), true);
+  assert.equal(SA.names.rescuedOnce('perrito'), false);
+  assert.equal(SA.names.rescuedOnce('camello'), true);
+  assert.equal(SA.names.rescuedOnce(''), false);
+  assert.equal(SA.names.rescuedOnce(null), false);
+  assert.deepEqual(got, ['perrito', 'camello']);
+});
+
 // ---- the card (fake DOM) ----
 
 function fakeDoc() {

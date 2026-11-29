@@ -23,6 +23,9 @@
  *   (target 'nido-aguila'), from the summit peak or the nest peak (never from the ground): { status: 'none' | 'nocamera' | 'far' | 'complete' | 'step' }.
  *   It goes into the album (SA.photo.record), completes the mission (stars) and logs one rescue row { kind: 'nest' } -> the sticker 'aguilucho-volador'
  *   (onSticker hook for main.js). A replay is a fresh seed: sync() rebuilds the feather and chick state (and puts away a stale feather in the bag).
+ *   AS-0339: SA.missionNest.useTargets() -> [{ id, kind: 'npc', source: 'nest', x, z, reach }] the chick as an E / Enter target for SA.spaceTarget (its npcs
+ *   list) only while a tap would give la pluma: the give step is current, the feather is in the bag and the chick has not flown yet; else [] (stable
+ *   objects). SA.missionNest.use(player?) is E / Enter on it: the same action as a tap (give) -> true when the feather was given. Near = USE_REACH (< GIVE_REACH).
  *   SA.missionNest.spots()  -> { bowl, chick, mama, face } | null   where the nest, the chick and mamá sit (render and reach share it)
  *   SA.missionNest.view()    -> { feather, crossed, flight, flown, nudge } | null   flight = seconds since the flight began (null when none), flown = the
  *                               feather was given (the chick sits in the nest again afterwards), nudge = seconds since a wobble (null when none)
@@ -33,6 +36,7 @@
   var SA = root.SA;
   var PICK_REACH = 1.6, EDGE = 4, SIDE = 2.0, AT_S = [9, 12, 7, 15, 5, 18], MID_REACH = 2.5, ABOVE_GROUND = 2;
   var PHOTO_SLACK = 3;                                                // the summit photo may be taken a little beyond a peak's flat top
+  var USE_REACH = 4.0, NONE = [];                                     // E / Enter reach on the chick (under GIVE_REACH); the empty target list
   var GIVE_REACH = 4.5, BACK = 0.55, NUDGE_S = 0.7, SEAT = 0.15;      // the nest sits a little past the summit centre, away from the bridge
   var SEATS = { mama: [-0.18, 0.05], chick: [0.2, -0.05] };           // where mamá and the chick sit in the bowl (world offsets)
 
@@ -211,6 +215,24 @@
       return { ok: true };
     }
 
+    // AS-0339: the chick as an E / Enter target, only while a tap on it would hand over la pluma (give step, feather carried, not flown yet).
+    var useT = null, useFor = null;
+    function useTargets() {
+      var s = stepOf();
+      if (!cur || !s || s.kind !== 'give' || s.item !== cur.spec.item || cur.flightAt != null) return NONE;
+      var held = false;
+      try { var iv = inv(); held = !!(iv && iv.has && iv.has(cur.spec.item)); } catch (e) { held = false; }
+      if (!held) return NONE;
+      if (useFor !== cur) {
+        var sp = spotsOf(cur);
+        useFor = cur;
+        useT = [{ id: 'chick-' + cur.spec.chick, kind: 'npc', source: 'nest', x: sp.chick.x, z: sp.chick.z, reach: USE_REACH }];
+      }
+      return useT;
+    }
+    // The same action as a tap on the chick (render/mission-nest.js tapAt). True when the feather was given.
+    function use(player) { return !!give(player).ok; }
+
     // The summit photo (AS-0338): a tap on the eagles (render/mission-nest.js) with la cámara in hand, from the summit peak or the nest peak (never from
     // the ground below). It goes into the album, completes the mission (stars) and logs one rescue row { kind: 'nest' } for the sticker (once).
     function framed(p) {
@@ -253,10 +275,10 @@
         flight: fl != null && fl < dur ? fl : null, flown: cur.flightAt != null || !!(s && s.kind === 'photo'), nudge: nd != null && nd < NUDGE_S ? nd : null };
     }
 
-    var api = { sync: sync, update: update, locate: locate, target: target, view: view, give: give, snap: snap, photoSubjects: photoSubjects, onSticker: null, spots: function () { return spotsOf(cur); }, current: function () { return cur; },
+    var api = { sync: sync, update: update, locate: locate, target: target, view: view, give: give, use: use, useTargets: useTargets, snap: snap, photoSubjects: photoSubjects, onSticker: null, spots: function () { return spotsOf(cur); }, current: function () { return cur; },
       setSolids: function (s) { solidsSrc = s; },
       onChange: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
-      create: create, PICK_REACH: PICK_REACH };
+      create: create, PICK_REACH: PICK_REACH, GIVE_REACH: GIVE_REACH, USE_REACH: USE_REACH };
     return api;
   }
 

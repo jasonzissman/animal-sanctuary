@@ -16,6 +16,8 @@
  *   SA.picking.setActiveTask(task|null) / activeTask() / partsActive(animalId): the care/help task whose animal has individually aimable
  *                          parts (AS-0128; SA.careFlow sets it on offer and clears it on finish; the rule is SA.aim.partsActive). With no task
  *                          on that animal a pick is the whole animal: emit() carries { animalId } and no part.
+ *   SA.picking.wantedPart() -> { animalId, part }|null: the part the active task asks for; the renderer passes it to
+ *                          SA.animalPlan.choosePick(hits, near, want) so that part wins when volumes overlap (AS-0491).
  *   SA.picking.speakPart(part) -> true when SA.audio.say('part:<key>') was called; does nothing without SA.audio.
  *   SA.picking.reactionPose(reaction, t) -> { rx, ry, rz, sx, sy, sz, py } offsets for t in [0, DURATION].
  */
@@ -62,6 +64,12 @@
   function setActiveTask(task, instanceId) { activeTask = task || null; pinned = (task && typeof instanceId === 'string' && instanceId) || null; }
   // AS-0285: the task is on ONE herd instance. pinInstance fixes it (the renderer pins the tapped / nearest one when the task starts).
   function pinInstance(instanceId) { if (activeTask && !pinned && typeof instanceId === 'string' && instanceId) pinned = instanceId; }
+  // AS-0491: the part the active task asks for ({ animalId, part }), so SA.animalPlan.choosePick prefers it when volumes overlap.
+  // null with no task, a finished task, or a task with no part (feeding).
+  function wantedPart() {
+    var t = activeTask;
+    return t && !t.done && typeof t.part === 'string' && t.part && t.animalId ? { animalId: t.animalId, part: t.part } : null;
+  }
   // With an instanceId, only the pinned instance has aimable parts; without one (or before it is pinned) any instance of the species.
   function partsActive(animalId, instanceId) {
     if (!SA.aim || !SA.aim.partsActive(animalId, activeTask)) return false;
@@ -152,7 +160,7 @@
 
   SA.picking = {
     DRAG_THRESHOLD: DRAG_THRESHOLD, DURATION: DURATION, ICONS: ICONS,
-    setActiveTask: setActiveTask, activeTask: function () { return activeTask; }, partsActive: partsActive, pinInstance: pinInstance, pinnedInstance: function () { return pinned; },
+    setActiveTask: setActiveTask, activeTask: function () { return activeTask; }, partsActive: partsActive, wantedPart: wantedPart, pinInstance: pinInstance, pinnedInstance: function () { return pinned; },
     setRubTarget: setRubTarget, hasRubTarget: hasRubTarget, isRubTarget: isRubTarget, onPick: onPick, emit: emit, setPaused: setPaused, isPaused: function () { return paused; }, createTapTracker: createTapTracker, labelFor: labelFor, labelVisible: labelVisible, speakPart: speakPart, reactionPose: reactionPose,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

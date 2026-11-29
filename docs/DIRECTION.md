@@ -5,6 +5,12 @@ current; when your change sets or changes something future tickets must follow, 
 
 ## Standing preferences (repeated or explicit)
 
+- **A tap resolves to the part the task asks for (AS-0491).** Enlarged pick volumes overlap, so `SA.animalPlan.choosePick(hits, near, want)`
+  takes `want = SA.picking.wantedPart()` (`{ animalId, part }` of the active care/help task, null with none or a feed task). If the ray passes
+  through that part's volume (up to `WANTED_DEPTH` behind the first hit, deeper than the normal `PICK_DEPTH`), it wins; otherwise the old rule
+  (nearest the pointer, then the smallest volume) applies, so a wrong part is still picked and gets its funny reaction. Generic and data-driven:
+  no animal-id special cases. `test/pick-sim.test.js` sweeps cola/garras/joroba/pelo/manchas (about 43-89% -> ~100% with the task).
+
 - **Third-person exploration game.** You play a kid character in a free-roam world, with the camera behind and a
   little above them. You walk up to animals to do things. The old top-down/orbit view is no longer the main view;
   the orbit keys and buttons now swing the camera around the player.

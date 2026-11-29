@@ -36,6 +36,9 @@
  * choosePick(hits, near?) (AS-0400): with `near(hit)` (px from the pointer to the part's projected centre, SA.pickZone) the pick
  * volumes are screen-enlarged and overlap, so among those eligible hits the part NEAREST the pointer wins (ties: smallest
  * volume, then nearest surface). Without `near` the smallest volume wins as before.
+ * choosePick(hits, near?, want?) (AS-0491): want = { animalId?, part } is the part the active task asks for (SA.picking.wantedPart()).
+ * If one of the eligible overlapping hits IS that part it wins (several of it: nearest the pointer, then smallest volume). With no
+ * wanted part among the hits the rule above applies unchanged, so it never blocks a pick: a wrong part still gets its funny reaction.
  *
  * placements(animals, opts) -> { <animalId>: { x, z, y, rotY } } deterministic spots on dry ground in each
  * animal's biome (uses SA.map). opts.avoid = [[x,z],...] points (e.g. trees) to keep clear of.
@@ -51,6 +54,7 @@
   var BIG_PICK_SCALE = 1.0;
   var BIG_VOLUME = 0.2;       // world volume above which a part is a big mass
   var PICK_DEPTH = 0.3;      // how far behind the nearest hit a smaller part can still be picked
+  var WANTED_DEPTH = 1.0;    // AS-0491: how far behind the nearest hit the part the active task asks for can still be picked
   var DEFAULT_SPREAD = 0.3;   // half-width used when a multi-count part has offset.x === 0
   var ROW_FACTOR = 1.2;
   var TILT = { top: 0.2, side: 0.3 };
@@ -176,13 +180,22 @@
     return out;
   }
 
-  function choosePick(hits, near) {
+  function choosePick(hits, near, want) {
     if (!hits || !hits.length) return null;
-    var limit = hits[0].distance + PICK_DEPTH, best = null, bd = 0;
+    var limit = hits[0].distance + PICK_DEPTH, wlimit = hits[0].distance + WANTED_DEPTH, best = null, bd = 0, wanted = false;
+    var wp = want && typeof want.part === 'string' ? want.part : '';
+    var isWanted = function (u) { return !!wp && u.part === wp && (!want.animalId || u.animalId === want.animalId); };
+    // AS-0491: if the ray passes through the part the task asks for (a little deeper than other parts, since the enlarged volumes of a
+    // head or body in front would otherwise hide a tail behind them), only that part's hits compete.
+    if (wp) hits.forEach(function (h) {
+      var u = h.object && h.object.userData;
+      if (h.distance <= wlimit && u && u.pickVolume !== undefined && isWanted(u)) wanted = true;
+    });
     hits.forEach(function (h) {
-      if (h.distance > limit || !h.object || !h.object.userData) return;
+      if (!h.object || !h.object.userData || h.distance > (wanted ? wlimit : limit)) return;
       var v = h.object.userData.pickVolume;
       if (v === undefined) return;
+      if (wanted && !isWanted(h.object.userData)) return;
       var d = near ? near(h) : 0;   // AS-0400: px from the pointer to the part's centre; without it the smallest volume wins
       if (d !== d) d = Infinity;   // NaN; a negative score (inside the part's drawn disc, AS-0490) is fine: lower = nearer
       var bv = best && best.object.userData.pickVolume;

@@ -96,7 +96,7 @@
       fitVolumes(r, lastType === 'touch');
       ndc.set(((clientX - r.left) / r.width) * 2 - 1, -(((clientY - r.top) / r.height) * 2 - 1));
       raycaster.setFromCamera(ndc, camera);
-      var hit = SA.animalPlan.choosePick(raycaster.intersectObjects(volumes(), false), SA.pickZone ? nearFn(r, clientX, clientY, lastType === 'touch') : null);
+      var hit = SA.animalPlan.choosePick(raycaster.intersectObjects(volumes(), false), SA.pickZone ? nearFn(r, clientX, clientY, lastType === 'touch') : null, SA.picking.wantedPart ? SA.picking.wantedPart() : null);
       if (!hit) return null;
       var u = hit.object.userData;
       if (!partsOn(u.animalId, u.instanceId)) return wholeHit(u.animalId, u.instanceId);

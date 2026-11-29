@@ -65,7 +65,8 @@ function tapGrid(animal, o) {
         const r = SA.pickZone.drawnRadiusPx([vis.scale.x, vis.scale.y, vis.scale.z], { depth: camera.position.distanceTo(vis.position.clone().applyMatrix4(g.matrixWorld)), fov: camera.fov, viewH: o.h, scale: g.scale.x });
         return SA.pickZone.nearScore(d, r, o.touch);
       };
-      const pick = SA.animalPlan.choosePick(rc.intersectObjects(g.userData.pickVolumes, false), near);
+      // o.task (AS-0491): the active task asks for the part the player is aiming at (the drawn part under the finger).
+      const pick = SA.animalPlan.choosePick(rc.intersectObjects(g.userData.pickVolumes, false), near, o.task ? { animalId: animal.id, part: want } : null);
       const got = pick ? pick.object.userData.part : '(nothing)';   // a drawn pixel outside every pick volume (e.g. a rounded edge)
       const st = stats[want] || (stats[want] = { n: 0, ok: 0, stolenBy: {} });
       st.n++;
@@ -95,6 +96,25 @@ const rate = (t, keys) => { let n = 0, ok = 0; keys.forEach((k) => { if (t[k]) {
 //   old rule (nearest centre in px): small parts ~84-90%, big parts (cuerpo/barriga/cabeza) 41-62%: small zones stole the flanks.
 //   new rule (distance / own tap radius): small parts 80-90%, big parts 42-81%. MIN_PX / TOUCH_PX are unchanged: small parts were
 //   already easy to hit; the problem was the big parts losing their own taps.
+// AS-0491: with a task asking for the part under the finger, that part wins the overlap. Baseline = the AS-0490 rule (no task).
+const OVERLAPPED = ['cola', 'garras', 'joroba', 'pelo', 'manchas'];
+for (const [name, o] of [['mouse', { touch: false, w: 1000, h: 600 }], ['touch', { touch: true, w: 800, h: 450 }]]) {
+  test(`tap simulation (${name}): the active task's part wins overlapping volumes`, () => {
+    const run = (task) => survey({ ...o, weigh: true, task, depth: 6, yaw: Math.PI / 4, pitch: 0.3 });
+    const base = run(false), task = run(true);
+    const report = [];
+    for (const p of OVERLAPPED) {
+      if (!base[p]) continue;
+      report.push(`${p} ${(rate(base, [p]) * 100).toFixed(0)}% -> ${(rate(task, [p]) * 100).toFixed(0)}%`);
+      assert.ok(rate(task, [p]) >= rate(base, [p]), p + ' does not get worse: ' + report.join(', '));
+      assert.ok(rate(task, [p]) >= 0.9, p + ' with its task: ' + report.join(', '));
+    }
+    assert.ok(report.length >= 3, 'the sweep covers the overlapped parts');
+    assert.ok(rate(task, OVERLAPPED) > rate(base, OVERLAPPED), 'overall improvement: ' + report.join(', '));
+    console.log(`pick-sim ${name} (AS-0491): ` + report.join(', '));
+  });
+}
+
 for (const [name, o, minBig] of [['mouse', { touch: false, w: 1000, h: 600 }, 0.7], ['touch', { touch: true, w: 800, h: 450 }, 0.55]]) {
   test(`tap simulation (${name}, 6 m): small parts stay easy to hit and big parts keep their own taps`, () => {
     const run = (weigh) => survey({ ...o, weigh, depth: 6, yaw: Math.PI / 4, pitch: 0.3 });

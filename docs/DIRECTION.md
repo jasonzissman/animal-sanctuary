@@ -549,6 +549,10 @@ current; when your change sets or changes something future tickets must follow, 
   runs the flag path at 8 m/s but stops 12 s for a carrot halfway (`race.pace { speed, stopAt, stopFor, beat, wait }` in the mission row), so a walking
   player (4 m/s) always wins with some slack (swept in `test/mission-race-pace.test.js`). If the rabbit wins it says "¡Otra vez!" and the race is back at
   the countdown at once (no lives, no failure screen, flags reset); a win says "¡Ganaste!". `rápido` / `lento` are spoken when the rabbit bolts / stops.
+  **AS-0362 (polish):** a rabbit win no longer resets at once: the race holds in state `lost`, the rabbit CELEBRATES beside the tree (hops and twirls) and a small
+  "¡Otra vez!" bubble (arrow-loop icon + the two words, spoken) hangs by the tree; a tap on it (`SA.missionRace.retry()`) or walking back to the start line restarts
+  the countdown. If you win, the rabbit is funny-sad (wobble that settles into a droop, `boing`). Which reaction plays and its animation curves are pure
+  (`game/mission-race-react.js`, `SA.raceReact`); the renderer only applies them. `view()` gains `reaction` and `retry`.
 - **Mission 11 core (AS-0364, slice 1 of AS-0190):** `mensaje` (n 11, "¡Lleva la carta!" ✉️, unlocked by `carrera`) declares
   `letter: { item, place, box, legs: [{ place, bridge?: 'near'|'far', at?, turn?: 'left'|'right' }], biome?, say? }`. The scientist hands over la carta (`talk` step with `gives`);
   `SA.missionLetter` (`game/mission-letter.js`, pure) keeps it in the hand (inventory + `SA.carry`, put back after a reload) until the mailbox. Each leg is a

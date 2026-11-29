@@ -18,6 +18,9 @@
  *   SA.missionRace.update(player)  polled each frame (SA.missionRuntime calls it): lights the flags you pass, says `say.flag` / `say.arrive` once
  *   SA.missionRace.locate(id)      -> { x, z, r } | null   the big tree (the goTo place) once the race is WON (so the runtime reports 'arrived' only then)
  *   SA.missionRace.target(step)    -> { x, z, role, id } | null   compass: the rabbit on the talk step, the big tree on the goTo and photo steps
+ *   SA.missionRace.retry()         AS-0362: the '¡Otra vez!' bubble at the tree was tapped: { status: 'retry' | 'none' }. When the rabbit wins it now cheers beside the tree (state
+ *                                  'lost', game/mission-race-react.js) and waits there for a tap on the bubble or for you to walk back to the start line; then the countdown restarts.
+ *                                  view().retry is true while the bubble shows; view().reaction = { kind: 'celebrate' | 'sad', x, y, z, rotY } while the rabbit reacts (a win by you: sad, through the photo step).
  *   SA.missionRace.talk(player?)   a tap on the rabbit on the 'talk' step, from near it: { status: 'none' | 'far' | 'step' | ... }; speaks `say.talk` (la carrera)
  *   SA.missionRace.snap(player?)   a tap on the big tree with la cámara on the 'photo' step, from near it: { status: 'none' | 'nocamera' | 'far' | 'complete' | 'step' }.
  *                                  It goes into the album (SA.photo.record), completes the mission (stars) and logs one rescue row { kind: 'race' } -> the sticker
@@ -158,7 +161,7 @@
       var p = spec ? place(spec, a.seed, { solids: typeof src === 'function' ? src() : src || [] }) : null;
       cur = p ? { key: key, spec: spec, start: p.start, goal: p.goal, flags: p.flags, rabbit: p.rabbit, said: {}, passed: [], snapped: false, medal: false, race: null } : null;
       if (cur && SA.racePace) {       // the rabbit runs: its start spot, the flags in order, the tree
-        cur.race = SA.racePace.create({ points: [p.rabbit].concat(p.flags, [p.goal]), pace: spec.pace });
+        cur.race = SA.racePace.create({ points: [p.rabbit].concat(p.flags, [p.goal]), pace: spec.pace, hold: true });
         cur.carrot = SA.racePace.carrotAt(cur.race.path, cur.race.pace);
       }
       lastClock = null;
@@ -179,20 +182,39 @@
 
     // The race on the goTo step: the countdown, the rabbit's run and what is said at each moment (all through SA.audio, so every word has a voice).
     function race(player, dt) {
-      var R = cur.race, atStart = Math.hypot(player.x - cur.start.x, player.z - cur.start.z) <= R.pace.wait;
-      R.tick(dt, { atStart: atStart, atGoal: reached(cur.goal, player) }).forEach(function (e) {
+      var R = cur.race, atStart = Math.hypot(player.x - cur.start.x, player.z - cur.start.z) <= R.pace.wait, was = R.state;
+      var evs = R.tick(dt, { atStart: atStart, atGoal: reached(cur.goal, player) });
+      if (was === 'lost' && R.state === 'countdown') afterRetry('line');       // the player walked back to the line: the next try is on
+      evs.forEach(function (e) {
         if (e.type === 'beat') { say(e.key); sfx('pop'); }
         else if (e.type === 'go') sfx('chime');
         else if (e.type === 'eat') say('phrase:lento');         // the rabbit slows right down at its carrot...
         else if (e.type === 'dash') say('phrase:rapido');       // ...and bolts again
-        else if (e.type === 'won') { say('phrase:ganaste'); medal(R.losses); emit(); }
-        else if (e.type === 'lost') {      // the rabbit got there first: "¡Otra vez!" and the countdown starts again at once; nothing is lost
-          say('phrase:otravez');
-          cur.passed = [];
-          track('race.retry', { losses: R.losses });
+        else if (e.type === 'won') { say('phrase:ganaste'); medal(R.losses); sfx(reactSfx('sad')); emit(); }       // you won: the rabbit droops (funny, never mean)
+        else if (e.type === 'lost') {      // the rabbit got there first: it cheers, "¡Otra vez!" is spoken and its bubble shows at the tree; nothing is lost
+          say(SA.raceReact ? SA.raceReact.RETRY_SAY : 'phrase:otravez');
+          sfx(reactSfx('celebrate'));
+          track('race.lost', { losses: R.losses });
           emit();
         }
       });
+    }
+
+    function reactSfx(kind) { return SA.raceReact ? SA.raceReact.sfx(kind) : null; }
+
+    function afterRetry(how) {
+      cur.passed = [];
+      track('race.retry', { losses: cur.race.losses, how: how });
+      emit();
+    }
+
+    // The '¡Otra vez!' bubble at the big tree (AS-0362): a tap starts the next try (the countdown then waits for you at the start line, as always). Never punishing.
+    function retry() {
+      sync();
+      if (!cur || !cur.race || !cur.race.retry()) return { status: 'none' };
+      sfx('pop');
+      afterRetry('bubble');
+      return { status: 'retry' };
     }
 
     function update(player, o) {
@@ -203,7 +225,7 @@
       var tn = clock(), dt = lastClock === null ? 0 : Math.min(0.25, Math.max(0, (tn - lastClock) / 1000));
       lastClock = tn;
       if (isGoTo(s) && cur.race) race(player, dt);
-      if (isGoTo(s) && (!cur.race || cur.race.state !== 'countdown')) {      // the flags you run past light up (any order: you may take a shortcut)
+      if (isGoTo(s) && (!cur.race || (cur.race.state !== 'countdown' && cur.race.state !== 'lost'))) {      // the flags you run past light up (any order: you may take a shortcut)
         var now = passedFlags(cur.flags, player, cur.passed);
         if (now.length !== cur.passed.length) {
           cur.passed = now;
@@ -229,7 +251,7 @@
     function target(step) {
       if (!cur || !step) return null;
       if (isTalk(step)) return { x: cur.rabbit.x, z: cur.rabbit.z, role: 'animal', id: cur.spec.rabbit };
-      if (isGoTo(step) && cur.race && cur.race.waiting && last && Math.hypot(last.x - cur.start.x, last.z - cur.start.z) > cur.race.pace.wait) return { x: cur.start.x, z: cur.start.z, role: 'place', id: cur.spec.place };       // back to the start line first
+      if (isGoTo(step) && cur.race && (cur.race.waiting || cur.race.state === 'lost') && last && Math.hypot(last.x - cur.start.x, last.z - cur.start.z) > cur.race.pace.wait) return { x: cur.start.x, z: cur.start.z, role: 'place', id: cur.spec.place };       // back to the start line first
       if (isGoTo(step) || isPhoto(step)) return { x: cur.goal.x, z: cur.goal.z, role: 'place', id: cur.spec.place };
       return null;
     }
@@ -284,10 +306,13 @@
         rc = { state: R.state, waiting: R.waiting, losses: R.losses, mode: R.state === 'countdown' ? 'wait' : pose.mode, eat: R.eating(), ate: R.ate(), count: R.shown ? R.shown() : null, x: pose.x, z: pose.z, rotY: pose.rotY, carrot: cur.carrot };
         rc.y = SA.map && SA.map.groundHeight ? SA.map.groundHeight(pose.x, pose.z) : cur.rabbit.y;
       }
-      return { talk: isTalk(s), photo: isPhoto(s), arrived: !!cur.said.arrive, medal: !!cur.medal, passed: cur.passed.slice(), race: rc };
+      // AS-0362: how the rabbit reacts once the race is over (stays through the photo step after a win): { kind: 'celebrate' | 'sad', x, y, z, rotY } | null
+      var kind = R && SA.raceReact ? SA.raceReact.forState(R.state) : null, rp = kind ? R.pose() : null, reaction = null;
+      if (rp) reaction = { kind: kind, x: rp.x, z: rp.z, rotY: rp.rotY, y: SA.map && SA.map.groundHeight ? SA.map.groundHeight(rp.x, rp.z) : cur.rabbit.y };
+      return { talk: isTalk(s), photo: isPhoto(s), arrived: !!cur.said.arrive, medal: !!cur.medal, passed: cur.passed.slice(), race: rc, reaction: reaction, retry: !!(R && R.state === 'lost' && isGoTo(s)) };
     }
 
-    var api = { sync: sync, update: update, locate: locate, target: target, talk: talk, snap: snap, photoSubjects: photoSubjects, view: view, onSticker: null, onMedal: null, current: function () { return cur; },
+    var api = { sync: sync, update: update, locate: locate, target: target, talk: talk, retry: retry, snap: snap, photoSubjects: photoSubjects, view: view, onSticker: null, onMedal: null, current: function () { return cur; },
       setSolids: function (s) { solidsSrc = s; },
       onChange: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
       create: create, GOAL_R: GOAL_R, PHOTO_REACH: PHOTO_REACH, TALK_REACH: TALK_REACH };

@@ -204,6 +204,22 @@ test('the card is a no-op without a DOM and closes on Escape or a tap outside', 
   assert.equal(v.isOpen(), false);
 });
 
+test('AS-0469: after the 3rd rescue she points at the board in one line and the card shows only 🔊 and ✕ (no option buttons)', () => {
+  const { SA, v } = views();
+  SA.friend = { pending: () => true };
+  SA.friendCard = { open: () => { throw new Error('the old picker is never opened from her'); } };
+  const r = SA.scientistTalk.reminder();
+  assert.equal(r.lines.some((l) => ['friend', 'choice', 'button', 'option'].includes(l.role)), false);
+  assert.equal(r.lines.at(-1).es, '¡Elige un amigo en el tablero!');
+  assert.equal(r.lines.at(-1).role, 'amigos');
+  SA.npc.talk('use');
+  assert.ok(texts(v.element).includes('¡Elige un amigo en el tablero!'));
+  const labels = [];
+  const walk = (n) => { if (n.attrs && n.attrs['aria-label']) labels.push(n.attrs['aria-label']); n.children.forEach(walk); };
+  walk(v.element);
+  assert.deepEqual(labels, ['Otra vez', 'Cerrar']);
+});
+
 // --- render: the invisible pick volume ---------------------------------------------------------------------------------
 
 function node() {

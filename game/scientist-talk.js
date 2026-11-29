@@ -3,7 +3,7 @@
  *
  *   SA.scientistTalk.reminder({ missions? }) -> {
  *       state: 'active' | 'choose' | 'done',   an active mission / pick one at the board / every built mission finished
- *       lines: [{ role: 'general'|'mission'|'step'|'board', es, icon, key }]   in the order they are spoken; key is a vocab key
+ *       lines: [{ role: 'general'|'mission'|'step'|'board'|'amigos'|'riddle' (never a choice/button role, AS-0469), es, icon, key }]   in the order they are spoken; key is a vocab key
  *              (or the Spanish text itself for a mission title) that SA.audio.say plays
  *       missionId: id | null }
  *   Each line also has `en` (scaffold text, '' when none). `icon` stays in the data (board cards etc.) but NO card draws it next to the
@@ -20,6 +20,7 @@
 
   var GENERAL = { role: 'general', es: 'Ayuda a los animales: busca, ayuda, foto', icon: '🔍🥢📷', key: 'phrase:recuerdo' };
   var BOARD = { role: 'board', es: 'Elige una misión en la estación', icon: '📋', key: 'phrase:eligemision' };
+  var AMIGOS = { role: 'amigos', es: '¡Elige un amigo en el tablero!', icon: '🐾', key: 'phrase:eligeamigo' };
   var ALL_DONE = { role: 'board', es: '¡Muy bien! Pronto, más misiones.', icon: '🌟', key: 'phrase:masmisiones' };
   // One short spoken card per mission step kind (the runner's kinds, AS-0178). Unknown kinds just have no step line.
   var STEPS = {
@@ -51,9 +52,9 @@
       try { nxt = m && m.next ? m.next() : null; } catch (e) { nxt = null; }
       if (nxt) { state = 'choose'; lines.push(copy(BOARD)); } else lines.push(copy(ALL_DONE));
     }
-    try {   // AS-0175: after the 3rd rescue she offers to pick an animal friend (the view adds the 🐾 button for this line)
-      if (SA.friend && SA.friend.pending()) { var o = SA.friend.offer(); lines.push({ role: 'friend', es: o.es, en: enOf(o.key), icon: '🐾', key: o.key }); }
-    } catch (e) { /* the offer never breaks the talk */ }
+    try {   // AS-0469: after the 3rd rescue (no choice made yet) one short line points at the Mis amigos board; no button, no choice role
+      if (SA.friend && SA.friend.pending()) lines.push(copy(AMIGOS));
+    } catch (e) { /* the pointer never breaks the talk */ }
     try {   // AS-0174: after 10 rescues she whispers the waterfall riddle (a plain line, no icon, no hint text anywhere else)
       var rd = SA.treasure && SA.treasure.riddle();
       if (rd) lines.push({ role: 'riddle', es: rd.es, en: enOf(rd.key), icon: '', key: rd.key });

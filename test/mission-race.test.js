@@ -272,6 +272,29 @@ test('place: every seed gives a course (a start, a long dry run to the tree, fla
   assert.deepEqual(bad.slice(0, 5), []);
 });
 
+test('place: flags clear rocks and other solids (and water) like the start and goal do, over many seeds', () => {
+  const { SA } = setup();
+  const spec = SA.data.get('missions', 'carrera').race, bad = [];
+  let moved = 0;
+  for (let s = 1; s <= 400; s++) {
+    const seed = (s * 2654435761) % 2147483647;
+    const base = SA.missionRace.place(spec, seed);
+    // rocks standing right on the first course's flags (and one beside each) must push the flags off them
+    const solids = [];
+    base.flags.forEach((f, i) => { solids.push([f.x, f.z, 1.2]); if (i % 2) solids.push([f.x + 1.5, f.z + 1.5, 1]); });
+    const p = SA.missionRace.place(spec, seed, { solids });
+    if (!p) { bad.push([s, 'null']); continue; }
+    if (p.flags.length !== base.flags.length) bad.push([s, 'count']);
+    if (p.flags.some((f, i) => f.x !== base.flags[i].x || f.z !== base.flags[i].z)) moved++;
+    for (const f of p.flags.concat([p.start, p.goal])) {
+      if (SA.map.isWater(f.x, f.z)) bad.push([s, 'in water']);
+      for (const [x, z, r] of solids) if (Math.hypot(f.x - x, f.z - z) < r) bad.push([s, 'inside a solid', x, z]);
+    }
+  }
+  assert.deepEqual(bad.slice(0, 5), []);
+  assert.ok(moved > 300, 'the solids really moved the course: ' + moved);
+});
+
 // AS-0355: the race itself (the pure pacing is in test/mission-race-pace.test.js).
 const COUNT = /^(number:|phrase:ya)/;
 

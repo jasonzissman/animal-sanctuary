@@ -11,7 +11,7 @@
  * (nothing is lost). Reaching the tree while the race runs says "¡Ganaste!". Nothing here knows a mission id or an animal id.
  *
  *   SA.missionRace.place(spec, seed, opts?) -> { start: { x, y, z, r, face }, goal: { x, y, z, r }, flags: [{ x, y, z, rotY }], rabbit: { animal, x, y, z, rotY, scale } } | null
- *                                              PURE, deterministic from the seed; opts.solids [[x, z, r], ...] are kept clear
+ *                                              PURE, deterministic from the seed; opts.solids [[x, z, r], ...] are kept clear by the start, the goal AND every flag (a flag nudges sideways round a solid; water is never allowed)
  *   SA.missionRace.reached(goal, player)   -> true when the player is inside the goal circle (the goal check; pure)
  *   SA.missionRace.passedFlags(flags, player, passed?) -> the (sorted) indexes of flags the player came within FLAG_R of, plus the ones already passed
  *   SA.missionRace.sync(opts?)     the current state | null; reads SA.missions.active(): places on a new mission/seed, clears when none runs
@@ -32,7 +32,7 @@
   'use strict';
   var SA = root.SA;
   var START_R = 3, GOAL_R = 4.5, FLAG_R = 3.2, TALK_REACH = 6, PHOTO_REACH = 14, EDGE = 10, TRIES = 4000, BEARINGS = 10, MIN_FROM_START = 16, MAX_FROM_START = 60;
-  var DIST_MIN = 42, DIST_MAX = 56, FLAT = 0.45, SOLID_GAP = 6, SLOPE = 1.6;
+  var DIST_MIN = 42, DIST_MAX = 56, FLAT = 0.45, SOLID_GAP = 6, FLAG_GAP = 1.5, SIDES = [1, -1, 2.5, -2.5, 4, -4], SLOPE = 1.6;
 
   function startPoint() {
     try { if (SA.station && SA.station.spawn) return SA.station.spawn(); } catch (e) { /* fall through */ }
@@ -56,8 +56,19 @@
     }
     if (SA.station && SA.station.inFootprint && SA.station.inFootprint(x, z, 8)) return false;
     if (SA.player && SA.player.inSpawnZone && SA.player.inSpawnZone(x, z)) return false;
-    for (var i = 0; i < solids.length; i++) if (Math.hypot(solids[i][0] - x, solids[i][1] - z) < solids[i][2] + SOLID_GAP) return false;
+    return clearOfSolids(x, z, solids, SOLID_GAP);
+  }
+
+  // No solid [x, z, r] (a rock, a tree, a start line...) within r + gap of the point. Shared by the start, the goal and every flag.
+  function clearOfSolids(x, z, solids, gap) {
+    for (var i = 0; i < solids.length; i++) if (Math.hypot(solids[i][0] - x, solids[i][1] - z) < solids[i][2] + gap) return false;
     return true;
+  }
+
+  // A flag is small: it only needs to stand on dry land (not in or at the edge of water) and outside every solid. It may sit on a gentle slope.
+  function flagOk(x, z, solids) {
+    var M = SA.map;
+    return !M.isWater(x, z) && clearOfSolids(x, z, solids, FLAG_GAP);
   }
 
   // The straight line start -> goal is dry and walkable: no water and no steep step every 3 m (the player may still take any other way).
@@ -90,10 +101,14 @@
         var gx = x + Math.sin(ang) * len, gz = z + Math.cos(ang) * len;
         if (!groundOk(gx, gz, solids) || !lineOk({ x: x, z: z }, { x: gx, z: gz })) continue;
         var dx = gx - x, dz = gz - z, face = Math.atan2(dx, dz), px = Math.cos(face), pz = -Math.sin(face);   // (px, pz): to the runner's right
-        var flags = [], wet = false;
+        var flags = [], wet = false;   // (wet: a flag could not stand there, so try another bearing)
         for (var i = 1; i <= n; i++) {
-          var u = i / (n + 1), side = (i % 2 ? 1 : -1) * 1.1, fx = x + dx * u + px * side, fz = z + dz * u + pz * side;
-          if (M.isWater(fx, fz)) { wet = true; break; }   // a flag never stands in the water (the line is only sampled every 3 m)
+          var u = i / (n + 1), side = (i % 2 ? 1 : -1) * 1.1, fx = 0, fz = 0, ok = false;
+          for (var k = 0; k < SIDES.length && !ok; k++) {   // a flag never stands in water or inside a rock/solid: nudge it sideways, else try another bearing
+            fx = x + dx * u + px * side * SIDES[k]; fz = z + dz * u + pz * side * SIDES[k];
+            ok = flagOk(fx, fz, solids);
+          }
+          if (!ok) { wet = true; break; }
           flags.push({ x: fx, y: M.groundHeight(fx, fz), z: fz, rotY: face });
         }
         if (wet) continue;

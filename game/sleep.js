@@ -8,6 +8,8 @@
  *   SA.sleep.isAsleep(animal, phase?)    by schedule alone (phase defaults to the shared SA.daynight clock; no clock = day)
  *   SA.sleep.awake(list, phase?)         the animals (data objects) that are awake; strict, may be empty (encounters)
  *   SA.sleep.awakeOr(list, phase?)       the same, but the whole list when nobody would be awake (clues and missions never run dry)
+ *   SA.sleep.weight(animal, phase?)      pick weight (AS-0384): the animal's data `nightWeight` for an awake night animal in the dark, else 1
+ *   SA.sleep.pickAt(weights, r)          weighted index { at, frac } for r in [0,1) (equal weights = floor(r * n))
  *   SA.sleep.set(id, asleep) / SA.sleep.asleep(id)   the renderer reports each instance ('conejo#2') it has put to bed; picking asks
  *   SA.sleep.cue()                       { icon, es, key }: the gentle '¡Shh! Está durmiendo'
  *   SA.sleep.disturb(id)                 using a sleeper: yawn + the cue spoken (throttled); it stays asleep. Returns the cue.
@@ -50,6 +52,27 @@
   function awakeOr(list, phase) {
     var ok = awake(list, phase);
     return ok.length ? ok : (list || []);
+  }
+
+  /** AS-0384: how strongly a random pick favours this animal right now. 1 = normal. In the dark an awake night animal counts for its
+   * data `nightWeight` (animals.js), so the owl and bat show up in clues, missions and encounters; by day everyone weighs 1. */
+  function weight(a, phase) {
+    var d = resolve(a), ph = phase || currentPhase();
+    if (!d || activeOf(d) !== 'night' || (ph !== 'dusk' && ph !== 'night') || isAsleep(d, ph)) return 1;
+    return typeof d.nightWeight === 'number' && d.nightWeight >= 1 ? d.nightWeight : 1;
+  }
+
+  /** Weighted index for r in [0,1): { at, frac } where frac is the leftover fraction inside the chosen slot (for a second pick). With
+   * equal weights this is exactly floor(r * n) and r * n - at. */
+  function pickAt(weights, r) {
+    var n = weights.length, total = 0, i;
+    for (i = 0; i < n; i++) total += weights[i];
+    var target = Math.min(Math.max(r || 0, 0), 0.999999999) * total, before = 0;
+    for (i = 0; i < n; i++) {
+      if (target < before + weights[i] || i === n - 1) return { at: i, frac: Math.min(1, Math.max(0, (target - before) / weights[i])) };
+      before += weights[i];
+    }
+    return { at: 0, frac: 0 };
   }
 
   function set(id, asleep) { if (asleep) states[id] = true; else delete states[id]; }
@@ -97,7 +120,7 @@
 
   SA.sleep = {
     ACTIVE: ACTIVE, SNORE_RANGE: SNORE_RANGE, SNORE_EVERY: SNORE_EVERY, Z_CYCLE: Z_CYCLE,
-    activeOf: activeOf, isAsleep: isAsleep, awake: awake, awakeOr: awakeOr, set: set, asleep: asleep, cue: cue,
+    activeOf: activeOf, isAsleep: isAsleep, awake: awake, awakeOr: awakeOr, weight: weight, pickAt: pickAt, set: set, asleep: asleep, cue: cue,
     disturb: disturb, onDisturb: onDisturb, ease: ease, zPose: zPose, snoreStep: snoreStep
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -63,6 +63,14 @@
 
     function pick(list) { return list[Math.min(list.length - 1, Math.floor(rng() * list.length))]; }
 
+    // AS-0384: candidates ({ animal }) weighted by SA.sleep.weight, so the awake night animals come up more in the dark. By day every
+    // weight is 1 and this is exactly pick(), so the rng stream and the choice are unchanged.
+    function pickCandidate(list) {
+      var ws = SA.sleep && SA.sleep.weight ? list.map(function (c) { return SA.sleep.weight(c.animal); }) : null;
+      if (!ws || !ws.some(function (w) { return w !== 1; })) return pick(list);
+      return list[SA.sleep.pickAt(ws, rng()).at];
+    }
+
     function drop(id) { delete needs[id]; delete lastCall[id]; order = order.filter(function (x) { return x !== id; }); }
 
     // candidates: [{ key, animal }]
@@ -70,7 +78,7 @@
       var pool = candidates.filter(function (c) { return c.key !== lastFixed; });
       if (!pool.length) pool = candidates;                 // only the last-fixed animal is left: better than no need
       while (pool.length) {
-        var c = pick(pool), animal = c.animal;
+        var c = pickCandidate(pool), animal = c.animal;
         var options = SA.data.all('needs').filter(function (n) { return fits(n, animal); });
         if (options.length) {
           var need = pick(options);

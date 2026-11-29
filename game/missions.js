@@ -71,6 +71,17 @@
     }
     function stepKind(row, i) { var s = row.steps[i]; return s ? s.kind : ''; }
 
+    // AS-0487: mission 'find' items live in the bag only while a mission needs them. When one ends (complete, abandon) or a fresh one starts,
+    // whatever the now-active mission (if any) does not need is dropped. opts.release() overrides (tests); no SA.missionItems = nothing to do.
+    function release(all) {
+      try {
+        if (typeof opts.release === 'function') { opts.release(); return; }
+        if (!SA.missionItems || !SA.inventory) return;
+        var a = active();   // a fresh start (all) drops every find: step 0 never needs one held yet, so a stale one must not carry over
+        SA.missionItems.release(a && !all ? SA.missionItems.forSteps(a.mission.steps, a.step, a.mission.keeps) : []);
+      } catch (e) { /* the bag never breaks play */ }
+    }
+
     function statusOf(id, p) {
       var f = find(id);
       if (!f) return null;
@@ -127,6 +138,7 @@
       var replay = st === 'done';
       var seed = freshSeed();
       write(p.done, act(id, 0, seed, replay), parked, p.completions);
+      release(true);
       track('mission.start', { id: id, replay: replay });
       return { ok: true, mission: f.row, replay: replay, seed: seed };
     }
@@ -146,7 +158,8 @@
       var firstTime = p.done.indexOf(f.row.id) < 0;
       var done = firstTime ? p.done.concat([f.row.id]) : p.done;
       write(done, null, p.waiting, p.completions + 1);
-      settle();                                        // a parked mission stops waiting once another one is finished (AS-0333)
+      release();
+      settle();                                       // a parked mission stops waiting once another one is finished (AS-0333)
       var reward = firstTime && f.row.reward ? Object.assign({}, f.row.reward) : null;
       if (reward && typeof opts.grant === 'function') opts.grant(reward);
       track('mission.complete', { id: f.row.id, replay: !firstTime });
@@ -187,6 +200,7 @@
       var p = progress();
       if (!p.active) return { ok: false };
       write(p.done, null, p.waiting, p.completions);
+      release();
       track('mission.abandon', { id: p.active.id, step: p.active.step });
       return { ok: true, id: p.active.id };
     }

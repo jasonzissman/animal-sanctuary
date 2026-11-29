@@ -211,8 +211,8 @@ test('save normalises a damaged inventory: bad entries dropped, unowned equip cl
   assert.deepEqual(n({ items: 'x', equipped: 'camara' }), kit);
   assert.deepEqual(n({ items: [], equipped: 'camara' }), { items: [], equipped: null });
   assert.deepEqual(n({ items: [null, 5, { id: 'Bad' }, { id: 7, count: 1 }, { id: 'pez', count: 0 }, { id: 'pez', count: -2 },
-    { id: 'hoja', count: 2.7 }, { id: 'hoja', count: 9 }], equipped: 'pez' }), { items: [{ id: 'hoja', count: 2 }], equipped: null });
-  assert.deepEqual(n({ items: [{ id: 'hoja', count: 1 }], equipped: 'hoja' }), { items: [{ id: 'hoja', count: 1 }], equipped: 'hoja' });
+    { id: 'fresa', count: 2.7 }, { id: 'fresa', count: 9 }], equipped: 'pez' }), { items: [{ id: 'fresa', count: 2 }], equipped: null });
+  assert.deepEqual(n({ items: [{ id: 'fresa', count: 1 }], equipped: 'fresa' }), { items: [{ id: 'fresa', count: 1 }], equipped: 'fresa' });
   // AS-0460: a thorn is not kept any more: a saved espina is dropped, and so is the equipped one
   assert.deepEqual(n({ items: [{ id: 'camara', count: 1 }, { id: 'espina', count: 3 }], equipped: 'espina' }), { items: [{ id: 'camara', count: 1 }], equipped: null });
 });
@@ -229,11 +229,13 @@ test('old saves holding flor or other foods load cleanly with them removed (also
   }
 });
 
-test('AS-0351: the leaves of Mission 9 (hoja) are a real item and survive a reload in the bag', () => {
-  const inventory = { items: [{ id: 'camara', count: 1 }, { id: 'hoja', count: 3 }, { id: 'palo', count: 2 }], equipped: null };
-  const SA = setup(fakeStorage({ [KEY]: JSON.stringify({ version: 3, inventory }) }));
+test('AS-0351: the leaves of Mission 9 (hoja) are a real item the bag can hold (AS-0487: a reload with no active mission drops them)', () => {
+  const SA = setup();
+  assert.equal(SA.inventory.add('hoja', 3), true);
   assert.equal(SA.inventory.count('hoja'), 3);
-  assert.equal(SA.inventory.count('palo'), 2);
+  const inventory = { items: [{ id: 'camara', count: 1 }, { id: 'hoja', count: 3 }, { id: 'palo', count: 2 }], equipped: null };
+  const again = setup(fakeStorage({ [KEY]: JSON.stringify({ version: 3, inventory }) }));
+  assert.equal(again.inventory.count('hoja'), 0, 'see test/mission-items.test.js');
 });
 
 test('inventory keeps working without localStorage (in-memory fallback)', () => {

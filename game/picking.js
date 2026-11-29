@@ -11,6 +11,8 @@
  *   SA.picking.labelFor(animalId, part, english) -> { es, en|null, icon } for the label chip.
  *   SA.picking.labelVisible(hit, { exists, visible, inReach, avatar }) -> bool: the part-name bubble shows only for a part of a real,
  *                          visible, in-reach animal (never the player's avatar, never with no target).
+ *   (AS-0285: partsActive(animalId, instanceId?) is true only for the ONE herd instance the task is on: setActiveTask(task, instanceId?)
+ *   or the renderer's pinInstance(id) pins the tapped / nearest one; herd mates of the species stay whole animals.)
  *   SA.picking.setActiveTask(task|null) / activeTask() / partsActive(animalId): the care/help task whose animal has individually aimable
  *                          parts (AS-0128; SA.careFlow sets it on offer and clears it on finish; the rule is SA.aim.partsActive). With no task
  *                          on that animal a pick is the whole animal: emit() carries { animalId } and no part.
@@ -56,9 +58,15 @@
   }
 
   // The care/help task that makes its animal's parts aimable (AS-0128). SA.care mutates the task (done), so no polling is needed.
-  var activeTask = null;
-  function setActiveTask(task) { activeTask = task || null; }
-  function partsActive(animalId) { return !!SA.aim && SA.aim.partsActive(animalId, activeTask); }
+  var activeTask = null, pinned = null;
+  function setActiveTask(task, instanceId) { activeTask = task || null; pinned = (task && typeof instanceId === 'string' && instanceId) || null; }
+  // AS-0285: the task is on ONE herd instance. pinInstance fixes it (the renderer pins the tapped / nearest one when the task starts).
+  function pinInstance(instanceId) { if (activeTask && !pinned && typeof instanceId === 'string' && instanceId) pinned = instanceId; }
+  // With an instanceId, only the pinned instance has aimable parts; without one (or before it is pinned) any instance of the species.
+  function partsActive(animalId, instanceId) {
+    if (!SA.aim || !SA.aim.partsActive(animalId, activeTask)) return false;
+    return !instanceId || !pinned || pinned === instanceId;
+  }
 
   // Rubbing: while a care task is active, dragging a pressed pointer over the target part counts as a rub.
   var rubTarget = null;
@@ -144,7 +152,7 @@
 
   SA.picking = {
     DRAG_THRESHOLD: DRAG_THRESHOLD, DURATION: DURATION, ICONS: ICONS,
-    setActiveTask: setActiveTask, activeTask: function () { return activeTask; }, partsActive: partsActive,
+    setActiveTask: setActiveTask, activeTask: function () { return activeTask; }, partsActive: partsActive, pinInstance: pinInstance, pinnedInstance: function () { return pinned; },
     setRubTarget: setRubTarget, hasRubTarget: hasRubTarget, isRubTarget: isRubTarget, onPick: onPick, emit: emit, setPaused: setPaused, isPaused: function () { return paused; }, createTapTracker: createTapTracker, labelFor: labelFor, labelVisible: labelVisible, speakPart: speakPart, reactionPose: reactionPose,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

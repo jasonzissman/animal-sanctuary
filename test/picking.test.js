@@ -357,6 +357,48 @@ test('a task on one animal leaves the others whole; its own parts glow, chip and
   assert.equal(s.ctx.document.body.children[0].style.display, 'flex', 'the chip shows');
 });
 
+// ---- AS-0285: a task's aimable parts belong to ONE herd instance, not every instance of the species ----
+test('SA.picking.partsActive: pinned to the helped instance, herd mates stay whole', () => {
+  const SA = loadGame([...LOGIC, 'game/aim.js']);
+  const task = { animalId: 'conejo', done: false };
+  SA.picking.setActiveTask(task);
+  assert.equal(SA.picking.partsActive('conejo', 'conejo#1'), true, 'not pinned yet: the species rule');
+  SA.picking.pinInstance('conejo#1');
+  assert.equal(SA.picking.pinnedInstance(), 'conejo#1');
+  SA.picking.pinInstance('conejo#2');                       // the first pin sticks
+  assert.equal(SA.picking.partsActive('conejo', 'conejo#1'), true);
+  assert.equal(SA.picking.partsActive('conejo', 'conejo#2'), false, 'a herd mate is not aimable');
+  assert.equal(SA.picking.partsActive('conejo'), true, 'species-only callers still see the task');
+  assert.equal(SA.picking.partsActive('vaca', 'vaca#0'), false);
+  SA.picking.setActiveTask(task, 'conejo#3');               // explicit instance
+  assert.equal(SA.picking.partsActive('conejo', 'conejo#3'), true);
+  assert.equal(SA.picking.partsActive('conejo', 'conejo#1'), false);
+  SA.picking.setActiveTask(null);
+  assert.equal(SA.picking.pinnedInstance(), null, 'cleared with the task');
+  SA.picking.pinInstance('conejo#1');
+  assert.equal(SA.picking.pinnedInstance(), null, 'no task, nothing to pin');
+});
+
+test('only the helped instance of a herd shows parts; its mates are whole animals', () => {
+  const s = stage(false, true);
+  const species = s.g.userData.animalId;
+  const mates = s.animals.children.filter((a) => a.userData.animalId === species && a !== s.g);
+  assert.ok(mates.length > 0, 'the species has herd mates');
+  const mate = mates[0];
+  s.SA.picking.setActiveTask({ animalId: species, done: false }, mate.name);   // the task is on a mate, not on the one in view
+  const whole = s.picking.pickAt(400, 300);
+  assert.equal(whole.instanceId, s.g.name);
+  assert.equal(whole.part, null, 'the instance in view is not the one helped: whole animal');
+  s.SA.picking.setActiveTask({ animalId: species, done: false }, s.g.name);
+  const part = s.picking.pickAt(400, 300);
+  assert.ok(part.part, 'the helped instance has aimable parts');
+  // The renderer pins the tapped / nearest instance when nothing was pinned.
+  s.SA.picking.setActiveTask({ animalId: species, done: false });
+  s.SA.render.instances.tapped(species, s.g.name);
+  assert.ok(s.picking.pickAt(400, 300).part, 'pinned to the tapped instance');
+  assert.equal(s.SA.picking.pinnedInstance(), s.g.name);
+});
+
 // ---- AS-0400: bigger invisible pick volumes for thin parts; overlapping zones pick the part nearest the pointer ----
 function legSpot(s, pxAside, noTask) {
   // The mono's thin legs: only that one monkey is visible, with a care task on it, so its parts are individually pickable.

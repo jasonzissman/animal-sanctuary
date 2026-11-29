@@ -105,7 +105,7 @@ test('AS-0332: the medicine and umbrella sit on the bench, ride in hand, the umb
   assert.equal(SA.render.propBuilders.umbrella(THREE, SA.render.propMaterials(THREE)).children.length >= 2, true);
 });
 
-test('AS-0333: resting it still droops with its thermometer; healthy it stands tall and hops, no thermometer, umbrella folded away; a tap takes the photo', () => {
+test('AS-0333: resting it still droops with its thermometer; healthy it stands tall and hops, no thermometer, umbrella folded away; a tap takes no photo', () => {
   const { SA, THREE } = world();
   const cur = { ...spot(), stock: { shade: { id: 'sombrilla', x: 3, y: 0.5, z: 3 } } };
   const snaps = [];
@@ -127,7 +127,7 @@ test('AS-0333: resting it still droops with its thermometer; healthy it stands t
   assert.ok(camel.position.y >= cur.animal.y - 0.01 && camel.scale.y > 0.95, 'standing, not lying down');
   const c = new THREE.Vector3(); camel.updateMatrixWorld(true); new THREE.Box3().setFromObject(camel).getCenter(c);
   camera.position.set(c.x, c.y, c.z + 12); camera.lookAt(c); camera.updateMatrixWorld(true);
-  assert.equal(r.tapAt(50, 50), true, 'a tap on the healthy camel takes its photo');
-  assert.equal(snaps.length, 1);
+  assert.equal(r.tapAt(50, 50), false, 'AS-0420: a tap on the healthy camel is not a photo (the shutter is)');
+  assert.equal(snaps.length, 0);
   assert.equal(r.tapAt(1, 1), false);
 });

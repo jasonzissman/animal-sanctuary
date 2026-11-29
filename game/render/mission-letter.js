@@ -1,10 +1,9 @@
 /* SA.render.createMissionLetter(THREE, { scene, thing?, canvas?, camera?, getPlayer? }): draws Mission 11's mailbox on the lookout tower's platform (AS-0364):
  * a little blue post box on a post with a flag, and a pulsing glow ring round it on the handover and photo steps. It follows SA.missionLetter (pure: where it is).
  * The legs' waypoints are never drawn (the kid only listens). Procedural low-poly primitives only; only the mailbox's own meshes are raycast.
- * On the 'photo' step a tap on the mailbox calls thing.snap(player) (la cámara is put in hand on a first tap, like the other photo missions).
+ * AS-0420: no mesh tap; the 'photo' step is the shutter's (SA.photoMissions frames the mailbox, then calls thing.snap).
  * Nothing is drawn unless the mission runs.
  *   update(dt)   once per frame; returns the group it manages
- *   tapAt(x, y)  client coordinates -> true when the mailbox was hit and the photo counted
  */
 (function (root) {
   'use strict';
@@ -68,39 +67,7 @@
       return group;
     }
 
-    function rayAt(x, y) {
-      var r = opts.canvas.getBoundingClientRect();
-      if (!r.width || !r.height) return null;
-      var rc = new THREE.Raycaster();
-      rc.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -(((y - r.top) / r.height) * 2 - 1)), opts.camera);
-      return rc;
-    }
-
-    function tapAt(x, y) {
-      if (!opts.canvas || !opts.camera || !mailbox || (SA.picking && SA.picking.isPaused && SA.picking.isPaused())) return false;
-      var v = thing.view ? thing.view() : null;
-      if (!v || !v.photo) return false;
-      var rc = rayAt(x, y);
-      if (!rc) return false;
-      group.updateMatrixWorld(true);
-      if (!rc.intersectObject(mailbox, true).length) return false;
-      var res = thing.snap(opts.getPlayer && opts.getPlayer());
-      if (res.status === 'nocamera' && SA.inventory && SA.inventory.equip(SA.photo ? SA.photo.CAMERA : 'camara')) {
-        try { SA.audio.say('item:camara'); } catch (e) { /* sound is best effort */ }       // la cámara is now in hand: tap again
-      }
-      return res.status === 'complete' || res.status === 'step';
-    }
-    if (opts.canvas && opts.canvas.addEventListener && SA.picking && SA.picking.createTapTracker) {
-      var tracker = SA.picking.createTapTracker();
-      opts.canvas.addEventListener('pointerdown', function (e) { tracker.down(e.pointerId, e.clientX, e.clientY); });
-      opts.canvas.addEventListener('pointermove', function (e) { tracker.move(e.pointerId, e.clientX, e.clientY); });
-      opts.canvas.addEventListener('pointercancel', function () { tracker.cancel(); });
-      opts.canvas.addEventListener('pointerup', function (e) {
-        var tp = tracker.up(e.pointerId, e.clientX, e.clientY);
-        if (tp) { try { tapAt(tp.x, tp.y); } catch (err) { /* a tap never breaks the loop */ } }
-      });
-    }
-
-    return { group: group, update: update, tapAt: tapAt };
+    // No mesh tap here: the tower-top photo is the shutter's (SA.photoMissions frames the mailbox, then calls SA.missionLetter.snap).
+    return { group: group, update: update };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

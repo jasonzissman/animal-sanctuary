@@ -89,25 +89,16 @@ test('the shared egg model has a shell and spots; the carry renderer hides its o
   assert.equal(shown('hatched'), false);
 });
 
-test('tapping the family with the camera takes the photo; a tap elsewhere does not', () => {
+test('AS-0420: tapping the family takes no photo (no mesh tap handler: the shutter does it)', () => {
   const { SA, THREE } = world();
   const s = scripted(SA);
   s.state.phase = 'hatched'; s.state.carry = 'placed';
-  const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) };
+  const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }), addEventListener() { throw new Error('no tap listener'); } };
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
   const r = SA.render.createMissionHatch(THREE, { scene: new THREE.Scene(), hatch: s.hatch, canvas, camera, getPlayer: () => ({ x: 1, z: 2 }) });
   r.update(1);
-  const baby = r.babyNode();
-  baby.updateMatrixWorld(true);
-  camera.position.set(s.nest.x, s.nest.y + 4, s.nest.z - 6);
-  camera.lookAt(baby.position.x, baby.position.y + 0.5, baby.position.z);
-  camera.updateMatrixWorld(true);
-  assert.equal(r.tapAt(50, 50), true, 'a tap on the duckling');
-  assert.deepEqual(JSON.parse(JSON.stringify(s.snaps)), [{ x: 1, z: 2 }]);
-  camera.lookAt(s.nest.x + 40, 0, s.nest.z + 40);
-  camera.updateMatrixWorld(true);
-  assert.equal(r.tapAt(50, 50), false, 'a tap on empty ground');
-  assert.equal(s.snaps.length, 1);
+  assert.equal(r.tapAt, undefined);
+  assert.equal(s.snaps.length, 0);
 });
 
 test('AS-0317: each family member has an enlarged invisible pick volume covering its body-part volumes; a tap above the duckling still hits', () => {
@@ -134,9 +125,5 @@ test('AS-0317: each family member has an enlarged invisible pick volume covering
       assert.ok(b.x >= sz.x - 1e-6 && b.y >= sz.y - 1e-6 && b.z >= sz.z - 1e-6, 'covers each part volume');
     });
   });
-  camera.position.set(s.nest.x, s.nest.y + 4, s.nest.z - 6);
-  camera.lookAt(baby.position.x, baby.position.y + 1.1, baby.position.z);
-  camera.updateMatrixWorld(true);
-  assert.equal(r.tapAt(50, 50), true, 'a tap a little above its body');
   assert.equal(r.familyNode('x'), null);
 });

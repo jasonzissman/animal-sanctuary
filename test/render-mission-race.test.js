@@ -55,7 +55,7 @@ test('draws the start line, the flags, the big tree with a glow ring and the rab
   assert.equal(r.group.children.length, 0);
 });
 
-test('a tap on the rabbit talks on the talk step; a tap on the big tree photographs it on the photo step; other taps do nothing', () => {
+test('a tap on the rabbit talks on the talk step; a tap on the big tree does nothing on the photo step (AS-0420); other taps do nothing', () => {
   const { SA, THREE } = world();
   const cur = state();
   const calls = [];
@@ -73,11 +73,10 @@ test('a tap on the rabbit talks on the talk step; a tap on the big tree photogra
   look(0, 3, 40, 0, 4, 50);
   assert.equal(r.tapAt(100, 100), false, 'the big tree is not tappable on the talk step');
   view = { talk: false, photo: true, passed: [] };
-  assert.equal(r.tapAt(100, 100), true, 'a tap on the big tree takes the photo');
-  assert.deepEqual(calls[1], ['snap', { x: 1, z: 2 }]);
+  assert.equal(r.tapAt(100, 100), false, 'a tap on the big tree is not a photo (the shutter does it)');
   view = { talk: false, photo: false, passed: [] };
   assert.equal(r.tapAt(100, 100), false, 'not a tap step');
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 1);
 });
 
 test('the race (AS-0355): the rabbit follows the pace pose (hops while it runs, head down at its carrot), the carrot shrinks and vanishes once eaten, flags reset on a retry', () => {

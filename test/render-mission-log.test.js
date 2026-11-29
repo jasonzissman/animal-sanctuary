@@ -214,7 +214,7 @@ test('the dry puppy wags its tail on the bank; the wet one keeps it still', () =
   assert.ok(Math.abs(tail.position.x - x0) < 1e-9, 'wet again: back at rest');
 });
 
-test('tapping the dry puppy takes its photo; without la cámara in hand it is equipped first', () => {
+test('AS-0420: tapping the dry puppy does nothing (its photo is the shutter\'s): no rub, no snap, nothing equipped', () => {
   const { SA, THREE } = world();
   const s = scriptedBank();
   Object.assign(s.cur.pupState, { phase: 'bank', wet: false });
@@ -235,8 +235,7 @@ test('tapping the dry puppy takes its photo; without la cámara in hand it is eq
   camera.lookAt(at);
   camera.updateMatrixWorld(true);
   assert.equal(r.tapAt(2, 2), false, 'a tap on empty ground does nothing');
-  assert.equal(r.tapAt(50, 50), false, 'la cámara was not in hand: it is now equipped');
-  assert.deepEqual(equipped, ['camara']);
-  assert.equal(r.tapAt(50, 50), true, 'the photo is taken');
-  assert.deepEqual(calls, ['snap', 'snap'], 'a dry puppy is never rubbed');
+  assert.equal(r.tapAt(50, 50), false, 'a tap on the dry puppy is not a photo');
+  assert.deepEqual(equipped, []);
+  assert.deepEqual(calls, [], 'a dry puppy is never rubbed and never snapped by a tap');
 });

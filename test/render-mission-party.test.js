@@ -68,7 +68,7 @@ test('the friends and the monkey dance (bob and spin) while a view says dancing,
   assert.equal(monkey.position.y, calm[0], 'the monkey settles when the party ends');
 });
 
-test('a tap on a party animal during the photo step takes the photo (la cámara is equipped on the first tap)', () => {
+test('AS-0420: the party photo has no mesh tap handler (the shutter does it)', () => {
   const { SA, THREE } = world();
   const scene = new THREE.Scene();
   const target = new THREE.Mesh(new THREE.BoxGeometry(4, 4, 1), new THREE.MeshBasicMaterial());
@@ -85,12 +85,7 @@ test('a tap on a party animal during the photo step takes the photo (la cámara 
   SA.photo = { CAMERA: 'camara' };
   SA.audio = { say: (k) => calls.push('say:' + k) };
   const r = SA.render.createMissionParty(THREE, { scene, thing, canvas, camera, getPlayer: () => ({ x: 1, z: 2 }), getTargets: () => [node] });
-  assert.equal(r.tapAt(50, 50), false, 'no camera yet: it is equipped');
-  assert.deepEqual(calls.map((c) => (typeof c === 'string' ? c : 'snap')), ['snap', 'equip:camara', 'say:item:camara']);
-  res = { status: 'complete' };
-  assert.equal(r.tapAt(50, 50), true);
-  view = { key: 'k', phase: 'party', t: 0, tree: { x: 0, z: 0, y: 0 }, monkey: 'mono', animals: [] };
-  const n = calls.length;
-  assert.equal(r.tapAt(50, 50), false, 'not during the dance');
-  assert.equal(calls.length, n);
+  assert.equal(r.tapAt, undefined, 'no mesh tap handler');
+  assert.deepEqual(calls, [], 'nothing snapped or equipped');
+  assert.ok(res && view);
 });

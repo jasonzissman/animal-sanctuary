@@ -4,7 +4,7 @@
  *   - mamá pato standing by the nest, looking around, from the start of the mission;
  *   - the egg cracking (zigzag cracks, a harder and harder wobble), then two shell halves: the lid pops off and the duckling
  *     (el patito) grows out of the nest with a hop, then idles beside mamá.
- *   - a tap or click on mamá or the duckling takes the family photo (SA.missionHatch.snap) when la cámara is in hand.
+ *   - no mesh tap (AS-0420): the family photo is the shutter's (SA.photoMissions calls SA.missionHatch.snap).
  * Nothing here names an animal id: the species come from the mission row. update(dt) once per frame; returns the group.
  */
 (function (root) {
@@ -143,34 +143,8 @@
       return group;
     }
 
-    // A tap or click on mamá or the duckling takes the family photo when la cámara is in hand (the 'photo' step; SA.missionHatch.snap).
-    function tapAt(x, y) {
-      var v = hatch.view();
-      if (!v || v.phase !== 'hatched' || !baby || !opts.canvas || !opts.camera || (SA.picking && SA.picking.isPaused && SA.picking.isPaused())) return false;
-      var r = opts.canvas.getBoundingClientRect();
-      if (!r.width || !r.height) return false;
-      var ray = new THREE.Raycaster();
-      ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -(((y - r.top) / r.height) * 2 - 1)), opts.camera);
-      var vols = (baby.userData.pickVolumes || []).concat(mama.userData.pickVolumes || [], familyPick);
-      if (!ray.intersectObjects(vols, false).length) return false;
-      var res = hatch.snap(opts.getPlayer && opts.getPlayer());
-      if (res.status === 'nocamera' && SA.inventory && SA.inventory.equip(SA.photo ? SA.photo.CAMERA : 'camara')) {
-        try { SA.audio.say('item:camara'); } catch (e) { /* sound is best effort */ }       // la cámara is now in hand: tap again
-      }
-      return res.status === 'complete' || res.status === 'step';
-    }
-    if (opts.canvas && opts.canvas.addEventListener && SA.picking && SA.picking.createTapTracker) {
-      var tracker = SA.picking.createTapTracker();
-      opts.canvas.addEventListener('pointerdown', function (e) { tracker.down(e.pointerId, e.clientX, e.clientY); });
-      opts.canvas.addEventListener('pointermove', function (e) { tracker.move(e.pointerId, e.clientX, e.clientY); });
-      opts.canvas.addEventListener('pointercancel', function () { tracker.cancel(); });
-      opts.canvas.addEventListener('pointerup', function (e) {
-        var tp = tracker.up(e.pointerId, e.clientX, e.clientY);
-        if (tp) { try { tapAt(tp.x, tp.y); } catch (err) { /* a tap never breaks the loop */ } }
-      });
-    }
-
-    return { group: group, update: update, tapAt: tapAt, babyNode: function () { return baby; },
+    // No mesh tap here: the family photo is the shutter's (SA.photoMissions frames mamá and the duckling, then calls SA.missionHatch.snap).
+    return { group: group, update: update, babyNode: function () { return baby; },
       familyNode: function (role) { return role === 'mama' ? mama : role === 'baby' ? baby : null; }, familyPick: function () { return familyPick; } };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

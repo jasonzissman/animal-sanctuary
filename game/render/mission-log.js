@@ -218,22 +218,22 @@
     }
 
     // A tap or click on the wet puppy on the bank brushes it (SA.missionLog.rub). Without el cepillo in hand it is equipped.
-    // AS-0321: the same tap on the dry puppy with la cámara takes the finale photo (SA.missionLog.snap).
+    // AS-0420: a tap on the dry puppy does nothing; the finale photo is the shutter's (SA.photoMissions).
     function tapAt(x, y) {
       var cur = log.sync && log.sync();
-      if (!cur || !pup || !cur.pupState || cur.pupState.phase !== 'bank' || !opts.canvas || !opts.camera || (SA.picking && SA.picking.isPaused && SA.picking.isPaused())) return false;
+      if (!cur || !pup || !cur.pupState || cur.pupState.phase !== 'bank' || !cur.pupState.wet || !opts.canvas || !opts.camera || (SA.picking && SA.picking.isPaused && SA.picking.isPaused())) return false;
       var r = opts.canvas.getBoundingClientRect();
       if (!r.width || !r.height) return false;
       var ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -(((y - r.top) / r.height) * 2 - 1)), opts.camera);
       if (!ray.intersectObjects(pup.userData.pickVolumes || [], false).length) return false;
       var who = opts.getPlayer && opts.getPlayer();
-      // Wet: el cepillo brushes it; dry (AS-0321): la cámara takes its photo (SA.missionLog.snap). Either tool is equipped on the first tap.
-      var res = cur.pupState.wet ? log.rub(who) : log.snap(who), item = res.status === 'noitem' ? res.item : res.status === 'nocamera' ? (SA.photo ? SA.photo.CAMERA : 'camara') : null;
+      // El cepillo brushes it; it is equipped on the first tap. (The dry puppy's photo is the shutter's: SA.photoMissions.)
+      var res = log.rub(who), item = res.status === 'noitem' ? res.item : null;
       if (item && SA.inventory && SA.inventory.equip(item)) {
         try { SA.audio.say('item:' + item); } catch (e) { /* sound is best effort */ }      // the tool is now in hand: tap again
       }
-      return res.status === 'rub' || res.status === 'done' || res.status === 'complete' || res.status === 'step';
+      return res.status === 'rub' || res.status === 'done';
     }
     if (opts.canvas && opts.canvas.addEventListener && SA.picking && SA.picking.createTapTracker) {
       var tracker = SA.picking.createTapTracker();

@@ -4,12 +4,11 @@
  * ground marker: a round patch of bare earth, four corner stakes with little pennants, and a glow ring that pulses on top so it reads from far away.
  * The family goes through the normal animal path (SA.render.animalBuilder) from the animal ids in the data; the kits hop a little on the spot.
  * Nothing is drawn unless the mission runs. Nothing here knows a mission id or an animal id.
- * On the 'photo' step a tap on any rabbit calls thing.snap(player) (la cámara is put in hand on a first tap, like the other photo missions); only the
- * family's own meshes are raycast, never the whole scene.
+ * AS-0420: the 'photo' step has no mesh tap; the shutter (SA.photoMissions) takes the family photo. Only the spot's pick volume is raycast.
  * AS-0353: when view().finished turns true (the last layer went on this session; never on a reload of a finished home) a ~3 s celebration plays once: a
  * confetti burst over the home (Mission 4's party renderer, SA.render.createMissionParty, in its `burst` mode) and the rabbits hop twice; then it is cleared.
  *   update(dt)   once per frame; returns the group it manages
- *   tapAt(x, y)  client coordinates -> true when a rabbit was hit and the photo counted
+ *   tapAt(x, y)  client coordinates -> true when the build spot was hit and an item was put
  */
 (function (root) {
   'use strict';
@@ -171,18 +170,7 @@
       if (!rabbits.length || !opts.canvas || !opts.camera || (SA.picking && SA.picking.isPaused && SA.picking.isPaused())) return false;
       var v = thing.view ? thing.view() : null;
       if (v && v.place && thing.put) return tapHome(x, y);
-      if (!thing.snap || !v || !v.photo) return false;
-      var r = opts.canvas.getBoundingClientRect();
-      if (!r.width || !r.height) return false;
-      var ray = new THREE.Raycaster();
-      ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -(((y - r.top) / r.height) * 2 - 1)), opts.camera);
-      var nodes = rabbits.map(function (e) { e.m.updateMatrixWorld(true); return e.m; });
-      if (!ray.intersectObjects(nodes, true).length) return false;
-      var res = thing.snap(opts.getPlayer && opts.getPlayer());
-      if (res.status === 'nocamera' && SA.inventory && SA.inventory.equip(SA.photo ? SA.photo.CAMERA : 'camara')) {
-        try { SA.audio.say('item:camara'); } catch (e) { /* sound is best effort */ }       // la cámara is now in hand: tap again
-      }
-      return res.status === 'complete' || res.status === 'step';
+      return false;                                        // the family photo is the shutter's (SA.photoMissions), not a mesh tap
     }
     if (opts.canvas && opts.canvas.addEventListener && SA.picking && SA.picking.createTapTracker) {
       var tracker = SA.picking.createTapTracker();

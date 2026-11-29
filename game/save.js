@@ -44,6 +44,7 @@
   var VERSION = 7;
   var QUALITIES = ['auto', 'low', 'medium', 'high'];   // settings.quality (AS-0414): 'auto' = fps-driven SA.quality, else pinned
   var STARTING_KIT = ['camara', 'cepillo', 'botella', 'pinzas'];
+  var HOTBAR_SET = ['camara', 'pinzas', 'botella', 'cepillo', 'fresa'];   // AS-0486/0487: the only items a bag keeps without an active mission
   var DEBOUNCE_MS = 500;
   // AS-0455: la esponja became la botella de agua; AS-0459: la venda became las pinzas. Old inventories (and the equipped item) are carried over on every load.
   var RENAMED_ITEMS = { esponja: 'botella', venda: 'pinzas' };
@@ -144,11 +145,12 @@
       v += 1;
       cur.version = v;
     }
-    return normalize(cur);
+    return normalize(cur, true);
   }
 
   // Fills missing/invalid fields from defaults; keeps unknown extra fields so nothing is lost.
-  function normalize(s) {
+  // `loading` (AS-0487): true only when reading a stored save (migrate); update() never drops off-set items, SA.missions releases them when a mission ends.
+  function normalize(s, loading) {
     var d = defaults();
     var out = clone(s);
     out.version = VERSION;
@@ -181,7 +183,7 @@
         if (typeof ut[k] === 'number' && isFinite(ut[k])) out.stats.unlockTimes[k] = ut[k];
       });
     }
-    out.inventory = normalizeInventory(s.inventory);
+    out.inventory = normalizeInventory(s.inventory, loading ? s.missions : undefined, loading);
     if (s.care !== undefined) out.care = normalizeCare(s.care);                   // AS-0459: optional pending care state; retired tasks are dropped
     if (s.introSeen !== undefined && typeof s.introSeen !== 'boolean') delete out.introSeen;   // retired flag: kept only when it is a boolean
     if (s.album !== undefined) out.album = normalizeAlbum(s.album);   // optional, like photos: absent until the first photo
@@ -354,14 +356,31 @@
 
   // Valid items only (lowercase id, whole count >= 1, no duplicates); equipped must be an owned item or null.
   // A missing/non-object inventory gets the starting kit; an empty items array is kept (the player gave it all away).
-  function normalizeInventory(inv) {
+  // AS-0487: the bag holds only Jason's set (cámara, pinzas, botella, cepillo, fresa) plus the items the ACTIVE mission still needs (its current
+  // step's `item` and every later step's, plus the row's `keeps`). Anything else (a leftover pluma, a removed or unknown item) is dropped on load.
+  // Returns null when the active mission's data is not registered yet (then nothing is dropped for being off-set: never lose a mission's item).
+  function missionItemIds(m) {
+    var a = isObj(m) && isObj(m.active) && typeof m.active.id === 'string' ? m.active : null;
+    if (!a) return {};
+    var row = null;
+    try { row = SA.data && SA.data.get('missions', a.id); } catch (e) { row = null; }
+    if (!row || !Array.isArray(row.steps)) return null;
+    var out = {};
+    for (var i = count(a.step, 0); i < row.steps.length; i++) if (row.steps[i] && typeof row.steps[i].item === 'string') out[row.steps[i].item] = true;
+    (Array.isArray(row.keeps) ? row.keeps : []).forEach(function (k) { if (typeof k === 'string') out[k] = true; });
+    return out;
+  }
+
+  function normalizeInventory(inv, missions, loading) {
     if (!isObj(inv) || !Array.isArray(inv.items)) return startingInventory();
     var seen = {};
     var items = [];
+    var need = loading ? missionItemIds(missions) : null;
     inv.items.forEach(function (it) {
       if (!isObj(it) || typeof it.id !== 'string') return;
       var id = RENAMED_ITEMS[it.id] || it.id;
       if (!/^[a-z]+$/.test(id) || seen[id] || RETIRED_ITEMS[id]) return;
+      if (need && HOTBAR_SET.indexOf(id) < 0 && !need[id]) return;
       var n = count(it.count, 0);
       if (n < 1) return;
       seen[id] = true;

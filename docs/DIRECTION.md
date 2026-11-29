@@ -24,6 +24,12 @@ current; when your change sets or changes something future tickets must follow, 
   placeable nor collectable (old saves ignore a held `roca`). **⛱️ `sombrilla`** is an item (`kind: 'find'`, non-stackable) only so Mission 5's
   carry step can hold it: `SA.carry.pickUp` adds it to the bag and hand (so it shows on the hotbar) and `SA.carry.deliver` drops it at the
   camel; it is never a habitat item (`armedProp()` is null) and never on the bar otherwise. Its prop row stays for `game/render/mission-doctor.js`.
+  **Mission items ride in the one extra slot only while needed (AS-0487, slice 2 of AS-0397):** every `kind: 'find'` item (pluma, bellota, palo,
+  hoja, hierba, sombrilla, carta) shows in the 10th slot only while the active mission still needs it (`SA.missionItems.needed()`, `game/mission-items.js`:
+  the `item` of the current and later steps plus the row's optional `keeps: [itemId]`, current step first; only one shows). `SA.missions` calls
+  `SA.missionItems.release()` on complete / abandon / fresh start, so nothing is left in the bag. Loading a stored save drops every item outside
+  the set (cámara, pinzas, botella, cepillo, fresa) that the active mission does not need (`save.js` `normalizeInventory`; it keeps everything if
+  that mission's data is not registered yet, and `SA.save.update` never drops). A new mission item = an items.js row + its steps' `item`; no per-mission code.
 - **The camera is a shutter, not a pick (AS-0416).** While la cámara is the equipped hotbar item, Enter, E and Space, a tap/click
   anywhere in the 3D view, and a big 📷 button (bottom centre above the hotbar, only while the camera is in hand) all take a photo
   at once: no aiming at a mesh, and E / Enter never open the use chooser then (Space does not jump either). `SA.photoShutter`

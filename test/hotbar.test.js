@@ -106,7 +106,7 @@ test('habitat items sit after the tools and before food and finds, are never sav
   SA.hotbar.pressKey('9');
   SA.save.flush();
   const again = setup(storage).SA;
-  assert.deepEqual(plain(again.save.get().inventory.items.map((i) => i.id)), ['camara', 'cepillo', 'botella', 'pinzas', 'fresa', 'hoja'], 'the save holds no habitat items');
+  assert.deepEqual(plain(again.save.get().inventory.items.map((i) => i.id)), ['camara', 'cepillo', 'botella', 'pinzas', 'fresa'], 'the save holds no habitat items (and no leftover find: AS-0487)');
   assert.equal(again.hotbar.slots().filter((x) => x.kind === 'habitat').length, 4, 'the bar still shows them');
   assert.equal(again.inventory.equipped(), null, 'a reload never starts with a building item armed');
 });

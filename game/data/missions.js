@@ -11,6 +11,8 @@
  *           line (required, AS-0223): { es, icon, en? } the ONE short line the prompt pill shows and speaks on that step;
  *           es <= 4 words with correct gender/number ('Llévalo con mamá'), icon is the picture beside it.
  *           at (optional, AS-0233): 'baby' | 'mama', which spawned animal is this step's world target (game/mission-spawn.js).
+ *   keeps   optional [item id] (AS-0487): 'find' items the mission hands over that no step names; with the steps' own `item`s they decide what
+ *           SA.missionItems shows in the hotbar's one mission slot while the mission runs (all are dropped from the bag when it ends).
  *   spawn   optional { baby, mama, minApart? }: animal ids (game/data/animals.js) the mission places in the mamá's biome when it
  *           starts, at least minApart (default 14) apart. A replay can name another species' baby.
  *   carry   optional { item, to, near? } (AS-0313): the thing a 'carry' / 'deliver' step moves and its drop-off ids; game/mission-carry.js
@@ -295,6 +297,8 @@
     m.steps.forEach(function (s, i) {
       if (s.gives !== undefined && (typeof s.gives !== 'string' || !/^[a-z][a-z0-9-]*$/.test(s.gives))) fail('steps[' + i + '].gives', 'must be a lowercase vocab id string');
     });
+    // AS-0487: optional `keeps: [item id]`, 'find' items the mission hands over that no step names (the acorn gift): they stay on the hotbar while it runs.
+    if (m.keeps !== undefined && (!Array.isArray(m.keeps) || !m.keeps.length || m.keeps.some(function (k) { return typeof k !== 'string' || !/^[a-z]+$/.test(k); }))) fail('keeps', 'must be a non-empty list of item ids');
     var r = m.reward;
     if (!r || typeof r !== 'object' || typeof r.stars !== 'number' || r.stars < 0 || r.stars !== Math.floor(r.stars)) fail('reward', 'must be { stars: whole number >= 0 }');
   }
@@ -401,6 +405,7 @@
       intro: { es: '¡Faltan fresas!', en: 'Strawberries are missing!', icon: '🍓' },
       // AS-0348 (slice 3): the babies were just hungry. Pick up 3 strawberries (the bosque pickups of `bananas`, kept in the bag), tap the mice to share
       // them (the 'give' step), and they happily hop and hand back a shiny acorn (`pantry.gift`, into the inventory); then the family photo.
+      keeps: ['bellota'],   // AS-0487: the gift acorn rides in the mission slot until the mission ends
       bananas: { item: 'fresa', n: 3, biome: 'bosque', bag: true },
       pantry: { tree: 'arbolhueco', place: 'despensa', family: { mama: 'ratoncampo', papa: 'ratoncampo', baby: 'ratoncito', babies: 3 }, gift: 'bellota',
         trail: { id: 'huellas', say: { start: ['thing:huellas', 'phrase:seguir'] } },

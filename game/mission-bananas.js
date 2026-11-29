@@ -55,7 +55,8 @@
     var solids = (opts && opts.solids) || [], S = startPoint(), anchor = opts && opts.anchor;
     var rand = M.rng(((typeof seed === 'number' ? seed : 1) >>> 0) + 7121 + (anchor ? itemSalt(spec.item) : 0));
     var out = [], apart = anchor ? RING_APART : APART;
-    var tries = anchor ? TRIES * 3 : TRIES;
+    // AS-0358: opts.baseOnly stops before the widening starts (t > TRIES / 2), so a build spot can prove its pickups fit the base 8..16 m ring with the same draws as the real run.
+    var tries = opts && opts.baseOnly ? Math.floor(TRIES / 2) : anchor ? TRIES * 3 : TRIES;
     for (var t = 0; t < tries && out.length < spec.n; t++) {
       var x, z;
       if (anchor) {            // AS-0351: in a ring around the build spot (outside the family's corner, within a short walk)

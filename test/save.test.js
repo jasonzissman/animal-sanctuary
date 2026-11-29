@@ -9,7 +9,7 @@ import fs from 'node:fs';
 const plain = (o) => JSON.parse(JSON.stringify(o));
 const KEY = 'santuario_save_v1';
 const CORRUPT = 'santuario_save_v1_corrupt';
-const KIT = ['camara', 'cepillo', 'esponja', 'venda'].map((id) => ({ id, count: 1 }));
+const KIT = ['camara', 'cepillo', 'botella', 'venda'].map((id) => ({ id, count: 1 }));
 
 function fakeStorage(initial = {}) {
   const m = new Map(Object.entries(initial));

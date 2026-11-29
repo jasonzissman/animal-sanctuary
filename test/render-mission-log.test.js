@@ -149,7 +149,7 @@ test('tapping the puppy on the bank rubs it with the sponge; without the sponge 
   const equipped = [];
   SA.inventory = { equip: (id) => { equipped.push(id); return true; } };
   const rubs = [];
-  s.log.rub = () => { rubs.push(1); return rubs.length === 1 ? { status: 'noitem', item: 'esponja' } : { status: 'rub' }; };
+  s.log.rub = () => { rubs.push(1); return rubs.length === 1 ? { status: 'noitem', item: 'cepillo' } : { status: 'rub' }; };
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
   const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) };
   const r = SA.render.createMissionLog(THREE, { scene: new THREE.Scene(), log: s.log, getPlayer: () => ({ x: -40, z: 5 }), canvas, camera });
@@ -162,8 +162,8 @@ test('tapping the puppy on the bank rubs it with the sponge; without the sponge 
   camera.updateMatrixWorld(true);
   assert.equal(r.tapAt(2, 2), false, 'a tap on empty ground does nothing');
   assert.equal(rubs.length, 0);
-  assert.equal(r.tapAt(50, 50), false, 'the sponge was not in hand: it is now equipped');
-  assert.deepEqual(equipped, ['esponja']);
+  assert.equal(r.tapAt(50, 50), false, 'the brush was not in hand: it is now equipped');
+  assert.deepEqual(equipped, ['cepillo']);
   assert.equal(r.tapAt(50, 50), true);
   assert.equal(rubs.length, 2);
 });

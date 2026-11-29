@@ -1,7 +1,7 @@
-/* SA.render.createCareFx(THREE, { animals }): the 3D side of a care task (procedural mud spots + sparkles).
+/* SA.render.createCareFx(THREE, { animals }): the 3D side of a care task (procedural spots + sparkles).
  * The camera is never moved: care happens from the chase camera behind the player.
- *   fx.show(task)        brown mud spots on every instance of task.part
- *   fx.scrub(spotsLeft)  keeps only the first `spotsLeft` spots; each removed spot bursts into splash sparkles
+ *   fx.show(task)        spots (red scrape, brush tangles, leaf, thorn by the task) on every instance of task.part
+ *   fx.scrub(spotsLeft)  keeps only the first `spotsLeft` spots; each removed spot bursts into sparkles
  *   fx.hide()            removes any leftover spots
  *   fx.free(animalId, cue)  a cue task finished: clears the animal's cue (ambient.setCue null); cue 'tangled' also starts the
  *                        happy flyLoop. fx.fly(animalId) is free(animalId, 'tangled').
@@ -18,13 +18,12 @@
   var SA = root.SA;
   SA.render = SA.render || {};
 
-  var MUD = 0x6b4423, MUD_DARK = 0x4d3019, SPARK = [0xffffff, 0xfff2a8, 0x9fdcff];
+  var SPARK = [0xffffff, 0xfff2a8, 0x9fdcff];
   var LIFE = 0.8;
 
   SA.render.createCareFx = function (THREE, opts) {
     var animals = opts.animals, ambient = opts.ambient || null, held = null;
     var geo = new THREE.SphereGeometry(1, 7, 5);
-    var mats = [new THREE.MeshLambertMaterial({ color: MUD }), new THREE.MeshLambertMaterial({ color: MUD_DARK })];
     var scrapeMats = [new THREE.MeshLambertMaterial({ color: 0xd9534f }), new THREE.MeshLambertMaterial({ color: 0xb03a36 })];
     var tangleMats = [new THREE.MeshLambertMaterial({ color: 0xb08a4a }), new THREE.MeshLambertMaterial({ color: 0x8a6a34 })];
     var leafMats = [new THREE.MeshLambertMaterial({ color: 0x4caf50 }), new THREE.MeshLambertMaterial({ color: 0x7a5a2e })];   // leaf, twig
@@ -54,8 +53,8 @@
       // The look follows task.cue ('tangled' leaf bits, 'limp' thorn bits), never the animal: both sit on ONE part mesh.
       var cue = task.cue || (task.tangled ? 'tangled' : null);
       var palette = task.kind === 'curar' ? scrapeMats : task.kind === 'cepillar' ? tangleMats
-        : cue === 'tangled' ? leafMats : cue === 'limp' ? thornMats : mats;   // sore / tangled / leaf / thorn / muddy
-      var count = task.kind === 'acariciar' ? 0 : task.spots;      // petting la barriga has nothing to wash off
+        : cue === 'tangled' ? leafMats : cue === 'limp' ? thornMats : scrapeMats;   // sore / tangled / leaf / thorn (no dirty spots since AS-0455)
+      var count = task.kind === 'acariciar' ? 0 : task.spots;      // petting la barriga has nothing to clear
       if (cue && ambient && ambient.setCue) ambient.setCue(group.name, cue);   // the bird hops / the animal limps
       else if (cue === 'tangled' && ambient && ambient.setTangled) ambient.setTangled(group.name, true);
       for (var i = 0; task.part && i < count; i++) {

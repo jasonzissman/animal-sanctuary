@@ -55,7 +55,8 @@
     model('camara', [box(0.22, 0.14, 0.09, 0x3b3f46, 0, 0.08, 0), cyl(0.045, 0.045, 0.06, 0x4aa3df, 0, 0.08, 0.07, [HALF_PI, 0, 0]),
       box(0.05, 0.03, 0.04, 0xe8553d, 0.07, 0.16, 0)]),
     model('cepillo', [box(0.05, 0.2, 0.04, 0x8a5a2b, 0, 0.08, 0), box(0.14, 0.04, 0.07, 0xf2c94c, 0, 0.2, 0), box(0.12, 0.04, 0.05, 0xfff4cc, 0, 0.24, 0)]),
-    model('esponja', [box(0.16, 0.1, 0.12, 0xf5d547, 0, 0.06, 0), box(0.05, 0.04, 0.02, 0xd9ae1f, -0.03, 0.08, 0.065), box(0.04, 0.04, 0.02, 0xd9ae1f, 0.04, 0.04, 0.065)]),
+    // AS-0455: a little blue water bottle: body, shoulder, neck and a white cap
+    model('botella', [cyl(0.045, 0.045, 0.16, 0x6ec6ff, 0, 0.09, 0), cyl(0.02, 0.045, 0.04, 0x6ec6ff, 0, 0.19, 0), cyl(0.02, 0.02, 0.04, 0x6ec6ff, 0, 0.23, 0), cyl(0.026, 0.026, 0.025, 0xfafafa, 0, 0.265, 0)]),
     model('venda', [cyl(0.075, 0.075, 0.09, 0xfaf6ee, 0, 0.06, 0, [HALF_PI, 0, 0]), box(0.07, 0.025, 0.1, 0xe8553d, 0, 0.06, 0), box(0.025, 0.07, 0.1, 0xe8553d, 0, 0.06, 0)]),
     // AS-0448: habitat items (the hotbar's building tools): a tiny version of the prop you are about to place
     model('arbol', [cyl(0.02, 0.025, 0.1, 0x8a5a2b, 0, 0.06, 0), cone(0.08, 0.16, 0x3f9b4a, 0, 0.18, 0)]),

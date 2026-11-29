@@ -57,7 +57,7 @@ test('fresa is the only food: data with es labels, gender, plural and vocab; car
 
 test('care task data validates the new kinds', () => {
   const { SA } = setup();
-  assert.deepEqual([...SA.data.all('careTasks').map((d) => d.kind)], ['limpiar', 'curar', 'cepillar', 'acariciar', 'desenredar', 'espina', 'alimentar']);
+  assert.deepEqual([...SA.data.all('careTasks').map((d) => d.kind)], ['curar', 'cepillar', 'acariciar', 'desenredar', 'espina', 'alimentar']);
   const feed = SA.data.get('careTasks', 'alimentar');
   assert.throws(() => SA.data.register('careTasks', [{ ...feed, id: 'a1', prompt: 'Dale {count} {food}' }]), /\{animal\}/);
   assert.throws(() => SA.data.register('careTasks', [{ ...feed, id: 'a2', maxCount: 6 }]), /maxCount/);
@@ -326,7 +326,7 @@ test('flow (two-food): counts each food aloud on its own and the dots show one g
 test('feed with no task, or while a different kind of task is active, is ignored', () => {
   const { care, events } = setup();
   assert.equal(care.feed('fresa').status, 'ignored');
-  care.maybeStart('tortuga', true, 'limpiar');
+  care.maybeStart('tortuga', true, 'curar');
   assert.equal(care.feed('fresa').status, 'ignored');
   assert.equal(events.length, 0);
 });

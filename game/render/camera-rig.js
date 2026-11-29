@@ -10,7 +10,7 @@
  * player, or up a canopy, the chase camera eases back, lowers and looks higher (and widens the fov a little); a drag overrides.
  * AS-0216: it only frames what the player faces, after ~0.6 s standing still, and never while hooks.chase.ground() is true (a
  * Use target such as an animal or pickup is in reach on the ground).
- * hooks.canOrbit(event) -> false lets a press start something else (e.g. rubbing a muddy part) without orbiting.
+ * hooks.canOrbit(event) -> false lets a press start something else (e.g. brushing a part) without orbiting.
  */
 (function (root) {
   'use strict';

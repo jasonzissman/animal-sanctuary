@@ -40,8 +40,9 @@
   var CORRUPT_KEY = 'santuario_save_v1_corrupt';
   var VERSION = 7;
   var QUALITIES = ['auto', 'low', 'medium', 'high'];   // settings.quality (AS-0414): 'auto' = fps-driven SA.quality, else pinned
-  var STARTING_KIT = ['camara', 'cepillo', 'esponja', 'venda'];
+  var STARTING_KIT = ['camara', 'cepillo', 'botella', 'venda'];
   var DEBOUNCE_MS = 500;
+  var RENAMED_ITEMS = { esponja: 'botella' };   // AS-0455: la esponja became la botella de agua; old inventories (and the equipped item) are carried over on every load
   var RETIRED_ITEMS = { flor: true, platano: true, zanahoria: true, pez: true };   // removed items (AS-0154 flor, AS-0155 other foods): dropped from saved inventories. (AS-0351: 'hoja' is a real item again, Mission 9's leaves.)
 
   var state = null;
@@ -87,7 +88,7 @@
       old.version = 2;
       return old;
     },
-    // v3 adds the inventory with the starting kit (camera, brush, sponge, bandage). Everything else is kept.
+    // v3 adds the inventory with the starting kit (camera, brush, water bottle, bandage). Everything else is kept.
     2: function (old) {
       old.inventory = startingInventory();
       old.version = 3;
@@ -323,13 +324,16 @@
     var seen = {};
     var items = [];
     inv.items.forEach(function (it) {
-      if (!isObj(it) || typeof it.id !== 'string' || !/^[a-z]+$/.test(it.id) || seen[it.id] || RETIRED_ITEMS[it.id]) return;
+      if (!isObj(it) || typeof it.id !== 'string') return;
+      var id = RENAMED_ITEMS[it.id] || it.id;
+      if (!/^[a-z]+$/.test(id) || seen[id] || RETIRED_ITEMS[id]) return;
       var n = count(it.count, 0);
       if (n < 1) return;
-      seen[it.id] = true;
-      items.push({ id: it.id, count: n });
+      seen[id] = true;
+      items.push({ id: id, count: n });
     });
-    var eq = typeof inv.equipped === 'string' && seen[inv.equipped] ? inv.equipped : null;
+    var eqId = typeof inv.equipped === 'string' ? (RENAMED_ITEMS[inv.equipped] || inv.equipped) : null;
+    var eq = eqId && seen[eqId] ? eqId : null;
     return { items: items, equipped: eq };
   }
 

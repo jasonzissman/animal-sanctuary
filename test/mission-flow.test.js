@@ -137,7 +137,7 @@ test('each finished task starts the next one (level 2: two tasks), then the phot
 test('while a care task is active picks go to care-flow only', () => {
   const t = setup();
   const m = find(t);
-  assert.deepEqual({ ...t.flow.onPick({ animalId: m.animalId, part: 'patas', item: 'esponja' }) }, { status: 'care' });
+  assert.deepEqual({ ...t.flow.onPick({ animalId: m.animalId, part: 'patas', item: 'botella' }) }, { status: 'care' });
   assert.equal(t.care.picks.length, 1);
   t.flow.replay();
   assert.equal(t.care.replays, 1);

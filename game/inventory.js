@@ -2,7 +2,7 @@
  * game/save.js and game/data/items.js.
  *
  * State lives in the save as inventory = { items: [{ id, count }], equipped: id|null }, so it survives a reload.
- * A new (or migrated) save starts with the kit in SA.save.STARTING_KIT: cámara, cepillo, esponja, venda.
+ * A new (or migrated) save starts with the kit in SA.save.STARTING_KIT: cámara, cepillo, botella, venda.
  * - add(id, n=1) -> true if added. Unknown ids are refused; a non-stackable item you already hold is refused.
  * - remove(id, n=1) -> true if removed. Refused when you hold fewer than n. Removing the last of the equipped item unequips it.
  * - count(id), has(id), list() ([{ id, count }] in items.js order, known items only).

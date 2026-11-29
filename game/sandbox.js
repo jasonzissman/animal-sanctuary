@@ -47,7 +47,14 @@
     function toast(msg) { if (view.toast) view.toast(msg); }
     function stars(n) { if (view.setStars) view.setStars(n); }
 
-    function restore() { SA.habitat.list().forEach(function (r) { scene.add(r); }); }
+    // AS-0539: saved props that now sit against a building are returned (stars refunded) before the rest are put back in the scene.
+    function restore() {
+      try {
+        var c = SA.habitat.cleanup();
+        if (c.removed.length) stars(c.stars);
+      } catch (e) { /* never block the load */ }
+      SA.habitat.list().forEach(function (r) { scene.add(r); });
+    }
 
     // The armed item changed (or was put away): clear the old green/red ghost; a newly armed item shows it at the last mouse position.
     function sync() {

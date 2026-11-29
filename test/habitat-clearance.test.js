@@ -103,3 +103,59 @@ test('the sandbox maps a building rejection to an icon-first Spanish toast with 
   assert.deepEqual(sfx, ['boing']);
   assert.equal(SA.habitat.list().length, 0);
 });
+
+// AS-0539: on load, saved props that break the building rule are removed and their stars refunded.
+test('cleanup(): props in the station, beside a wall and in the door approach are removed with a refund; others are kept', () => {
+  const SA = setup(), L = SA.station.layout(), d = L.door;
+  const east = L.cx + L.halfW + L.wallT / 2;
+  const cost = (id) => SA.data.get('props', id).cost;
+  SA.save.update({ stars: 5, placedProps: [
+    { id: 'p1', prop: 'arbol', x: L.cx, z: L.cz },                 // inside the station
+    { id: 'p2', prop: 'arbol', x: east + 1, z: L.cz },             // against the east wall
+    { id: 'p3', prop: 'flores', x: d.x, z: d.z - 2.5 },            // door approach
+    { id: 'p4', prop: 'arbol', x: east + 12, z: L.cz + 14 },       // well away: kept
+  ] });
+  const res = SA.habitat.cleanup();
+  assert.deepEqual([...res.removed.map((r) => r.id)], ['p1', 'p2', 'p3']);
+  assert.equal(res.refund, cost('arbol') * 2 + cost('flores'));
+  assert.equal(SA.save.get().stars, 5 + res.refund);
+  assert.deepEqual([...SA.save.get().placedProps.map((r) => r.id)], ['p4']);
+  assert.equal(SA.habitat.cleanup().removed.length, 0, 'idempotent');
+  assert.equal(SA.save.get().stars, 5 + res.refund);
+});
+
+test('cleanup(): only the building rule removes props (overlapping or out-of-bounds records stay)', () => {
+  const SA = setup();
+  SA.save.update({ stars: 0, placedProps: [
+    { id: 'p1', prop: 'arbol', x: 0, z: 0 }, { id: 'p2', prop: 'arbol', x: 0, z: 0 }, { id: 'p3', prop: 'arbol', x: 9999, z: 9999 },
+  ] });
+  SA.habitatClearance.setStructures([]);
+  assert.equal(SA.habitat.cleanup().removed.length, 0);
+  assert.equal(SA.save.get().placedProps.length, 3);
+  assert.equal(SA.save.get().stars, 0);
+});
+
+test('cleanup(): old saves without placedProps, junk records and a missing clearance module load without errors', () => {
+  const SA = setup();
+  SA.save.update({ placedProps: undefined });
+  assert.doesNotThrow(() => SA.habitat.cleanup());
+  const L = SA.station.layout();
+  const junk = [null, 7, 'x', { id: 'bad', prop: 'dragon', x: 0, z: 0 }, { id: 'p9' }, { id: 'p8', prop: 'arbol', x: NaN, z: 0 }];
+  SA.save.update({ stars: 1, placedProps: junk.concat([{ id: 'p1', prop: 'arbol', x: L.cx, z: L.cz }]) });
+  const res = SA.habitat.cleanup();
+  assert.deepEqual([...res.removed.map((r) => r.id)], ['p1']);
+  assert.equal(SA.save.get().placedProps.length, junk.length, 'junk is left as it was, never wiped');
+  delete SA.habitatClearance;
+  assert.doesNotThrow(() => SA.habitat.cleanup());
+  assert.equal(SA.save.get().placedProps.length, junk.length);
+});
+
+test('sandbox.restore() runs the cleanup, updates the stars display and only re-adds the kept props', () => {
+  const SA = setup(), L = SA.station.layout();
+  SA.save.update({ stars: 2, placedProps: [{ id: 'p1', prop: 'arbol', x: L.cx, z: L.cz }, { id: 'p2', prop: 'arbol', x: L.cx + 30, z: L.cz + 14 }] });
+  const added = [], shown = [];
+  const box = SA.sandbox.create({ view: { toast() {}, setStars: (n) => shown.push(n) }, scene: { add: (r) => added.push(r.id), remove() {} }, audio: { sfx() {}, say() {} }, armed: () => null });
+  box.restore();
+  assert.deepEqual(added, ['p2']);
+  assert.deepEqual(shown, [2 + SA.data.get('props', 'arbol').cost]);
+});

@@ -220,6 +220,7 @@ globalThis.SA_MANIFEST = {
     'game/mission-home.js',
     'game/mission-race-pace.js',
     'game/mission-race-react.js',
+    'game/mission-race-medal.js',
     'game/mission-race.js',
     'game/mission-letter.js',
     'game/data/constellations.js',

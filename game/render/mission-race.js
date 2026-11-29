@@ -235,8 +235,9 @@
       if (medal) {
         medal.visible = !!pl;
         if (pl) {
-          var ms = 1.5 * Math.max(0.01, ease(Math.min(1, (t - medalAt) / 0.6)));
-          medal.position.set(pl.x, (pl.y || 0) + 3.0 + Math.sin(t * 3) * 0.12, pl.z);
+          var M = SA.raceMedal || { LIFT: 2.6, SCALE: 1.5, BOB: 0.12 };   // AS-0363: the data constants (game/mission-race-medal.js)
+          var ms = M.SCALE * Math.max(0.01, ease(Math.min(1, (t - medalAt) / 0.6)));
+          medal.position.set(pl.x, (pl.y || 0) + M.LIFT + Math.sin(t * 3) * M.BOB, pl.z);
           medal.rotation.y = t * 1.6;
           medal.scale.set(ms, ms, ms);
         }
@@ -286,6 +287,9 @@
       });
     }
 
-    return { group: group, update: update, tapAt: tapAt };
+    // AS-0363: the medal while it hangs over the player, so the album photo's crop can include it.
+    function medalNode() { return medal && medal.visible ? medal : null; }
+
+    return { group: group, update: update, tapAt: tapAt, medalNode: medalNode };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

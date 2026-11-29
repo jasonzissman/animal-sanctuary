@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FILES = ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
-  'game/data/vocab.js', 'game/animal-plan.js', 'game/gait.js', 'game/render/animals.js', 'game/mission-race-react.js', 'game/render/mission-race.js'];
+  'game/data/vocab.js', 'game/animal-plan.js', 'game/gait.js', 'game/render/animals.js', 'game/mission-race-react.js', 'game/camera.js', 'game/mission-race-medal.js', 'game/render/mission-race.js'];
 
 function world() {
   const ctx = vm.createContext({ console });
@@ -125,7 +125,8 @@ test('AS-0356: once the race is won a gold medal pops in over the player, follow
   const medal = r.group.children[n];
   r.update(0.8);
   assert.equal(medal.visible, true);
-  assert.ok(medal.position.y > 4.5 && medal.position.y < 5.5, 'it hovers above the head');
+  assert.ok(Math.abs(medal.position.y - (2 + SA.raceMedal.LIFT)) <= SA.raceMedal.BOB + 1e-9, 'it hovers LIFT above the player (the AS-0363 constant), bobbing a little');
+  assert.equal(r.medalNode(), medal, 'the album picture can include it');
   assert.ok(Math.abs(medal.scale.x - 1.5) < 0.2, 'it has popped to full size');
   assert.equal(medal.children.filter((c) => c.geometry && c.geometry.type === 'CylinderGeometry').length, 3, 'a disc, an inner disc and a star');
   pl = { x: 30, y: 0, z: 5 };

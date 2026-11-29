@@ -143,7 +143,7 @@
       return r.status === 'complete' || r.status === 'step';
     }
 
-    function snap(player) {
+    function snap(player, shot) {
       var a = active(), s = a && a.stepData;
       if (!spec || !s || s.kind !== 'photo' || (st.phase !== 'hatched')) return { status: 'none' };
       var inv = opts.inventory || SA.inventory;
@@ -153,6 +153,7 @@
       var r = runtime().report({ type: 'photo', target: spec.baby });
       if (r.status !== 'complete' && r.status !== 'step') return r;
       st.phase = 'done';
+      if (!(shot && shot.recorded)) try { (opts.photo || SA.photo).record(spec.baby); } catch (e) { /* the album never blocks play (AS-0325, like Mission 3) */ }
       track('hatch.photo', { id: a.id });
       var rec = { earned: [] };
       try { rec = (opts.log || SA.rescueLog).record({ kind: 'hatch', mission: a.id, animal: spec.baby, key: a.id }) || rec; } catch (e) { /* the log never blocks play */ }

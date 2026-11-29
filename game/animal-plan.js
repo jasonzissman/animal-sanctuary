@@ -311,6 +311,13 @@
   // Herds (AS-0254): each species has `herd` instances (1-5), every one with its own home in a different sub-area of its biome.
   var CELL_ORDER = [[0, 0], [1, 2], [1, 0], [0, 2], [0, 1], [1, 1]];   // [column (west/east), row (south..north)] of the 2 x 3 grid; consecutive cells lie far apart
 
+  /** Stable 32-bit FNV-1a hash of a string (AS-0288): seeds per-species / per-instance placement, never the list order. */
+  function hashId(str) {
+    var h = 0x811c9dc5, i;
+    for (i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193) >>> 0;
+    return h >>> 0;
+  }
+
   /** The 2 x 3 sub-areas of a biome strip, in CELL_ORDER: [{ x0, x1, z0, z1 }]. [] for an unknown biome. */
   function subAreas(biome) {
     var M = SA.map, strip = M.biomeRange(biome), B = M.BOUNDS;
@@ -323,19 +330,22 @@
   }
 
   /** herdPlacements(animals, opts) -> [{ instanceId: '<animalId>#<n>', animalId, x, z, y, rotY, radius }], `animal.herd` (default 1)
-   *  instances per animal, in input order. Instance n of the k-th species of a biome takes sub-area (2k + n) of subAreas(), so the
-   *  homes spread over the whole strip. Spots are dry, flat, off the station footprint and spawn zone, and keep the body gap, the
+   *  instances per animal, in input order. Instance n of a species takes sub-area (h + n) of subAreas(), h = a stable hash of the
+   *  animal id, so the homes spread over the whole strip. Every instance draws from its own rng seeded by hash(id + '#' + n)
+   *  (AS-0288), and species are placed in id order whatever the list order, so reordering the list moves nothing and adding a
+   *  species only ever nudges a spot it would collide with. Spots are dry, flat, off the station footprint and spawn zone, and keep the body gap, the
    *  pick-volume clearance and MIN_CENTRE from every other instance and from opts.avoid ([[x,z],...]); a crowded cell falls back to
-   *  its most roomy spot. Deterministic (SA.map.rng). `radius` is the wander radius around the home. */
+   *  its most roomy spot. Deterministic. `radius` is the wander radius around the home. */
   function herdPlacements(animals, opts) {
-    var M = SA.map, avoid = (opts && opts.avoid) || [], rand = M.rng(11);
-    var spots = [], out = [], species = {}, gap = SA.spacing ? SA.spacing.GAP : 0;
-    animals.forEach(function (a) {
-      var cells = subAreas(a.biome), k = species[a.biome] = (species[a.biome] === undefined ? 0 : species[a.biome] + 1);
+    var M = SA.map, avoid = (opts && opts.avoid) || [];
+    var spots = [], byId = {}, gap = SA.spacing ? SA.spacing.GAP : 0;
+    animals.slice().sort(function (p, q) { return p.id < q.id ? -1 : p.id > q.id ? 1 : 0; }).forEach(function (a) {
+      var cells = subAreas(a.biome), k = hashId(a.id), rows = byId[a.id] = [];
       var me = { r: SA.spacing ? SA.spacing.bodyRadius(a) : 0, pick: pickRadius(a) };
       for (var n = 0; n < (a.herd || 1); n++) {
         // Its own sub-area first; only when that one is too crowded to hold it (a busy biome, AS-0171) does it try the biome's others.
-        var tryCells = cells.length ? [cells[(2 * k + n) % cells.length]].concat(cells.filter(function (_, j) { return j !== (2 * k + n) % cells.length; })) : [{ x0: -14, x1: 14, z0: -18, z1: 18 }];
+        var rand = M.rng(hashId(a.id + '#' + n)), home = (k + n) % (cells.length || 1);
+        var tryCells = cells.length ? [cells[home]].concat(cells.filter(function (_, j) { return j !== home; })) : [{ x0: -14, x1: 14, z0: -18, z1: 18 }];
         var best = null, bestScore = -Infinity, found = false;
         for (var ci = 0; ci < tryCells.length && !found; ci++) {
         var c = tryCells[ci];
@@ -365,10 +375,10 @@
         }
         best = best || [(c.x0 + c.x1) / 2, (c.z0 + c.z1) / 2];
         spots.push([best[0], best[1], me.r, me.pick]);
-        out.push({ instanceId: a.id + '#' + n, animalId: a.id, x: best[0], z: best[1], y: M.groundHeight(best[0], best[1]), rotY: (rand() - 0.5) * 1.2, radius: DEFAULT_RADIUS });
+        rows.push({ instanceId: a.id + '#' + n, animalId: a.id, x: best[0], z: best[1], y: M.groundHeight(best[0], best[1]), rotY: (rand() - 0.5) * 1.2, radius: DEFAULT_RADIUS });
       }
     });
-    return out;
+    return animals.reduce(function (out, a) { return out.concat(byId[a.id]); }, []);
   }
 
   SA.animalPlan = { LIMB_SHAPES: LIMB_SHAPES, PICK_SCALE: PICK_SCALE, BIG_PICK_SCALE: BIG_PICK_SCALE, DEFAULT_RADIUS: DEFAULT_RADIUS, plan: plan, choosePick: choosePick, pickRadius: pickRadius, quadrants: quadrants, placements: placements,

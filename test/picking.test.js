@@ -351,9 +351,15 @@ test('a task on one animal leaves the others whole; its own parts glow, chip and
   s.SA.picking.setActiveTask({ animalId: s.g.userData.animalId, done: false });
   const part = s.picking.pickAt(400, 300);
   assert.ok(part.part, 'now its parts are individually pickable');
+  // The tap is a touch pick (a bigger near-zone than the mouse pickAt above), so near-ties between overlapping parts can resolve
+  // differently depending on the herd layout (AS-0288): the spoken part must be the part the tap itself emitted.
+  const picks = [];
+  s.SA.picking.onPick((p) => picks.push(p));
   s.handlers.pointerdown(ev(400, 300));
   s.handlers.pointerup(ev(400, 300));
-  assert.deepEqual(said, ['part:' + part.part]);
+  assert.equal(picks.length, 1);
+  assert.ok(picks[0].part);
+  assert.deepEqual(said, ['part:' + picks[0].part]);
   assert.equal(s.ctx.document.body.children[0].style.display, 'flex', 'the chip shows');
 });
 

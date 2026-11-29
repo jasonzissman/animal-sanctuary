@@ -101,6 +101,7 @@
         var photo = SA.photoHint ? SA.photoHint.current().highlightSlot : null;
         if (photo) return photo;
         var tool = SA.toolHint ? SA.toolHint.current().highlightSlot : null;     // AS-0460: "Usa las pinzas" lights the tool's slot
+        if (!tool && SA.needHelp && SA.needHelp.handsSlot) tool = SA.needHelp.handsSlot();   // AS-0541: a tool in hand near a hands task: the held slot ("tap to empty hands")
         return tool || (SA.toolHint ? SA.toolHint.pulseSlot() : null);           // AS-0251: ~2 s pulse on the needed tool after a wrong tool
       } catch (e) { return null; }
     }
@@ -112,10 +113,11 @@
       buttons.forEach(function (old) { bar.removeChild(old); });
       buttons = [];
       var hi = highlightSlot();
+      var handsHi = SA.needHelp && SA.needHelp.handsSlot ? SA.needHelp.handsSlot() : null;   // AS-0541: the HELD tool's slot may pulse too
       SA.hotbar.slots().forEach(function (s) {
         var b = doc.createElement('button');
         b.type = 'button';
-        var lit = hi === s.slot && !s.equipped;
+        var lit = hi === s.slot && (!s.equipped || handsHi === s.slot);
         b.style.cssText = SLOT + (s.equipped ? ON : lit ? HI : '');
         if (lit && !reduced() && typeof b.animate === 'function') {
           try { b.animate([{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-6px) scale(1.08)' }, { transform: 'translateY(0) scale(1)' }], { duration: 1200, iterations: Infinity, easing: 'ease-in-out' }); } catch (e) { /* static glow */ }

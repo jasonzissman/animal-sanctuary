@@ -11,6 +11,10 @@
  *   `needs` lists only OPEN needs (a met need is simply absent, so its bubble goes). Shows for the ONE needy animal the player faces:
  *   within REACH (HIDE_SLACK more once it is already shown, so it does not flicker) and inside FACE_HALF_ANGLE of where the player
  *   looks (an animal closer than CLOSE counts as faced); of several, the one nearest the line of sight. Heading: forward = (sin h, cos h).
+ *   SA.needHelp.isHands(need) -> bool    the need's care action wants EMPTY hands (lines().hands too; AS-0541)
+ *   SA.needHelp.handsHint(need, { equipped?, slots? }) -> { hands, holding, pulseIcon, highlightSlot }
+ *        a tool in hand on a hands task: pulse the bubble's ✋ and light the held tool's hotbar slot (tap it = empty hands)
+ *   SA.needHelp.setFocus(need|null) (bubble, per frame) / pulseHands(need) (after a tool is tried, ~2 s) / handsSlot() -> slot|null (hotbar view)
  *   nh.shown() the last result; nh.reset().
  */
 (function (root) {
@@ -32,7 +36,49 @@
     var n = needOf(need), h = n && n.help;
     if (!h) return null;
     var why = row(n.icon, h.why), how = row(h.icon, h.key);
-    return why && how ? { icon: n.icon, why: why, how: how } : null;
+    return why && how ? { icon: n.icon, why: why, how: how, hands: isHands(n) } : null;
+  }
+
+  // AS-0541: a "hands task" is one whose care action needs EMPTY hands (item 'hands': the scared animal's belly rub). Decided by the
+  // need's care data (need.care -> care task -> action.item), never by an animal or need id.
+  function isHands(need) {
+    var n = needOf(need), care = null, a = null;
+    try {
+      care = n && n.care ? SA.data.get('careTasks', n.care) : null;
+      a = care && care.action ? SA.data.get('actions', care.action) : null;
+    } catch (e) { a = null; }
+    return !!(a && a.item === 'hands');
+  }
+
+  // For a hands task: is something held that must be put away? -> { hands, holding, pulseIcon, highlightSlot }
+  //   pulseIcon     the bubble's ✋ pulses (a tool is in hand)
+  //   highlightSlot the hotbar slot of the held tool (tap it again = empty hands), or null
+  // o = { equipped?, slots? } (defaults read live). Never a message: only the short help line is shown.
+  var PULSE_MS = 2000, focus = null, forced = null, forcedUntil = 0;
+  function clock(o) { return o && typeof o.now === 'function' ? o.now() : Date.now(); }
+  function handsHint(need, o) {
+    o = o || {};
+    var out = { hands: false, holding: false, pulseIcon: false, highlightSlot: null };
+    if (!isHands(need)) return out;
+    var equipped = o.equipped !== undefined ? o.equipped : null, slots = Array.isArray(o.slots) ? o.slots : [];
+    try {
+      if (o.equipped === undefined && SA.inventory) equipped = SA.inventory.equipped();
+      if (!Array.isArray(o.slots) && SA.hotbar) slots = SA.hotbar.slots();
+    } catch (e) { /* keep defaults */ }
+    out.hands = true;
+    out.holding = !!equipped;
+    out.pulseIcon = out.holding;
+    if (out.holding) for (var i = 0; i < slots.length; i++) if (slots[i] && slots[i].id === equipped) { out.highlightSlot = slots[i].slot; break; }
+    return out;
+  }
+
+  // The bubble sets the faced animal's need each frame (setFocus), so the hotbar can light the held tool's slot; pulseHands() does
+  // the same for ~2 s after the kid TRIES a tool on that animal. handsSlot(o?) -> hotbar slot | null is what the hotbar view reads.
+  function setFocus(need) { focus = need && isHands(need) ? needOf(need) : null; }
+  function pulseHands(need, o) { if (!isHands(need)) return false; forced = needOf(need); forcedUntil = clock(o) + PULSE_MS; return true; }
+  function handsSlot(o) {
+    var n = focus || (forced && clock(o) < forcedUntil ? forced : null);
+    return n ? handsHint(n, o).highlightSlot : null;
   }
 
   function line(need) {
@@ -76,5 +122,6 @@
     return { update: update, shown: function () { return current; }, reset: function () { current = null; } };
   }
 
-  SA.needHelp = { REACH: REACH, HIDE_SLACK: HIDE_SLACK, FACE_HALF_ANGLE: FACE_HALF_ANGLE, CLOSE: CLOSE, lines: lines, line: line, create: create };
+  SA.needHelp = { REACH: REACH, HIDE_SLACK: HIDE_SLACK, FACE_HALF_ANGLE: FACE_HALF_ANGLE, CLOSE: CLOSE, lines: lines, line: line, create: create,
+    isHands: isHands, handsHint: handsHint, setFocus: setFocus, pulseHands: pulseHands, handsSlot: handsSlot };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -15,7 +15,7 @@
   var SA = root.SA;
   SA.render = SA.render || {};
 
-  var W = 384, ROW = 64, SMALL = 26, PAD = 14, ICON = 44, MAX_FONT = 34, MIN_FONT = 16, WORLD_W = 1.9, LIFT = 1.55, FADE_IN = 6, FADE_OUT = 4;
+  var W = 384, ROW = 64, SMALL = 26, PAD = 14, ICON = 44, MAX_FONT = 34, MIN_FONT = 16, WORLD_W = 1.9, LIFT = 1.55, FADE_IN = 6, FADE_OUT = 4, PULSE_HALF = 0.3;
 
   function heightOf(group) {
     var h = 0;
@@ -34,16 +34,17 @@
     group.name = 'needHelpBubble';
     opts.scene.add(group);
     var picker = SA.needHelp ? SA.needHelp.create() : null;
-    var textures = {}, sprite = null, spriteKey = null, alpha = 0, shown = 0, lastShown = null, rowsCache = {};
+    var textures = {}, sprite = null, spriteKey = null, alpha = 0, shown = 0, lastShown = null, clock = 0;
 
-    function drawRow(ctx, y, row, english) {
-      var textW = W - PAD * 2 - ICON - 10, font = MAX_FONT;
+    // big = the icon drawn ~25% larger (AS-0541: the ✋ pulses by swapping the normal and the big texture while a tool is in hand)
+    function drawRow(ctx, y, row, english, big) {
+      var textW = W - PAD * 2 - ICON - 10, font = MAX_FONT, isz = big ? ICON * 1.25 : ICON;
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.font = '700 ' + font + 'px system-ui, sans-serif';
       while (font > MIN_FONT && ctx.measureText && ctx.measureText(row.es).width > textW) { font -= 2; ctx.font = '700 ' + font + 'px system-ui, sans-serif'; }
       var cy = y + ROW / 2 - (english && row.en ? 6 : 0);
-      if (!(SA.icons && SA.icons.draw(ctx, row.icon, PAD + ICON / 2, cy, ICON))) {
-        ctx.font = ICON - 8 + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(row.icon, PAD + ICON / 2, cy + 2);
+      if (!(SA.icons && SA.icons.draw(ctx, row.icon, PAD + ICON / 2, cy, isz))) {
+        ctx.font = isz - 8 + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(row.icon, PAD + ICON / 2, cy + 2);
         ctx.textAlign = 'left';
       }
       ctx.font = '700 ' + font + 'px system-ui, sans-serif';
@@ -51,8 +52,8 @@
       if (english && row.en) { ctx.font = '600 ' + SMALL * 0.7 + 'px system-ui, sans-serif'; ctx.fillStyle = '#5a7a68'; ctx.fillText(row.en, PAD + ICON + 10, cy + 24, textW); }
     }
 
-    function textureFor(lines, english) {
-      var id = lines.why.key + '|' + lines.how.key + '|' + english;
+    function textureFor(lines, english, big) {
+      var id = lines.why.key + '|' + lines.how.key + '|' + english + (big ? '|big' : '');
       if (textures[id] !== undefined) return textures[id];
       var tex = null, h = ROW * 2 + 8;
       try {
@@ -66,12 +67,11 @@
           if (ctx.roundRect) ctx.roundRect(2, 2, W - 4, h - 4, 26); else ctx.rect(2, 2, W - 4, h - 4);
           ctx.fill();
           drawRow(ctx, 4, lines.why, english);
-          drawRow(ctx, 4 + ROW, lines.how, english);
+          drawRow(ctx, 4 + ROW, lines.how, english, big);
           tex = new THREE.CanvasTexture(canvas);
         }
       } catch (e) { tex = null; }
       textures[id] = tex;
-      rowsCache[id] = h;
       return tex;
     }
 
@@ -100,8 +100,12 @@
         hit = picker.update({ player: player, needs: list });
         if (hit) g = list.filter(function (n) { return n.instanceId === hit.instanceId; })[0].group;
       } else if (picker) picker.reset();
+      // AS-0541: a hands task (✋ "Acaríciale la barriga") with a tool in hand: the ✋ pulses and the hotbar lights that slot.
+      var hh = hit && hit.lines.hands && SA.needHelp ? SA.needHelp.handsHint(hit.needId) : null;
+      if (SA.needHelp && SA.needHelp.setFocus) SA.needHelp.setFocus(hh && hh.holding ? hit.needId : null);
+      clock += d;
       if (hit) {
-        var tex = textureFor(hit.lines, englishOn());
+        var tex = textureFor(hit.lines, englishOn(), !!(hh && hh.pulseIcon) && Math.floor(clock / PULSE_HALF) % 2 === 1);
         if (tex) {
           lastShown = { lines: hit.lines, g: g, h: heightOf(g), tex: tex, english: englishOn() };
           alpha = Math.min(1, alpha + d * FADE_IN);
@@ -110,7 +114,7 @@
       if (!hit) alpha = Math.max(0, alpha - d * FADE_OUT);
       shown = hit ? 1 : 0;
       if (lastShown && alpha > 0) {
-        ensureSprite(lastShown.tex, rowsCache[lastShown.lines.why.key + '|' + lastShown.lines.how.key + '|' + lastShown.english]);
+        ensureSprite(lastShown.tex, ROW * 2 + 8);
         sprite.visible = true;
         sprite.material.opacity = alpha;
         sprite.position.set(lastShown.g.position.x, lastShown.g.position.y + lastShown.h + LIFT, lastShown.g.position.z);

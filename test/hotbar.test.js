@@ -17,19 +17,52 @@ function setup(storage = fakeStorage()) {
   return { SA, storage };
 }
 
-test('slots map the starting kit to 1-4 then the 4 habitat items 5-8 (with star costs), nothing equipped', () => {
+test('AS-0486: a fresh save lists cámara, pinzas, botella, cepillo, fresa (count 0, still there), then the 4 habitat items (with star costs), nothing equipped', () => {
   const { SA } = setup();
   const s = SA.hotbar.slots();
   assert.deepEqual(plain(s.map((x) => [x.slot, x.id, x.count, x.equipped])),
-    [[1, 'camara', 1, false], [2, 'cepillo', 1, false], [3, 'botella', 1, false], [4, 'pinzas', 1, false],
-      [5, 'arbol', 1, false], [6, 'flores', 1, false], [7, 'charca', 1, false], [8, 'puente', 1, false]]);
+    [[1, 'camara', 1, false], [2, 'pinzas', 1, false], [3, 'botella', 1, false], [4, 'cepillo', 1, false], [5, 'fresa', 0, false],
+      [6, 'arbol', 1, false], [7, 'flores', 1, false], [8, 'charca', 1, false], [9, 'puente', 1, false]]);
+  assert.equal(SA.hotbar.MAX_SLOTS, 10, 'the 9-item set + 1 mission slot');
   assert.equal(s[0].icon, '📷');
-  assert.deepEqual(plain(s.slice(4).map((x) => x.icon)), ['🌳', '🌼', '💧', '🌉']);
-  assert.deepEqual(plain(s.map((x) => x.cost)), [null, null, null, null, 2, 1, 3, 3], 'habitat slots carry their star cost from props.js');
-  for (const x of s.slice(4)) assert.equal(x.cost, SA.data.get('props', x.id).cost);
+  assert.deepEqual(plain(s.slice(5).map((x) => x.icon)), ['🌳', '🌼', '💧', '🌉']);
+  assert.deepEqual(plain(s.map((x) => x.cost)), [null, null, null, null, null, 2, 1, 3, 3], 'habitat slots carry their star cost from props.js');
+  for (const x of s.slice(5)) assert.equal(x.cost, SA.data.get('props', x.id).cost);
   assert.equal(s.filter((x) => x.kind === 'habitat').length, 4, 'at most 4 habitat items');
   assert.equal(SA.hotbar.slotItem(1), 'camara');
-  assert.equal(SA.hotbar.slotItem(9), null);
+  assert.equal(SA.hotbar.slotItem(5), 'fresa');
+  assert.equal(SA.hotbar.slotItem(10), null);
+});
+
+test('AS-0486: the empty fresa slot is harmless: a tap or its key does nothing, and it fills in once a strawberry is held', () => {
+  const { SA } = setup();
+  assert.deepEqual({ ...SA.hotbar.tapSlot(5) }, { action: 'none', id: null });
+  assert.deepEqual({ ...SA.hotbar.pressKey('5') }, { action: 'none', id: null });
+  assert.equal(SA.inventory.equipped(), null);
+  SA.hotbar.pressKey('1');
+  assert.equal(SA.hotbar.pressKey('5').action, 'none');
+  assert.equal(SA.inventory.equipped(), 'camara', 'an empty strawberry slot leaves the item in hand alone');
+  SA.inventory.add('fresa', 2);
+  assert.equal(SA.hotbar.slots()[4].count, 2);
+  assert.equal(SA.hotbar.pressKey('5').id, 'fresa');
+  SA.inventory.remove('fresa', 2);
+  const s = SA.hotbar.slots();
+  assert.deepEqual(plain([s[4].id, s[4].count, s.length]), ['fresa', 0, 9], 'using the last one keeps the slot, at 0');
+  assert.equal(SA.inventory.equipped(), null);
+});
+
+test('AS-0486: the only food is la fresa and the set is in Jason\'s order', () => {
+  const { SA } = setup();
+  assert.deepEqual(plain(SA.data.all('items').filter((i) => i.kind === 'food').map((i) => i.id)), ['fresa']);
+  assert.deepEqual(plain(SA.data.all('foods').map((f) => f.id)), ['fresa']);
+  assert.deepEqual(plain(SA.data.all('items').slice(0, 9).map((i) => i.id)), ['camara', 'pinzas', 'botella', 'cepillo', 'fresa', 'arbol', 'flores', 'charca', 'puente']);
+});
+
+test('AS-0486: ten slots still fit one row at phone width (about 375px)', () => {
+  const g = loadGame(['game/sa.js', 'game/hud.js'], {});
+  const rect = { width: 375 - 16, height: 72 };   // the hotbar rect is clamped to the screen width less margins
+  const size = g.hud.slotSize(rect, 10, 8);
+  assert.ok(size >= 24 && size * 10 + 8 * 9 <= rect.width, 'ten slots plus gaps fit the width: ' + size);
 });
 
 test('AS-0450: ⛱️ la sombrilla is on the bar only while held (Mission 5); 🪨 la roca is never an item, a prop or a placeable', () => {
@@ -55,22 +88,22 @@ test('habitat items sit after the tools and before food and finds, are never sav
   SA.inventory.add('fresa', 2);
   SA.inventory.add('hoja', 1);
   assert.deepEqual(plain(SA.hotbar.slots().map((x) => x.kind)),
-    ['tool', 'tool', 'tool', 'tool', 'habitat', 'habitat', 'habitat', 'habitat', 'food', 'find']);
+    ['tool', 'tool', 'tool', 'tool', 'food', 'habitat', 'habitat', 'habitat', 'habitat', 'find']);
   assert.equal(SA.hotbar.armedProp(), null);
   assert.equal(SA.hotbar.pressKey('1').id, 'camara');
   assert.equal(SA.hotbar.armedProp(), null, 'a tool is not a prop');
-  assert.deepEqual({ ...SA.hotbar.pressKey('5') }, { action: 'equip', id: 'arbol' });
+  assert.deepEqual({ ...SA.hotbar.pressKey('6') }, { action: 'equip', id: 'arbol' });
   assert.equal(SA.hotbar.armedProp(), 'arbol');
-  assert.equal(SA.hotbar.tapSlot(7).id, 'charca');
+  assert.equal(SA.hotbar.tapSlot(8).id, 'charca');
   assert.equal(SA.hotbar.armedProp(), 'charca');
-  assert.equal(SA.hotbar.tapSlot(7).action, 'unequip');
+  assert.equal(SA.hotbar.tapSlot(8).action, 'unequip');
   assert.equal(SA.hotbar.armedProp(), null);
   assert.equal(SA.inventory.add('arbol'), false, 'habitat items are not collectables');
   assert.equal(SA.inventory.remove('arbol'), false);
   assert.ok(SA.inventory.has('puente'));
   assert.equal(SA.hotbar.nameChip('flores').text, 'las flores');
   assert.equal(SA.hotbar.nameChip('puente').text, 'el puente');
-  SA.hotbar.pressKey('8');
+  SA.hotbar.pressKey('9');
   SA.save.flush();
   const again = setup(storage).SA;
   assert.deepEqual(plain(again.save.get().inventory.items.map((i) => i.id)), ['camara', 'cepillo', 'botella', 'pinzas', 'fresa', 'hoja'], 'the save holds no habitat items');
@@ -90,16 +123,16 @@ test('habitat item ids, icons and Spanish names match props.js', () => {
 
 test('keys 1-9 equip that slot; 0 empties hands; empty and out-of-range keys do nothing', () => {
   const { SA } = setup();
-  assert.deepEqual({ ...SA.hotbar.pressKey('2') }, { action: 'equip', id: 'cepillo' });
+  assert.deepEqual({ ...SA.hotbar.pressKey('4') }, { action: 'equip', id: 'cepillo' });
   assert.equal(SA.inventory.equipped(), 'cepillo');
   // pressing the equipped slot's key keeps it in hand
-  assert.equal(SA.hotbar.pressKey('2').action, 'equip');
+  assert.equal(SA.hotbar.pressKey('4').action, 'equip');
   assert.equal(SA.inventory.equipped(), 'cepillo');
-  assert.equal(SA.hotbar.pressKey('4').id, 'pinzas');
+  assert.equal(SA.hotbar.pressKey('2').id, 'pinzas');
   assert.deepEqual({ ...SA.hotbar.pressKey('0') }, { action: 'unequip', id: 'pinzas' });
   assert.equal(SA.inventory.equipped(), null);
   assert.equal(SA.hotbar.pressKey('0').action, 'none');   // already empty-handed
-  for (const k of ['9', 'a', '10', '', ' ', undefined, null, 3, 'Digit1']) {
+  for (const k of ['5', 'a', '10', '', ' ', undefined, null, 3, 'Digit1']) {
     SA.hotbar.pressKey('1');
     assert.equal(SA.hotbar.pressKey(k).action, 'none', String(k));
     assert.equal(SA.inventory.equipped(), 'camara', `${k} left hands alone`);
@@ -113,28 +146,31 @@ test('tapping a slot equips it, tapping it again unequips, other slots switch, b
   assert.equal(SA.hotbar.tapSlot(1).id, 'camara');
   assert.deepEqual({ ...SA.hotbar.tapSlot(1) }, { action: 'unequip', id: 'camara' });
   assert.equal(SA.inventory.equipped(), null);
-  for (const n of [0, 9, 13, -1, 1.5, NaN, '1', null, undefined]) assert.equal(SA.hotbar.tapSlot(n).action, 'none', String(n));
+  for (const n of [0, 11, 13, -1, 1.5, NaN, '1', null, undefined]) assert.equal(SA.hotbar.tapSlot(n).action, 'none', String(n));
   assert.equal(SA.inventory.equipped(), null);
 });
 
-test('slots show counts, follow inventory changes and cap at nine', () => {
+test('slots show counts, follow inventory changes and cap at ten', () => {
   const { SA } = setup();
   SA.inventory.add('fresa', 3);
   SA.inventory.add('hoja', 2);
   const s = SA.hotbar.slots();
   assert.equal(s.length, 10);
-  assert.deepEqual(plain(s.slice(8).map((x) => [x.slot, x.id, x.count])),[[9, 'fresa', 3], [10, 'hoja', 2]]);
-  assert.equal(SA.hotbar.pressKey('9').id, 'fresa');
-  assert.equal(SA.hotbar.slots()[8].equipped, true);
-  // using up the equipped item empties hands and the slot closes up
+  assert.deepEqual(plain([s[4], s[9]].map((x) => [x.slot, x.id, x.count])), [[5, 'fresa', 3], [10, 'hoja', 2]]);
+  assert.equal(SA.hotbar.pressKey('5').id, 'fresa');
+  assert.equal(SA.hotbar.slots()[4].equipped, true);
+  // using up the equipped item empties hands; la fresa keeps its slot at 0, the find closes up only when gone
   SA.inventory.remove('fresa', 3);
   assert.equal(SA.inventory.equipped(), null);
-  assert.equal(SA.hotbar.slotItem(9), 'hoja');
+  assert.equal(SA.hotbar.slotItem(5), 'fresa');
+  assert.equal(SA.hotbar.slots()[4].count, 0);
+  assert.equal(SA.hotbar.slotItem(10), 'hoja');
+  SA.inventory.remove('hoja', 2);
   assert.equal(SA.hotbar.slotItem(10), null);
   // the shipped items stay under the cap: register a few fixture finds to hit it
   const extra = ['aaa', 'bbb', 'ccc', 'ddd'].map((id) => ({ id, icon: '?', name: { es: 'la ' + id, en: id }, gender: 'f', kind: 'find', stackable: true }));
   SA.data.register('items', extra);
-  for (const id of ['fresa', 'aaa', 'bbb', 'ccc', 'ddd']) SA.inventory.add(id);
+  for (const id of ['aaa', 'bbb', 'ccc', 'ddd']) SA.inventory.add(id);
   assert.equal(SA.hotbar.slots().length, SA.hotbar.MAX_SLOTS);
   assert.equal(SA.hotbar.slotItem(SA.hotbar.MAX_SLOTS + 1), null);
 });
@@ -182,37 +218,44 @@ test('hotbar view: one big icon button per item, count badge, highlighted equipp
   const { doc } = fakeDoc();
   const v = view.hotbarView.create(doc);
   const bar = v.element;
-  assert.equal(bar.children.length, 8);
+  assert.equal(bar.children.length, 9);
   // AS-0461: las pinzas show the drawn tweezers (inline SVG), not an emoji
-  assert.ok(bar.children[3].innerHTML.startsWith('<svg') && bar.children[3].innerHTML.includes('M12 2 L8.6 13'), 'the pinzas slot is the drawn tweezers icon');
-  assert.deepEqual(bar.children.map((b) => (b.textContent || '').replace(/\d+$/, '')), ['📷', '🪮', '🫗', '', '🌳', '🌼', '💧', '🌉']);
-  assert.deepEqual(bar.children.slice(4).map((b) => b.children[0].textContent), ['2', '1', '3', '3'], 'star cost shown as a small number');
+  assert.ok(bar.children[1].innerHTML.startsWith('<svg') && bar.children[1].innerHTML.includes('M12 2 L8.6 13'), 'the pinzas slot is the drawn tweezers icon');
+  assert.deepEqual(bar.children.map((b) => (b.textContent || '').replace(/\d+$/, '')), ['📷', '', '🫗', '🪮', '🍓', '🌳', '🌼', '💧', '🌉']);
+  assert.deepEqual(bar.children.slice(5).map((b) => b.children[0].textContent), ['2', '1', '3', '3'], 'star cost shown as a small number');
+  // AS-0486: the empty strawberry slot stays, dimmed, with "0"
+  assert.equal(bar.children[4].children[0].textContent, '0');
+  assert.equal(bar.children[4].style.opacity, '0.45');
+  assert.ok(bar.children.filter((b, i) => i !== 4).every((b) => b.style.opacity === undefined), 'only the empty slot is dimmed');
   assert.equal(bar.children[0].attrs['aria-label'], 'la cámara');
   assert.ok(bar.children.every((b) => b.style.width === '72px' && b.style.height === '72px'));
   assert.ok(bar.children.slice(0, 4).every((b) => b.children.length === 0));
   assert.ok(bar.children.every((b) => b.attrs['aria-pressed'] === 'false'));
+  bar.children[4].on.pointerdown({ preventDefault() {}, stopPropagation() {} });   // tap the empty strawberry: nothing happens
+  assert.equal(view.inventory.equipped(), null);
 
-  bar.children[1].on.pointerdown({ preventDefault() {}, stopPropagation() {} });   // tap slot 2
+  bar.children[3].on.pointerdown({ preventDefault() {}, stopPropagation() {} });   // tap slot 4
   assert.equal(view.inventory.equipped(), 'cepillo');
-  assert.equal(bar.children[1].attrs['aria-pressed'], 'true');
-  assert.match(bar.children[1].style.cssText, /#ff9f1c/);
+  assert.equal(bar.children[3].attrs['aria-pressed'], 'true');
+  assert.match(bar.children[3].style.cssText, /#ff9f1c/);
   assert.doesNotMatch(bar.children[0].style.cssText, /#ff9f1c/);
 
-  bar.children[1].on.pointerdown({ preventDefault() {}, stopPropagation() {} });   // tap again: hands empty
+  bar.children[3].on.pointerdown({ preventDefault() {}, stopPropagation() {} });   // tap again: hands empty
   assert.equal(view.inventory.equipped(), null);
   assert.ok(bar.children.every((b) => b.attrs['aria-pressed'] === 'false'));
 
   view.inventory.add('fresa', 4);                                               // external change, picked up by update()
   v.update();
   assert.equal(bar.children.length, 9);
-  assert.equal(bar.children[8].children[0].textContent, '4');
+  assert.equal(bar.children[4].children[0].textContent, '4');
+  assert.equal(bar.children[4].style.opacity, undefined, 'a held strawberry is not dimmed');
   const before = bar.children[0];
   v.update();
   assert.equal(bar.children[0], before, 'no rebuild when nothing changed');
 
-  view.hotbar.pressKey('9');                                                       // key press, then update()
+  view.hotbar.pressKey('5');                                                       // key press, then update()
   v.update();
-  assert.equal(bar.children[8].attrs['aria-pressed'], 'true');
+  assert.equal(bar.children[4].attrs['aria-pressed'], 'true');
 
   v.setHidden(true); assert.equal(bar.style.display, 'none');
   v.setHidden(false); assert.equal(bar.style.display, 'flex');
@@ -279,11 +322,11 @@ test('hotbar view: the name chip flashes ~1.5 s on equip, speaks it, and is neve
   const chip = made[1];
   assert.match(chip.style.cssText, /display:none/);                                       // hidden until something is equipped
 
-  tapSlot(v, 1);                                                                          // equip el cepillo
+  tapSlot(v, 3);                                                                          // equip el cepillo
   assert.equal(chip.textContent, '🪮 el cepillo');
   assert.equal(chip.style.display, 'flex');
   assert.deepEqual(said, ['item:cepillo']);
-  assert.match(g.hotbarView ? v.element.children[1].style.cssText : '', /#ff9f1c/);       // the slot ring is unchanged
+  assert.match(g.hotbarView ? v.element.children[3].style.cssText : '', /#ff9f1c/);      // the slot ring is unchanged
 
   clock.t += 1000; v.update();
   assert.equal(chip.style.display, 'flex');

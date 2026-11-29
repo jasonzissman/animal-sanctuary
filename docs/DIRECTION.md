@@ -9,8 +9,8 @@ current; when your change sets or changes something future tickets must follow, 
   little above them. You walk up to animals to do things. The old top-down/orbit view is no longer the main view;
   the orbit keys and buttons now swing the camera around the player.
 - **Habitat building is hotbar items (AS-0448, slice 1 of AS-0382).** `game/data/items.js` has four `kind: 'habitat'` items whose ids are
-  prop ids: 🌳 `arbol`, 🌼 `flores`, 💧 `charca`, 🌉 `puente` (order: tools, these, then food and finds; MAX_SLOTS = 12, keys 1-9 reach the
-  first nine). They are always held (`SA.inventory` never saves them; one in hand is in memory only, so a reload starts empty-handed) and each
+  prop ids: 🌳 `arbol`, 🌼 `flores`, 💧 `charca`, 🌉 `puente` (AS-0486 bar order: 📷 cámara, pinzas, 🫗 botella, 🪮 cepillo, 🍓 fresa, these four, then one mission 'find' slot; MAX_SLOTS = 10, keys 1-9 reach
+  the first nine; la fresa carries `always: true` in items.js so it stays on the bar dimmed with "0" when empty, and equipping it at 0 does nothing). They are always held (`SA.inventory` never saves them; one in hand is in memory only, so a reload starts empty-handed) and each
   slot shows its star cost as a small number. `SA.hotbar.armedProp()` names the armed prop. `SA.sandbox` has no mode or tray: with one armed,
   a ground tap places it through `SA.habitat` (cost/biome/terrain/spacing, toasts "⭐ Necesitas más" / "🙈 Aquí no", speaks `prop:<id>`), a tap
   on a placed prop of the same kind removes it and refunds the stars. Picking and the hotbar stay on. New buildable props: add the prop row plus a habitat item.

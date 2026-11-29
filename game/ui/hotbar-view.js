@@ -119,7 +119,10 @@
         b.setAttribute('aria-label', SA.data.get('items', s.id).name.es);
         b.setAttribute('aria-pressed', s.equipped ? 'true' : 'false');
         // A stack shows its count; a habitat item (AS-0448) shows its star cost as a small number: just a digit, no words.
-        var tag = typeof s.cost === 'number' ? String(s.cost) : (s.count > 1 ? String(s.count) : '');
+        // AS-0486: an always-on item at count 0 (la fresa) stays on the bar dimmed, with "0".
+        var empty = s.count === 0;
+        if (empty) { b.style.opacity = '0.45'; b.setAttribute('data-sa-empty', '1'); }
+        var tag = typeof s.cost === 'number' ? String(s.cost) : (s.count > 1 || empty ? String(s.count) : '');
         if (tag) {
           var badge = doc.createElement('span');
           badge.style.cssText = BADGE;

@@ -45,6 +45,7 @@ globalThis.SA_MANIFEST = {
     'game/peaks.js',
     'game/terrain-color.js',
     'game/camera.js',
+    'game/camera-canopy.js',
     'game/camera-frame.js',
     'game/camera-fit.js',
     'game/station.js',

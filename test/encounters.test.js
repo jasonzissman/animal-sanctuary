@@ -50,6 +50,26 @@ test('about 1 in 4 animals gets a need, never above MAX, never on excluded (miss
   }
 });
 
+test('2x map (AS-0283): needs spread over every biome, and each biome can have one on its own', () => {
+  const { SA, animals } = setup();
+  const biomes = [...new Set(animals.map((a) => a.biome))];
+  assert.ok(biomes.length >= 4);
+  assert.ok(SA.encounters.MAX >= biomes.length, 'room for one need per biome');
+  assert.ok(SA.encounters.COOLDOWN_MS <= 20000, 'refills quickly on the bigger map');
+  for (let seed = 1; seed <= 20; seed++) {
+    const s = setup(seed);
+    s.enc.sync({ animals, excludeIds: [] });
+    const got = new Set(s.enc.tasks().map((t) => animals.find((a) => a.id === t.animalId).biome));
+    for (const b of biomes) assert.ok(got.has(b), `seed ${seed}: a need in ${b}`);
+  }
+  for (const b of biomes) {
+    const here = animals.filter((a) => a.biome === b);
+    const s = setup(5);
+    s.enc.sync({ animals: here.slice(0, 4), excludeIds: [] });
+    assert.ok(s.enc.tasks().length >= 1, 'a need can occur in ' + b);
+  }
+});
+
 test('tasks are shaped for SA.nearbyTask and the need is data (icon, care task, hint)', () => {
   const { SA, enc, animals } = setup();
   enc.sync({ animals, excludeIds: [] });

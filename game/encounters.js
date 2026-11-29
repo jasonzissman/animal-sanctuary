@@ -19,10 +19,10 @@
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var MAX = 4;                  // never more needy animals than this at once
+  var MAX = 8;                  // never more needy animals than this at once (2x map, AS-0283: room for a few in every biome)
   var PER_ANIMALS = 4;          // about one needy animal in four
   var CALL_GAP_MS = 20000;      // an animal calls out at most once per this long
-  var COOLDOWN_MS = 30000;      // after a need is fixed, wait this long before a new one appears
+  var COOLDOWN_MS = 15000;      // after a need is fixed, wait this long before a new one appears (a bigger map needs refilling faster)
 
   function create(opts) {
     opts = opts || {};
@@ -65,13 +65,21 @@
         var options = SA.data.all('needs').filter(function (n) { return fits(n, animal); });
         if (options.length) {
           var need = pick(options);
-          needs[animal.id] = { id: 'enc' + (++serial), animalId: animal.id, need: need };
+          needs[animal.id] = { id: 'enc' + (++serial), animalId: animal.id, need: need, biome: animal.biome };
           order.push(animal.id);
           return true;
         }
         pool = pool.filter(function (a) { return a !== animal; });
       }
       return false;
+    }
+
+    // Of the free animals, only those living in the biome(s) that currently hold the fewest needs.
+    function leastServed(free) {
+      var count = {}, best = Infinity;
+      Object.keys(needs).forEach(function (id) { var b = needs[id].biome; count[b] = (count[b] || 0) + 1; });
+      free.forEach(function (a) { best = Math.min(best, count[a.biome] || 0); });
+      return free.filter(function (a) { return (count[a.biome] || 0) === best; });
     }
 
     function sync(input) {
@@ -88,7 +96,8 @@
       var target = Math.min(MAX, Math.round(list.length / PER_ANIMALS));
       while (order.length < target) {
         var free = list.filter(function (a) { return !skip[a.id] && !needs[a.id]; });
-        if (!addOne(free)) break;
+        // Spread over the whole map (AS-0283): prefer the biomes with the fewest needs so every biome gets one before any gets two.
+        if (!addOne(leastServed(free)) && !addOne(free)) break;
       }
     }
 

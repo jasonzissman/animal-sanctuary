@@ -50,7 +50,8 @@
     var run = false;            // Shift held: the avatar runs (SA.player RUN_SPEED) while moving forward
     var clearK = 1;             // smoothed fraction (0..1) of the camera's reach kept by SA.camera.clearPath
     var frame = C.NO_FRAME || { weight: 0, addDist: 0, addPitch: 0, addLookY: 0, addFov: 0 };   // eased SA.camera.frameAbove offsets (AS-0116)
-    var still = 0;              // seconds standing still (SA.camera.frameHold): the look-up waits ~0.6 s (AS-0216)
+    var roomK = 0, roomLast = null;   // AS-0543: eased 0..1 weight of the indoor view (SA.camera.roomView) and its last values
+    var still = 0;            // seconds standing still (SA.camera.frameHold): the look-up waits ~0.6 s (AS-0216)
     var autoTimer = null;      // SA.climb.autoStep push timer (AS-0157): pushing forward into a tree for AUTO_CLIMB_MS climbs it
     var turn = null;           // eased avatar turn from glideTo (SA.turn); any walking/turning input cancels it (AS-0089)
     var baseFov = typeof camera.fov === 'number' ? camera.fov : C.DEFAULTS.fovDeg, lastFov = baseFov;
@@ -78,12 +79,22 @@
       // When collision pulls the camera in, its height shrinks too (SA.camera.pulledHeight) so the view never steepens (AS-0393).
       var look = C.DEFAULTS.lookY + frame.addLookY;
       var py = SA.map.cameraHeight(C.pulledHeight(fr, p, px, pz, look) + camY, px, pz, undefined, player.y);   // player.y: a bridge deck under the camera is the floor when you walk on it (AS-0305)
-      if (SA.station && SA.station.room && !player.climb) py = C.roomHeight(py, player, SA.station.room());   // AS-0519: below the ceiling while the player is in the station
+      var lookAtY = look + camY, fovNow = baseFov + frame.addFov;
+      if (SA.station && SA.station.room && !player.climb) {
+        var room = SA.station.room();
+        // AS-0543: inside the station the camera rises (4 m), looks nearly level and widens its fov, so the high ceiling shows (eased in / out).
+        var rv = C.roomView ? C.roomView(player, room, { x: px, z: pz }, { x: state.x, z: state.z }) : null;
+        if (rv) roomLast = rv;
+        if (roomLast && roomK > 0.001) {
+          py += (roomLast.eyeY - py) * roomK; lookAtY += (roomLast.lookY - lookAtY) * roomK; fovNow += (roomLast.fovDeg - baseFov) * roomK;
+        }
+        py = C.roomHeight(py, player, room);   // AS-0519: below the ceiling while the player is in the station
+      }
       if (SA.peaks && SA.peaks.cameraY) py = SA.peaks.cameraY(px, py, pz, player.x, (player.y || 0) + 1, player.z, 0.4);   // never inside / behind a peak (AS-0214)
       camera.position.set(px, py, pz);
-      camera.lookAt(state.x, look + camY, state.z);   // look at about animal height (higher near treetops)
-      if (typeof camera.fov === 'number' && Math.abs(baseFov + frame.addFov - lastFov) > 0.01) {
-        lastFov = baseFov + frame.addFov; camera.fov = lastFov;
+      camera.lookAt(state.x, lookAtY, state.z);   // look at about animal height (higher near treetops)
+      if (typeof camera.fov === 'number' && Math.abs(fovNow - lastFov) > 0.01) {
+        lastFov = fovNow; camera.fov = lastFov;
         if (camera.updateProjectionMatrix) camera.updateProjectionMatrix();
       }
     }
@@ -274,6 +285,8 @@
             { ground: ground, still: still, moving: moving, dist: state.dist, pitch: state.pitch, fov: baseFov, aspect: size.width / size.height, hudTop: hudTop });
           frame = C.easeFrame(frame, ftarget, dt, C.frameRate ? C.frameRate(frame, ftarget, !!player.climb) : 6);   // AS-0402: slow in, no snapping
         }
+        var inside = !!(SA.station && SA.station.room && !player.climb && C.inRoom(player, SA.station.room()));
+        roomK += ((inside ? 1 : 0) - roomK) * (1 - Math.exp(-4 * Math.min(dt, 0.1)));
         var want = C.chasePosition(framed(), player), full = Math.hypot(want.x - player.x, want.z - player.z);
         var kept = full > 1e-6 ? C.clearPath(player, want, player.climb ? [] : obs, null, player.climb || !SA.station ? [] : SA.station.layout().walls) / full : 1;   // up a tree: nothing in the way
         if (kept > 0 && full > 1e-6 && SA.station && SA.station.room && !player.climb) kept = Math.min(kept, C.roomClear(player, want, SA.station.room()) / full);   // AS-0519: inside the room, wall to wall

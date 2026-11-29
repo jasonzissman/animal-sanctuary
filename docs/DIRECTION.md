@@ -89,6 +89,10 @@ current; when your change sets or changes something future tickets must follow, 
 - **The avatar stays framed above the bottom HUD (AS-0546).** The default chase view keeps the avatar's head, chest, hips and knees on screen and above
   the hotbar while standing, walking and running, at desktop, 4:3 tablet and landscape-phone sizes (pure check: `SA.cameraFit`, `game/camera-fit.js`;
   `test/camera-fit.test.js`). It is tuned with `SA.camera.DEFAULTS.lookY` (0.4): change a chase default only with that test passing.
+- **The station inside is one open double-height room (AS-0543).** The 8.7 m walls' band, cornice and window frames are strips on the
+  OUTSIDE faces only (`upperWalls`, `game/render/station.js`); nothing spans the room or juts from the inner faces below the roof underside.
+  Indoors the chase camera rises to 4 m, looks nearly level and widens its fov so the high ceiling shows (`SA.camera.roomView`,
+  `game/camera-room.js`, eased in and out by the rig; `test/station-open.test.js`). The room is still wall to wall (`roomClear`).
 - **Treetop framing (AS-0547).** Up a tree (a climb top) the camera pulls back and up until the avatar AND any animal perched within
   ~4 m are on screen above the bottom HUD (`SA.camera.canopyFrame`, `game/camera-canopy.js`, solved from the chase geometry and the
   viewport the rig passes; `test/camera-canopy.test.js` at desktop, tablet and landscape-phone sizes). Leaves/branches never collide with

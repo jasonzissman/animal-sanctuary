@@ -6,6 +6,7 @@
  *       Fills every biome strip across its whole width and the whole z range of SA.map.BOUNDS. Each rule's items are dealt
  *       round-robin into the four quadrants of the strip (west/east half x north/south half), so no corner stays empty.
  *       Nothing lands in water, on the spawn clearing, on a forest dirt path (SA.forestPaths), on the station footprint, or within `gap` of an earlier item.
+ *       Memoised per seed (AS-0502): repeated calls return the same frozen array of frozen entries; copy before mutating. resetCache() clears it.
  *       `size` is a ready scale for the builder (null for items with a fixed shape); `rot` is a yaw in radians.
  *   SA.decorPlan.quadrant(biomeId, x, z) -> 0..3 (bit 0 = east half, bit 1 = south half)
  * game/render/decor.js turns each entry into a mesh; the peaks (SA.peaks) are placed there but reserve space here.
@@ -63,8 +64,8 @@
     return true;
   }
 
-  function plan(opts) {
-    var M = SA.map, rand = M.rng(opts && opts.seed !== undefined ? opts.seed : 42), B = M.BOUNDS, out = [], taken = [];
+  function compute(seed) {
+    var M = SA.map, rand = M.rng(seed), B = M.BOUNDS, out = [], taken = [];
     if (SA.peaks) SA.peaks.LIST.forEach(function (p) {
       taken.push([p.x, p.z]);
       for (var a = 0; a < 8; a++) taken.push([p.x + 2 * Math.cos(a * Math.PI / 4), p.z + 2 * Math.sin(a * Math.PI / 4)]);   // keeps pines off the slope
@@ -96,5 +97,19 @@
     return out;
   }
 
-  SA.decorPlan = { RULES: RULES, plan: plan, quadrant: quadrant, tintAt: tintAt };
+  // AS-0502: one plan per seed, shared by the decor renderer, the ground cover and the tests. Frozen (array and entries) so no caller can corrupt it.
+  var cache = {};
+  function plan(opts) {
+    var seed = opts && opts.seed !== undefined ? opts.seed : 42, key = String(seed);
+    if (!Object.prototype.hasOwnProperty.call(cache, key)) {
+      var out = compute(seed);
+      out.forEach(Object.freeze);
+      cache[key] = Object.freeze(out);
+    }
+    return cache[key];
+  }
+  /** Forget the memo (only needed if a test swaps one of the optional modules usable() consults after the first plan). */
+  function resetCache() { cache = {}; }
+
+  SA.decorPlan = { RULES: RULES, plan: plan, quadrant: quadrant, tintAt: tintAt, resetCache: resetCache };
 })(typeof window !== 'undefined' ? window : globalThis);

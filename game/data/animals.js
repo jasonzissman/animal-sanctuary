@@ -24,6 +24,8 @@
  *   voice     optional vocab key of the sound it makes ('phrase:oinc'); a vocab entry may set `pitch` (1 = normal, higher = squeakier)
  *   wag       optional { part: <one of its part keys>, angle: radians 0..1.2, hz: swings per second 0.5..8 }: the happy tail-wag.
  *             SA.wag (game/wag.js) turns it into a rotation, so any animal can wag; nothing special-cases an id (AS-0318).
+ *   collar    optional { y, z, r } (AS-0403): where the friend's golden collar sits (neck height y, forward z, ring radius r), animal-local.
+ *             Omitted = derived from the head/body parts by SA.collar (game/collar.js).
  *   sounds    optional { sad?: <SA.audio sfx name> }: the sfx a mission plays for a mood (the puppy's whine); engine code
  *             reads SA.wag.sound(animal, 'sad') and never an id. test/puppy.test.js checks the names exist in SA.audio.
  *   baby      optional { of: <animal id>, scale, headScale, eyeScale }: marks a baby variant of another animal. Its parts list is
@@ -164,6 +166,13 @@
     if (a.sleepPose !== undefined) oneOf(a.sleepPose, ['curl', 'hang'], 'sleepPose');
     if (a.herd !== undefined && (!Number.isInteger(a.herd) || a.herd < 1 || a.herd > 5)) fail('herd', 'must be an integer from 1 to 5 (got ' + JSON.stringify(a.herd) + ')');
     if (a.voice !== undefined && (typeof a.voice !== 'string' || !/^[a-z]+:\S+$/.test(a.voice))) fail('voice', 'must be a vocab key like "phrase:oinc"');
+    if (a.collar !== undefined) {
+      var c = a.collar;
+      if (!c || typeof c !== 'object') fail('collar', 'must be an object { y, z, r }');
+      if (!isNum(c.y)) fail('collar.y', 'must be a number (the neck height)');
+      if (!isNum(c.z)) fail('collar.z', 'must be a number (how far forward the neck is)');
+      if (!isNum(c.r) || c.r <= 0) fail('collar.r', 'must be a positive number (the ring radius)');
+    }
     if (a.wag !== undefined) {
       var w = a.wag;
       if (!w || typeof w !== 'object') fail('wag', 'must be an object { part, angle, hz }');

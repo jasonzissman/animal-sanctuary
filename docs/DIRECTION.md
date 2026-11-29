@@ -97,6 +97,8 @@ current; when your change sets or changes something future tickets must follow, 
   OUTSIDE faces only (`upperWalls`, `game/render/station.js`); nothing spans the room or juts from the inner faces below the roof underside.
   Indoors the chase camera rises to 4 m, looks nearly level and widens its fov so the high ceiling shows (`SA.camera.roomView`,
   `game/camera-room.js`, eased in and out by the rig; `test/station-open.test.js`). The room is still wall to wall (`roomClear`).
+  AS-0453: the indoor view dips 10 deg at fov 76, and the eye comes down when a wall pins the camera close (`ROOM.kneeRise`), so the avatar
+  clears the hotbar indoors too whenever the camera is at least ~1.6 m behind it (`test/camera-verify.test.js`, desktop and tablet).
 - **Treetop framing (AS-0547).** Up a tree (a climb top) the camera pulls back and up until the avatar AND any animal perched within
   ~4 m are on screen above the bottom HUD (`SA.camera.canopyFrame`, `game/camera-canopy.js`, solved from the chase geometry and the
   viewport the rig passes; `test/camera-canopy.test.js` at desktop, tablet and landscape-phone sizes). Leaves/branches never collide with

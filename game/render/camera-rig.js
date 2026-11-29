@@ -90,6 +90,15 @@
         }
         py = C.roomHeight(py, player, room);   // AS-0519: below the ceiling while the player is in the station
       }
+      var tw = C.tightWeight && !player.climb && !(SA.station && SA.station.room && C.inRoom(player, SA.station.room())) ? C.tightWeight(clearK) : 0;
+      if (tw > 0.001) {
+        // AS-0575: a trunk pulled the camera in close: rise and re-aim so the avatar's head and torso stay above the hotbar (eased by clearK).
+        var tsize = { width: canvas.clientWidth || viewH() * 4 / 3, height: viewH() };
+        var tv = C.tightView(Math.hypot(px - player.x, pz - player.z),
+          { fov: baseFov, camY: py - camY, hudTop: SA.cameraFit && SA.hud ? SA.cameraFit.hudTop(tsize) / tsize.height : undefined });
+        var ty = camY + tv.camY, tl = ty - Math.hypot(state.x - px, state.z - pz) * Math.tan(tv.axisDeg * Math.PI / 180);
+        py += (ty - py) * tw; lookAtY += (tl - lookAtY) * tw; fovNow += tv.fovAdd * tw;
+      }
       if (SA.peaks && SA.peaks.cameraY) py = SA.peaks.cameraY(px, py, pz, player.x, (player.y || 0) + 1, player.z, 0.4);   // never inside / behind a peak (AS-0214)
       camera.position.set(px, py, pz);
       camera.lookAt(state.x, lookAtY, state.z);   // look at about animal height (higher near treetops)

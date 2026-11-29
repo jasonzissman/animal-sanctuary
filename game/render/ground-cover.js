@@ -1,4 +1,4 @@
-/* SA.render.createGroundCover(THREE, { scene, getPlayer }): instanced grass tufts and the per-biome ground plants (AS-0294, AS-0295).
+/* SA.render.createGroundCover(THREE, { scene, getPlayer, getCamera? }): instanced grass tufts and the per-biome ground plants (AS-0294, AS-0295).
  * Where things go is the pure, seeded SA.groundCoverPlan; what each plant is (biome, shape, size, colours, sway) is game/data/plants.js;
  * the geometry is game/render/plant-shapes.js. Here each biome's grass and each plant is ONE THREE.InstancedMesh holding a fixed pool of
  * instances that is recycled around the player: every metre the player walks, SA.groundCoverPlan.select() picks the nearby entries
@@ -83,17 +83,20 @@
     });
     opts.scene.add(group);
 
-    var lastX = 1e9, lastZ = 1e9, radius = RADIUS;
+    var lastX = 1e9, lastZ = 1e9, lastCx = 1e9, lastCz = 1e9, radius = RADIUS;
     // Quality (AS-0413): a lower level shrinks the draw radius (the area, so the instance count, follows grass density) and forces one
     // refill into the same preallocated buffers: no rebuild, no allocation.
     if (SA.qualityDetail) SA.qualityDetail.subscribe(function (q) { radius = SA.qualityDetail.radius(RADIUS, q.grass); lastX = lastZ = 1e9; });
 
-    function fill(pool, px, pz) {
-      var n = P.select(pool.grid, px, pz, radius, pool.picked), m = pool.mesh.instanceMatrix.array, c = pool.mesh.instanceColor.array;
-      for (var j = 0; j < n; j++) {
-        var i = pool.picked[j], e = pool.entries[i], cs = Math.cos(e.rot) * e.scale, sn = Math.sin(e.rot) * e.scale, o = j * 16;
+    function fill(pool, px, pz, cx, cz) {
+      var got = P.select(pool.grid, px, pz, radius, pool.picked), m = pool.mesh.instanceMatrix.array, c = pool.mesh.instanceColor.array, n = 0;
+      for (var k = 0; k < got; k++) {
+        var i = pool.picked[k], e = pool.entries[i];
+        var f = P.fadeAt ? P.fadeAt(e.x, e.z, px, pz, cx, cz) : 1;   // AS-0575: hidden / shrunk near the avatar and the camera, so it never covers the legs
+        if (f <= 0) continue;
+        var j = n++, cs = Math.cos(e.rot) * e.scale * f, sn = Math.sin(e.rot) * e.scale * f, o = j * 16;
         m[o] = cs; m[o + 1] = 0; m[o + 2] = -sn; m[o + 3] = 0;
-        m[o + 4] = 0; m[o + 5] = e.scale; m[o + 6] = 0; m[o + 7] = 0;
+        m[o + 4] = 0; m[o + 5] = e.scale * f; m[o + 6] = 0; m[o + 7] = 0;
         m[o + 8] = sn; m[o + 9] = 0; m[o + 10] = cs; m[o + 11] = 0;
         m[o + 12] = e.x; m[o + 13] = e.y - 0.03; m[o + 14] = e.z; m[o + 15] = 1;
         c[j * 3] = pool.colors[i * 3]; c[j * 3 + 1] = pool.colors[i * 3 + 1]; c[j * 3 + 2] = pool.colors[i * 3 + 2];
@@ -107,10 +110,13 @@
       group: group, meshes: meshes,
       update: function (dt) {
         uTime.value += dt || 0;
-        var p = opts.getPlayer && opts.getPlayer();
-        if (!p || (Math.abs(p.x - lastX) < REFILL && Math.abs(p.z - lastZ) < REFILL)) return;
-        lastX = p.x; lastZ = p.z;
-        for (var k = 0; k < pools.length; k++) fill(pools[k], p.x, p.z);
+        var p = opts.getPlayer && opts.getPlayer(), cam = opts.getCamera && opts.getCamera();
+        if (!p) return;
+        var cx = cam ? cam.x : NaN, cz = cam ? cam.z : NaN;   // AS-0575: the camera's near-fade follows it too (swinging the view moves it)
+        var camMoved = !!cam && (!(Math.abs(cx - lastCx) < REFILL) || !(Math.abs(cz - lastCz) < REFILL));
+        if (Math.abs(p.x - lastX) < REFILL && Math.abs(p.z - lastZ) < REFILL && !camMoved) return;
+        lastX = p.x; lastZ = p.z; lastCx = cx; lastCz = cz;
+        for (var k = 0; k < pools.length; k++) fill(pools[k], p.x, p.z, cx, cz);
       },
       stats: function () { return { meshes: meshes.length, instances: meshes.reduce(function (s, m) { return s + m.count; }, 0) }; },
     };

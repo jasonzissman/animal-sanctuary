@@ -14,6 +14,7 @@
  *   SA.census.newState(list) -> state;  SA.census.tick(state, animal) -> entry | null;  SA.census.isDone(state) -> boolean
  *     tick: every unfinished entry the animal fits and has not ticked yet gets this animal (ANY fitting animal counts, and the same
  *     animal never ticks the same entry twice); returns the first entry it ticked (list order), or null when nothing changed.
+ *   SA.census.fromEntries(rows) -> list | null;  SA.census.restoreState(list, ticked) -> state   (AS-0344: rebuild a saved list and its ticks)
  *   SA.census.progress(state) -> [{ entry, have, need, done }]
  *   SA.census.numberWord(n, gender, beforeNoun) -> { text, key }   uno/una, un/una before a noun, dos, tres ...
  *   SA.census.agree(trait, value, gender, plural) -> { text, keys }   the trait phrase agreeing with the noun
@@ -184,6 +185,36 @@
     return { list: list, ticked: list.entries.map(function () { return []; }) };
   }
 
+  // AS-0344: a saved list ([{ trait, value, n }]) rebuilt into a full list; null when any row is not valid (the caller then draws a fresh one).
+  function fromEntries(rows) {
+    if (!Array.isArray(rows) || !rows.length || rows.length > 4) return null;
+    var entries = [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (!r || !ICONS[r.trait] || !Object.prototype.hasOwnProperty.call(ICONS[r.trait], r.value)) return null;
+      if (typeof r.n !== 'number' || r.n % 1 !== 0 || r.n < 1 || r.n > MAX_N) return null;
+      entries.push(makeEntry(r.trait, r.value, r.n));
+    }
+    var d = describe(entries);
+    var list = { entries: entries, es: d.es, vocabKeys: d.vocabKeys };
+    list.key = listKey(list);
+    return list;
+  }
+
+  // The saved ticks ([[animalId]] per entry) as a state for `list`; only registered animals that really fit an entry (and fit within n) survive.
+  function restoreState(list, ticked) {
+    var state = newState(list);
+    if (!Array.isArray(ticked)) return state;
+    list.entries.forEach(function (e, i) {
+      (Array.isArray(ticked[i]) ? ticked[i] : []).forEach(function (id) {
+        var a = typeof id === 'string' ? SA.data.get('animals', id) : null;
+        var ids = state.ticked[i];
+        if (a && ids.length < e.n && ids.indexOf(id) < 0 && matches(a, e)) ids.push(id);
+      });
+    });
+    return state;
+  }
+
   function tick(state, animal) {
     var a = resolve(animal);
     if (!state || !a) return null;
@@ -207,6 +238,6 @@
   function isDone(state) { return !!state && progress(state).every(function (p) { return p.done; }); }
 
   SA.census = { TRAITS: TRAITS, MAX_N: MAX_N, makeRng: makeRng, numberWord: numberWord, agree: agree, matches: matches,
-    pool: pool, candidates: candidates, build: build, generate: generate, newState: newState, tick: tick, progress: progress,
+    pool: pool, candidates: candidates, build: build, generate: generate, newState: newState, fromEntries: fromEntries, restoreState: restoreState, tick: tick, progress: progress,
     isDone: isDone };
 })(typeof window !== 'undefined' ? window : globalThis);

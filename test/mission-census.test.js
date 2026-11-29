@@ -198,3 +198,104 @@ test('the runtime asks the census piece to sync each frame (update hook)', () =>
   startCensus(ctx);
   assert.equal(ctx.census.update({ x: 0, z: 0 }).status, 'none');
 });
+
+// AS-0344: the list and its ticks survive a reload (a fresh page = fresh modules over the same localStorage).
+function memoryStorage() {
+  const m = {};
+  return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; } };
+}
+function boot(ls, rngSeed) {
+  const SA = loadGame(FILES, { localStorage: ls });
+  const missions = SA.missions.create({ rng: seededRng(37), track: () => {} });
+  const rt = SA.missionRuntime.create({ missions, spawn: null, celebrate: () => {}, track: () => {} });
+  const census = SA.missionCensus.create({ missions, audio: { say: () => {}, sfx: () => {} }, report: (e) => rt.report(e), photo: { record: () => {} },
+    rescueLog: SA.rescueLog.create({}), rng: SA.census.makeRng(rngSeed), track: () => {} });
+  return { SA, missions, census };
+}
+function reachCensus(b) {
+  for (const id of ['mama', 'huevo', 'rio', 'fiesta', 'doctor', 'aguila']) { b.missions.start(id); b.missions.complete(); }
+  assert.equal(b.missions.start('censo').ok, true);
+}
+const sig = (v) => JSON.stringify(v.progress.map((p) => [p.entry.trait, p.entry.value, p.have, p.need]));
+
+test('a reload mid-census restores the same list and the same ticks', () => {
+  const ls = memoryStorage();
+  const a = boot(ls, 11);
+  reachCensus(a);
+  const list = a.census.view().list;
+  const first = fitting(a.SA, list.entries[0])[0];
+  assert.equal(a.census.photo(first.id).status, 'tick');
+  const before = sig(a.census.view());
+  a.SA.save.flush();
+  const b = boot(ls, 999);                       // another rng: a regenerated list would differ
+  const v = b.census.view();
+  assert.equal(v.list.key, list.key);
+  assert.equal(v.list.es, list.es);
+  assert.deepEqual(Array.from(v.list.vocabKeys), Array.from(list.vocabKeys));
+  assert.equal(sig(v), before);
+  assert.ok(v.progress.some((p) => p.have > 0), 'the tick is still there');
+  assert.equal(b.census.photo(first.id).status, 'again', 'the same animal does not tick twice after the reload');
+  // finishing from the restored run completes the mission, and the saved run is cleared
+  let last = null;
+  for (const e of b.census.view().list.entries) for (const an of fitting(b.SA, e)) if (!(last && last.status === 'done')) last = b.census.photo(an.id);
+  assert.equal(last.status, 'done');
+  b.census.update();
+  assert.equal(b.SA.save.get().missions.census, undefined);
+});
+
+test('an old save without census data loads without errors and draws a fresh list', () => {
+  const ls = memoryStorage();
+  const a = boot(ls, 5);
+  reachCensus(a);
+  a.SA.save.flush();
+  assert.equal(JSON.parse(ls.getItem('santuario_save_v1')).missions.census, undefined);
+  const b = boot(ls, 5);
+  const v = b.census.view();
+  assert.ok(v && v.list.entries.length >= 2);
+  assert.ok(v.progress.every((p) => p.have === 0));
+});
+
+test('a bad saved census (unknown value, wrong key, bad counts) is ignored and a fresh list is drawn', () => {
+  const ls = memoryStorage();
+  const a = boot(ls, 5);
+  reachCensus(a);
+  const act = a.missions.active();
+  const put = (key, entries) => { a.SA.save.update({ missions: { census: { key, entries, ticked: [['nope']] } } }); a.SA.save.flush(); return boot(ls, 5).census.view(); };
+  assert.ok(put(act.id + ':' + act.seed, [{ trait: 'color', value: 'plaid', n: 2 }]).list.entries.every((e) => e.value !== 'plaid'));
+  const other = put('censo:1', [{ trait: 'color', value: 'gris', n: 2 }]);
+  assert.ok(other.progress.every((p) => p.have === 0));
+  assert.equal(a.SA.census.fromEntries([{ trait: 'size', value: 'grande', n: 9 }]), null);
+  assert.equal(a.SA.census.fromEntries([]), null);
+});
+
+test('bogus or off-list animals in the saved ticks are dropped on restore', () => {
+  const a = boot(memoryStorage(), 6);
+  reachCensus(a);
+  const list = a.census.view().list;
+  const misfitAnimal = misfit(a.SA, list);
+  const st = a.SA.census.restoreState(list, [['not-an-animal', misfitAnimal ? misfitAnimal.id : 'x'], 'junk']);
+  assert.ok(a.SA.census.progress(st).every((p) => p.have === 0));
+  assert.equal(a.SA.census.progress(a.SA.census.restoreState(list, null)).length, list.entries.length);
+});
+
+test('the run is restored with the in-memory fallback too (no localStorage)', () => {
+  const a = boot(undefined, 3);
+  reachCensus(a);
+  assert.equal(a.SA.save.isPersistent(), false);
+  const list = a.census.view().list;
+  a.census.photo(fitting(a.SA, list.entries[0])[0].id);
+  const census2 = a.SA.missionCensus.create({ missions: a.missions, audio: {}, photo: { record: () => {} }, rng: a.SA.census.makeRng(77), track: () => {} });
+  const v = census2.view();                      // fresh module state over the page's own in-memory save
+  assert.equal(v.list.key, list.key);
+  assert.ok(v.progress.some((p) => p.have > 0));
+});
+
+test('leaving the census step (abandon) clears the saved run', () => {
+  const a = boot(memoryStorage(), 4);
+  reachCensus(a);
+  a.census.view();
+  assert.ok(a.SA.save.get().missions.census);
+  a.missions.abandon();
+  a.census.update();
+  assert.equal(a.SA.save.get().missions.census, undefined);
+});

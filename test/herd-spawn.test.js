@@ -17,8 +17,15 @@ function world() {
   for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   const { SA, THREE } = ctx;
   SA.render.instances.reset();
-  return { SA, THREE, animals: SA.render.buildAnimals(THREE, {}) };
+  return { SA, THREE, ctx, animals: SA.render.buildAnimals(THREE, {}) };
 }
+
+test('ambient: update() and setAvoid() use the cached rig array and never call Object.keys (AS-0286)', () => {
+  const { SA, ctx, animals } = world();
+  const amb = SA.render.createAmbient({ animals, avoid: [] });
+  vm.runInContext('Object.keys = function () { throw new Error("Object.keys called per frame"); };', ctx);
+  assert.doesNotThrow(() => { for (let i = 0; i < 20; i++) amb.update(0.05); amb.setAvoid([[0, 0, 1]]); });
+});
 
 test('instances: byId, of and get resolve an instanceId, a tapped instance, the nearest one, else the first', () => {
   const { SA, animals } = world();

@@ -40,7 +40,7 @@
     } catch (e) { report('photoCapture.start', e); }
     // Startup sweep (AS-0277): remove pictures a closed session left behind (stored but dropped from save.album). Best effort.
     try { if (SA.albumPics && SA.albumPics.sweep) SA.albumPics.sweep(); } catch (e) { report('albumPics.sweep', e); }
-    var game = null;
+    var game = null, nearbyList = [], nearbyPool = [];   // reused by the nearby-animals callback below (AS-0286)
     // The rescue mission (SA.mission, played by SA.missionFlow): find an animal that fits, help it, then la cámara photo.
     try { game = SA.mission.create({ biome: function () { return SA.round.biomeForRig(stage.rig); } });
       // Your animal friend (AS-0175) leads the way whenever a hint is used (silhouette, biome glow or the arrow): it runs toward the nearest answer.
@@ -59,8 +59,20 @@
         // Small tasks appear only near their animal (AS-0225): the gate reads where the player and the visible animals are.
         // AS-0255: every herd instance is listed under its species id; SA.render.instances.get resolves that id to the nearest one,
         // so the glow ring, need icon and care task land on the instance the player is walking up to.
+        // AS-0286: the list and its entries are reused every frame (no filter/map allocation); consumers read it synchronously.
         nearby: { player: function () { var p = stage.rig.getPlayer(); if (p && SA.render.instances) SA.render.instances.setNear(p.x, p.z); return p; }, animals: function () {
-          return stage.animals.children.filter(function (g) { return g.visible; }).map(function (g) { return { id: g.userData.animalId, instanceId: g.name, x: g.position.x, z: g.position.z }; });
+          var kids = stage.animals.children, n = 0;
+          for (var i = 0; i < kids.length; i++) {
+            var g = kids[i];
+            if (!g.visible) continue;
+            var e = nearbyPool[n];
+            if (!e) e = nearbyPool[n] = { id: '', instanceId: '', x: 0, z: 0 };
+            nearbyList[n] = e;
+            e.id = g.userData.animalId; e.instanceId = g.name; e.x = g.position.x; e.z = g.position.z;
+            n++;
+          }
+          nearbyList.length = n;
+          return nearbyList;
         } } });
       if (ctl.taskShown) stage.getTask = ctl.taskShown;      // the glow ring round the current small-task animal (AS-0226)
       if (ctl.encounterNeeds) stage.getNeeds = ctl.encounterNeeds;      // floating need icons over animals that ask for help (AS-0245)

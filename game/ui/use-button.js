@@ -37,7 +37,7 @@
       if (want !== shown) { shown = want; b.style.display = want ? 'block' : 'none'; if (SA.hudPlace) SA.hudPlace.refresh(); }
       if (!want) return;
       var ic = iconFor(SA.inventory && SA.inventory.equipped ? SA.inventory.equipped() : null);
-      if (ic !== icon) { icon = ic; b.textContent = ic; }
+      if (ic !== icon) { icon = ic; if (SA.icons) SA.icons.set(b, ic); else b.textContent = ic; }
     }
     return { update: update, element: b };
   }

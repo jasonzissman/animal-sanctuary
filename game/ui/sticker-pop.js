@@ -83,7 +83,7 @@
 
     function begin(row) {
       cur = row; t = 0; spoken = false; slapped = false;
-      badge.textContent = row.icon || '🏅';
+      if (SA.icons) SA.icons.set(badge, row.icon || '🏅'); else badge.textContent = row.icon || '🏅';   // AS-0461
       badge.setAttribute('aria-label', row.es || '');
       layer.style.display = 'block';
       sfx('sparkle'); sfx('fanfare');

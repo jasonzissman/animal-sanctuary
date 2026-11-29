@@ -32,7 +32,9 @@
       var row = el('div', 'box-sizing:border-box;display:flex;align-items:center;gap:.5em;min-width:min(42vw,220px);min-height:64px;padding:.2em .6em;' +
         'border-radius:.8em;border:.12em solid ' + bd + ';background:' + bg + ';font:700 1.2rem system-ui,sans-serif;color:' + (grey ? '#777' : '#24543a') + ';' +
         'cursor:pointer;touch-action:manipulation;');
-      row.appendChild(el('span', 'font-size:2.2rem;line-height:1;' + (grey ? 'filter:grayscale(1);opacity:.6;' : ''), r.icon));
+      var ic = el('span', 'font-size:2.2rem;line-height:1;' + (grey ? 'filter:grayscale(1);opacity:.6;' : ''), r.icon);
+      if (SA.icons && SA.icons.isDrawn(r.icon)) SA.icons.set(ic, r.icon);   // AS-0461: a drawn icon (las pinzas) is an inline SVG
+      row.appendChild(ic);
       var mid = el('span', 'flex:1;display:flex;flex-direction:column;gap:4px;min-width:0;');
       mid.appendChild(el('span', 'overflow-wrap:anywhere;', r.name));
       var bar = el('span', 'display:block;height:10px;border-radius:5px;background:' + (grey ? '#cfcfcf' : '#d6e4da') + ';overflow:hidden;');

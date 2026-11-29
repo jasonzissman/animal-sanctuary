@@ -57,8 +57,10 @@
     model('cepillo', [box(0.05, 0.2, 0.04, 0x8a5a2b, 0, 0.08, 0), box(0.14, 0.04, 0.07, 0xf2c94c, 0, 0.2, 0), box(0.12, 0.04, 0.05, 0xfff4cc, 0, 0.24, 0)]),
     // AS-0455: a little blue water bottle: body, shoulder, neck and a white cap
     model('botella', [cyl(0.045, 0.045, 0.16, 0x6ec6ff, 0, 0.09, 0), cyl(0.02, 0.045, 0.04, 0x6ec6ff, 0, 0.19, 0), cyl(0.02, 0.02, 0.04, 0x6ec6ff, 0, 0.23, 0), cyl(0.026, 0.026, 0.025, 0xfafafa, 0, 0.265, 0)]),
-    // AS-0459: las pinzas (placeholder look until the tweezers icon slice): two thin silver arms meeting at a grip
-    model('pinzas', [box(0.015, 0.2, 0.012, 0xc9ced6, -0.012, 0.11, 0), box(0.015, 0.2, 0.012, 0xc9ced6, 0.012, 0.11, 0), box(0.05, 0.04, 0.02, 0x4aa3df, 0, 0.02, 0)]),
+    // AS-0459/AS-0461: las pinzas, like the drawn icon: a blue grip at the fist, two silver arms that spread, then meet at a point
+    model('pinzas', [box(0.05, 0.05, 0.022, 0x4aa3df, 0, 0.03, 0),
+      box(0.014, 0.12, 0.012, 0xc9ced6, -0.02, 0.1, 0, [0, 0, -0.18]), box(0.014, 0.12, 0.012, 0xc9ced6, 0.02, 0.1, 0, [0, 0, 0.18]),
+      box(0.012, 0.1, 0.012, 0xc9ced6, -0.012, 0.2, 0, [0, 0, 0.12]), box(0.012, 0.1, 0.012, 0xc9ced6, 0.012, 0.2, 0, [0, 0, -0.12])]),
     // AS-0448: habitat items (the hotbar's building tools): a tiny version of the prop you are about to place
     model('arbol', [cyl(0.02, 0.025, 0.1, 0x8a5a2b, 0, 0.06, 0), cone(0.08, 0.16, 0x3f9b4a, 0, 0.18, 0)]),
     model('flores', [cyl(0.008, 0.008, 0.12, 0x4caf50, 0, 0.07, 0), ball(0.04, 0xf2c94c, 0, 0.15, 0), ball(0.03, 0xff6f91, 0.05, 0.1, 0)]),

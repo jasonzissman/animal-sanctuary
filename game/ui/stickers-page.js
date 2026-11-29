@@ -33,7 +33,9 @@
           : 'background:linear-gradient(135deg,#fff8d6,#ffe27a);border:.18em solid #f0a020;color:#24543a;box-shadow:0 2px 6px rgba(0,0,0,.35);'));
       s.setAttribute('role', 'button');
       s.setAttribute('aria-label', r.name);
-      s.appendChild(el('div', 'font-size:3.2rem;line-height:1.1;' + (grey ? 'filter:grayscale(1) brightness(.8);opacity:.55;' : ''), r.icon));
+      var ic = el('div', 'font-size:3.2rem;line-height:1.1;' + (grey ? 'filter:grayscale(1) brightness(.8);opacity:.55;' : ''), r.icon);
+      if (SA.icons && SA.icons.isDrawn(r.icon)) SA.icons.set(ic, r.icon);   // AS-0461
+      s.appendChild(ic);
       s.appendChild(el('div', 'overflow-wrap:anywhere;', r.name));
       if (r.earned) s.appendChild(el('div', 'font-size:1.4rem;', '✅'));
       else {

@@ -252,7 +252,7 @@
     if (typeof root.addEventListener === 'function') root.addEventListener('resize', reflow);
 
     function setIcon(emoji, silhouette) {
-      icon.textContent = emoji;
+      if (SA.icons) SA.icons.set(icon, emoji); else icon.textContent = emoji;   // AS-0461: a drawn icon (las pinzas) is an inline SVG
       icon.style.filter = silhouette ? 'brightness(0) opacity(.7)' : 'none';
     }
 
@@ -407,7 +407,7 @@
       // Proximity (AS-0225, SA.taskGate): a small task's pill shows only near its animal. Hiding keeps its content for when you return.
       setPill: function (on) { pillOn = !!on; applyPill(); },
       toast: function (msg) {
-        toastEl.textContent = msg;
+        if (SA.icons) SA.icons.set(toastEl, msg); else toastEl.textContent = msg;
         toastEl.style.display = 'flex';
         if (toastTimer !== null) root.clearTimeout(toastTimer);
         toastTimer = root.setTimeout(function () { toastEl.style.display = 'none'; toastTimer = null; }, 1400);

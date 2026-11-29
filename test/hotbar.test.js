@@ -177,13 +177,15 @@ function fakeDoc() {
 
 test('hotbar view: one big icon button per item, count badge, highlighted equipped slot, re-renders on change', () => {
   const { SA } = setup();
-  const view = loadGame([...FILES, 'game/ui/hotbar-view.js'], { localStorage: fakeStorage() });
+  const view = loadGame([...FILES, 'game/icons.js', 'game/ui/hotbar-view.js'], { localStorage: fakeStorage() });
   view.save.load();
   const { doc } = fakeDoc();
   const v = view.hotbarView.create(doc);
   const bar = v.element;
   assert.equal(bar.children.length, 8);
-  assert.deepEqual(bar.children.map((b) => b.textContent.replace(/\d+$/, '')), ['📷', '🪮', '🫗', '🥢', '🌳', '🌼', '💧', '🌉']);
+  // AS-0461: las pinzas show the drawn tweezers (inline SVG), not an emoji
+  assert.ok(bar.children[3].innerHTML.startsWith('<svg') && bar.children[3].innerHTML.includes('M12 2 L8.6 13'), 'the pinzas slot is the drawn tweezers icon');
+  assert.deepEqual(bar.children.map((b) => (b.textContent || '').replace(/\d+$/, '')), ['📷', '🪮', '🫗', '', '🌳', '🌼', '💧', '🌉']);
   assert.deepEqual(bar.children.slice(4).map((b) => b.children[0].textContent), ['2', '1', '3', '3'], 'star cost shown as a small number');
   assert.equal(bar.children[0].attrs['aria-label'], 'la cámara');
   assert.ok(bar.children.every((b) => b.style.width === '72px' && b.style.height === '72px'));

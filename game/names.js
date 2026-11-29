@@ -5,8 +5,8 @@
  *   SA.names.article(gender)             'el' | 'la'
  *   SA.names.compose(name, adj, gender)  'Luna la rápida' / 'Coco el rápido': name is a name id or text, adj an adjective id / row (optional),
  *                                        gender 'f' | 'm' (the ANIMAL's). Article and ending agree; invariant adjectives (valiente, grande) do not change.
- *   SA.names.offerNames(animalId, rng?)  3 name rows (those fitting the animal's gender first, no repeats)
- *   SA.names.offerAdjectives(animalId, rng?)  3 adjective rows: up to two that fit its traits (rápida for a hopper, pequeña for a small one), then fun extras
+ *   SA.names.offerNames(animalId, rng?)  5 name rows (those fitting the animal's gender first, no repeats)
+ *   SA.names.offerAdjectives(animalId, rng?)  5 adjective rows (AS-0566): up to two that fit its traits (rápida for a hopper, pequeña for a small one), then fun extras
  *   SA.names.give(individualId, nameId, adjId?)  saves the name; false for an unknown id / adjective
  *   SA.names.get(individualId)           { id, animalId, name, adj, gender, icon, text } or null     SA.names.has(id)
  *   SA.names.text(id)                    'Luna la rápida' or ''      SA.names.greeting(id)   '¡Hola, Luna la rápida!' or ''
@@ -23,6 +23,7 @@
   var SA = root.SA = root.SA || {};
   var ID = /^[a-z0-9_-]+(#\d+)?$/;
   var listeners = [];
+  var OFFER = 5;     // cards per step (AS-0566); the name card lays them out in a wrapping grid
 
   function animalOf(id) { return typeof id === 'string' ? id.split('#')[0] : ''; }
   function article(g) { return g === 'f' ? 'la' : 'el'; }
@@ -51,7 +52,7 @@
     var g = genderOf(animalId), all = shuffled(SA.data.all('names'), rng);
     var fit = all.filter(function (n) { return n.g === g || n.g === 'x'; });
     var rest = all.filter(function (n) { return fit.indexOf(n) < 0; });
-    return fit.concat(rest).slice(0, 3);
+    return fit.concat(rest).slice(0, OFFER);
   }
 
   function fits(a, traits) {
@@ -64,7 +65,7 @@
     var extra = all.filter(function (a) { return !a.traits; });     // the fun extras (valiente, dormilón, curiosa, juguetona)
     var other = all.filter(function (a) { return own.indexOf(a) < 0 && extra.indexOf(a) < 0; });
     // at most two trait words, so there is always a funny one too
-    return own.slice(0, 2).concat(extra, own.slice(2), other).slice(0, 3);
+    return own.slice(0, 2).concat(extra, own.slice(2), other).slice(0, OFFER);
   }
 
   function store() { var s = SA.save ? SA.save.get().names : null; return s && typeof s === 'object' ? s : {}; }

@@ -7,7 +7,9 @@
  *   ef.update(animals)      each frame: animals = [{ id, x, z }] in play; lets the scheduler add/drop needs
  *   ef.tasks()              [{ kind: 'encounter', id, animalId, need }] for SA.taskGate / SA.nearbyTask (none while one is being helped
  *                           except that one: see active())
- *   ef.needs()              [{ animalId, icon }] for the floating icons (game/render/need-icons.js)
+ *   ef.needs()              [{ animalId, instanceId, icon, need }] for the floating icons and the help bubble (game/render/need-icons.js,
+ *                           need-help-bubble.js)
+ *   ef.helpLine(animalId)   AS-0540: { icon, key, text } how-to-help line while that animal is being helped, else null
  *   ef.start(animalId)      the animal is near: starts its help flow (the existing care task, 1-2 steps, forced, silent) and announces it;
  *                           false when no care task can be shown (the need is then dropped quietly by the gate via dismiss)
  *   ef.announce(animalId)   the species call + the spoken hint ("el pato tiene hambre") at most once per 20 s (SA.encounters.shouldCall),
@@ -157,10 +159,17 @@
 
     function needs() {
       try { if (SA.focus && !SA.focus.allowsSmall()) return []; } catch (e) { /* free play */ }      // paused during a story mission
-      return enc.tasks().map(function (t) { return { animalId: t.animalId, instanceId: t.instanceId || t.animalId, icon: t.need.icon }; });
+      return enc.tasks().map(function (t) { return { animalId: t.animalId, instanceId: t.instanceId || t.animalId, icon: t.need.icon, need: t.need }; });
     }
 
-    return { update: update, tasks: tasks, needs: needs, start: start, announce: announce, active: function () { return active ? active.animalId : null; },
+    // AS-0540: the short how-to-help line ({ icon, key, text }) of the need being helped on `animalId` (species or instance key); a
+    // wrong item shows this instead of a "wrong" message. null when that animal is not the one being helped.
+    function helpLine(animalId) {
+      if (!active || (active.animalId !== animalId && active.instanceId !== animalId) || !SA.needHelp) return null;
+      return SA.needHelp.line(active.need);
+    }
+
+    return { update: update, tasks: tasks, needs: needs, helpLine: helpLine, start: start, announce: announce, active: function () { return active ? active.animalId : null; },
       onCareDone: onCareDone, release: release, cancel: cancel, dismiss: dismiss };
   }
 

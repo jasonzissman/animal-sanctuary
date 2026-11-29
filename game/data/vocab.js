@@ -215,6 +215,17 @@
   add('phrase', 'tienehoja', 'tiene una hoja en el ala', 'has a leaf on its wing');
   add('phrase', 'asustadom', 'está asustado', 'is scared');
   add('phrase', 'asustadaf', 'está asustada', 'is scared');
+  // Near-animal help bubble (AS-0540, SA.needHelp): what is wrong, then how to help. Short (<= ~4 words), gender-neutral, said by Replay.
+  add('phrase', 'ayuda-hambre', 'Tiene hambre', 'It is hungry');
+  add('phrase', 'ayuda-comida', 'Dale comida', 'Give it food');
+  add('phrase', 'ayuda-sed', 'Tiene sed', 'It is thirsty');
+  add('phrase', 'ayuda-agua', 'Dale agua', 'Give it water');
+  add('phrase', 'ayuda-espina', 'Tiene una espina', 'It has a thorn');
+  add('phrase', 'ayuda-pinzas', 'Usa las pinzas', 'Use the tweezers');
+  add('phrase', 'ayuda-hoja', 'Tiene una hoja', 'It has a leaf');
+  add('phrase', 'ayuda-quitahoja', 'Quita la hoja', 'Take the leaf off');
+  add('phrase', 'ayuda-miedo', 'Tiene miedo', 'It is scared');
+  add('phrase', 'ayuda-barriga', 'Acaríciale la barriga', 'Pet its tummy');
   add('phrase', 'quefoto', '¡Qué foto! Pero busca…');
   add('phrase', 'tomalefoto', 'Tómale una foto', 'Take its photo');   // the photo step of a rescue mission (SA.missionFlow)
   add('phrase', 'estabien', '¡Está bien!', 'It is OK!');   // the rescue proof card stamp (SA.missionFlow)

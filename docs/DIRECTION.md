@@ -835,6 +835,11 @@ current; when your change sets or changes something future tickets must follow, 
   "¡Ya camina bien!") + care task kind `espina` "Quita la espina de las patas" (2 tugs, only animals with patas): the animal steps in
   place with an uneven limp (`SA.gait.limp`, the first paw hardly swings) and a thorn bit shows on one paw; done: `fx.free(id, cue)`.
   A new need is a data row plus a cue (add a cue = add it to `CUES` and give ambient/care-fx a look for it).
+  **Brushing makes it shine (AS-0463, slice 1 of AS-0396):** finishing a `cepillar` task calls `SA.shine.start(animalId)` (`game/shine.js`, pure,
+  not saved, 180 s of PLAY time ticked by the render loop, easing out over the last 20 s) and the done result says `phrase:quebonito` /
+  `phrase:quebonita` by the animal's gender. `SA.render.createShineFx` (`game/render/shine-fx.js`) swaps that animal's part meshes to cloned,
+  lighter, more saturated materials with a soft emissive + specular sheen and restores the shared originals exactly at the end (it keeps
+  `userData.baseMaterial` in step so the pick glow stays correct). Tune the look in `SA.shine.LOOK`. Mission 3's brushed puppy gets it too.
   Removed (AS-0454, Jason: "stuck in mud makes no sense"): the `sunk` cue, the `sacardelbarro` action, the `barro` care kind and need,
   the sunk puddle render and the barro/atascado vocab are gone.
   Built (AS-0456): thirst. Need `sed` 💧 (care task `darbeber`, kind `beber`; word `drink`; hint "tiene sed"; 💧 only ever means thirst) goes

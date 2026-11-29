@@ -81,6 +81,10 @@ current; when your change sets or changes something future tickets must follow, 
   pickup, NPC) cancels the look-up; a perched animal counts only inside a ±50° forward cone and after ~0.6 s standing still
   (`SA.camera.frameHold`; walking resets it at once); the look-at rises only enough to keep the player's feet and the animal
   on screen. Canopy framing is unchanged.
+  **Seeing ahead wins over seeing treetops (AS-0402):** while the player moves or turns on the ground the framing adds nothing
+  (no pitch, distance, look-at or fov; `ctx.moving`). Standing still ~1.2 s facing a perched animal applies only a soft, capped
+  look-up (≤ 2.5° pitch, +1.5 m back, ≤ 1.5 m look-at, +3° fov), eased in slowly (`SA.camera.frameRate`: 1.5 in, 3 when
+  climbing, 4 out). Climbing / the canopy keeps the full framing.
 - **The game starts at a research station (AS-0141, slice 1 = AS-0145).** A small low-poly building (door, window, roof, dish, antenna,
   "Estación" sign with an atom icon, bench, crates) stands on the flattest dry ground by the bosque/selva border; the kid spawns just outside
   the door. **Size (AS-0425, slice 1 of AS-0378):** the building is at least 2x as long and 2x as wide as the original (HALF_W 7.0 x HALF_D 5.6, outer

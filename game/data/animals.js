@@ -213,6 +213,16 @@
     return { part: part, color: color, scale: scale, count: count, offset: offset };
   }
 
+  /** AS-0534: a tail is ONE rounded shape, never several pieces: 'ellipsoid' (fluffy puff), 'tube' (thin, tapered, curling up at
+   *  the tip), 'leaf' (a flat feather fan) or 'curl' (the pig's spiral). A tube with no `rot` is turned by the plan to point back
+   *  (scale [width, height, length]); a leaf lies flat with LEVEL (`rot` then keeps scale as [width, length, thickness]). */
+  function tail(builder, color, scale, offset, rot) {
+    var e = { part: 'cola', color: color, builder: builder, scale: scale, count: 1, offset: offset };
+    if (rot) e.rot = rot;
+    return e;
+  }
+  var LEVEL = [-Math.PI / 2, 0, 0];   // a leaf lying flat, its length pointing back
+
   /** Eyes: a pale eye with a dark pupil (data only; the generic assembler draws the pupil). */
   function eyes(scale, offset, color) {
     var e = p('ojos', color || '#f4f4f4', scale, 2, offset);
@@ -273,15 +283,14 @@
   var PINK = '#f4a6b8', DEEP_PINK = '#e98aa0', HALF_PI = Math.PI / 2;
 
   /** The pig at adult size: pink barrel body, round head with a flat disc snout, floppy ears, four short legs and a curly
-   *  tail (a tilted stalk plus two curl balls, all tagged 'cola'). The piglet (el cerdito) is babyParts of this list. */
+   *  tail (one 'curl' spiral tagged 'cola'). The piglet (el cerdito) is babyParts of this list. */
   function pigParts() {
     return [
       p('cuerpo', PINK, [0.95, 0.8, 1.3], 1, [0, 0.7, 0]), p('cabeza', PINK, 0.6, 1, [0, 0.95, 0.7]),
       { part: 'hocico', color: DEEP_PINK, builder: 'cylinder', scale: [0.34, 0.16, 0.34], count: 1, offset: [0, 0.9, 1.02], rot: [HALF_PI, 0, 0] },
       p('orejas', DEEP_PINK, [0.22, 0.3, 0.22], 2, [0.2, 1.3, 0.62]), eyes(0.1, [0.17, 1.06, 0.9]),
       { part: 'patas', color: DEEP_PINK, builder: 'cylinder', scale: [0.16, 0.55, 0.16], count: 4, offset: [0.25, 0.275, 0], row: 0.35 },
-      { part: 'cola', color: DEEP_PINK, builder: 'cylinder', scale: [0.07, 0.3, 0.07], count: 1, offset: [0, 0.95, -0.72], rot: [-0.9, 0, 0],
-        also: [{ scale: 0.13, count: 1, offset: [0, 1.12, -0.88], builder: 'sphere' }, { scale: 0.11, count: 1, offset: [0, 1.0, -0.98], builder: 'sphere' }] }
+      tail('curl', DEEP_PINK, 0.45, [0, 1.1, -0.82], [-0.5, 0, 0])   // AS-0534: ONE curly spiral, tilted back a little
     ];
   }
 
@@ -290,7 +299,7 @@
     return [
       p('cuerpo', '#f2d33c', 1, 1, [0, 0.75, 0]), p('cabeza', '#f2d33c', 0.55, 1, [0, 1.3, 0.4]),
       p('pico', '#f08a24', [0.3, 0.2, 0.4], 1, [0, 1.25, 0.8]), p('alas', '#e0bd22', [0.1, 0.5, 0.7], 2, [0.5, 0.75, 0]),
-      p('patas', '#f08a24', [0.12, 0.4, 0.12], 2, [0.2, 0.2, 0.05]), p('cola', '#e0bd22', 0.25, 1, [0, 0.85, -0.55]),
+      p('patas', '#f08a24', [0.12, 0.4, 0.12], 2, [0.2, 0.2, 0.05]), tail('ellipsoid', '#e0bd22', [0.24, 0.2, 0.3], [0, 0.85, -0.58]),
       eyes(0.13, [0.14, 1.37, 0.61])
     ];
   }
@@ -306,7 +315,7 @@
       { part: 'orejas', color: DARK, builder: 'box', scale: [0.1, 0.3, 0.2], count: 2, offset: [0.27, 0.9, 0.5], rot: [0, 0, 0.35] },
       eyes(0.1, [0.13, 0.92, 0.78]),
       { part: 'patas', color: DARK, builder: 'cylinder', scale: [0.14, 0.4, 0.14], count: 4, offset: [0.17, 0.2, 0], row: 0.32 },
-      { part: 'cola', color: DARK, builder: 'cylinder', scale: [0.08, 0.4, 0.08], count: 1, offset: [0, 0.85, -0.55], rot: [-0.7, 0, 0] },
+      tail('tube', DARK, [0.12, 0.4, 0.12], [0, 0.82, -0.58], [-0.7, 0, 0]),
       p('barriga', CREAM, [0.4, 0.2, 0.6], 1, [0, 0.38, 0.05])
     ];
   }
@@ -320,7 +329,7 @@
       p('hocico', '#e58f9a', 0.1, 1, [0, 0.8, 0.78]), p('orejas', PINK_EAR, [0.3, 0.3, 0.08], 2, [0.2, 1.12, 0.42]),
       eyes(0.09, [0.12, 0.92, 0.72]),
       { part: 'patas', color: '#9c8a72', builder: 'cylinder', scale: [0.11, 0.42, 0.11], count: 4, offset: [0.2, 0.21, 0], row: 0.28 },
-      { part: 'cola', color: PINK_EAR, builder: 'cylinder', scale: [0.05, 0.7, 0.05], count: 1, offset: [0, 0.58, -0.88], rot: [-1.2, 0, 0] }
+      tail('tube', PINK_EAR, [0.08, 0.7, 0.08], [0, 0.6, -0.88], [-1.2, 0, 0])
     ];
   }
 
@@ -328,7 +337,7 @@
   function rabbitParts() {
     return [
       p('cuerpo', '#a9a9b0', 1, 1, [0, 0.5, 0]), p('cabeza', '#a9a9b0', 0.7, 1, [0, 1.0, 0.5]),
-      p('orejas', '#c9c9d0', [0.25, 1.4, 0.25], 2, [0.14, 1.75, 0.45]), p('cola', '#ffffff', 0.3, 1, [0, 0.5, -0.55]),
+      p('orejas', '#c9c9d0', [0.25, 1.4, 0.25], 2, [0.14, 1.75, 0.45]), tail('ellipsoid', '#ffffff', 0.3, [0, 0.5, -0.55]),
       p('patas', '#8e8e96', 0.35, 4, [0.28, 0.18, 0]), eyes(0.16, [0.17, 1.08, 0.77]),
       p('hocico', '#f4b6c2', 0.14, 1, [0, 0.96, 0.84]),
       p('pelo', '#d4d4da', [0.5, 0.16, 0.6], 1, [0, 0.94, -0.1]), p('barriga', '#e8e8ee', [0.5, 0.3, 0.5], 1, [0, 0.3, 0.3])
@@ -355,14 +364,14 @@
       parts: [
         p('cuerpo', '#7ab86b', [1.1, 0.4, 1.3], 1, [0, 0.4, 0]), p('caparazon', '#3f7d3a', 1.2, 1, [0, 0.7, 0]),
         p('cabeza', '#7ab86b', 0.4, 1, [0, 0.6, 0.75]), p('patas', '#7ab86b', 0.3, 4, [0.35, 0.17, 0]),
-        p('cola', '#7ab86b', [0.1, 0.1, 0.3], 1, [0, 0.4, -0.8]), eyes(0.1, [0.11, 0.68, 0.88])
+        tail('tube', '#7ab86b', [0.14, 0.14, 0.34], [0, 0.4, -0.8]), eyes(0.1, [0.11, 0.68, 0.88])
       ], easterEgg: false },
     { id: 'mono', feet: 'paw', name: { es: 'mono', en: 'monkey', gender: 'm' }, icon: '🐵', biome: 'selva', herd: 4, perch: 'tree',
       traits: { size: 'mediano', color: 'marrón', movement: 'trepa', diet: 'omnívoro', legs: 4 },
       parts: [
         p('cuerpo', '#8a5a34', 1, 1, [0, 0.8, 0]), p('cabeza', '#8a5a34', 0.65, 1, [0, 1.45, 0.3]),
         { part: 'orejas', builder: 'sphere', color: '#e8b894', scale: [0.14, 0.28, 0.28], count: 2, offset: [0.3, 1.5, 0.3] }, p('hocico', '#e8b894', 0.25, 1, [0, 1.42, 0.6]),
-        p('cola', '#6d4423', [0.12, 0.12, 1.8], 1, [0, 0.8, -0.9]), p('patas', '#6d4423', [0.2, 0.7, 0.2], 4, [0.3, 0.35, 0]),
+        tail('tube', '#6d4423', [0.16, 0.16, 1.8], [0, 0.8, -0.9]), p('patas', '#6d4423', [0.2, 0.7, 0.2], 4, [0.3, 0.35, 0]),
         eyes(0.14, [0.15, 1.53, 0.56]),
         p('pelo', '#a06a40', [0.6, 0.16, 0.7], 1, [0, 1.28, -0.05]), p('barriga', '#e8b894', [0.6, 0.35, 0.5], 1, [0, 0.45, 0.4])
       ], easterEgg: false },
@@ -371,7 +380,7 @@
       parts: [
         p('cuerpo', '#1e1e24', 0.9, 1, [0, 0.8, 0]), p('cabeza', '#1e1e24', 0.5, 1, [0, 1.4, 0.3]),
         p('pico', '#f5a623', [0.35, 0.3, 1.1], 1, [0, 1.35, 0.9]), p('alas', '#2b2b34', [0.1, 0.7, 0.75], 2, [0.55, 0.9, 0]),
-        p('cola', '#2b2b34', [0.3, 0.1, 0.75], 1, [0, 0.7, -0.8]), p('patas', '#4aa3c7', [0.1, 0.5, 0.1], 2, [0.15, 0.25, 0]),
+        tail('leaf', '#2b2b34', [0.3, 0.75, 0.1], [0, 0.7, -0.8], LEVEL), p('patas', '#4aa3c7', [0.1, 0.5, 0.1], 2, [0.15, 0.25, 0]),
         eyes(0.17, [0.15, 1.48, 0.47])
       ], easterEgg: false },
     { id: 'rana', feet: 'paw', name: { es: 'rana', en: 'frog', gender: 'f' }, icon: '🐸', biome: 'selva', herd: 5,
@@ -390,8 +399,7 @@
         cabezaCuello(),
         p('hocico', '#b8895a', [0.28, 0.26, 0.4], 1, [0, 3.55, 2.5]),
         p('orejas', '#b8895a', [0.13, 0.13, 0.13], 2, [0.15, 3.9, 2.0]),
-        { part: 'cola', color: '#b89058', scale: [0.09, 0.9, 0.09], count: 1, offset: [0, 1.77, -1.11], rot: [0.3, 0, 0],
-          also: [{ scale: [0.2, 0.28, 0.2], count: 1, offset: [0, 1.34, -1.25], color: '#7a5530', builder: 'sphere' }] },
+        tail('tube', '#b89058', [0.12, 1.15, 0.12], [0, 1.7, -1.11], [Math.PI + 0.3, 0, 0]),   // hangs from the rump (thick end up), tip flicking back
         { part: 'patas', color: '#b8864a', scale: [0.17, 1.85, 0.17], count: 4, offset: [0.32, 0.925, 0], row: 0.7, builder: 'cylinder',
           also: [
             { scale: [0.24, 0.24, 0.3], count: 4, offset: [0.32, 0.8, 0.06], row: 0.7, color: '#a8794a', builder: 'sphere' },   // knees
@@ -406,14 +414,14 @@
       traits: { size: 'mediano', color: 'naranja', movement: 'repta', alsoMoves: ['nada'], diet: 'carnívoro', legs: 0 },   // AS-0264: snakes swim too
       parts: [
         p('cuerpo', '#e08a3c', [0.45, 0.45, 2.4], 1, [0, 0.3, 0]), p('cabeza', '#e08a3c', 0.55, 1, [0, 0.4, 1.4]),
-        eyes(0.1, [0.15, 0.52, 1.58]), p('cola', '#c06a24', [0.2, 0.2, 0.7], 1, [0, 0.2, -1.5])
+        eyes(0.1, [0.15, 0.52, 1.58]), tail('tube', '#c06a24', [0.4, 0.4, 0.7], [0, 0.25, -1.55])
       ], easterEgg: false },
     { id: 'cabra', feet: 'hoof', name: { es: 'cabra', en: 'goat', gender: 'f' }, icon: '🐐', biome: 'montana', herd: 4,
       traits: { size: 'mediano', color: 'gris', movement: 'trepa', diet: 'herbívoro', legs: 4 },   // AS-0264: a grey mountain goat
       parts: [
         p('cuerpo', '#9a9ea6', [0.9, 0.8, 1.3], 1, [0, 0.9, 0]), p('cabeza', '#9a9ea6', 0.55, 1, [0, 1.25, 0.62]),
         p('cuernos', '#5a4a36', [0.1, 0.4, 0.1], 2, [0.16, 1.65, 0.58]), p('orejas', '#7e828a', [0.3, 0.14, 0.1], 2, [0.3, 1.3, 0.62]),
-        p('hocico', '#7e828a', 0.2, 1, [0, 1.21, 0.88]), p('cola', '#7e828a', [0.15, 0.15, 0.45], 1, [0, 1.15, -0.65]),
+        p('hocico', '#7e828a', 0.2, 1, [0, 1.21, 0.88]), tail('tube', '#7e828a', [0.2, 0.2, 0.45], [0, 1.15, -0.65]),
         p('patas', '#6c7078', [0.14, 0.75, 0.14], 4, [0.28, 0.375, 0]), eyes(0.09, [0.16, 1.31, 0.82]),
         p('pelo', '#b4b8c0', [0.55, 0.2, 0.8], 1, [0, 1.3, -0.1]), p('barriga', '#aeb2ba', [0.55, 0.3, 0.6], 1, [0, 0.55, 0.3])
       ], easterEgg: false },
@@ -422,7 +430,7 @@
       parts: [
         p('cuerpo', '#6b4a2b', 0.95, 1, [0, 0.9, 0]), p('cabeza', '#f4f1ea', 0.5, 1, [0, 1.42, 0.32]),
         p('pico', '#f2b01e', [0.22, 0.2, 0.5], 1, [0, 1.37, 0.75]), p('alas', '#4e331b', [0.1, 0.9, 1.7], 2, [0.45, 1.0, 0]),
-        p('cola', '#f4f1ea', [0.4, 0.1, 0.7], 1, [0, 0.8, -0.75]), p('patas', '#f2b01e', [0.1, 0.55, 0.1], 2, [0.2, 0.275, 0]),
+        tail('leaf', '#f4f1ea', [0.4, 0.75, 0.1], [0, 0.8, -0.8], LEVEL), p('patas', '#f2b01e', [0.1, 0.55, 0.1], 2, [0.2, 0.275, 0]),
         eyes(0.1, [0.14, 1.5, 0.49])
       ], easterEgg: false },
     // Story animals (AS-0232): mission 1 places them; they are not in the normal world population (story: true).
@@ -464,7 +472,7 @@
         { part: 'mejillas', color: '#ff7f98', scale: 0.15, count: 2, offset: [0.22, 0.98, 0.66] },
         eyes(0.1, [0.12, 1.15, 0.67]), p('hocico', '#5a3a2a', 0.09, 1, [0, 1.05, 0.7]),
         p('patas', '#e0b81c', [0.15, 0.35, 0.15], 4, [0.22, 0.175, 0]),
-        { part: 'cola', builder: 'zigzag', color: '#e0b81c', scale: [0.5, 1.2, 0.12], count: 1, offset: [0, 0.95, -0.4] }
+        tail('zigzag', '#e0b81c', [0.5, 1.2, 0.12], [0, 0.95, -0.4])   // AS-0534: the bolt is now round bars and ball corners (game/render/zigzag.js)
       ], easterEgg: true,
       unlock: { type: 'all', of: [
         { type: 'stars', min: 10 },
@@ -480,8 +488,7 @@
         p('cuerpo', '#e6c88e', [0.7, 0.55, 1.0], 1, [0, 0.6, 0]), p('cabeza', '#ecd2a0', 0.55, 1, [0, 0.95, 0.62]),
         p('orejas', '#e6c88e', [0.34, 1.5, 0.12], 2, [0.22, 1.85, 0.5]), p('hocico', '#3a2c22', 0.14, 1, [0, 0.9, 0.92]),
         eyes(0.11, [0.14, 1.02, 0.82]), p('patas', '#d6b27a', [0.11, 0.5, 0.11], 4, [0.22, 0.25, 0]),
-        { part: 'cola', color: '#e0be84', scale: [0.26, 0.26, 0.75], count: 1, offset: [0, 0.65, -0.85],
-          also: [{ scale: [0.28, 0.28, 0.3], count: 1, offset: [0, 0.65, -1.25], color: '#4a3a2c', builder: 'sphere' }] },
+        tail('ellipsoid', '#e0be84', [0.34, 0.34, 0.95], [0, 0.65, -0.95]),   // one big bushy puff
         p('pelo', '#f2e0b8', [0.5, 0.14, 0.55], 1, [0, 0.88, 0.05]), p('barriga', '#f4e6c4', [0.5, 0.2, 0.8], 1, [0, 0.4, 0.05])
       ], easterEgg: false },
     { id: 'lagartija', feet: 'claw', name: { es: 'lagartija', en: 'lizard', gender: 'f' }, icon: '🦎', biome: 'desierto', herd: 5,
@@ -492,8 +499,7 @@
         // Blue (a collared/blue-tailed lizard) because green, brown and orange are taken by the other clue answers.
         p('cuerpo', '#4f93c9', [0.45, 0.28, 1.1], 1, [0, 0.3, 0]), p('cabeza', '#62a6da', [0.4, 0.26, 0.45], 1, [0, 0.32, 0.62]),
         eyes(0.1, [0.14, 0.43, 0.78]), { part: 'patas', color: '#3f7fb0', scale: [0.12, 0.34, 0.12], count: 4, offset: [0.15, 0.17, 0], row: 0.4 },
-        { part: 'cola', color: '#3f7fb0', scale: [0.18, 0.14, 0.75], count: 1, offset: [0, 0.27, -0.92],
-          also: [{ scale: [0.12, 0.1, 0.7], count: 1, offset: [0, 0.25, -1.6] }] },
+        tail('tube', '#3f7fb0', [0.2, 0.16, 1.4], [0, 0.27, -1.2]),
         p('barriga', '#bfe0ee', [0.35, 0.15, 0.8], 1, [0, 0.2, 0])
       ], easterEgg: false },
     { id: 'correcaminos', feet: 'claw', name: { es: 'correcaminos', en: 'roadrunner', gender: 'm' }, icon: '🐦', biome: 'desierto', herd: 3,
@@ -506,8 +512,7 @@
         p('pico', '#d8b04a', [0.12, 0.12, 0.4], 1, [0, 1.17, 1.0]), p('cresta', '#3b2c20', [0.16, 0.4, 0.2], 1, [0, 1.55, 0.5]),
         p('alas', '#76583a', [0.08, 0.4, 0.35], 2, [0.3, 0.9, -0.05]), eyes(0.1, [0.12, 1.29, 0.75]),
         p('patas', '#b9a58a', [0.1, 0.75, 0.1], 2, [0.15, 0.375, 0.05]),
-        { part: 'cola', color: '#6e5236', scale: [0.25, 0.1, 0.75], count: 1, offset: [0, 0.95, -0.92], builder: 'box',
-          also: [{ scale: [0.2, 0.08, 0.6], count: 1, offset: [0, 0.95, -1.55] }] }
+        tail('leaf', '#6e5236', [0.28, 1.3, 0.1], [0, 0.95, -1.2], LEVEL)
       ], easterEgg: false },
     // AS-0269: three more mountain species (montana now has 5), appended last for the same herd-placement reason.
     { id: 'oso', feet: 'paw', name: { es: 'oso', en: 'bear', gender: 'm' }, icon: '🐻', biome: 'montana', herd: 3,
@@ -518,7 +523,7 @@
         p('cuerpo', '#5a3b22', [1.3, 1.2, 1.8], 1, [0, 1.1, 0]), p('cabeza', '#5a3b22', 0.8, 1, [0, 1.45, 1.0]),
         p('hocico', '#c9a27a', [0.4, 0.34, 0.4], 1, [0, 1.35, 1.4]),
         { part: 'orejas', builder: 'sphere', color: '#4a2f1a', scale: 0.22, count: 2, offset: [0.28, 1.85, 0.9] },
-        eyes(0.12, [0.2, 1.55, 1.3]), p('cola', '#4a2f1a', 0.25, 1, [0, 1.0, -0.95]),
+        eyes(0.12, [0.2, 1.55, 1.3]), tail('ellipsoid', '#4a2f1a', 0.25, [0, 1.0, -0.95]),
         { part: 'patas', color: '#4a2f1a', builder: 'cylinder', scale: [0.35, 0.75, 0.35], count: 4, offset: [0.4, 0.375, 0], row: 0.6 },
         p('pelo', '#3f2916', [1.0, 0.3, 1.3], 1, [0, 1.75, -0.1]), p('barriga', '#7a5232', [0.9, 0.4, 1.0], 1, [0, 0.7, 0.2])
       ], easterEgg: false },
@@ -531,7 +536,7 @@
         { part: 'cuello', color: '#efe6d2', builder: 'cylinder', scale: [0.25, 1.1, 0.25], count: 1, offset: [0, 1.95, 0.6], rot: [0.26, 0, 0] },
         p('cabeza', '#efe6d2', [0.35, 0.35, 0.5], 1, [0, 2.5, 0.75]), p('hocico', '#cdbfa5', 0.2, 1, [0, 2.42, 1.02]),
         p('orejas', '#e2d6bd', [0.14, 0.55, 0.14], 2, [0.12, 2.9, 0.7]), eyes(0.09, [0.14, 2.55, 0.92]),
-        p('cola', '#efe6d2', [0.12, 0.12, 0.4], 1, [0, 1.35, -0.75]),
+        tail('tube', '#efe6d2', [0.16, 0.16, 0.4], [0, 1.35, -0.75]),
         p('patas', '#d9ceb4', [0.14, 0.95, 0.14], 4, [0.25, 0.475, 0]),
         p('pelo', '#fbf5e6', [0.75, 0.35, 0.9], 1, [0, 1.55, -0.05]), p('barriga', '#d9ceb4', [0.55, 0.3, 0.8], 1, [0, 0.8, 0.1])
       ], easterEgg: false },
@@ -543,7 +548,7 @@
         p('cuerpo', '#1c1c22', [0.8, 0.8, 1.1], 1, [0, 1.0, 0]),
         { part: 'plumas', color: '#f6f4ee', builder: 'cylinder', scale: [0.62, 0.2, 0.62], count: 1, offset: [0, 1.33, 0.42] },
         p('cabeza', '#b78f86', 0.4, 1, [0, 1.52, 0.5]), p('pico', '#e6dfc8', [0.18, 0.2, 0.4], 1, [0, 1.45, 0.85]),
-        p('alas', '#15151a', [0.12, 0.9, 2.4], 2, [0.55, 1.05, 0]), p('cola', '#1c1c22', [0.4, 0.1, 0.8], 1, [0, 0.9, -0.85]),
+        p('alas', '#15151a', [0.12, 0.9, 2.4], 2, [0.55, 1.05, 0]), tail('leaf', '#1c1c22', [0.4, 0.85, 0.1], [0, 0.9, -0.9], LEVEL),
         p('patas', '#8a8a92', [0.1, 0.75, 0.1], 2, [0.2, 0.375, 0]), eyes(0.09, [0.12, 1.57, 0.66])
       ], easterEgg: false },
     // AS-0270: forest (ciervo, ardilla) and jungle (jaguar, perezoso) species: bosque and selva now have 5 each. Appended last
@@ -561,7 +566,7 @@
         p('orejas', '#8f5f30', [0.12, 0.3, 0.12], 2, [0.2, 2.3, 0.75]),
         { part: 'cuernos', color: '#d8c8a0', builder: 'cylinder', scale: [0.06, 1.1, 0.06], count: 2, offset: [0.1, 2.75, 0.8],
           also: [{ scale: [0.05, 0.5, 0.05], count: 2, offset: [0.2, 2.85, 0.92] }, { scale: [0.05, 0.4, 0.05], count: 2, offset: [0.2, 3.0, 0.68] }] },
-        p('cola', '#f2ead8', [0.12, 0.2, 0.12], 1, [0, 1.6, -0.8]),
+        tail('ellipsoid', '#f2ead8', [0.14, 0.22, 0.14], [0, 1.6, -0.8]),
         { part: 'patas', color: '#8f5f30', builder: 'cylinder', scale: [0.12, 1.3, 0.12], count: 4, offset: [0.25, 0.65, 0], row: 0.5 },
         p('barriga', '#e8d6b0', [0.5, 0.3, 0.9], 1, [0, 1.05, 0.1])
       ], 0.8), easterEgg: false },
@@ -573,8 +578,7 @@
         p('hocico', '#e8c9a0', 0.12, 1, [0, 0.85, 0.5]), eyes(0.1, [0.11, 0.96, 0.46]),
         p('orejas', '#8f3f1c', [0.1, 0.2, 0.1], 2, [0.12, 1.15, 0.25]),
         p('patas', '#8f3f1c', [0.1, 0.45, 0.1], 4, [0.15, 0.225, 0]),
-        { part: 'cola', color: '#c4622f', builder: 'sphere', scale: [0.45, 1.0, 0.5], count: 1, offset: [0, 0.95, -0.55],
-          also: [{ scale: 0.32, count: 1, offset: [0, 1.4, -0.6], color: '#e8a070' }] },
+        tail('ellipsoid', '#c4622f', [0.45, 1.0, 0.5], [0, 0.95, -0.55]),
         p('barriga', '#f0d9b0', [0.3, 0.3, 0.4], 1, [0, 0.45, 0.2])
       ], easterEgg: false },
     { id: 'jaguar', feet: 'paw', name: { es: 'jaguar', en: 'jaguar', gender: 'm' }, icon: '🐆', biome: 'selva', herd: 3,
@@ -585,7 +589,7 @@
         // and flanks: the part that makes it the one answer of "Toca las manchas".
         p('cuerpo', '#d9a441', [0.8, 0.75, 1.7], 1, [0, 0.85, 0]), p('cabeza', '#d9a441', 0.6, 1, [0, 1.0, 1.0]),
         p('hocico', '#ecd29a', [0.3, 0.25, 0.3], 1, [0, 0.9, 1.3]), eyes(0.1, [0.17, 1.08, 1.25], '#f4f4a0'),
-        p('orejas', '#c48f30', 0.15, 2, [0.2, 1.35, 0.95]), p('cola', '#d9a441', [0.14, 0.14, 0.7], 1, [0, 0.95, -1.05]),
+        p('orejas', '#c48f30', 0.15, 2, [0.2, 1.35, 0.95]), tail('tube', '#d9a441', [0.18, 0.18, 0.7], [0, 0.95, -1.05]),
         { part: 'patas', color: '#c48f30', builder: 'cylinder', scale: [0.2, 0.72, 0.2], count: 4, offset: [0.25, 0.36, 0], row: 0.5 },
         { part: 'manchas', color: '#2a1c10', builder: 'sphere', scale: [0.2, 0.12, 0.2], count: 4, offset: [0.15, 1.17, 0.45], row: 0.45,
           also: [{ scale: [0.08, 0.2, 0.2], count: 2, offset: [0.37, 0.95, 0.3] }, { scale: [0.08, 0.2, 0.2], count: 2, offset: [0.37, 0.95, -0.4] }] },
@@ -597,7 +601,7 @@
         // Shaggy grey-brown sloth with a pale round face, very long limbs ending in pale curved claws (garras).
         p('cuerpo', '#8c8068', [0.8, 0.8, 1.0], 1, [0, 0.9, 0]), p('cabeza', '#b3a58a', 0.55, 1, [0, 1.4, 0.45]),
         p('hocico', '#3a2a20', 0.15, 1, [0, 1.33, 0.72]), eyes(0.12, [0.14, 1.46, 0.7]),
-        p('pelo', '#6f6450', [0.7, 0.2, 0.8], 1, [0, 1.3, -0.1]), p('cola', '#8c8068', 0.15, 1, [0, 0.7, -0.55]),
+        p('pelo', '#6f6450', [0.7, 0.2, 0.8], 1, [0, 1.3, -0.1]), tail('ellipsoid', '#8c8068', 0.15, [0, 0.7, -0.55]),
         { part: 'patas', color: '#7d7058', builder: 'cylinder', scale: [0.14, 1.2, 0.14], count: 4, offset: [0.3, 0.6, 0], row: 0.25 },
         { part: 'garras', color: '#efe6d0', scale: [0.08, 0.22, 0.08], count: 4, offset: [0.3, 0.08, 0.05], row: 0.25 }, p('barriga', '#a89c82', [0.5, 0.3, 0.6], 1, [0, 0.55, 0.3])
       ], easterEgg: false },
@@ -611,7 +615,7 @@
         p('cuerpo', '#7a5a3a', [0.85, 0.95, 0.8], 1, [0, 0.8, 0]), p('cabeza', '#8b6a47', 0.62, 1, [0, 1.5, 0.15]),
         p('pico', '#e8a317', [0.14, 0.14, 0.26], 1, [0, 1.42, 0.5]), eyes(0.26, [0.17, 1.58, 0.38], '#ffd84a'),
         p('orejas', '#5e432a', [0.14, 0.26, 0.14], 2, [0.2, 1.88, 0.1]), p('alas', '#5e432a', [0.1, 0.7, 0.6], 2, [0.5, 0.85, -0.05]),
-        p('cola', '#5e432a', [0.3, 0.1, 0.5], 1, [0, 0.45, -0.55]), p('patas', '#e8a317', [0.1, 0.4, 0.1], 2, [0.15, 0.2, 0.1]),
+        tail('leaf', '#5e432a', [0.3, 0.55, 0.1], [0, 0.45, -0.6], LEVEL), p('patas', '#e8a317', [0.1, 0.4, 0.1], 2, [0.15, 0.2, 0.1]),
         p('barriga', '#e8d9b8', [0.55, 0.55, 0.3], 1, [0, 0.75, 0.35]),
         p('cuello', '#a58660', [0.35, 0.15, 0.35], 1, [0, 1.22, 0.1])   // a fluffy feather collar: "cuello corto" is the búho's own clue
       ], easterEgg: false },

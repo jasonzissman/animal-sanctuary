@@ -224,10 +224,10 @@ test('clue template validation gives clear errors', () => {
 test('length counts the main part entry plus its `also` pieces (compound tails)', () => {
   const SA = load();
   const cola = (id) => SA.clues.partEntry(SA.data.get('animals', id), 'cola');
-  // Lizard and roadrunner: the main tail piece alone (0.75) is below "largo" (0.8); with the tail tip it is long.
+  // Lizard and roadrunner: one long tail piece each (AS-0534 merged the tail tip into it), so they stay "larga" with no `also`.
   for (const id of ['lagartija', 'correcaminos']) {
     const a = SA.data.get('animals', id);
-    assert.ok(Math.max(...cola(id).scale) < 0.8, id);
+    assert.equal(cola(id).also, undefined, id);
     assert.ok(SA.clues.lengthOf(cola(id)) >= 0.8, id);
     assert.ok(SA.clues.matchesLength(a, 'cola', { min: 0.8 }), id);
     assert.ok(!SA.clues.matchesLength(a, 'cola', { max: 0.4 }), id);

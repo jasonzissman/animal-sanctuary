@@ -137,6 +137,13 @@
       g.userData.vistosPoster = vistos;
     }
 
+    // The "Para grandes 🔒" poster on the third free poster spot (AS-0441): a padlock; Use opens the hold-gated grown-up page.
+    if (SA.render.createStationGrownup && SA.station.grownupSpot && SA.station.grownupSpot() && SA.grownupGate) {
+      var grownup = SA.render.createStationGrownup(THREE);
+      g.add(grownup.group);
+      g.userData.grownupPoster = grownup;
+    }
+
     // The "Mis amigos 🐾" board on the station's 'amigos' wall spot (AS-0468): a paw and hearts; Use opens the friends board.
     if (SA.render.createStationAmigos && SA.station.amigosSpot && SA.station.amigosSpot() && SA.friendsBoard) {
       var amigos = SA.render.createStationAmigos(THREE);

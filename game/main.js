@@ -246,6 +246,10 @@
     try {
       if (SA.seenView) SA.seenView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); } });
     } catch (e) { report('seen.start', e); }
+    // Grown-up page (AS-0441): opened by the station's "Para grandes" poster; the controls appear only after a ~2 s press-and-hold. Pauses picking while open.
+    try {
+      if (SA.grownupView) SA.grownupView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); } });
+    } catch (e) { report('grownup.start', e); }
     // "Mis amigos" board (AS-0468): opened by the station's friends board (E / Enter / tap): pick who follows you, or nobody; ✏️ renames. Pauses picking while open.
     try {
       if (SA.friendsBoardView) SA.friendsBoardView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); } });

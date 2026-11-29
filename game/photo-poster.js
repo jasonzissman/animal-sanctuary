@@ -7,6 +7,8 @@
  *                                        (date, then the timestamp inside the picture id); bad rows are skipped
  *   SA.photoPoster.model(thumbs?)        { icon: '📷', title: { es: 'Mis fotos', en: 'My photos' }, say: 'Mis fotos', thumbs, empty }.
  *                                        `thumbs` are the pictures to show (default: latest(SA.save album)); empty = no picture to show
+ *   SA.photoPoster.titleFor(english)     the title to show: 'My photos' when english is truthy, else 'Mis fotos' (AS-0443; English is off by default)
+ *   SA.photoPoster.english()             true when SA.save settings.english is on (false when there is no save; never throws)
  *   SA.photoPoster.load(n?, store?)      Promise<model>: the latest pictures read back from the store (src = JPEG data URL); pictures
  *                                        the store no longer has are skipped, so an unavailable store is the empty model. Never rejects
  *   SA.photoPoster.inside(player, L)     true when the player stands inside the station's room (L = SA.station.layout())
@@ -40,6 +42,12 @@
   function model(thumbs) {
     var list = Array.isArray(thumbs) ? thumbs.slice(0, COUNT) : latest(SA.save && SA.save.get ? SA.save.get().album : null, COUNT);
     return { icon: '📷', title: { es: TITLE.es, en: TITLE.en }, say: TITLE.es, thumbs: list, empty: list.length === 0 };
+  }
+
+  function titleFor(english) { return english ? TITLE.en : TITLE.es; }
+
+  function english() {
+    try { return !!(SA.save && SA.save.get().settings.english); } catch (e) { return false; }
   }
 
   function load(n, store) {
@@ -76,5 +84,5 @@
     };
   }
 
-  SA.photoPoster = { COUNT: COUNT, latest: latest, model: model, load: load, inside: inside, watcher: watcher };
+  SA.photoPoster = { COUNT: COUNT, latest: latest, model: model, titleFor: titleFor, english: english, load: load, inside: inside, watcher: watcher };
 })(typeof window !== 'undefined' ? window : globalThis);

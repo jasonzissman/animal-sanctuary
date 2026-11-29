@@ -93,7 +93,7 @@ test('the Mis fotos poster is a Use target on a free poster spot, in the chooser
 });
 
 function node() {
-  return { children: [], visible: true, userData: {}, position: { set(x, y, z) { Object.assign(this, { x, y, z }); } }, rotation: { x: 0, y: 0, z: 0 }, add(...c) { this.children.push(...c); } };
+  return { children: [], visible: true, userData: {}, position: { set(x, y, z) { Object.assign(this, { x, y, z }); } }, rotation: { x: 0, y: 0, z: 0 }, add(...c) { this.children.push(...c); }, remove(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); }, traverse(f) { f(this); this.children.forEach((c) => c.traverse && c.traverse(f)); } };
 }
 function color() { return { hex: 0, setHex(h) { this.hex = h; } }; }
 const THREE = {
@@ -136,4 +136,27 @@ test('render: the poster has the paper, title, camera, three picture frames and 
   assert.equal(imgs.length, 3, 'not again while staying inside');
   P.update(out); P.update(inRoom); await new Promise((r) => setTimeout(r, 5));
   assert.equal(imgs.length, 6, 'reloaded on coming back');
+});
+
+test('title follows settings.english: Spanish by default, English when on, swapped in update() without rebuilding the poster', () => {
+  const SA = boot(['game/render/block-text.js', 'game/render/station-poster.js']);
+  assert.equal(SA.photoPoster.titleFor(false), 'Mis fotos'); assert.equal(SA.photoPoster.titleFor(undefined), 'Mis fotos');
+  assert.equal(SA.photoPoster.titleFor(true), 'My photos');
+  assert.equal(SA.photoPoster.english(), false, 'off by default');
+  const P = SA.render.createStationPoster(THREE, { doc: null }), face = P.group.children[0];
+  const count = face.children.length, before = face.children.slice();
+  const L = SA.station.layout(), me = { x: L.cx, z: L.cz };
+  assert.equal(P.title(), 'es');
+  P.update(me); P.update(me);
+  assert.deepEqual(face.children, before, 'no rebuild while the setting is unchanged');
+  SA.save.update({ settings: { english: true } });
+  P.update(me);
+  assert.equal(P.title(), 'en'); assert.equal(face.children.length, count, 'the title group was swapped, not added');
+  assert.equal(face.children.filter((c) => !before.includes(c)).length, 1, 'only the title group is new');
+  const after = face.children.slice();
+  P.update(me); assert.deepEqual(face.children, after, 'not rebuilt again');
+  SA.save.update({ settings: { english: false } });
+  P.update(me);
+  assert.equal(P.title(), 'es'); assert.equal(face.children.length, count);
+  P.setTitle(true); assert.equal(P.title(), 'en');
 });

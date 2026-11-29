@@ -9,7 +9,7 @@
   var SA = root.SA;
   SA.render = SA.render || {};
 
-  var W = 1.5, H = 1.1, DEPTH = 0.03;
+  var DEPTH = 0.03;   // AS-0521: sizes and positions come from SA.posterLayout.forPoster('grownup', english)
   var COLORS = { paper: 0xfff4d6, edge: 0x6b6f78, ink: 0x3a3f47, tape: 0xe9d27a, lock: 0xe0a82e, shackle: 0x8d939c, hole: 0x3a2a12 };
 
   function box(THREE, mat, w, h, d, x, y, z) {
@@ -20,6 +20,7 @@
 
   SA.render.createStationGrownup = function (THREE) {
     var spot = SA.station.grownupSpot ? SA.station.grownupSpot() : null;
+    var LAY = SA.posterLayout.forPoster('grownup', false), W = LAY.W, H = LAY.H, P = LAY.parts;   // the same size in both languages
     var m = {};
     Object.keys(COLORS).forEach(function (k) { m[k] = new THREE.MeshPhongMaterial({ color: COLORS[k], flatShading: true, specular: 0x000000 }); });
     var group = new THREE.Group(), face = new THREE.Group();
@@ -29,19 +30,23 @@
 
     face.add(box(THREE, m.edge, W + 0.08, H + 0.08, DEPTH * 0.6, 0, 0, 0.004));    // a grey card behind the paper
     face.add(box(THREE, m.paper, W, H, DEPTH, 0, 0, 0));
-    face.add(box(THREE, m.tape, 0.2, 0.07, 0.01, -0.55, H / 2, z - 0.004), box(THREE, m.tape, 0.2, 0.07, 0.01, 0.55, H / 2, z - 0.004));
+    face.add(box(THREE, m.tape, 0.2, 0.07, 0.01, -W * 0.37, H / 2, z - 0.004), box(THREE, m.tape, 0.2, 0.07, 0.01, W * 0.37, H / 2, z - 0.004));
 
-    var word = SA.render.blockText(THREE, m.ink, 'Para grandes', 0.036);
-    word.group.position.set(0, 0.4, z - 0.012);
+    var word = SA.render.blockText(THREE, m.ink, SA.posterLayout.linesFor('grownup', false)[0], SA.posterLayout.specs.grownup.px);
+    word.group.position.set(P.anchor.x, P.anchor.y, z - 0.012);
     face.add(word.group);
 
     // The padlock (🔒): a body, a half-ring shackle on top and a keyhole.
-    var ly = -0.12;
-    face.add(box(THREE, m.lock, 0.42, 0.34, 0.05, 0, ly, z - 0.03));
+    // Drawn about 0.42 x 0.5 m (body centred on y = 0, the shackle above) and scaled into the layout's icon band.
+    var ly = 0, lock = new THREE.Group(), k = Math.min(P.icon.w / 0.42, P.icon.h / 0.5);
+    lock.add(box(THREE, m.lock, 0.42, 0.34, 0.05, 0, ly, -0.03));
     var shackle = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 6, 10, Math.PI), m.shackle);
-    shackle.position.set(0, ly + 0.17, z - 0.03);
-    face.add(shackle);
-    face.add(box(THREE, m.hole, 0.06, 0.1, 0.02, 0, ly + 0.02, z - 0.06), box(THREE, m.hole, 0.03, 0.08, 0.02, 0, ly - 0.07, z - 0.06));
+    shackle.position.set(0, ly + 0.17, -0.03);
+    lock.add(shackle);
+    lock.add(box(THREE, m.hole, 0.06, 0.1, 0.02, 0, ly + 0.02, -0.06), box(THREE, m.hole, 0.03, 0.08, 0.02, 0, ly - 0.07, -0.06));
+    lock.position.set(P.icon.x, P.icon.y - 0.08 * k, z);
+    lock.scale.set(k, k, 1);
+    face.add(lock);
 
     // An enlarged invisible tap volume in front of the paper: still raycast, never drawn or outlined.
     var pick = box(THREE, m.paper, W + 0.5, H + 0.5, 0.5, 0, 0, z - 0.2);
@@ -51,7 +56,7 @@
 
     // Turn the front (-z) toward the wall's facing, and hang it on the spot (world coordinates, like the rest of the station).
     if (spot) {
-      group.position.set(spot.x, spot.y, spot.z);
+      group.position.set(spot.x, spot.y - spot.height / 2 + H / 2 + 0.04, spot.z);
       group.rotation.y = Math.atan2(-spot.facing.x, -spot.facing.z);
     }
     return { group: group };

@@ -93,12 +93,12 @@
       bench: { x: cx - 2.1, z: fz - t - 0.55, w: 1.7, d: 0.55 },
       // "Lista de misiones" board (AS-0210): on the inside face of the back wall, centred on the doorway's line so it is the first thing
       // seen on the way in. (x, y, z) is the slab's centre; it stands `depth` out from the wall, facing the door.
-      board: { x: cx, y: y0 + 1.6, z: wz1 - t - BOARD_D / 2, width: 3.2, height: 1.8, depth: BOARD_D, facing: { x: 0, z: -1 } },
+      board: { x: cx, y: y0 + 2.15, z: wz1 - t - BOARD_D / 2, width: 4.8, height: 2.9, depth: BOARD_D, facing: { x: 0, z: -1 } },
       // "Insignias" board (AS-0239): on the inside face of the FRONT wall (opposite the missions board), in the strip left of the doorway
       // (the window is on the right). It faces +z, into the room, so the render group is turned half a circle.
-      badgesBoard: { x: cx - 4.2, y: y0 + 1.5, z: fz + t + BOARD_D / 2, width: 1.6, height: 1.4, depth: BOARD_D, facing: { x: 0, z: 1 } },
+      badgesBoard: { x: cx - 4.2, y: y0 + 1.9, z: fz + t + BOARD_D / 2, width: 2.4, height: 2.2, depth: BOARD_D, facing: { x: 0, z: 1 } },
       // Photo board (AS-0207): on the inside face of the WEST wall, facing +x into the room. Its long side (width) runs along z.
-      photoBoard: { x: wx0 + t + BOARD_D / 2, y: y0 + 1.5, z: cz, width: 3.6, height: 2.2, depth: BOARD_D, facing: { x: 1, z: 0 } },
+      photoBoard: { x: wx0 + t + BOARD_D / 2, y: y0 + 2.1, z: cz, width: 5.4, height: 3.4, depth: BOARD_D, facing: { x: 1, z: 0 } },
       // The bed (AS-0170): a low bed against the east wall inside, head to the back wall. Using it sleeps through the night.
       bed: { x: wx1 - t - 0.65, z: wz1 - t - 1.15, w: 1.1, d: 2.0, h: 0.5 },   // AS-0425: in the back-east corner, against the east wall
       // The porch lamp (AS-0170): on the front wall's outer face between the door and the window; it glows warm at night.
@@ -181,9 +181,9 @@
   // AS-0520: the first BIG_COUNT spots (Mis fotos, Animales vistos) are BIG_W x BIG_H, ~1.6x the usual poster, sized by SA.posterLayout (their sheet
   // is up to ~2.45 x 2.2 m, so they get a slightly roomier spot); the rest stay POSTER_W x POSTER_H. Every spot's BOTTOM edge is POSTER_BOTTOM above the
   // floor (as before, so the Use outline/reach is unchanged); a spot's centre y is that bottom plus half its height.
-  var POSTER_W = 1.5, POSTER_H = 1.1, POSTER_BOTTOM = 0.85, POSTER_PITCH = 1.9, SPOT_GAP = 0.4, WALL_END_GAP = 0.3, SPOT_BAND = 0.3;
-  var BIG_COUNT = 2, BIG_W = 2.6, BIG_H = 2.3, BIG_PITCH = 2.9;
-  var AMIGOS_W = 1.6, AMIGOS_H = 1.2, ARMARIO_W = 1.6, ARMARIO_D = 0.7, ARMARIO_STAND = 1.0, ARMARIO_H = 2.0;
+  var POSTER_W = 2.4, POSTER_H = 1.8, POSTER_BOTTOM = 0.85, POSTER_PITCH = 2.5, SPOT_GAP = 0.4, WALL_END_GAP = 0.3, SPOT_BAND = 0.3;
+  var BIG_COUNT = 2, BIG_W = 2.6, BIG_H = 2.3, BIG_PITCH = 2.7;
+  var AMIGOS_W = 2.4, AMIGOS_H = 1.8, ARMARIO_W = 2.4, ARMARIO_D = 0.9, ARMARIO_STAND = 1.2, ARMARIO_H = 3.0;
 
   function rect(x0, x1, z0, z1) { return { x0: x0, x1: x1, z0: z0, z1: z1 }; }
 
@@ -249,9 +249,11 @@
     return out;
   }
 
-  function amigosIndex(slots) {   // the friends board takes the first free west-wall slot (nearest the door end)
+  // The friends board takes the first free west-wall slot (nearest the door end). AS-0521: the photo board is now so big that the west wall may have no
+  // room left, so then it takes the LAST slot of the list (never one of the BIG_COUNT big poster slots, which hang Mis fotos and Animales vistos).
+  function amigosIndex(slots) {
     for (var i = 0; i < slots.length; i++) if (slots[i].wall === 'west') return i;
-    return -1;
+    return slots.length > BIG_COUNT ? slots.length - 1 : -1;
   }
 
   /** The free poster spots (about 1.5 m wide, at eye height on the inner wall faces), not counting the friends board's. */

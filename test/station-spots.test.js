@@ -52,7 +52,7 @@ test('spots(): the poster spots plus amigos (wall, eye height) and armario (floo
   assert.equal(all.length, ps.length + 2);
   assert.equal(new Set(ids).size, ids.length);
   const am = all.find((s) => s.id === 'amigos');
-  assert.ok(am && onWall(am) && am.y - L.floorY >= 1.2 && am.y - L.floorY <= 1.7 && am.width >= 1.5, 'amigos on a wall at eye height');
+  assert.ok(am && onWall(am) && Math.abs(am.y - am.height / 2 - L.floorY - 0.85) < 1e-9 && am.width >= 2.3, 'amigos on a wall, bottom edge at 0.85 m, 1.5x bigger (AS-0521)');
   assert.ok(!ps.some((p) => p.id === 'amigos'), 'amigos is not a poster');
   assert.equal(JSON.stringify(S.spots()), JSON.stringify(all), 'deterministic');
 });

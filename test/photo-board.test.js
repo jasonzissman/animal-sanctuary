@@ -98,7 +98,7 @@ test('the station layout has a photo board on the inside of the west wall, solid
 function bootRender() {
   const ctx = vm.createContext({ console });
   ctx.window = ctx; ctx.self = ctx;
-  for (const f of ['game/vendor/three.min.js', ...DATA, 'game/render/block-text.js', 'game/render/station-board.js', 'game/render/photo-board.js', 'game/render/station.js']) {
+  for (const f of ['game/vendor/three.min.js', ...DATA, 'game/poster-layout.js', 'game/render/block-text.js', 'game/render/station-board.js', 'game/render/photo-board.js', 'game/render/station.js']) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   }
   ctx.SA.save.reset();

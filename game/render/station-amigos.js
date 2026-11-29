@@ -2,6 +2,8 @@
  * SA.station.spots() (SA.station.amigosSpot()). A sheet of paper with block-letter "MIS AMIGOS", a big paw (a cylinder pad and four toes, the 🐾
  * icon, no texture) and two small hearts. Using it (E / Enter / tap) opens the friends board (ui/friends-board-view.js, scene.js): the group
  * carries an invisible, enlarged tap volume (userData.stationBoardPick) like the other station boards. Pure geometry and flat materials.
+ * AS-0521: every size and position (sheet, title, the paw + hearts doodle band) comes from SA.posterLayout.forPoster('amigos', english), the sheet is ~1.5x
+ * the old 1.6 x 1.2 and its bottom edge sits on the spot's bottom edge (so Use from the floor is unchanged).
  * Local space: the centre is the origin and the front is -z (so SA.render.blockText reads correctly); the group is turned to the wall's facing.
  */
 (function (root) {
@@ -27,7 +29,8 @@
   }
 
   SA.render.createStationAmigos = function (THREE) {
-    var spot = SA.station.amigosSpot ? SA.station.amigosSpot() : null, W = (spot && spot.width) || 1.6, H = (spot && spot.height) || 1.2, DEPTH = 0.03;
+    var spot = SA.station.amigosSpot ? SA.station.amigosSpot() : null, DEPTH = 0.03;
+    var LAY = SA.posterLayout.forPoster('amigos', false), W = LAY.W, H = LAY.H, P = LAY.parts;   // the same size in both languages
     var m = {};
     Object.keys(COLORS).forEach(function (k) { m[k] = new THREE.MeshPhongMaterial({ color: COLORS[k], flatShading: true, specular: 0x000000 }); });
     var group = new THREE.Group(), face = new THREE.Group();
@@ -37,10 +40,10 @@
 
     face.add(box(THREE, m.edge, W + 0.08, H + 0.08, DEPTH * 0.6, 0, 0, 0.004));    // a coloured card behind the paper
     face.add(box(THREE, m.paper, W, H, DEPTH, 0, 0, 0));
-    face.add(box(THREE, m.tape, 0.2, 0.07, 0.01, -0.58, H / 2, z - 0.004), box(THREE, m.tape, 0.2, 0.07, 0.01, 0.58, H / 2, z - 0.004));
+    face.add(box(THREE, m.tape, 0.2, 0.07, 0.01, -W * 0.37, H / 2, z - 0.004), box(THREE, m.tape, 0.2, 0.07, 0.01, W * 0.37, H / 2, z - 0.004));
 
-    var word = SA.render.blockText(THREE, m.ink, 'Mis amigos', 0.036);
-    word.group.position.set(0, H / 2 - 0.24, z - 0.012);
+    var word = SA.render.blockText(THREE, m.ink, SA.posterLayout.linesFor('amigos', false)[0], SA.posterLayout.specs.amigos.px);
+    word.group.position.set(P.anchor.x, P.anchor.y, z - 0.012);
     face.add(word.group);
 
     // The big paw (🐾): one cylinder pad and four toes, turned to face the viewer.
@@ -54,9 +57,13 @@
       paw.add(toe);
     });
     paw.children.forEach(function (c) { c.rotation.x = Math.PI / 2; });
-    paw.position.set(0, -0.12, z - 0.03);
-    face.add(paw);
-    face.add(heart(THREE, m.heart, -0.58, -0.3, z - 0.02, 0.1), heart(THREE, m.heart, 0.58, -0.3, z - 0.02, 0.1));
+    paw.position.set(0, -0.01, -0.03);
+    // The paw and the two hearts are one doodle (about 1.44 x 0.66 m), scaled into the layout's icon band.
+    var doodle = new THREE.Group(), k = Math.min(P.icon.w / 1.44, P.icon.h / 0.66);
+    doodle.add(paw, heart(THREE, m.heart, -0.62, 0, -0.02, 0.1), heart(THREE, m.heart, 0.62, 0, -0.02, 0.1));
+    doodle.position.set(P.icon.x, P.icon.y, z);
+    doodle.scale.set(k, k, 1);
+    face.add(doodle);
 
     // An enlarged invisible tap volume in front of the paper: still raycast, never drawn or outlined.
     var pick = box(THREE, m.paper, W + 0.5, H + 0.5, 0.5, 0, 0, z - 0.2);
@@ -66,7 +73,7 @@
 
     // Turn the front (-z) toward the wall's facing, and hang it on the spot (world coordinates, like the rest of the station).
     if (spot) {
-      group.position.set(spot.x, spot.y, spot.z);
+      group.position.set(spot.x, spot.y - spot.height / 2 + H / 2 + 0.04, spot.z);
       group.rotation.y = Math.atan2(-spot.facing.x, -spot.facing.z);
     }
     return { group: group };

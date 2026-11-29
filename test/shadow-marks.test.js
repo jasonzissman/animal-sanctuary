@@ -42,7 +42,7 @@ test('mission spawn: onSpawn hands the baby and mamá to sunShadow.mark, so thei
 test('the research station meshes cast the sun shadow when passed as a caster', () => {
   const ctx = vm.createContext({ console });
   ctx.window = ctx; ctx.self = ctx;
-  for (const f of ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/map.js', 'game/station.js', 'game/render/block-text.js',
+  for (const f of ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/map.js', 'game/station.js', 'game/poster-layout.js', 'game/render/block-text.js',
     'game/render/station-board.js', 'game/render/station.js', 'game/render/sun-shadow.js']) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   }

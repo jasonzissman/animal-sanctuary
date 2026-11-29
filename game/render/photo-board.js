@@ -38,14 +38,17 @@
     group.add(box(B.width, B.height, B.depth, mat(COLORS.frame), 0, 0, 0));
     var f = 0.1, fz = -B.depth / 2;
     group.add(box(B.width - 2 * f, B.height - 2 * f, 0.02, mat(COLORS.panel), 0, 0, fz - 0.005));
-    var title = SA.render.blockText(THREE, mat(COLORS.ink), 'Fotos', 0.075);
-    title.group.position.set(0, B.height / 2 - 0.3, fz - 0.03);
+    // AS-0521: the title, the page arrows and the card grid are placed from SA.posterLayout ('fotosBoard'), in separate bands inside the board.
+    var LAY = SA.posterLayout.forPoster('fotosBoard', false);
+    var title = SA.render.blockText(THREE, mat(COLORS.ink), SA.posterLayout.linesFor('fotosBoard', false)[0], SA.posterLayout.specs.fotosBoard.px);
+    title.group.position.set(LAY.parts.anchor.x, LAY.parts.anchor.y, fz - 0.03);
     group.add(title.group);
 
     /** One card, in card-local units (centre origin, front -z): frame, cream photo, the picture, the label. */
     function buildCard(c) {
-      var s = c.slot, g = new THREE.Group(), z = fz - 0.03;
-      g.position.set(-s.x, s.y, 0);                // reader's right is local -x
+      var big = c.slot, k = Math.min(big.w / 0.75, big.h / 0.65), s = { w: big.w / k, h: big.h / k }, g = new THREE.Group(), z = fz - 0.03;
+      g.position.set(-big.x, big.y, 0);            // reader's right is local -x
+      g.scale.set(k, k, 1);                        // the card is drawn at its old ~0.75 x 0.65 size and scaled up into its (bigger) slot
       g.add(box(s.w, s.h, 0.04, mat(COLORS.cardFrame), 0, 0, z));
       var pw = s.w - 0.08, ph = s.h - 0.08;
       g.add(box(pw, ph, 0.02, mat(COLORS.photo), 0, 0, z - 0.025));

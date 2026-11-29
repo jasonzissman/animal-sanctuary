@@ -332,3 +332,31 @@ test('the avatar rises with the hop and squashes and stretches', () => {
   for (let i = 0; i < 60; i++) a.update(1 / 60, player);
   assert.ok(Math.abs(body.scale.y - 1) < 0.01, 'settles back to normal');
 });
+
+// AS-0526: with la cámara in hand Space still hops: the key goes through the shutter's capture handler (as in main.js), which leaves it
+// alone, and on to the camera rig. E / Enter are taken by the shutter and never reach the rig.
+test('with the camera equipped Space still jumps through the key path; E / Enter take the photo instead', () => {
+  const keys = {}, log = [];
+  const SA = loadGame([...FILES, 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
+    'game/data/foods.js', 'game/data/items.js', 'game/save.js', 'game/inventory.js', 'game/picking.js', 'game/photo.js', 'game/photo-shutter.js',
+    'game/render/camera-rig.js', (sa) => { sa.audio = { sfx: (n) => { log.push(n); return true; } }; }],
+    { addEventListener: (t, f) => { keys[t] = f; } });
+  SA.save.reset();
+  SA.inventory.equip('camara');
+  assert.equal(SA.photoShutter.equipped(), true);
+  const canvas = { style: {}, clientHeight: 600, addEventListener() {} };
+  const rig = SA.render.createCameraRig({}, canvas, { position: { set() {} }, lookAt() {} }, { chase: { obstacles: () => [], trees: () => [] } });
+  const shots = [];
+  const shutter = SA.photoShutter.create({ camera: () => null, animals: () => [], sfx: (n) => shots.push(n) });
+  // main.js: the shutter sees the key first (capture phase); only an untaken key reaches the rig's own handler.
+  const press = (e) => { const ev = { preventDefault() {}, ...e }; if (shutter.onKey(ev)) return true; keys.keydown(ev); return false; };
+  for (let i = 0; i < 3; i++) rig.update(1 / 60);
+  assert.equal(press({ key: ' ', code: 'Space' }), false, 'Space is not taken by the shutter');
+  assert.deepEqual(shots, [], 'and takes no photo');
+  for (let i = 0; i < 3; i++) rig.update(1 / 60);
+  assert.ok(rig.getPlayer().lift > 0, 'the avatar jumps with the camera in hand');
+  assert.ok(log.includes('hop'));
+  assert.equal(press({ key: 'e', code: 'KeyE' }), true, 'E is the shutter');
+  assert.equal(press({ key: 'Enter', code: 'Enter' }), true, 'Enter is the shutter');
+  assert.deepEqual(shots, ['shutter', 'shutter']);
+});

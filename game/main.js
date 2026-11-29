@@ -178,7 +178,7 @@
     // The Use hint near the station bed (AS-0381): "🛏️ Dormir" at night, dimmed with 🌙 by day; using it by day answers "Es de día".
     var bedHint = null;
     try { if (SA.bedHint) bedHint = SA.bedHint.create(root.document, stage.spaceUse); } catch (e) { report('bedHint.start', e); }
-    // The camera's shutter (AS-0416): with la cámara equipped, Enter / E / Space, a tap in the 3D view and the big 📷 button all take a photo
+    // The camera's shutter (AS-0416): with la cámara equipped, Enter / E, a tap in the 3D view and the big 📷 button all take a photo
     // of what is in view (flash, sound, album, the mission); E / Enter then never open the use chooser. The capture phase runs first.
     var shutterBtn = null, viewfinder = null;
     try {
@@ -217,7 +217,7 @@
             else if (stage.reachCue && stage.reachCue.show) stage.reachCue.show();
           }
         });
-        // Capture phase: runs before SA.spaceUse (E / Enter) and the camera rig's Space jump, and stops them while the camera is in hand.
+        // Capture phase: runs before SA.spaceUse (E / Enter) and stops them while the camera is in hand; Space is never taken, so the rig still jumps (AS-0526).
         root.addEventListener('keydown', function (e) {
           if (shutter.onKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); }
         }, true);

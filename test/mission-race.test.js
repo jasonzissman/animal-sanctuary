@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
 import { shutterShot } from './helpers/shutter-shot.js';
+import { seededRng } from './helpers/rng.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/props.js', 'game/data/foods.js', 'game/data/items.js', 'game/data/hand-models.js', 'game/save.js', 'game/mountain-trail.js', 'game/map.js', 'game/peaks.js',
@@ -15,7 +16,7 @@ function setup() {
   const SA = loadGame(FILES);
   SA.save.reset();
   const said = [], tracked = [], cheers = [], photos = [];
-  const missions = SA.missions.create({ track: (t, f) => tracked.push([t, f]) });
+  const missions = SA.missions.create({ rng: seededRng(37), track: (t, f) => tracked.push([t, f]) });
   let rt = null;
   const log = SA.rescueLog.create({});
   const clock = { ms: 1000 };

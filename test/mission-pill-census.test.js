@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
+import { seededRng } from './helpers/rng.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/props.js', 'game/data/foods.js', 'game/data/items.js', 'game/save.js', 'game/album.js', 'game/photo.js',
@@ -11,7 +12,7 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
 function setup(seed = 7) {
   const SA = loadGame(FILES);
   SA.save.reset();
-  const missions = SA.missions.create({ track: () => {} });
+  const missions = SA.missions.create({ rng: seededRng(37), track: () => {} });
   const rt = SA.missionRuntime.create({ missions, spawn: null, celebrate: () => {}, track: () => {} });
   const log = SA.rescueLog.create({});
   const census = SA.missionCensus.create({ missions, audio: { say() {}, sfx() {} }, report: (e) => rt.report(e), rescueLog: log,

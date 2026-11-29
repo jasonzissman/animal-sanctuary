@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
 import { shutterShot } from './helpers/shutter-shot.js';
+import { seededRng } from './helpers/rng.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/props.js', 'game/data/foods.js', 'game/data/items.js', 'game/data/hand-models.js', 'game/save.js', 'game/mountain-trail.js', 'game/map.js', 'game/peaks.js',
@@ -15,7 +16,7 @@ function setup() {
   const SA = loadGame(FILES);
   SA.save.reset();
   const said = [], tracked = [], cheers = [], photos = [];
-  const missions = SA.missions.create({ track: (t, f) => tracked.push([t, f]) });
+  const missions = SA.missions.create({ rng: seededRng(37), track: (t, f) => tracked.push([t, f]) });
   let rt = null;
   const log = SA.rescueLog.create({});
   const pantry = SA.missionPantry.create({ missions, audio: { say: (k) => said.push(k), sfx: (n) => said.push('sfx:' + n) }, track: (t, f) => tracked.push([t, f]),
@@ -290,7 +291,7 @@ test('AS-0348: sharing never gets stuck: a tap before the give step does nothing
 test('AS-0348: the strawberry pickups (bananas.bag) wait for the collect step, then go into the bag; none are left standing afterwards', () => {
   const SA = loadGame([...FILES, 'game/mission-bananas.js']);
   SA.save.reset();
-  const missions = SA.missions.create({});
+  const missions = SA.missions.create({ rng: seededRng(37) });
   let rt = null;
   const bananas = SA.missionBananas.create({ missions, audio: { say: () => {} }, report: (e) => rt.report(e), track: () => {} });
   rt = SA.missionRuntime.create({ missions, thing: bananas, spawn: null, celebrate: () => {}, track: () => {} });

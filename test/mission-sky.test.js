@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
+import { seededRng } from './helpers/rng.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/props.js', 'game/data/foods.js', 'game/data/items.js', 'game/data/hand-models.js', 'game/save.js', 'game/mountain-trail.js', 'game/map.js',
@@ -17,7 +18,7 @@ function setup(night = true) {
   SA.save.reset();
   const state = { night };
   const said = [], tracked = [], cheers = [], shots = [];
-  const missions = SA.missions.create({ track: (t, f) => tracked.push([t, f]), isNight: () => state.night });
+  const missions = SA.missions.create({ rng: seededRng(37), track: (t, f) => tracked.push([t, f]), isNight: () => state.night });
   let rt = null;
   const sky = SA.missionSky.create({ missions, audio: { say: (k) => said.push(k), sfx: (n) => said.push('sfx:' + n) }, track: (t, f) => tracked.push([t, f]),
     report: (e) => rt.report(e), rescueLog: SA.rescueLog.create({}), albumPics: { shot: (id) => shots.push(id) } });

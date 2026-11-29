@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
+import { seededRng } from './helpers/rng.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/save.js', 'game/data/missions.js', 'game/missions.js'];
 
@@ -97,7 +98,7 @@ test('progress is saved and restored by a fresh instance on the same save', () =
   const { SA, m } = setup();
   const s = m.start('m1');
   m.advance();
-  const restored = SA.missions.create({ missions: [row(1), row(2)] });
+  const restored = SA.missions.create({ rng: seededRng(37), missions: [row(1), row(2)] });
   const a = restored.active();
   assert.equal(a.id, 'm1');
   assert.equal(a.step, 1);
@@ -143,7 +144,7 @@ test('ids that left the list are ignored; bad saved data is normalised', () => {
   const { SA } = setup();
   SA.save.update({ missions: { done: ['m1', 'gone', 'm1', 'BAD'], active: { id: 'gone', step: 1 } } });
   assert.deepEqual(JSON.parse(JSON.stringify(SA.save.get().missions)), { done: ['m1', 'gone'], active: { id: 'gone', step: 1, seed: 0, replay: false } });
-  const m = SA.missions.create({ missions: [row(1), row(2)] });
+  const m = SA.missions.create({ rng: seededRng(37), missions: [row(1), row(2)] });
   assert.equal(m.active(), null);
   assert.deepEqual(statuses(m), ['done', 'available']);
   SA.save.update({ missions: 'junk' });

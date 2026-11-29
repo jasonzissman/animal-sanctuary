@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
 import { shutterShot } from './helpers/shutter-shot.js';
+import { seededRng } from './helpers/rng.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/props.js', 'game/data/foods.js', 'game/data/items.js', 'game/save.js', 'game/mountain-trail.js', 'game/map.js', 'game/peaks.js',
@@ -16,7 +17,7 @@ function setup(now) {
   const SA = loadGame(FILES);
   SA.save.reset();
   const said = [], tracked = [], cheers = [], photos = [];
-  const missions = SA.missions.create({ track: (t, f) => tracked.push([t, f]) });
+  const missions = SA.missions.create({ rng: seededRng(37), track: (t, f) => tracked.push([t, f]) });
   let rt = null;
   const log = SA.rescueLog.create({});
   const nest = SA.missionNest.create({ missions, audio: { say: (k) => said.push(k), sfx: (n) => said.push('sfx:' + n) }, track: (t, f) => tracked.push([t, f]), report: (e) => rt.report(e), now,
@@ -80,6 +81,18 @@ test('mission 6 is locked until mission 5 is done, then starts like any other', 
   missions.start('doctor'); missions.complete();
   assert.equal(missions.next().id, 'aguila');
   assert.equal(missions.start('aguila').ok, true);
+});
+
+test('place: whatever the run seed (AS-0447), the feather lies beside the trail on dry ground', () => {
+  const ctx = startAguila(setup());
+  const { SA } = ctx, spec = ctx.nest.current().spec, T = SA.mountainTrail;
+  for (let seed = 1; seed <= 60; seed++) {
+    const r = SA.missionNest.place(spec, seed * 7919);
+    assert.ok(r, 'seed ' + seed);
+    const d = T.distance(r.feather.x, r.feather.z);
+    assert.ok(d < 4 && d > 1, 'seed ' + seed + ': beside the trail, got ' + d);
+    assert.equal(SA.map.isWater(r.feather.x, r.feather.z), false, 'seed ' + seed);
+  }
 });
 
 test('place: the feather lies beside the trail on dry ground; deterministic; nothing exists without the mission', () => {

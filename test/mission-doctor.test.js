@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
+import { seededRng } from './helpers/rng.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js','game/data/animals.js',
   'game/data/vocab.js', 'game/data/props.js','game/data/foods.js', 'game/data/items.js', 'game/save.js', 'game/map.js', 'game/peaks.js', 'game/station.js', 'game/player.js',
@@ -14,7 +15,7 @@ function setup() {
   const SA = loadGame(FILES);
   SA.save.reset();
   const said = [], tracked = [], cheers = [], clock = { t: 1000 }, queued = [];
-  const missions = SA.missions.create({ track: (t, f) => tracked.push([t, f]) });
+  const missions = SA.missions.create({ rng: seededRng(37), track: (t, f) => tracked.push([t, f]) });
   let rt = null;
   const doctor = SA.missionDoctor.create({ missions, audio: { say: (k) => said.push(k) }, track: (t, f) => tracked.push([t, f]), report: (e) => rt.report(e),
     now: () => clock.t, later: (fn, ms) => queued.push([fn, ms]) });
@@ -89,6 +90,18 @@ test('place: the camel stands in the desierto and the bucket on the oasis rim; d
   doctor.sync();
   assert.equal(doctor.current(), null);
   assert.equal(doctor.view().sick, false);
+});
+
+test('place: whatever the run seed (AS-0447), the camel is in the desierto and the bucket sits on the oasis rim', () => {
+  const ctx = startDoctor(setup());
+  const { SA } = ctx, spec = ctx.doctor.current().spec, o = SA.desertPlan.get().oasis;
+  for (let seed = 1; seed <= 60; seed++) {
+    const r = SA.missionDoctor.place(spec, seed * 7919);
+    assert.ok(r, 'seed ' + seed);
+    assert.equal(SA.map.biomeAt(r.animal.x), 'desierto', 'seed ' + seed);
+    const d = Math.hypot(r.bucket.x - o.x, r.bucket.z - o.z);
+    assert.ok(d > o.poolR && d < o.poolR + 2, 'seed ' + seed + ': bucket on the rim, got ' + d);
+  }
 });
 
 test('the whole mission in order: touch la frente (tiene fiebre) -> bucket -> fill -> deliver to the camel completes it', () => {

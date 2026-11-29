@@ -110,7 +110,12 @@
       // AS-0540: helping a roaming animal's need: the wrong item gets the same short help line as the bubble ("🍓 Dale comida"), never a "wrong" message.
       var help = null;
       try { help = o.helpLine ? o.helpLine(animalId) : null; } catch (e) { help = null; }
-      if (help) { view.toast(help.icon + ' ' + help.text); say(help.key); return; }
+      if (help) {
+        view.toast(help.icon + ' ' + help.text); say(help.key);
+        // AS-0541: a tool tried on a hands task (belly rub): the hotbar slot of the held tool pulses ~2 s ("put it away"), no message.
+        if (itemKey && help.need && SA.needHelp && SA.needHelp.pulseHands) SA.needHelp.pulseHands(help.need);
+        return;
+      }
       var partDef = part && SA.data.get('parts', part);
       view.toast('🙈 ' + (itemEs ? itemEs + ' · ' : '') + (partDef ? partDef.label.es : ''));
       var keys = (itemKey ? ['item:' + itemKey] : []).concat(partDef ? ['part:' + part] : []);

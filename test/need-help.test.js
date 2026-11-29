@@ -100,6 +100,68 @@ test('a wrong item on a needy animal shows the help line, never a "wrong" messag
   assert.ok(calls.some((c) => c[0] === 'react' && c[2] === 'wobble'), 'still the gentle wobble');
 });
 
+// ---- AS-0541: a hands task + a tool in hand -> the ✋ pulses and the held tool's hotbar slot lights ----
+test('hands tasks are decided from the need\'s care data; a held tool pulses the ✋ and lights its hotbar slot (pure)', () => {
+  const SA = loadGame(FILES);
+  const hands = SA.data.all('needs').filter((n) => SA.needHelp.isHands(n)).map((n) => n.id);
+  assert.deepEqual([...hands], ['hoja', 'susto'], 'the belly rub and the leaf on a wing want empty hands (decided by rule, not by id)');
+  assert.equal(SA.needHelp.lines('susto').hands, true);
+  assert.equal(SA.needHelp.lines('espina').hands, false);
+  const slots = [{ slot: 1, id: 'camara' }, { slot: 2, id: 'pinzas' }, { slot: 3, id: 'botella' }];
+  const hint = (id, equipped) => JSON.parse(JSON.stringify(SA.needHelp.handsHint(id, { equipped, slots })));
+  assert.deepEqual(hint('susto', 'pinzas'), { hands: true, holding: true, pulseIcon: true, highlightSlot: 2 });
+  assert.deepEqual(hint('susto', null), { hands: true, holding: false, pulseIcon: false, highlightSlot: null });
+  assert.deepEqual(hint('espina', 'pinzas'), { hands: false, holding: false, pulseIcon: false, highlightSlot: null });
+  // the hotbar's source: the focused need while faced, or ~2 s after a tool was tried
+  assert.equal(SA.needHelp.handsSlot({ equipped: 'pinzas', slots }), null);
+  SA.needHelp.setFocus('susto');
+  assert.equal(SA.needHelp.handsSlot({ equipped: 'botella', slots }), 3);
+  SA.needHelp.setFocus('espina');
+  assert.equal(SA.needHelp.handsSlot({ equipped: 'botella', slots }), null, 'a tool task never lights the hands slot');
+  assert.equal(SA.needHelp.pulseHands('espina'), false);
+  assert.equal(SA.needHelp.pulseHands('susto', { now: () => 1000 }), true);
+  assert.equal(SA.needHelp.handsSlot({ equipped: 'pinzas', slots, now: () => 1500 }), 2);
+  assert.equal(SA.needHelp.handsSlot({ equipped: 'pinzas', slots, now: () => 3500 }), null, 'the pulse ends');
+});
+
+test('a tool tried on the scared animal pulses the held slot; no "wrong" text is added', () => {
+  const SA = loadGame(FILES);
+  SA.save.reset();
+  const toasts = [];
+  const care = SA.care.create({ rng: SA.clues.makeRng(7), level: 1, track: () => {} });
+  const view = { showCare() {}, celebrate() {}, confetti() {}, toast: (t) => toasts.push(t) };
+  const fx = { show() {}, scrub() {}, hide() {}, fly() {}, free() {} };
+  const id = SA.data.all('animals').find((a) => !a.easterEgg && a.parts.some((p) => p.part === 'barriga')).id;
+  const flow = SA.careFlow.create({ care: { ...care, maybeStart: (a) => care.maybeStart(a, true, 'acariciar') }, view, fx,
+    audio: { say() {}, sfx() {} }, later: () => {}, react() {},
+    helpLine: (a) => { const l = a === id ? SA.needHelp.line('susto') : null; if (l) l.need = SA.data.get('needs', 'susto'); return l; } });
+  flow.offer(id);
+  flow.onPick({ animalId: id, part: 'barriga', item: 'cepillo' });
+  assert.deepEqual(toasts, ['✋ Acaríciale la barriga']);
+  const slots = [{ slot: 4, id: 'cepillo' }];
+  assert.equal(SA.needHelp.handsSlot({ equipped: 'cepillo', slots }), 4);
+});
+
+test('render: the ✋ pulses (a bigger icon texture alternates) only while a tool is in hand near a hands task', () => {
+  const SA = loadGame(FILES);
+  const THREE = stubThree();
+  const sizes = [];
+  const ctx = new Proxy({ measureText: (t) => ({ width: t.length * 5 }) }, { get: (o, k) => (k in o ? o[k] : () => {}), set: () => true });
+  SA.icons.draw = (c, icon, x, y, size) => { if (icon === '✋') sizes.push(size); return true; };
+  const { scene, animals } = world(SA, THREE);
+  const b = SA.render.createNeedHelpBubble(THREE, { scene, animals, doc: { createElement: () => ({ getContext: () => ctx }) } });
+  const needs = [{ animalId: 'ardilla', instanceId: 'ardilla', icon: '😨', need: SA.data.get('needs', 'susto') }];
+  const player = { x: 0, z: 0, heading: 0 };
+  SA.inventory.equip && SA.inventory.unequip();
+  for (let i = 0; i < 6; i++) b.update(0.3, player, needs);
+  assert.deepEqual([...new Set(sizes)], [44], 'empty hands: the ✋ never pulses');
+  SA.save.update({ inventory: { items: [{ id: 'pinzas', count: 1 }], equipped: 'pinzas' } });
+  for (let i = 0; i < 6; i++) b.update(0.3, player, needs);
+  assert.ok(sizes.includes(55), 'a tool in hand: the bigger ✋ is drawn');
+  b.update(0.1, player, []);
+  assert.equal(SA.needHelp.handsSlot(), null, 'focus is cleared when the animal is no longer faced');
+});
+
 // ---- render: a stub THREE; the bubble fades in for the faced animal and out when the need is met ----
 function stubThree() {
   class Vec { constructor() { this.x = 0; this.y = 0; this.z = 0; } set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } }

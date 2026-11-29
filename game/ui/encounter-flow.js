@@ -166,7 +166,9 @@
     // wrong item shows this instead of a "wrong" message. null when that animal is not the one being helped.
     function helpLine(animalId) {
       if (!active || (active.animalId !== animalId && active.instanceId !== animalId) || !SA.needHelp) return null;
-      return SA.needHelp.line(active.need);
+      var l = SA.needHelp.line(active.need);
+      if (l) l.need = active.need;      // AS-0541: lets the care flow pulse the held tool's slot on a hands task
+      return l;
     }
 
     return { update: update, tasks: tasks, needs: needs, helpLine: helpLine, start: start, announce: announce, active: function () { return active ? active.animalId : null; },

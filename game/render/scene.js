@@ -270,7 +270,8 @@
     // Built after the ambient system, which marks the tree dwellers (userData.perched).
     // The animals a story mission places (mission 1: the lost piglet and mamá, AS-0233): same animal builder, own group, solids = the walk list.
     var missionAnimals = SA.render.createMissionSpawn && SA.missionSpawn ? SA.render.createMissionSpawn(THREE, { scene: scene, solids: obstacles, getPlayer: rig.getPlayer,
-      baby: SA.missionBaby, canvas: renderer.domElement, camera: camera }) : null;
+      baby: SA.missionBaby, canvas: renderer.domElement, camera: camera,
+      onSpawn: function (node) { if (sunShadow) sunShadow.mark(node); } }) : null;   // the placed animals cast the sun shadow too (AS-0293)
     // The carried thing and its nest (mission 2, the lost egg, AS-0313): primitives only, placed by SA.missionCarry from the mission row.
     var missionCarry = SA.render.createMissionCarry && SA.missionCarry ? SA.render.createMissionCarry(THREE, { scene: scene, solids: function () { return obstacles(); },getPlayer: rig.getPlayer }) : null;
     // The egg hatches in the nest, mamá pato and the duckling, the tracks to the egg and the family photo tap (AS-0315).
@@ -330,7 +331,7 @@
     var sleepFx = SA.render.createSleepFx ? SA.render.createSleepFx(THREE, { scene: scene, camera: camera, ambient: ambient, getPlayer: rig.getPlayer }) : null;
     // The sun casts soft shadows (AS-0292) from animals, the avatar, trees, rocks and peaks onto the ground, in a window that follows the player.
     var sunShadow = SA.render.createSunShadow ? SA.render.createSunShadow(THREE, { renderer: renderer, scene: scene, sun: sun, getPlayer: rig.getPlayer,
-      world: world, casters: [decor, avatar.group], dynamic: [animals] }) : null;
+      world: world, casters: [decor, avatar.group, station], dynamic: [animals] }) : null;
 
     // Graphics quality (AS-0412): the fps-driven level caps the pixel ratio and sizes the sun's shadow map; re-applied on every level change.
     if (SA.quality && SA.render.applyQuality) {

@@ -236,9 +236,11 @@
     // AS-0324: the wet puppy on the bank as an E / Enter target (SA.spaceUse's npcs list), only while a tap on it would brush it:
     // the 'dry' step is current, it is set down and still wet. One stable object per scene (`reach` keeps "near" under RUB_REACH).
     var useT = null, useFor = null;
+    // AS-0482: the same target is offered on the finale 'photo' step (dry, not yet snapped): E / Enter takes the photo like a tap.
     function useTargets() {
       var a = active(), s = a && a.stepData, ps = cur && cur.pupState;
-      if (!cur || !cur.bank || !s || s.kind !== 'dry' || ps.phase !== 'bank' || !ps.wet) return NONE;
+      if (!cur || !cur.bank || !s || ps.phase !== 'bank') return NONE;
+      if (!((s.kind === 'dry' && ps.wet) || (s.kind === 'photo' && !ps.wet && !ps.snapped))) return NONE;
       if (useFor !== cur) {
         useFor = cur;
         useT = [{ id: 'pup-' + cur.spec.animal, kind: 'npc', source: 'pup', x: cur.bank.x, z: cur.bank.z, reach: USE_REACH }];
@@ -249,6 +251,15 @@
     // The same action as a tap on the puppy (the render's tapAt): one brush stroke; without el cepillo in hand it is equipped
     // (never punishing, and the tool's name is spoken). True when something happened.
     function use(player) {
+      var a0 = active(), s0 = a0 && a0.stepData;
+      if (s0 && s0.kind === 'photo') {   // AS-0482: the finale photo, the same action as a tap (without la cámara in hand it is equipped: press again)
+        var ph = snap(player), inv0 = opts.inventory || SA.inventory;
+        if (ph.status === 'nocamera') {
+          if (inv0 && inv0.equip((SA.photo && SA.photo.CAMERA) || 'camara')) { say('item:camara'); return true; }
+          return false;
+        }
+        return ph.status === 'complete' || ph.status === 'step';
+      }
       var res = rub(player), inv = opts.inventory || SA.inventory;
       if (res.status === 'noitem' && inv && inv.equip(res.item)) { say('item:' + res.item); return true; }
       return res.status === 'rub' || res.status === 'done';

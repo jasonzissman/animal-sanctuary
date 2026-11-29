@@ -151,15 +151,16 @@ test('flow: letter -> three spoken legs -> climb -> handover -> photo completes 
   const pill = SA.missionPill.create({ view: { showStep: (s) => shown.push(s.text) }, audio: { say: (t) => pillSaid.push(t) }, missions, focus: { active: () => 'mission' } });
   const legs = cur.legs;
   const lines = ['Ve al puente', 'Cruza el río', 'A la izquierda', 'Sube la torre'];
+  const keys = ['phrase:paso-ve-al-puente', 'phrase:paso-cruza-el-rio', 'phrase:paso-a-la-izquierda', 'phrase:paso-sube-la-torre'];
   for (let i = 0; i < legs.length; i++) {
     assert.equal(step(ctx).place, legs[i].place);
     assert.equal(step(ctx).noArrow, true);
     assert.equal(rt.target(), null, 'no compass arrow on a leg');
     pill.update();
     assert.equal(shown[shown.length - 1], lines[i]);
-    assert.equal(pillSaid[pillSaid.length - 1], lines[i], 'spoken when the leg starts');
+    assert.equal(pillSaid[pillSaid.length - 1], keys[i], 'spoken when the leg starts');
     assert.equal(pill.replay(), true);
-    assert.equal(pillSaid[pillSaid.length - 1], lines[i]);
+    assert.equal(pillSaid[pillSaid.length - 1], keys[i]);
     assert.equal(pillSaid.length, i * 2 + 2, 'the replay speaks it once more, nothing else');
     // Standing far away does nothing; reaching the waypoint moves on.
     const far = { x: legs[i].x + 30, z: legs[i].z, y: 0 };
@@ -170,7 +171,7 @@ test('flow: letter -> three spoken legs -> climb -> handover -> photo completes 
   // The tower: reaching its foot is not enough, you have to be on top.
   assert.equal(step(ctx).place, 'torre');
   pill.update();
-  assert.equal(pillSaid[pillSaid.length - 1], 'Sube la torre');
+  assert.equal(pillSaid[pillSaid.length - 1], 'phrase:paso-sube-la-torre');
   assert.equal(rt.target(), null);
   frame(ctx, { x: cur.tower.x, z: cur.tower.z, y: SA.map.groundHeight(cur.tower.x, cur.tower.z) });
   assert.equal(step(ctx).place, 'torre', 'standing under the tower does not count');

@@ -276,8 +276,8 @@ test('each step line is spoken through audio and small tasks pause while the mis
   assert.equal(pill.update(), true);
   frame(ctx, { x: t.x, z: t.z + 2, y: t.y });
   pill.update();
-  assert.deepEqual(spoken, ['Busca la despensa', 'Recoge 3 fresas'], 'the trail step line was spoken (and shown) before these');
-  assert.deepEqual(shown, spoken);
+  assert.deepEqual(spoken, ['phrase:paso-busca-la-despensa', 'phrase:paso-recoge-3-fresas'], 'the trail step line was spoken (and shown) before these');
+  assert.deepEqual(shown, ['Busca la despensa', 'Recoge 3 fresas']);
   const focus = SA.focus.create({ missions: ctx.missions });
   assert.equal(focus.active(), 'mission');
   assert.equal(focus.allowsSmall(), false);

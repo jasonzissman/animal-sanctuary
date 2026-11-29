@@ -142,6 +142,7 @@
           var p = opts.getPlayer && opts.getPlayer();
           var d = p ? Math.hypot(p.x - cur.baby.x, p.z - cur.baby.z) : HEAR;
           if (d < HEAR && SA.audio) SA.audio.sfx('whimper', Math.max(0.15, 0.6 * (1 - d / HEAR)));
+          if (d < HEAR / 2 && opts.baby && opts.baby.voice) { try { opts.baby.voice('baby'); } catch (e) { /* sound is best effort */ } }   // AS-0271: its own call
         }
       } else baby.rotation.y = baby.userData.baseRot;
       mama.rotation.y = mama.userData.baseRot + Math.sin(t * 0.9) * 0.9;              // looking around, worried

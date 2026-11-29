@@ -22,7 +22,7 @@
   var BOARD = { role: 'board', es: 'Elige una misión en la estación', icon: '📋', key: 'phrase:eligemision' };
   var AMIGOS = { role: 'amigos', es: '¡Elige un amigo en el tablero!', icon: '🐾', key: 'phrase:eligeamigo' };
   var ALL_DONE = { role: 'board', es: '¡Muy bien! Pronto, más misiones.', icon: '🌟', key: 'phrase:masmisiones' };
-  // One short spoken card per mission step kind (the runner's kinds, AS-0178). Unknown kinds just have no step line.
+  // One short spoken card per mission step kind (the runner's kinds, AS-0178). A kind missing here uses the step's own `line` (AS-0483); with neither, no step line.
   var STEPS = {
     find: { es: '¡Busca!', icon: '🔍', key: 'phrase:busca' },
     help: { es: '¡Ayuda!', icon: '🥢', key: 'phrase:pasoayuda' },
@@ -49,7 +49,9 @@
       state = 'active'; id = act.id;
       lines.push({ role: 'mission', es: act.mission.es, en: act.mission.en || '', icon: act.mission.icon, key: act.mission.es });
       var st = act.stepData && STEPS[act.stepData.kind];
+      var own = act.stepData && act.stepData.line;   // AS-0483: a kind missing in STEPS falls back to the step's own short line
       if (st) lines.push({ role: 'step', es: st.es, en: enOf(st.key), icon: st.icon, key: st.key });
+      else if (own && own.es) lines.push({ role: 'step', es: own.es, en: own.en || enOf(own.key), icon: own.icon || act.mission.icon, key: own.key || own.es });
     } else {
       try { nxt = m && m.next ? m.next() : null; } catch (e) { nxt = null; }
       if (nxt) { state = 'choose'; lines.push(copy(BOARD)); } else lines.push(copy(ALL_DONE));

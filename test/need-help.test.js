@@ -213,6 +213,41 @@ test('render: one pooled bubble sprite fades in for the faced animal, fits its t
   assert.equal(b.count(), 0);
 });
 
+test('AS-0542 render: a multi-tap task adds a dots row (no numbers); a good tap fills a dot and the cheer replaces the help line', () => {
+  const SA = loadGame(FILES);
+  const THREE = stubThree();
+  const drawn = [];
+  const ctx = new Proxy({ measureText: (t) => ({ width: t.length * 20 }) }, { get: (o, k) => (k in o ? o[k] : (...a) => { drawn.push([k, ...a]); }), set: () => true });
+  const doc = { createElement: () => ({ getContext: () => ctx }) };
+  const { scene, animals } = world(SA, THREE);
+  const b = SA.render.createNeedHelpBubble(THREE, { scene, animals, doc });
+  const need = SA.data.get('needs', 'susto');                 // the scared animal's belly rub: 3 rubs
+  const needs = [{ animalId: 'ardilla', instanceId: 'ardilla', icon: '😨', need }];
+  const player = { x: 0, z: 0, heading: 0 };
+  const task = { kind: 'acariciar', animalId: 'ardilla', rubs: 3 };
+  SA.needHelp.progress.start(task);
+  b.update(1, player, needs);
+  const arcs = () => drawn.filter((d) => d[0] === 'arc').length;
+  assert.equal(arcs(), 3, 'three empty dots');
+  assert.ok(drawn.some((d) => d[0] === 'fillText' && d[1] === 'Acaríciale la barriga'), 'the help line shows before the first success');
+  assert.ok(drawn.every((d) => d[0] !== 'fillText' || !/^\d|\/|de \d/.test(String(d[1]))), 'no numbers or fractions');
+  const s = b.group.children[0];
+  assert.equal(Math.round(s.scale.y / s.scale.x * 384), 64 * 3 + 8, 'a third row is added');
+  SA.needHelp.progress.tap({ status: 'scrub', remaining: 2 });
+  drawn.length = 0;
+  b.update(0.1, player, needs);
+  assert.ok(drawn.some((d) => d[0] === 'fillText' && d[1] === '¡Bien! ¡Otra vez!'), 'the cheer replaces the instruction');
+  assert.ok(drawn.every((d) => d[0] !== 'fillText' || d[1] !== 'Acaríciale la barriga'), 'the help line is not repeated after a success');
+  SA.needHelp.progress.tap({ status: 'scrub', remaining: 1 });
+  drawn.length = 0;
+  b.update(0.5, player, needs);
+  assert.ok(drawn.some((d) => d[0] === 'fillText' && d[1] === '¡Casi!'));
+  SA.needHelp.progress.end();
+  drawn.length = 0;
+  b.update(0.1, player, needs);
+  assert.equal(arcs(), 0, 'no dots once the task is over');
+});
+
 test('render: without a canvas it quietly does nothing; the page and manifest load the new files in order', () => {
   const SA = loadGame(FILES);
   const THREE = stubThree();

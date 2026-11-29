@@ -288,23 +288,25 @@
     var ambient = SA.render.createAmbient({ animals: animals, avoid: avoid.concat(spawnZone), trees: canopyTrees });
     // Tree animals give a tell from the ground (AS-0117): a shadow below them, now and then rustling leaves and a soft call.
     // Built after the ambient system, which marks the tree dwellers (userData.perched).
-    // The animals a story mission places (mission 1: the lost piglet and mamá, AS-0233): same animal builder, own group, solids = the walk list.
+    // AS-0293 / AS-0501: every placed animal (missions, friends, your friend) is passed here when built; safe before sunShadow exists or without it.
+    function markCaster(node) { if (sunShadow) sunShadow.mark(node); }
+    // The animals a story mission places (mission 1:the lost piglet and mamá, AS-0233): same animal builder, own group, solids = the walk list.
     var missionAnimals = SA.render.createMissionSpawn && SA.missionSpawn ? SA.render.createMissionSpawn(THREE, { scene: scene, solids: obstacles, getPlayer: rig.getPlayer,
       baby: SA.missionBaby, canvas: renderer.domElement, camera: camera,
-      onSpawn: function (node) { if (sunShadow) sunShadow.mark(node); } }) : null;   // the placed animals cast the sun shadow too (AS-0293)
+      onSpawn: markCaster }) : null;   // the placed animals cast the sun shadow too (AS-0293)
     // The carried thing and its nest (mission 2, the lost egg, AS-0313): primitives only, placed by SA.missionCarry from the mission row.
     var missionCarry = SA.render.createMissionCarry && SA.missionCarry ? SA.render.createMissionCarry(THREE, { scene: scene, solids: function () { return obstacles(); },getPlayer: rig.getPlayer }) : null;
     // The egg hatches in the nest, mamá pato and the duckling, the tracks to the egg and the family photo tap (AS-0315).
-    var missionHatch = SA.render.createMissionHatch && SA.missionHatch ? SA.render.createMissionHatch(THREE, { scene: scene, getPlayer: rig.getPlayer, canvas: renderer.domElement, camera: camera }) : null;
+    var missionHatch = SA.render.createMissionHatch && SA.missionHatch ? SA.render.createMissionHatch(THREE, { scene: scene, getPlayer: rig.getPlayer, canvas: renderer.domElement, camera: camera, onSpawn: markCaster }) : null;
     // The river rock with the stranded puppy and the log you push across to it (mission 3, AS-0319).
     var missionLog = SA.render.createMissionLog && SA.missionLog ? SA.render.createMissionLog(THREE, { scene: scene, solids: function () { return obstacles(); }, getPlayer: rig.getPlayer, canvas: renderer.domElement, camera: camera }) : null;
     // The monkey's birthday bananas in the selva (mission 4, AS-0326): they exist only while that mission runs.
     var missionBananas = SA.render.createMissionBananas && SA.missionBananas ? SA.render.createMissionBananas(THREE, { scene: scene, solids: function () { return obstacles(); } }) : null;
     var missionGather = SA.render.createMissionGather && SA.missionGather ? SA.render.createMissionGather(THREE, { scene: scene }) : null;   // AS-0351; its solids come from the one SA.missionSolids.set below (AS-0484)
     // The party friends and the monkey's tree (mission 4, AS-0327): invited friends follow the player (SA.missionFriends -> SA.follow.stepGroup).
-    var missionFriends = SA.render.createMissionFriends && SA.missionFriends ? SA.render.createMissionFriends(THREE, { scene: scene, solids: function () { return obstacles(); }, getPlayer: rig.getPlayer }) : null;
+    var missionFriends = SA.render.createMissionFriends && SA.missionFriends ? SA.render.createMissionFriends(THREE, { scene: scene, solids: function () { return obstacles(); }, getPlayer: rig.getPlayer, onSpawn: markCaster }) : null;
     // Your animal friend (AS-0175): one rescued animal follows you (SA.friend -> SA.follow), idles, sleeps at night and leads to hints.
-    var friend = SA.render.createFriend && SA.friend ? SA.render.createFriend(THREE, { scene: scene, camera: camera, solids: function () { return obstacles(); }, getPlayer: rig.getPlayer }) : null;
+    var friend = SA.render.createFriend && SA.friend ? SA.render.createFriend(THREE, { scene: scene, camera: camera, solids: function () { return obstacles(); }, getPlayer: rig.getPlayer, onSpawn: markCaster }) : null;
     // The party at the monkey's tree (mission 4, AS-0328): balloons, confetti and the party photo tap; the friends renderer does the dancing.
     var missionParty = SA.render.createMissionParty && SA.missionParty && missionFriends ? SA.render.createMissionParty(THREE, { scene: scene, getPlayer: rig.getPlayer, canvas: renderer.domElement,
       camera: camera, getTargets: missionFriends.partyNodes }) : null;
@@ -313,11 +315,11 @@
     // The feather by the mountain trail and the eagle's nest on the far peak (mission 6, AS-0336): they exist only while that mission runs.
     var missionNest = SA.render.createMissionNest && SA.missionNest ? SA.render.createMissionNest(THREE, { scene: scene, solids: function () { return obstacles(); }, getPlayer: rig.getPlayer, canvas: renderer.domElement, camera: camera }) : null;
     // The hidden hollow tree with the mouse family and the strawberry pantry (mission 8, AS-0346): they exist only while that mission runs.
-    var missionPantry = SA.render.createMissionPantry && SA.missionPantry ? SA.render.createMissionPantry(THREE, { scene: scene, solids: function () { return obstacles(); }, getPlayer: rig.getPlayer, canvas: renderer.domElement, camera: camera }) : null;
+    var missionPantry = SA.render.createMissionPantry && SA.missionPantry ? SA.render.createMissionPantry(THREE, { scene: scene, solids: function () { return obstacles(); }, getPlayer: rig.getPlayer, canvas: renderer.domElement, camera: camera, onSpawn: markCaster }) : null;
     // The empty basket, paw prints, crumbs and the log to walk under (mission 8, AS-0347): the prints show only on the 'Sigue las huellas' step.
     var missionTrail = SA.render.createMissionTrail && SA.missionTrail ? SA.render.createMissionTrail(THREE, { scene: scene }) : null;
     // The build spot and the new rabbit family beside it (mission 9, AS-0350): they exist only while that mission runs.
-    var missionHome = SA.render.createMissionHome && SA.missionHome ? SA.render.createMissionHome(THREE, { scene: scene, getPlayer: rig.getPlayer, canvas: renderer.domElement, camera: camera }) : null;
+    var missionHome = SA.render.createMissionHome && SA.missionHome ? SA.render.createMissionHome(THREE, { scene: scene, getPlayer: rig.getPlayer, canvas: renderer.domElement, camera: camera, onSpawn: markCaster }) : null;
     // ONE call gives Mission 9's build spot and its gathered materials the same live walk list, so they cannot diverge (AS-0484).
     if (SA.missionSolids) SA.missionSolids.set(function () { return obstacles(); });
     // The race course: start line with the rabbit, a path of flags and the big tree (mission 10, AS-0354): it exists only while that mission runs.

@@ -49,6 +49,7 @@
       makeRing(SA.data.get('animals', cur.animalId));
       syncRing();
       makeZs();
+      if (opts.onSpawn) opts.onSpawn(node);   // AS-0501: the sun shadow marks the friend as a caster
     }
 
     // AS-0403: the golden collar (SA.treasure 'collar-dorado'): a gold torus on the neck, placed by SA.collar.plan (data, never an id).

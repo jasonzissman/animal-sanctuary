@@ -53,12 +53,14 @@
         var m = build(SA.data.get('animals', cur.tree.monkey), { id: cur.tree.monkey, x: cur.tree.x + 1.6, y: cur.tree.y, z: cur.tree.z + 0.4, rotY: Math.PI * 0.8 });
         group.add(m);
         monkey = m;
+        if (opts.onSpawn) opts.onSpawn(m);   // AS-0501: the sun shadow marks them as casters
         monkeyBase = { x: m.position.x, y: m.position.y, z: m.position.z, rotY: m.rotation.y };
       }
       cur.friends.forEach(function (fr) {
         var n = build(SA.data.get('animals', fr.id), fr);
         nodes[fr.id] = n;
         group.add(n);
+        if (opts.onSpawn) opts.onSpawn(n);
       });
     }
 

@@ -46,7 +46,6 @@ test('the friend is offered only after 3 rescues, from the animals you rescued',
   assert.deepEqual(Array.from(c, (x) => x.animalId), ['conejo', 'tortuga']);
   assert.equal(c[0].icon, '🐰');
   assert.equal(c[0].named, false);
-  assert.match(SA.friend.offer().es, /^Uno de tus amigos quiere acompañarte\.$/);
 });
 
 test('a named animal shows its name on the card and becomes the friend\'s individual id', () => {

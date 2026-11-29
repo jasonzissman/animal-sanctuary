@@ -4,7 +4,7 @@
  * Logic: SA.missions (state, start, abandon) and SA.missionsBoard (row mapping, restart plan, layout). ONE list (AS-0445), one row per
  * mission in order, each with its number, icon and title: done = green ✓ + "Otra vez ↻" (restarts it; asks first when another mission is
  * running), running = highlighted, "En curso" with Continuar / Abandonar inline, next = "Empezar" (the scientist's intro, then ¡Vamos!),
- * locked = dimmed 🔒 with no title. Every row speaks its name (SA.audio.say: speechSynthesis / text fallback). Re-rendered each time
+ * locked = dimmed 🔒 with no title; once every mission is done, a trailing locked "Próximamente" card (no button, no tap action, AS-0265). Every row speaks its name (SA.audio.say: speechSynthesis / text fallback). Re-rendered each time
  * SA.station opens; the list is the only part that scrolls, inside the station card (AS-0376), at any screen size.
  */
 (function (root) {
@@ -137,6 +137,17 @@
       return node;
     }
 
+    // AS-0265: the trailing locked "Próximamente" card once every built mission is done: an icon and the word, no button, no tap action.
+    function soonEl(L) {
+      var node = el('div', 'box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:.6em;width:100%;min-height:' + L.rowH + 'px;' +
+        'flex:0 0 auto;padding:.3em .6em;border-radius:.8em;border:.12em dashed #9a9a9a;font:700 1.2rem system-ui,sans-serif;color:#6b6b6b;' +
+        'background:#d4d4d4;opacity:.65;filter:grayscale(1);cursor:default;');
+      node.setAttribute('aria-label', SA.missionsBoard.PROXIMAMENTE);
+      node.appendChild(el('span', 'font-size:2rem;line-height:1;', '🔒'));
+      node.appendChild(el('span', 'overflow-wrap:anywhere;line-height:1.15;', SA.missionsBoard.PROXIMAMENTE));
+      return node;
+    }
+
     // "¿Cambiar de misión?": one short question, two big buttons (✕ keeps the running one; ✔ switches). Never punishing.
     function renderConfirm() {
       var row = SA.missions.list().filter(function (m) { return m.id === ask; })[0];
@@ -228,12 +239,14 @@
       }
       confirmBox.style.cssText = 'display:none;';
       var rows = SA.missionsBoard.cards(SA.missions.list(), { english: english(), isNight: nightNow() });
-      var s = size(), L = SA.missionsBoard.layout(rows.length, s.w, s.h);
+      var soon = rows.length > 0 && !!SA.missions.comingSoon && SA.missions.comingSoon();
+      var s = size(), L = SA.missionsBoard.layout(rows.length + (soon ? 1 : 0), s.w, s.h);
       // AS-0376 / AS-0445: one column of rows that takes the room the station card (max 90vh) has left and scrolls inside it, padded,
       // never past the border; rows keep their height (flex:0 0 auto) so they scroll instead of squashing.
       grid.style.cssText = 'display:flex;flex-direction:column;gap:' + L.gap + 'px;align-items:stretch;box-sizing:border-box;' +
         'width:' + L.availW + 'px;max-width:100%;max-height:' + L.maxH + 'px;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px;';
       rows.forEach(function (c) { grid.appendChild(rowEl(c, L)); });
+      if (soon) grid.appendChild(soonEl(L));
     }
 
     // Hook for the intro conversation (AS-0142): open the board, point at the next row and run its intro card; ¡Vamos! starts it.

@@ -158,7 +158,8 @@
         var fam = SA.missionHatch && SA.missionHatch.useTargets ? SA.missionHatch.useTargets() : [];   // the duckling and mamá for the family photo (AS-0317)
         var pup = SA.missionLog && SA.missionLog.useTargets ? SA.missionLog.useTargets() : [];   // the wet puppy on the bank (AS-0324)
         var sick = SA.missionDoctor && SA.missionDoctor.useTargets ? SA.missionDoctor.useTargets() : [];   // the sick animal's forehead (AS-0334)
-        return baby || fam.length || pup.length || sick.length ? npcTargets.concat(baby ? [baby] : [], fam, pup, sick) : npcTargets;
+        var chick = SA.missionNest && SA.missionNest.useTargets ? SA.missionNest.useTargets() : [];   // the eagle chick waiting for la pluma (AS-0339)
+        return baby || fam.length || pup.length || sick.length || chick.length ? npcTargets.concat(baby ? [baby] : [], fam, pup, sick, chick) : npcTargets;
       },
       openBoard: function (board) {
         if (board && board.source === 'bed') { if (SA.sleepView) SA.sleepView.use(); return true; }   // the bed sleeps until morning (AS-0170): no card
@@ -174,6 +175,7 @@
         if (npc && npc.source === 'hatch') return !SA.picking.isPaused() && SA.missionHatch.use(rig.getPlayer());   // the same action as a tap on the family (AS-0317)
         if (npc && npc.source === 'pup') return !SA.picking.isPaused() && SA.missionLog.use(rig.getPlayer());   // the same brush stroke as a tap on the puppy (AS-0324)
         if (npc && npc.source === 'doctor') return !SA.picking.isPaused() && SA.missionDoctor.use(rig.getPlayer());   // the same touch as a tap on the forehead (AS-0334)
+        if (npc && npc.source === 'nest') return !SA.picking.isPaused() && SA.missionNest.use(rig.getPlayer());   // the same gift as a tap on the chick (AS-0339)
         if (npc && npc.id === 'baby') return !SA.picking.isPaused() && !!SA.missionBaby && SA.missionBaby.use();
         return !SA.picking.isPaused() && SA.npc.talk('use');
       }, root: root }) : null;
@@ -242,6 +244,7 @@
       if (kind === 'npc' && ref && ref.source === 'hatch') return missionHatch ? missionHatch.familyNode(ref.role) : null;   // the duckling or mamá glows (AS-0317)
       if (kind === 'npc' && ref && ref.source === 'pup') return missionLog && missionLog.pupNode ? missionLog.pupNode() : null;   // the wet puppy glows (AS-0324)
       if (kind === 'npc' && ref && ref.source === 'doctor') return missionDoctor && missionDoctor.animalNode ? missionDoctor.animalNode() : null;   // the sick animal glows (AS-0334)
+      if (kind === 'npc' && ref && ref.source === 'nest') return missionNest && missionNest.chickNode ? missionNest.chickNode() : null;   // the eagle chick glows (AS-0339)
       if (kind === 'npc' && ref && ref.id === 'baby') return missionAnimals ? missionAnimals.babyNode() : null;   // the lost baby (AS-0234)
       if (kind === 'npc') return scientist ? scientist.group : null;   // her pick volume is invisible, so only the model glows
       if (kind === 'board' && ref && ref.id === 'station-bed') return station && station.userData && station.userData.night ? station.userData.night.group : null;

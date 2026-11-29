@@ -10,7 +10,7 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/station.js', 'game/player.js', 'game/jump.js', 'game/perch.js', 'game/reach.js', 'game/climb.js', 'game/surfaces.js', 'game/rope-bridge.js', 'game/npc.js',
   'game/inventory.js', 'game/photo.js', 'game/data/step-kinds.js', 'game/mission-run.js', 'game/data/missions.js', 'game/missions.js', 'game/focus.js',
   'game/mission-pill.js', 'game/carry.js', 'game/flight.js', 'game/data/badges.js', 'game/album.js', 'game/badges.js', 'game/rescue-log.js',
-  'game/mission-nest.js', 'game/mission-runtime.js', 'game/photo-frame.js', 'game/photo-missions.js'];
+  'game/mission-nest.js', 'game/mission-runtime.js', 'game/photo-frame.js', 'game/photo-missions.js', 'game/space-target.js'];
 
 function setup(now) {
   const SA = loadGame(FILES);
@@ -223,6 +223,47 @@ test('give: early, far or empty-handed taps are gentle: the chick wobbles, a cue
   assert.equal(said.at(-1), 'item:pluma');
   assert.equal(kind(ctx).kind, 'give', 'still waiting, nobody is punished');
   assert.equal(nest.view().flight, null);
+});
+
+// AS-0339: E / Enter on the eagle chick, the same action as a tap, for keyboard players.
+test('use: the chick is a Space/E npc target only on the give step, feather in the bag and near; use() gives la pluma like a tap', () => {
+  const ctx = startAguila(setup(() => 1000));
+  const { nest, SA } = ctx, cur = nest.current();
+  const chooser = SA.spaceTarget.create();
+  const pick = (p) => { const r = chooser.choose({ player: p, npcs: nest.useTargets() }); return r && { kind: r.kind, ref: r.ref }; };
+  const sp = nest.spots();
+  assert.equal(nest.useTargets().length, 0, 'not offered before the give step');
+  assert.equal(nest.use({ x: sp.chick.x, z: sp.chick.z }), false, 'E does nothing on the climb (the chick just wobbles)');
+  frame(ctx, { x: cur.feather.x, z: cur.feather.z, y: cur.feather.y });
+  assert.equal(nest.useTargets().length, 0, 'still climbing');
+  const at = toGive(ctx);
+  const ts = nest.useTargets();
+  assert.equal(ts.length, 1);
+  assert.deepEqual([ts[0].kind, ts[0].source, ts[0].x, ts[0].z], ['npc', 'nest', sp.chick.x, sp.chick.z]);
+  assert.ok(ts[0].reach <= nest.GIVE_REACH, 'near for E is never beyond what a tap accepts');
+  assert.equal(nest.useTargets(), ts, 'stable list, no allocation per frame');
+  assert.equal(pick({ x: sp.chick.x - 9, z: sp.chick.z, heading: -Math.PI / 2 }), null, 'not offered from far away');
+  const t = pick({ x: sp.chick.x + 1.5, z: sp.chick.z, heading: -Math.PI / 2 });
+  assert.equal(t.kind, 'npc');
+  assert.equal(t.ref.source, 'nest');
+  SA.inventory.remove('pluma');
+  assert.equal(nest.useTargets().length, 0, 'empty-handed: not offered');
+  SA.inventory.add('pluma');
+  assert.equal(nest.useTargets().length, 1);
+  assert.equal(nest.use({ x: at.x - 30, z: at.z, y: 0 }), false, 'far: only asks to come closer, the step stays');
+  assert.equal(kind(ctx).kind, 'give');
+  assert.equal(nest.use(at), true);
+  assert.equal(SA.inventory.has('pluma'), false, 'the feather was given');
+  assert.equal(kind(ctx).kind, 'photo', 'advanced like a tap');
+  assert.equal(nest.useTargets().length, 0, 'not offered after the gift');
+  assert.equal(pick({ x: sp.chick.x + 1.5, z: sp.chick.z, heading: 0 }), null);
+  assert.equal(nest.use(at), false);
+});
+
+test('use: no target without the mission', () => {
+  const { nest } = setup();
+  assert.equal(nest.useTargets().length, 0);
+  assert.equal(nest.use({ x: 0, z: 0 }), false);
 });
 
 test('give: the photo after the flight completes the mission; with no mission there is nothing to give', () => {

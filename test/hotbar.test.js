@@ -226,6 +226,25 @@ function fakeDoc() {
   return { made, doc: { body: { appendChild() {} }, createElement: mk } };
 }
 
+test('AS-0488: the mission slot shows a digit badge with the gathered count, and re-renders when it changes', () => {
+  const files = [...FILES, 'game/data/step-kinds.js', 'game/data/missions.js', 'game/missions.js', 'game/mission-items.js', 'game/icons.js', 'game/ui/hotbar-view.js'];
+  const SA = loadGame(files, { localStorage: fakeStorage() });
+  SA.save.load();
+  SA.save.update({ missions: { done: SA.data.all('missions').sort((a, b) => a.n - b.n).slice(0, 8).map((r) => r.id),
+    active: { id: 'hogar', step: 0, seed: 7, replay: false, wait: null } } });
+  const v = SA.hotbarView.create(fakeDoc().doc);
+  assert.equal(v.element.children.length, 10, 'no palo held: no mission slot yet');
+  SA.inventory.add('palo');
+  v.update();
+  assert.equal(v.element.children.length, 11);
+  const badge = () => v.element.children[10].children[0];
+  assert.equal(badge().textContent, '1');
+  SA.inventory.add('palo');
+  v.update();
+  assert.equal(badge().textContent, '2');
+  assert.equal(v.element.children[1].children.length, 0, 'the camera slot gets no extra badge');
+});
+
 test('hotbar view: one big icon button per item, count badge, highlighted equipped slot, re-renders on change', () => {
   const { SA } = setup();
   const view = loadGame([...FILES, 'game/icons.js', 'game/ui/hotbar-view.js'], { localStorage: fakeStorage() });

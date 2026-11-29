@@ -134,7 +134,8 @@
         if (empty) { b.style.opacity = '0.45'; b.setAttribute('data-sa-empty', '1'); }
         // AS-0451: a habitat item the player cannot afford yet is dimmed (icon only; a tap still arms it and the ghost reaction explains).
         if (s.affordable === false) { b.style.opacity = '0.45'; b.setAttribute('data-sa-unaffordable', '1'); }
-        var tag = typeof s.cost === 'number' ? String(s.cost) : (s.count > 1 || empty ? String(s.count) : '');
+        // AS-0488: the mission slot shows how many of the step's items are gathered (s.progress), digits only.
+        var tag = typeof s.cost === 'number' ? String(s.cost) : typeof s.progress === 'number' ? String(s.progress) : (s.count > 1 || empty ? String(s.count) : '');
         if (tag) {
           var badge = doc.createElement('span');
           badge.style.cssText = BADGE;

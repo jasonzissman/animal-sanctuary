@@ -5,7 +5,7 @@ import { loadGame } from './helpers/vm.js';
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/clues.js', 'game/clues.js', 'game/save.js', 'game/round.js', 'game/data/foods.js',
   'game/data/items.js', 'game/data/actions.js', 'game/data/care.js', 'game/care.js', 'game/scaffold.js', 'game/mission.js', 'game/mission-card.js',
-  'game/hint-stage.js', 'game/level-cue.js', 'game/photo.js', 'game/ui/care-flow.js', 'game/ui/mission-flow.js', 'game/proofs.js'];
+  'game/hint-stage.js', 'game/level-cue.js', 'game/photo.js', 'game/ui/care-flow.js', 'game/ui/mission-flow.js', 'game/proofs.js', 'game/tool-hint.js'];
 
 // A stub care flow: offers are recorded, a task is "active" until the test finishes it.
 function stubCare(accept = true) {
@@ -290,6 +290,26 @@ test('equipCamera puts the camera in hand and says its name', () => {
   t.SA.inventory = { equip: (id) => id === 'camara' };
   assert.equal(t.flow.equipCamera(), true);
   assert.ok(t.said.includes('item:camara'));
+});
+
+test('AS-0266: the photo step lights the camera slot until la cámara is equipped (a glow, no text)', () => {
+  const slots = [{ slot: 1, id: 'camara', icon: '📷' }, { slot: 2, id: 'pinzas', icon: '🪡' }];
+  let equipped = 'cepillo';
+  const t = setup({ care: null });
+  t.SA.inventory = { equipped: () => equipped };
+  t.SA.toolHint.clear();
+  const m = find(t);
+  assert.equal(m.step, 'photo');
+  assert.equal(t.SA.toolHint.current({ slots, equipped }).highlightSlot, 1, 'the camera slot is highlighted');
+  assert.equal(t.SA.toolHint.current({ slots, equipped: 'camara' }).highlightSlot, null, 'nothing once the camera is in hand');
+});
+
+test('AS-0266: no highlight when the camera is already in hand at the photo step', () => {
+  const t = setup({ care: null });
+  t.SA.inventory = { equipped: () => 'camara' };
+  t.SA.toolHint.clear();
+  find(t);
+  assert.equal(t.SA.toolHint.current({ slots: [{ slot: 1, id: 'camara' }], equipped: null }).item, null);
 });
 
 // ---- integration with the real care flow: a forced task of the asked kind, onDone carries the finished task ----

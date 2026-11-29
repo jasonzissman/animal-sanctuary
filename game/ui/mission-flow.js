@@ -134,6 +134,9 @@
       view.showRound({ text: card.text, icon: card.icon, hintShown: card.silhouette, stars: stars(), camera: card.camera });
       cardKey = card.key;
       say(cardKey);
+      // AS-0266: the child is never left searching for the camera: its hotbar slot glows (no text) until la cámara is in hand.
+      // Not auto-equipped: the hotbar highlight is the project's pattern (AS-0423/0460) and never swaps a tool out of their hand.
+      try { if (SA.toolHint && SA.photo && SA.inventory && SA.inventory.equipped() !== SA.photo.CAMERA) SA.toolHint.show(SA.photo.CAMERA); } catch (e) { /* a nudge never breaks play */ }
     }
 
     // Starts the next pending help task (no random chance), or moves on to the photo step.

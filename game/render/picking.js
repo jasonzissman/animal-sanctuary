@@ -91,7 +91,7 @@
       var hit = SA.animalPlan.choosePick(raycaster.intersectObjects(volumes(), false), SA.pickZone ? nearFn(r, clientX, clientY) : null);
       if (!hit) return null;
       var u = hit.object.userData;
-      if (!partsOn(u.animalId)) return wholeHit(u.animalId, u.instanceId);
+      if (!partsOn(u.animalId, u.instanceId)) return wholeHit(u.animalId, u.instanceId);
       return { animalId: u.animalId, instanceId: u.instanceId || u.animalId, part: u.part, index: u.index, side: u.side || null, mesh: visibleMesh(u) };
     }
 
@@ -99,7 +99,16 @@
     function groupOf(hit) { return SA.render.instances.get(animals, hit.instanceId || hit.animalId); }
 
     // AS-0128: parts are individually pickable only while a care/help task is active on that animal; otherwise it is ONE target.
-    function partsOn(animalId) { return !!SA.picking.partsActive && SA.picking.partsActive(animalId); }
+    // AS-0285: only the ONE instance the task is on (the tapped / nearest when the task started), not its herd mates.
+    function partsOn(animalId, instanceId) {
+      var P = SA.picking;
+      if (!P.partsActive || !P.partsActive(animalId)) return false;
+      if (P.pinInstance && !(P.pinnedInstance && P.pinnedInstance())) {
+        var g = SA.render.instances.get(animals, animalId);
+        if (g) P.pinInstance(g.name);
+      }
+      return P.partsActive(animalId, instanceId || animalId);
+    }
 
     // The whole animal as a target: no part (so no glow, chip or part speech); `mesh` (its body, for reach and aim position) and
     // `node` (the animal group, what the Space outline wraps) are only for the renderer.
@@ -288,7 +297,7 @@
       animals.children.forEach(function (g) {
         if (g.visible === false) return;
         var gid = g.name, aid = (g.userData && g.userData.animalId) || gid;   // gid = this herd instance, aid = its species
-        if (!partsOn(aid)) {            // no task here: the whole animal is ONE candidate (AS-0128)
+        if (!partsOn(aid, gid)) {          // no task here: the whole animal is ONE candidate (AS-0128)
           var whole = wholeHit(aid, gid);
           if (whole && inReach(whole)) {
             whole.mesh.getWorldPosition(pv);

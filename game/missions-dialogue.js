@@ -12,12 +12,21 @@
  *       It shows on one strip with no button (it needs no press at all).
  *       markSeen() records every finished mission as celebrated in the save (missions.celebrated), so it plays once.
  *   SA.missionsDialogue.VAMOS / BRAVO / NUEVA   the short Spanish phrases.
+ *   SA.missionsDialogue.keyFor(es) -> the vocab 'phrase:' key whose text is `es`, else `es` itself (AS-0496): what the views pass to
+ *       SA.audio.say so the recorded clip plays. view().line.key and celebration().keys carry it; every shipped intro.es, VAMOS, BRAVO and
+ *       NUEVA has a key in game/data/vocab.js (test/missions-dialogue.test.js), and scripts/voices.js records them (phrase group).
  */
 (function (root) {
   'use strict';
   var SA = root.SA;
 
   var VAMOS = '¡Vamos!', BRAVO = '¡Lo lograste!', NUEVA = '¡Nueva misión!';
+
+  function keyFor(es) {
+    var k = null;
+    try { k = SA.vocab && SA.vocab.keyForText ? SA.vocab.keyForText(es) : null; } catch (e) { k = null; }
+    return k || es;
+  }
 
   function begin(row) {
     var l = row && row.intro;
@@ -27,7 +36,7 @@
 
   function view(state) {
     if (!state) return null;
-    return { id: state.id, title: state.title, icon: state.icon, line: state.line, button: 'start', label: VAMOS };
+    return { id: state.id, title: state.title, icon: state.icon, line: state.line, key: keyFor(state.line.es), button: 'start', label: VAMOS };
   }
 
   function create(opts) {
@@ -50,7 +59,8 @@
       if (!found) return null;
       var after = all[idx + 1];
       var unlocked = after && p.done.indexOf(after.id) < 0 ? after.id : null;
-      return { id: found.id, unlockedId: unlocked, icon: found.icon, lines: unlocked ? [BRAVO, NUEVA] : [BRAVO], sfx: 'fanfare' };
+      return { id: found.id, unlockedId: unlocked, icon: found.icon, lines: unlocked ? [BRAVO, NUEVA] : [BRAVO],
+        keys: (unlocked ? [BRAVO, NUEVA] : [BRAVO]).map(keyFor), sfx: 'fanfare' };
     }
 
     function markSeen() {
@@ -62,6 +72,6 @@
   }
 
   var def = create();
-  SA.missionsDialogue = { begin: begin, view: view, create: create, celebration: def.celebration, markSeen: def.markSeen,
+  SA.missionsDialogue = { begin: begin, view: view, create: create, celebration: def.celebration, markSeen: def.markSeen, keyFor: keyFor,
     VAMOS: VAMOS, BRAVO: BRAVO, NUEVA: NUEVA };
 })(typeof window !== 'undefined' ? window : globalThis);

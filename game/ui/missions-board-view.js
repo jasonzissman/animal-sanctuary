@@ -25,6 +25,15 @@
       return e;
     }
     function say(text) { if (text && SA.audio && SA.audio.say) SA.audio.say(text); }
+    // Speaks several keys one after another (the celebration's two phrases): each starts when the last clip ends (or after 2.5 s).
+    function sayAll(keys, i) {
+      i = i || 0;
+      if (!keys || i >= keys.length || !SA.audio || !SA.audio.say) return;
+      var went = false;
+      function next() { if (went) return; went = true; sayAll(keys, i + 1); }
+      SA.audio.say(keys[i], next);
+      if (i + 1 < keys.length && root.setTimeout) root.setTimeout(next, 2500);
+    }
     function closeMenu() { if (o.onClose) o.onClose(); else if (SA.station && SA.station.close) SA.station.close(); }
     function english() { try { return !!(SA.settings && SA.settings.get().english); } catch (e) { return false; } }
     function size() {
@@ -93,7 +102,7 @@
       render();
       sayLine();
     }
-    function sayLine() { var v = D.view(talk); if (v) say(v.line.es); }
+    function sayLine() { var v = D.view(talk); if (v) say(v.key); }   // the vocab key (AS-0496): the recorded clip, else the text
 
     function button(text, fn) {
       var b = el('button', BTN + 'box-sizing:border-box;flex:1 1 auto;min-width:0;max-width:100%;overflow-wrap:anywhere;', text);
@@ -183,7 +192,7 @@
       row.appendChild(button('▶️ ' + v.label, startTalk));
       talkBox.appendChild(row);
     }
-    function startTalk() { if (!talk) return; var id = talk.id; say(D.VAMOS); startNow(id); }
+    function startTalk() { if (!talk) return; var id = talk.id; say(D.keyFor(D.VAMOS)); startNow(id); }
 
     if (doc.addEventListener) {
       doc.addEventListener('keydown', function (e) {
@@ -201,7 +210,7 @@
       pointId = p.unlockedId;
       D.markSeen();
       if (SA.audio && SA.audio.sfx) { try { SA.audio.sfx(p.sfx); } catch (e) { /* silent */ } }
-      say(p.lines.join(' '));
+      sayAll(p.keys || p.lines);
       if (root.SAT && root.SAT.track) { try { root.SAT.track('mission.celebrate', { id: p.id }); } catch (e) { /* telemetry never breaks play */ } }
     }
 

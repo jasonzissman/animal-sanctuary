@@ -94,3 +94,30 @@ test('hotbar view: the camera slot glows (pulsing) until equipped; static under 
   assert.equal(rv.element.children[1].attrs['data-sa-highlight'], '1');
   assert.equal(rv.element.children[1].animated, 0);
 });
+
+test('current() keeps the camera slot glow through the clue round photo step (AS-0476) until equipped or the step ends', () => {
+  const SA = loadGame([...FILES, 'game/mission-card.js', 'game/hint-stage.js', 'game/level-cue.js', 'game/ui/mission-flow.js', 'game/tool-hint.js'],
+    { localStorage: fakeStorage() });
+  SA.save.load();
+  SA.audio = { sfx() {}, say() {} };
+  const view = new Proxy({}, { get: () => () => {} });
+  const mission = SA.mission.create({ rng: SA.clues.makeRng(5), level: 1 });
+  const queue = [];
+  const flow = SA.missionFlow.create({ mission, view, care: null, later: (fn) => queue.push(fn) });
+  const off = { keyHint: null, highlightSlot: null };
+  assert.deepEqual(plain(SA.photoHint.current()), off, 'no clue round yet');
+  const m = flow.begin();
+  assert.deepEqual(plain(SA.photoHint.current()), off, 'find step: no camera needed');
+  flow.onPick({ animalId: m.answerIds[0], part: 'cuerpo' });
+  queue.forEach((fn) => fn());   // the name is said: help tasks (none without a care flow) are skipped
+  assert.equal(m.step, 'photo');
+  assert.equal(SA.photoHint.current().highlightSlot, 1, 'photo step: camera slot glows');
+  SA.toolHint.clear();   // the ~6 s toolHint is over: the glow stays
+  assert.equal(SA.photoHint.current().highlightSlot, 1);
+  SA.hotbar.pressKey('1');   // camera in hand
+  assert.deepEqual(plain(SA.photoHint.current()), off);
+  SA.hotbar.pressKey('0');
+  assert.equal(SA.photoHint.current().highlightSlot, 1, 'put away again: glows again');
+  flow.pause();   // the step ends
+  assert.deepEqual(plain(SA.photoHint.current()), off);
+});

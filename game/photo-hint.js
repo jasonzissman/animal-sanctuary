@@ -9,7 +9,7 @@
  *       equipped   the item id in hand (or null)
  *       slots      SA.hotbar.slots() (default: read live); highlightSlot = the camera's slot number (1-9), null when it is not on the bar
  *       Both fields are set only on a photo step with the camera NOT equipped; once it is equipped (or on any other step) both are null.
- *   SA.photoHint.current() -> the same, read live from SA.missions.active(), SA.inventory.equipped() and SA.hotbar.slots(); never throws.
+ *   SA.photoHint.current() -> the same, read live from SA.missions.active() (or an active SA.missionFlow photo step, AS-0476), SA.inventory.equipped() and SA.hotbar.slots(); never throws.
  */
 (function (root) {
   'use strict';
@@ -39,6 +39,8 @@
     try {
       var a = SA.missions && SA.missions.active();
       step = a && a.stepData || null;
+      // AS-0476: a clue-round photo step (SA.missionFlow) needs the camera too, so the slot glow outlasts the ~6 s toolHint.
+      if (!needsCamera(step) && SA.missionFlow && SA.missionFlow.photoStepActive && SA.missionFlow.photoStepActive()) step = { kind: 'photo' };
       equipped = SA.inventory ? SA.inventory.equipped() : null;
       slots = SA.hotbar ? SA.hotbar.slots() : [];
     } catch (e) { return { keyHint: null, highlightSlot: null }; }

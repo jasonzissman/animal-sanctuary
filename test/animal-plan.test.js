@@ -401,7 +401,7 @@ test('AS-0406: feet by data: every animal declares feet; the plan emits one foot
   const leg = { part: 'patas', color: '#445566', scale: [0.2, 1, 0.2], count: 4, offset: [0.3, 0.5, 0], row: 0.5 };
   const body = { part: 'cuerpo', color: '#112233', scale: 1, count: 1, offset: [0, 1, 0] };
   const planOf = (feet) => SA.animalPlan.plan({ id: 'bicho', feet, parts: [body, leg] });
-  for (const feet of ['paw', 'hoof', 'claw']) {
+  for (const feet of ['paw', 'hoof', 'claw', 'webbed']) {
     const specs = planOf(feet);
     const legs = specs.filter((s) => s.part === 'patas' && !s.extra), foot = specs.filter((s) => s.foot);
     assert.equal(legs.length, 4);
@@ -435,11 +435,23 @@ test('AS-0406: the renderer draws paws, hooves and claws from the plan; claws ge
   const group = SA.render.buildAnimals(THREE);
   const feetOf = (id) => group.children.find((g) => g.userData.animalId === id).children.filter((m) => !m.userData.pick && m.userData.extra && m.userData.part === 'patas');
   const claws = (m) => m.children.filter((c) => c.userData.claw);
-  const pato = feetOf('pato');
-  assert.equal(pato.length, 2, 'the duck has two claw feet');
-  for (const f of pato) {
+  const aguila = feetOf('aguila');
+  assert.equal(aguila.length, 2, 'the eagle has two claw feet');
+  for (const f of aguila) {
     assert.equal(claws(f).length, 3, 'each with 3 cones');
     assert.ok(claws(f).every((c) => c.geometry instanceof THREE.ConeGeometry && c.userData.decor && !c.userData.pick));
+  }
+  // AS-0411: the duck and duckling have flat triangular webbed feet (a 3-sided prism, no claw cones)
+  for (const id of ['pato', 'patito']) {
+    assert.equal(SA.data.get('animals', id).feet, 'webbed');
+    const webbed = SA.render.animalBuilder(THREE)(SA.data.get('animals', id), { x: 0, y: 0, z: 0, rotY: 0 })   // story animals are not in buildAnimals
+      .children.filter((m) => !m.userData.pick && m.userData.extra && m.userData.part === 'patas');
+    assert.equal(webbed.length, 2, `${id} has two webbed feet`);
+    for (const f of webbed) {
+      assert.ok(f.geometry instanceof THREE.CylinderGeometry && f.geometry.parameters.radialSegments === 3, 'a triangle');
+      assert.equal(claws(f).length, 0, 'no claw cones');
+      assert.ok(f.scale.y < f.scale.x / 3 && f.scale.y < f.scale.z / 3, 'flat');
+    }
   }
   const cabra = feetOf('cabra');
   assert.equal(cabra.length, 4, 'the goat has four hooves');

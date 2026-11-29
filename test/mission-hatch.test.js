@@ -162,6 +162,25 @@ test('the family photo: needs la cámara in hand and being near the nest; it com
   assert.equal(ctx.hatch.view().phase, 'done', 'the family stays by the nest');
 });
 
+test('AS-0325: the family photo goes into the album under the duckling, and an album failure never blocks the mission', () => {
+  const ctx = placed(setup());
+  ctx.hatch.update(0); ctx.hatch.update(10);
+  equipCamera(ctx.SA);
+  assert.equal((ctx.SA.save.get().photos || {}).patito || 0, 0);
+  assert.equal(ctx.hatch.snap(at(ctx.thing.current().to)).status, 'complete');
+  assert.equal(ctx.SA.save.get().photos.patito, 1, 'the picture is in save.photos');
+
+  const bad = placed(setup());
+  const calls = [];
+  const hatch = bad.SA.missionHatch.create({ missions: bad.missions, carry: bad.thing, runtime: bad.rt, log: bad.log, audio: { say() {}, sfx() {} },
+    later: () => {}, track: () => {}, photo: { record: (id) => { calls.push(id); throw new Error('album broke'); } } });
+  hatch.update(0); hatch.update(10);
+  equipCamera(bad.SA);
+  assert.equal(hatch.snap(at(bad.thing.current().to)).status, 'complete', 'the mission still completes');
+  assert.deepEqual(calls, ['patito']);
+  assert.equal(bad.missions.active(), null);
+});
+
 test('the mission is replayable from the board, and a replay never gives the sticker or the stars twice', () => {
   const ctx = placed(setup());
   ctx.hatch.update(0); ctx.hatch.update(10);

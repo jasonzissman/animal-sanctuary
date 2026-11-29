@@ -153,6 +153,7 @@
       var r = runtime().report({ type: 'photo', target: spec.baby });
       if (r.status !== 'complete' && r.status !== 'step') return r;
       st.phase = 'done';
+      try { (opts.photo || SA.photo).record(spec.baby); } catch (e) { /* the album never blocks play (AS-0325, like Mission 3) */ }
       track('hatch.photo', { id: a.id });
       var rec = { earned: [] };
       try { rec = (opts.log || SA.rescueLog).record({ kind: 'hatch', mission: a.id, animal: spec.baby, key: a.id }) || rec; } catch (e) { /* the log never blocks play */ }

@@ -76,7 +76,7 @@
       // camY: the chase camera rises with the player (up a tree, up a hill); it never dips below the terrain under it.
       // When collision pulls the camera in, its height shrinks too (SA.camera.pulledHeight) so the view never steepens (AS-0393).
       var look = C.DEFAULTS.lookY + frame.addLookY;
-      var py = SA.map.cameraHeight(C.pulledHeight(fr, p, px, pz, look) + camY, px, pz);
+      var py = SA.map.cameraHeight(C.pulledHeight(fr, p, px, pz, look) + camY, px, pz, undefined, player.y);   // player.y: a bridge deck under the camera is the floor when you walk on it (AS-0305)
       if (SA.peaks && SA.peaks.cameraY) py = SA.peaks.cameraY(px, py, pz, player.x, (player.y || 0) + 1, player.z, 0.4);   // never inside / behind a peak (AS-0214)
       camera.position.set(px, py, pz);
       camera.lookAt(state.x, look + camY, state.z);   // look at about animal height (higher near treetops)

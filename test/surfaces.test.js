@@ -152,3 +152,21 @@ test('decor plan keeps trees off the bridge ends', () => {
   const d = S.bridges()[0];
   assert.ok(S.near(d.x + d.dx * (d.halfLen + 1.2), d.z + d.dz * (d.halfLen + 1.2), 1.6));
 });
+
+test('camera floor follows the deck under the camera while the player is on it (AS-0305); off bridges it is the terrain', () => {
+  for (const d of S.bridges()) {
+    const feet = d.y, terrain = Math.max(M.groundHeight(d.x, d.z), M.WATER_LEVEL);
+    assert.ok(d.y > terrain, 'deck above water');
+    assert.ok(Math.abs(M.cameraFloor(d.x, d.z, feet) - d.y) < 1e-9, 'the floor is the deck top');
+    assert.ok(M.cameraHeight(0, d.x, d.z, undefined, feet) >= d.y + 0.6 - 1e-9, 'the camera clears the planks');
+    assert.ok(M.cameraHeight(d.y + 0.2, d.x, d.z, undefined, feet) >= d.y + 0.6 - 1e-9, 'a camera dipping below the deck is lifted');
+    assert.equal(M.cameraHeight(d.y + 5, d.x, d.z, undefined, feet), d.y + 5, 'a high camera is untouched');
+    assert.ok(Math.abs(M.cameraFloor(d.x, d.z) - terrain) < 1e-9, 'no feet height: terrain only (unchanged)');
+    assert.ok(Math.abs(M.cameraFloor(d.x, d.z, d.y + 6) - terrain) < 1e-9, 'a player far above (up a tree) is not on the deck');
+    assert.ok(Math.abs(M.cameraFloor(d.x, d.z, NaN) - terrain) < 1e-9, 'bad feet height is ignored');
+  }
+  // Off the bridges the floor is the terrain whatever the feet height.
+  const pondFloor = Math.max(M.groundHeight(M.POND.x, M.POND.z), M.WATER_LEVEL);
+  assert.equal(M.cameraFloor(M.POND.x, M.POND.z, 3), pondFloor);
+  assert.equal(M.cameraHeight(0, M.POND.x, M.POND.z, 0.6, 1), pondFloor + 0.6);
+});

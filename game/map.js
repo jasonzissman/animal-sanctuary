@@ -154,9 +154,20 @@
     return clamp(prev + (target - prev) * k, target - MAX_LAG, target + MAX_LAG);
   }
 
-  /** Chase-camera height: the wanted y, but never lower than the terrain under the camera plus `clearance` (default 0.6). */
-  function cameraHeight(wantY, x, z, clearance) {
-    var floor = Math.max(groundHeight(x, z), WATER_LEVEL) + (typeof clearance === 'number' ? clearance : 0.6);
+  /** Chase-camera height: the wanted y, but never lower than the terrain under the camera plus `clearance` (default 0.6).
+   *  With `feetY` (the player's standing height) a bridge deck under the camera counts as the surface too, when the player is on that deck
+   *  (within DECK_CAM_REACH of it), so the camera never clips into the planks (AS-0305). Without feetY it is the terrain only. */
+  var DECK_CAM_REACH = 1.5;
+  function cameraFloor(x, z, feetY) {
+    var base = Math.max(groundHeight(x, z), WATER_LEVEL);
+    if (typeof feetY === 'number' && isFinite(feetY) && SA.surfaces && SA.surfaces.heightAt) {
+      var d = SA.surfaces.heightAt(x, z, feetY);
+      if (d !== null && isFinite(d) && Math.abs(d - feetY) <= DECK_CAM_REACH && d > base) base = d;
+    }
+    return base;
+  }
+  function cameraHeight(wantY, x, z, clearance, feetY) {
+    var floor = cameraFloor(x, z, feetY) + (typeof clearance === 'number' ? clearance : 0.6);
     return typeof wantY === 'number' && isFinite(wantY) && wantY > floor ? wantY : floor;
   }
 
@@ -174,6 +185,6 @@
 
   SA.map = {
     BOUNDS: BOUNDS, STRIPS: STRIPS, biomeRange: biomeRange, WATER_LEVEL: WATER_LEVEL, RIVER: RIVER, POND: POND, FORD: FORD, MOUNTAIN_EDGE: MOUNTAIN_EDGE, DUNE_EDGE: DUNE_EDGE, MAX_WALK_SLOPE: MAX_WALK_SLOPE, duneHeight: duneHeight, mountainHeight: mountainHeight, DOME: DOME,
-    clamp: clamp, biomeAt: biomeAt, riverX: riverX, baseHeight: baseHeight, groundHeight: groundHeight, followHeight: followHeight, cameraHeight: cameraHeight, isWater: isWater, nearWater: nearWater, rng: rng,
+    clamp: clamp, biomeAt: biomeAt, riverX: riverX, baseHeight: baseHeight, groundHeight: groundHeight, followHeight: followHeight, cameraHeight: cameraHeight, cameraFloor: cameraFloor, isWater: isWater, nearWater: nearWater, rng: rng,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

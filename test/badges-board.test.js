@@ -201,6 +201,10 @@ test('goal phrases: short, with gender/number agreement, for every shipped badge
   assert.equal(g({ animalId: 'jaguar', count: 5 }), 'Rescata 5 jaguares');
   assert.equal(g({ kind: 'hatch', count: 1 }), 'Salva 1 huevo');
   assert.equal(g({ kind: 'river', count: 1 }), 'Salva 1 perrito');
+  assert.equal(g({ kind: 'nest', count: 1 }), 'Salva 1 aguilucho');
+  assert.equal(g({ kind: 'nest' }), 'Salva 1 aguilucho');
+  assert.equal(g({ kind: 'nest', count: 3 }), 'Salva 3 aguiluchos');
+  assert.ok(g({ kind: 'nest', count: 12 }).split(' ').length <= 6);
   assert.equal(g({ kind: 'reunion', count: 1 }), 'Reúne 1 familia');
   assert.equal(g({ kind: 'reunion', count: 3 }), 'Reúne 3 familias');
   assert.equal(g({ need: 'thorn', count: 5 }), 'Quita 5 espinas');

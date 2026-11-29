@@ -201,6 +201,8 @@
   add('phrase', 'yapuedevolar', '¡Ya puede volar!');
   add('phrase', 'yacaminabien', '¡Ya camina bien!', 'It walks well now!');   // the thorn is out (action quitarespina)
   add('phrase', 'quericaagua', '¡Qué rica el agua!', 'What nice water!');   // the thirsty animal drank (action darbeber)
+  add('phrase', 'quebonito', '¡Qué bonito!', 'How pretty!');   // a brushed masculine animal shines (SA.shine, AS-0463)
+  add('phrase', 'quebonita', '¡Qué bonita!', 'How pretty!');   // a brushed feminine animal shines
   add('phrase', 'yasecalmo', '¡Ya se calmó!', 'It is calm now!');   // the scared animal is calm (action acariciar; gender-neutral)
   // Encounter hints (SA.encounters): spoken after the animal's own key ('animal:pato' + a predicate), so "el pato tiene hambre".
   // A predicate that changes with gender has an m and an f entry; the others are the same for both.

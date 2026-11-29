@@ -28,6 +28,8 @@
  *       {roundId, seconds, misses, hints, level}. Any other pairing only counts a miss and returns `reason`
  *       ('tool' | 'part'), the part's Spanish `label` and the held tool's `itemLabel` (a learning moment, no penalty);
  *       the task continues. Feed tasks ignore tool taps (see feed).
+ *       A finished 'cepillar' also starts SA.shine for the animal (AS-0463) and the 'done' result carries `shiny: true` and `say`
+ *       'phrase:quebonito' | 'phrase:quebonita' by the animal's gender (spoken and toasted by SA.careFlow instead of "¡Muy bien!").
  *       Visible cue (action.cue, game/data/actions.js): task and 'done' result carry `cue` ('tangled' | 'limp' | null; the render
  *       picks the animation by it) and `tangled` (the old alias, true for cue 'tangled').
  *       Tangled wing (kind 'desenredar', cue 'tangled'): the leaf is stuck (the render makes the bird hop, not fly); 3 right
@@ -169,8 +171,15 @@
       SA.save.update({ stars: stars, rounds: { completed: s.rounds.completed + 1, streak: s.rounds.streak } });
       track('round.complete', { roundId: task.id, seconds: seconds, misses: task.misses, hints: 0, level: levelNow() });
       var action = SA.data.get('actions', task.action);
+      // A finished brushing makes the animal shiny for a few minutes (SA.shine, AS-0463) and it says "¡Qué bonito/a!" by its gender.
+      var say = action.say || null, shiny = false;
+      if (task.kind === 'cepillar' && SA.shine) {
+        SA.shine.start(task.animalId);
+        shiny = true;
+        say = SA.shine.phraseKey(SA.data.get('animals', task.animalId).name.gender);
+      }
       return { status: 'done', kind: task.kind, animalId: task.animalId, part: task.part, seconds: seconds, stars: stars, misses: task.misses,
-        sfx: task.sfx, reaction: task.reaction, cue: action.cue || null, tangled: action.cue === 'tangled', gives: action.gives || null, say: action.say || null };
+        sfx: task.sfx, reaction: task.reaction, cue: action.cue || null, tangled: action.cue === 'tangled', gives: action.gives || null, say: say, shiny: shiny };
     }
 
     // Feed: one food item given to the animal. Only the asked food counts; the task completes at exactly `count`.

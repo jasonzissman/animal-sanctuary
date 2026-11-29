@@ -26,6 +26,7 @@
     biome: '🙈 Aquí no',
     terrain: '🙈 Aquí no',
     bounds: '🙈 Aquí no',
+    building: '🏠↔️ Muy cerca de la estación',   // AS-0538 (vocab key 'phrase:muycercaestacion')
     occupied: '🙈 Ya hay algo',
     full: '🙈 Ya hay muchos',
     unknown: '🙈 Aquí no'

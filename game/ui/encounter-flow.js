@@ -99,7 +99,7 @@
       var res = null;
       try {
         res = (o.log || SA.rescueLog).record({ kind: 'encounter', animalId: mine.animalId, need: mine.need.word || mine.need.id,
-          biome: animal && animal.biome, night: false });
+          biome: animal && animal.biome, night: !!(SA.daynight && SA.daynight.isNight()) });
       } catch (e) { /* the log never breaks play */ }
       enc.resolve(mine.animalId);
       track('encounter.helped', { animalId: mine.animalId, need: mine.need.id });

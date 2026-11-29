@@ -10,6 +10,8 @@
  *   SA.photo.record(id)        counts the photo under save.photos[id] (kept for every animal, right or not; the album reads it)
  *                              and returns how many photos of that animal there are now
  *                              and, when SA.albumPics has a capture function, a small picture goes to IndexedDB (AS-0236)
+ *                              A new album page runs SA.badges.check (AS-0276): new badges are saved and shown by SA.stickers.notify.
+ *                              SA.photo.take then also returns earned: [badge rows that photo earned] (only when it earned some).
  *   SA.photo.take(game, pick) { photo: true, verdict, saved, status, ...result } records the photo, then lets the round judge it:
  *                              a match completes the mission (stars, round.complete); a different animal is only a friendly
  *                              miss (status 'wrong'); with no open mission the photo is simply kept (status 'saved').
@@ -38,7 +40,20 @@
     return (round.answerIds || [round.answerId]).indexOf(animalId) >= 0 ? 'match' : 'other';
   }
 
+  // AS-0276: a new album page may earn 'Álbum completo'. SA.badges.check saves the new ids; their rows go to the sticker celebration.
+  var lastEarned = [];
+  function checkBadges() {
+    try {
+      if (!SA.badges) return [];
+      var ids = SA.badges.check(), rows = SA.data ? SA.data.all('badges') : [];
+      var got = rows.filter(function (b) { return ids.indexOf(b.id) >= 0; });
+      if (got.length && SA.stickers) SA.stickers.notify(got);
+      return got;
+    } catch (e) { return []; }   // badges never break a photo
+  }
+
   function record(animalId) {
+    lastEarned = [];
     if (typeof animalId !== 'string' || !KEY_RE.test(animalId) || !SA.save) return 0;
     var photos = SA.save.get().photos;
     photos = photos && typeof photos === 'object' && !Array.isArray(photos) ? photos : {};
@@ -46,7 +61,7 @@
     var patch = {};
     patch[animalId] = n;
     SA.save.update({ photos: patch });
-    if (SA.album) SA.album.add(animalId);   // the first photo of a species dates its album page
+    if (SA.album && SA.album.add(animalId)) lastEarned = checkBadges();   // the first photo of a species dates its album page; it may finish the album (AS-0276)
     // AS-0236: also keep a small picture (captured now, stored in the background; never throws or delays the photo)
     try { if (SA.albumPics) SA.albumPics.shot(animalId); } catch (e) { /* the photo still counts */ }
     return n;
@@ -55,10 +70,12 @@
   function take(game, pick) {
     if (!pick || typeof pick.animalId !== 'string') return { photo: false, status: 'ignored' };
     var verdict = judge(game && game.current && game.current(), pick.animalId);
+    lastEarned = [];
     var saved = pick.recorded ? 0 : record(pick.animalId);   // a shutter shot (AS-0416) already went into the album
+    var earned = lastEarned;
     // a rescue mission (SA.mission) is answered by game.photo(animalId); a plain round (SA.round) by game.pick(pick)
     var res = verdict === 'none' ? { status: 'saved' } : typeof game.photo === 'function' ? game.photo(pick.animalId) : game.pick(pick);
-    return Object.assign({ photo: true, verdict: verdict, saved: saved }, res);
+    return Object.assign({ photo: true, verdict: verdict, saved: saved }, earned.length ? { earned: earned } : {}, res);
   }
 
   function shoot(ctx, subjects) {

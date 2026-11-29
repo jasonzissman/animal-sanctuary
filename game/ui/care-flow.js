@@ -17,7 +17,8 @@
  *                                     bounces back with a giggle and its name (no penalty); exactly `count` finishes
  *   (desenredar: "Quita la hoja de las alas"; each tug pulls a leaf bit off; the last one calls fx.fly(animalId), gives nothing
  *   (the leaf just falls and fades; an action's optional `gives` item still goes to the inventory) and speaks the action's `say` ("¡Ya puede volar!"))
- *   flow.cancel()                   a story mission started (SA.focus): the task on screen is put away quietly (no star, no miss)
+ *   SA.careFlow.logRescue(task, deps?) the rescue-log entry for a finished task (AS-0276); prompt.js calls it from onDone (not for encounters)
+ *   flow.cancel()               a story mission started (SA.focus): the task on screen is put away quietly (no star, no miss)
  *   flow.replay()                   speaks the prompt again (a feed ask word by word, pulsing each food: view.pulseFood(id))
  */
 (function (root) {
@@ -238,5 +239,26 @@
     return { offer: offer, active: care.active, rebrush: rebrush, onPick: onPick, onFeed: onFeed, replay: replay, cancel: cancel };
   }
 
-  SA.careFlow = { NEXT_MS: NEXT_MS, create: create };
+  // AS-0276: a finished care task is one rescue in the log (SA.rescueLog): the animal, the need word its task answers ('thorn', 'drink',
+  // 'hungry'... from game/data/needs.js; none for a brush or a pet), its biome and whether it is night. Returns the log result
+  // { added, earned } or null. Roaming encounters log themselves (SA.encounterFlow), so the caller skips those.
+  function logRescue(task, deps) {
+    deps = deps || {};
+    try {
+      if (!task || typeof task.animalId !== 'string') return null;
+      var log = deps.log || SA.rescueLog, d = deps.data || SA.data;
+      if (!log) return null;
+      var animal = null, need = null;
+      try { animal = d.get('animals', task.animalId); } catch (e) { /* unknown animal: no biome */ }
+      try { need = d.all('needs').filter(function (n) { return n.care === task.taskId; })[0] || null; } catch (e) { /* no needs data */ }
+      var night = false;
+      try { night = !!(deps.daynight || SA.daynight).isNight(); } catch (e) { /* no day/night: daytime */ }
+      var entry = { animalId: task.animalId, night: night };
+      if (need) entry.need = need.word || need.id;
+      if (animal && animal.biome) entry.biome = animal.biome;
+      return log.record(entry);
+    } catch (e) { return null; }   // the log never breaks play
+  }
+
+  SA.careFlow = { NEXT_MS: NEXT_MS, create: create, logRescue: logRescue };
 })(typeof window !== 'undefined' ? window : globalThis);

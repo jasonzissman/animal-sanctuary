@@ -1,0 +1,122 @@
+/* SA.render.createNeedHelpBubble(THREE, { scene, animals, doc? }) -> { update(dt, player, needs), count(), group }
+ * The small bubble over the animal you face that has a need: what is wrong and how to help (AS-0540, slice 1 of AS-0529). Only
+ * game/render/* touches THREE; WHICH animal and WHICH lines is SA.needHelp (pure).
+ *
+ *   bubble.update(dt, player, needs)   once per frame. player = { x, z, heading } (rig.getPlayer()); needs = SA.encounterFlow.needs()
+ *                                      ([{ animalId, instanceId, icon, need }]). Fades in for the faced animal in reach, and fades out
+ *                                      when it is out of reach, not faced, or its need is met (it is gone from `needs`).
+ *
+ * Two rows, icons first: [need icon] "Tiene miedo" / [help icon] "Acaríciale la barriga". With the English toggle on, a small English line
+ * sits under each row. Each row's font shrinks until it fits its box (measureText), so text never spills (AS-0401). One canvas texture
+ * per distinct bubble, made once and reused; one pooled sprite; no raycast, so it never blocks picking. Without a canvas it does nothing.
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA;
+  SA.render = SA.render || {};
+
+  var W = 384, ROW = 64, SMALL = 26, PAD = 14, ICON = 44, MAX_FONT = 34, MIN_FONT = 16, WORLD_W = 1.9, LIFT = 1.55, FADE_IN = 6, FADE_OUT = 4;
+
+  function heightOf(group) {
+    var h = 0;
+    (group.children || []).forEach(function (m) {
+      if (!m || !m.position || !m.scale || (m.userData && m.userData.pick)) return;
+      h = Math.max(h, m.position.y + m.scale.y / 2);
+    });
+    return Math.max(0.6, Math.min(h, 5));
+  }
+
+  function englishOn() { try { return !!(SA.settings && SA.settings.get().english); } catch (e) { return false; } }
+
+  SA.render.createNeedHelpBubble = function (THREE, opts) {
+    var doc = opts.doc || (typeof root.document !== 'undefined' ? root.document : null);
+    var group = new THREE.Group();
+    group.name = 'needHelpBubble';
+    opts.scene.add(group);
+    var picker = SA.needHelp ? SA.needHelp.create() : null;
+    var textures = {}, sprite = null, spriteKey = null, alpha = 0, shown = 0, lastShown = null, rowsCache = {};
+
+    function drawRow(ctx, y, row, english) {
+      var textW = W - PAD * 2 - ICON - 10, font = MAX_FONT;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.font = '700 ' + font + 'px system-ui, sans-serif';
+      while (font > MIN_FONT && ctx.measureText && ctx.measureText(row.es).width > textW) { font -= 2; ctx.font = '700 ' + font + 'px system-ui, sans-serif'; }
+      var cy = y + ROW / 2 - (english && row.en ? 6 : 0);
+      if (!(SA.icons && SA.icons.draw(ctx, row.icon, PAD + ICON / 2, cy, ICON))) {
+        ctx.font = ICON - 8 + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(row.icon, PAD + ICON / 2, cy + 2);
+        ctx.textAlign = 'left';
+      }
+      ctx.font = '700 ' + font + 'px system-ui, sans-serif';
+      ctx.fillStyle = '#24543a'; ctx.fillText(row.es, PAD + ICON + 10, cy + 2, textW);
+      if (english && row.en) { ctx.font = '600 ' + SMALL * 0.7 + 'px system-ui, sans-serif'; ctx.fillStyle = '#5a7a68'; ctx.fillText(row.en, PAD + ICON + 10, cy + 24, textW); }
+    }
+
+    function textureFor(lines, english) {
+      var id = lines.why.key + '|' + lines.how.key + '|' + english;
+      if (textures[id] !== undefined) return textures[id];
+      var tex = null, h = ROW * 2 + 8;
+      try {
+        var canvas = doc && doc.createElement('canvas');
+        var ctx = canvas && canvas.getContext && canvas.getContext('2d');
+        if (ctx) {
+          canvas.width = W; canvas.height = h;
+          ctx.clearRect(0, 0, W, h);
+          ctx.fillStyle = 'rgba(255,255,255,0.92)';
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(2, 2, W - 4, h - 4, 26); else ctx.rect(2, 2, W - 4, h - 4);
+          ctx.fill();
+          drawRow(ctx, 4, lines.why, english);
+          drawRow(ctx, 4 + ROW, lines.how, english);
+          tex = new THREE.CanvasTexture(canvas);
+        }
+      } catch (e) { tex = null; }
+      textures[id] = tex;
+      rowsCache[id] = h;
+      return tex;
+    }
+
+    function ensureSprite(tex, h) {
+      if (!sprite) {
+        sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, fog: false }));
+        sprite.raycast = function () {};
+        sprite.name = 'needHelpBubble';
+        sprite.renderOrder = 5;
+        group.add(sprite);
+      } else if (sprite.material.map !== tex) { sprite.material.map = tex; sprite.material.needsUpdate = true; }
+      sprite.scale.set(WORLD_W, WORLD_W * h / W, 1);
+    }
+
+    function update(dt, player, needs) {
+      var d = dt > 0 ? dt : 0, hit = null, g = null;
+      if (picker && player && opts.animals) {
+        var list = [];
+        (needs || []).forEach(function (n) {
+          if (!n || !n.need) return;
+          var key = typeof n.instanceId === 'string' ? n.instanceId : n.animalId;
+          var gg = SA.render.instances.get(opts.animals, key);
+          if (!gg || !gg.visible) return;
+          list.push({ animalId: n.animalId, instanceId: key, x: gg.position.x, z: gg.position.z, need: n.need, group: gg });
+        });
+        hit = picker.update({ player: player, needs: list });
+        if (hit) g = list.filter(function (n) { return n.instanceId === hit.instanceId; })[0].group;
+      } else if (picker) picker.reset();
+      if (hit) {
+        var tex = textureFor(hit.lines, englishOn());
+        if (tex) {
+          lastShown = { lines: hit.lines, g: g, h: heightOf(g), tex: tex, english: englishOn() };
+          alpha = Math.min(1, alpha + d * FADE_IN);
+        } else hit = null;
+      }
+      if (!hit) alpha = Math.max(0, alpha - d * FADE_OUT);
+      shown = hit ? 1 : 0;
+      if (lastShown && alpha > 0) {
+        ensureSprite(lastShown.tex, rowsCache[lastShown.lines.why.key + '|' + lastShown.lines.how.key + '|' + lastShown.english]);
+        sprite.visible = true;
+        sprite.material.opacity = alpha;
+        sprite.position.set(lastShown.g.position.x, lastShown.g.position.y + lastShown.h + LIFT, lastShown.g.position.z);
+      } else if (sprite) sprite.visible = false;
+    }
+
+    return { update: update, count: function () { return shown; }, group: group };
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -80,3 +80,64 @@ test('mission spawn: a pop on the baby view draws a puff at both the from and to
   assert.equal(puffs().length, 0, 'puffs removed after fading');
   assert.equal(ms.group.children.length, 3, 'only baby, mamá and the tear remain');
 });
+
+const puffsIn = (g) => g.children.filter((c) => c.name === 'popPuff');
+const fakeBuilder = (THREE) => (S) => {
+  THREE.Box3 = class { setFromObject() { this.max = { y: 1 }; return this; } };
+  S.render = { animalBuilder: () => () => new THREE.Group() };
+  S.data = { get: () => ({}) };
+};
+
+test('friend: a pop-behind teleport draws a puff at both ends, plays the sparkle once, and fades away', () => {
+  const { THREE } = stubTHREE();
+  let view = { x: 4, z: 4, heading: 0, lift: 0, mode: 'follow', moving: true, pop: { fromX: 10, fromZ: 12, x: 4, z: 4 } };
+  const SA = loadGame(['game/sa.js', fakeBuilder(THREE), 'game/render/pop-puff.js', 'game/render/friend.js']);
+  const sfx = [];
+  SA.audio = { sfx: (n) => sfx.push(n) };
+  const thing = { current: () => ({ id: 'a', animalId: 'x' }), step: () => view };
+  const f = SA.render.createFriend(THREE, { scene: new THREE.Group(), thing, getPlayer: () => ({ x: 0, z: 0 }), solids: [] });
+  f.update(0.016);
+  assert.deepEqual(puffsIn(f.group).map((p) => p.position.x).sort((a, b) => a - b), [4, 10]);
+  assert.deepEqual(sfx, ['sparkle']);
+  view = Object.assign({}, view, { pop: null });
+  f.update(0.3); f.update(0.3);
+  assert.equal(puffsIn(f.group).length, 0, 'puffs removed after fading');
+});
+
+test('friend: works without createPopPuff, the sparkle sound unchanged', () => {
+  const { THREE } = stubTHREE();
+  const SA = loadGame(['game/sa.js', fakeBuilder(THREE), 'game/render/friend.js']);
+  const sfx = [];
+  SA.audio = { sfx: (n) => sfx.push(n) };
+  const view = { x: 4, z: 4, heading: 0, lift: 0, mode: 'follow', moving: true, pop: { fromX: 10, fromZ: 12, x: 4, z: 4 } };
+  const f = SA.render.createFriend(THREE, { scene: new THREE.Group(), thing: { current: () => ({ id: 'a', animalId: 'x' }), step: () => view }, getPlayer: () => ({ x: 0, z: 0 }), solids: [] });
+  f.update(0.016);
+  assert.deepEqual(sfx, ['sparkle']);
+  assert.equal(puffsIn(f.group).length, 0);
+});
+
+test('mission friends: a pop on a friend view draws a puff at both ends; no createPopPuff still plays the sound', () => {
+  const { THREE } = stubTHREE();
+  THREE.CylinderGeometry = class {}; THREE.MeshPhongMaterial = class {};
+  const cur = { key: 'k', friends: [{ id: 'a', x: 0, y: 0, z: 0, rotY: 0 }], tree: { id: 't', x: 0, y: 0, z: 0 } };
+  const view = [{ id: 'a', x: 4, z: 4, heading: 0, lift: 0, following: true, moving: true, pop: { fromX: 10, fromZ: 12, x: 4, z: 4 } }];
+  const thing = { current: () => cur, step: () => view };
+  const mk = (files) => {
+    const SA = loadGame(['game/sa.js', fakeBuilder(THREE), ...files, 'game/render/mission-friends.js']);
+    const sfx = [];
+    SA.audio = { sfx: (n) => sfx.push(n) };
+    return { r: SA.render.createMissionFriends(THREE, { scene: new THREE.Group(), thing, getPlayer: () => ({ x: 0, z: 0 }) }), sfx };
+  };
+  const a = mk(['game/render/pop-puff.js']);
+  a.r.update(0.016);
+  assert.deepEqual(puffsIn(a.r.group).map((p) => p.position.x).sort((x, y) => x - y), [4, 10]);
+  assert.deepEqual(a.sfx, ['sparkle']);
+  view[0].pop = null;
+  a.r.update(0.3); a.r.update(0.3);
+  assert.equal(puffsIn(a.r.group).length, 0);
+  const b = mk([]);
+  view[0].pop = { fromX: 10, fromZ: 12, x: 4, z: 4 };
+  b.r.update(0.016);
+  assert.deepEqual(b.sfx, ['sparkle']);
+  assert.equal(puffsIn(b.r.group).length, 0);
+});

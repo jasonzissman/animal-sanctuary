@@ -180,6 +180,29 @@ test('avatar option vocab keys are in the manifest, the generator key list, and 
   for (const k of avatarKeys) assert.ok(planned.clips[k], k + ' is planned in --core');
 });
 
+test('every avatar style phrase (pelo largo, una coleta, trenzas, falda, unas gafas...) is a planned core clip', () => {
+  const SA = loadGame(['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
+    'game/data/vocab.js', 'game/data/props.js', 'game/data/clues.js', 'game/data/avatar-options.js']);
+  const wanted = new Map();   // vocab key -> Spanish phrase, for every option phrase, style noun and category label
+  for (const c of SA.data.all('avatar')) {
+    wanted.set(c.label.key, c.label.es);
+    for (const o of c.options) {
+      wanted.set(o.key, o.es);
+      if (o.noun) wanted.set(o.noun.key, o.noun.es);
+    }
+  }
+  for (const [k, es] of [['avatar:long', 'pelo largo'], ['avatar:curly', 'pelo rizado'], ['avatar:ponytail', 'una coleta'],
+    ['avatar:braids', 'trenzas'], ['avatar:skirt', 'falda'], ['avatar:gafas', 'unas gafas']]) assert.equal(wanted.get(k), es, k);
+  const noRun = () => { throw new Error('must not run'); };
+  const core = generate({ root: ROOT, exec: noRun, listOnly: true, core: true });
+  const full = generate({ root: ROOT, exec: noRun, listOnly: true });
+  for (const [k, es] of wanted) {
+    assert.ok(isCoreKey(k), k + ' is a core key');
+    assert.ok(core.clips[k], k + ' (' + es + ') is planned in --core');
+    assert.ok(full.clips[k], k + ' (' + es + ') is planned in the full run');
+  }
+});
+
 test('manifest includes vocab keys from props.js, clues.js and clue-levels.js, without duplicates', () => {
   const manifest = loadManifest(ROOT);
   const keys = manifest.map((e) => e.key);

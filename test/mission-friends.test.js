@@ -7,7 +7,7 @@ import { seededRng } from './helpers/rng.js';
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
   'game/data/foods.js', 'game/data/items.js', 'game/save.js', 'game/map.js', 'game/station.js', 'game/npc.js', 'game/inventory.js', 'game/photo.js',
   'game/data/step-kinds.js', 'game/mission-run.js', 'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js',
-  'game/carry.js', 'game/follow-unstick.js', 'game/follow.js', 'game/mission-bananas.js', 'game/mission-friends.js', 'game/mission-runtime.js'];
+  'game/carry.js', 'game/follow-unstick.js', 'game/follow.js', 'game/heel.js', 'game/mission-bananas.js', 'game/mission-friends.js', 'game/mission-runtime.js'];
 const DT = 1 / 30;
 const d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -179,7 +179,7 @@ test('followers that fall far behind pop to catch up with the player', () => {
   const back = { x: fa.x + 2.5, z: fa.z, heading: 0, lift: 0 };   // the player walks on
   const spot = { x: back.x, z: back.z };
   for (let i = 0; i < 20; i++) ctx.friends.step(DT, back, []);
-  assert.ok(d(fa, back) < 3.2 && d(fb, back) < 6, 'both are with you again');
+  assert.ok(d(fa, back) < 4.5 && d(fb, back) < 6, 'both are with you again');   // they heel beside you (AS-0472), a little farther than straight behind
   for (let i = 0; i < 90; i++) { back.x += 4 * DT; ctx.friends.step(DT, back, []); }
   assert.ok(back.x > spot.x + 2);
   [fa, fb].forEach((f) => assert.ok(d(f, back) < 4, 'they follow again'));
@@ -247,4 +247,28 @@ test('SA.follow.stepGroup: every follower trails the player and they keep apart'
   fs.forEach((f) => assert.ok(d(f, p) < 3, 'close behind'));
   assert.ok(d(fs[0], fs[1]) >= 0.7);
   assert.equal(SA.follow.stepGroup([], p, [], DT).length, 0);
+});
+
+test('AS-0472: invited friends heel in different lanes beside the player, off the back line', () => {
+  const ctx = startAtInvites(setup());
+  const [a, b] = ctx.friends.current().friends;
+  ctx.friends.update(at(a)); ctx.friends.update(at(b));
+  const p = { x: a.x, z: a.z, heading: Math.PI / 2, lift: 0 };
+  let views = null;
+  for (let i = 0; i < 300; i++) { p.x += 3 * DT; views = ctx.friends.step(DT, p, []); }
+  const side = (v) => (v.x - p.x) * Math.cos(p.heading) - (v.z - p.z) * Math.sin(p.heading);   // + right, - left
+  const s = views.map(side);
+  assert.ok(Math.abs(s[0]) > 0.8 && Math.abs(s[1]) > 0.8, `both off the line: ${s.map((x) => x.toFixed(2))}`);
+  assert.ok(s[0] * s[1] < 0, 'on opposite sides, so they fan out');
+  assert.ok(d(views[0], views[1]) > 2, 'not stacked');
+});
+
+test('AS-0472: stepGroup follows per-follower leaders when given, the player otherwise', () => {
+  const { SA } = setup();
+  const p = { x: 0, z: 0, heading: 0, lift: 0 };
+  const fs = [SA.follow.create({ x: 0, z: -6 }), SA.follow.create({ x: 0, z: -6.5 })];
+  const lead = [{ x: 5, z: 0, heading: 0, lift: 0 }, null];
+  for (let t = 0; t < 8; t += DT) SA.follow.stepGroup(fs, p, [], DT, lead);
+  assert.ok(d(fs[0], lead[0]) < 2.6, 'the first goes to its own spot');
+  assert.ok(d(fs[1], p) < 2.6, 'the second (no leader) follows the player');
 });

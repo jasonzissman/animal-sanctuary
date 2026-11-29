@@ -18,6 +18,7 @@
  *                      use() does it for the baby, the renderer on each cry); returns the key, or null when that animal has no voice
  *     view()           the last view
  * opts.audio overrides SA.audio (tests).
+ * While following it heels at SA.heel.leader (beside-and-behind the player, left side), not on the raw footprints (AS-0472).
  * view.reunion is true on the one frame the baby reaches mamá (SA.missionReunion.check, AS-0235; opts.reunion overrides it).
  * A reload on a step after the follow step (the photo step) puts the baby beside mamá (AS-0273), where it was left.
  * Following runs only while the 'follow' step is current; a reload on that step resumes it quietly (no hop, no tracking).
@@ -65,7 +66,8 @@
       for (var i = 0; i < steps.length && i < a.step; i++) if (steps[i].kind === 'follow' && steps[i].animal === cur.baby.id) return true;
       return false;
     }
-    function reset() { f = null; key = null; sawWaiting = false; excitedOnce = false; pendingHop = false; squeakIn = 0; last = null; }
+    var heelSide = -1;                                    // the baby heels on the player's left; the Mis amigos friend takes the right
+    function reset() { heelSide = -1; f = null; key = null; sawWaiting = false; excitedOnce = false; pendingHop = false; squeakIn = 0; last = null; }
 
     function waitingSpawn() {
       var cur = spawn().current(), s = stepData();
@@ -130,7 +132,10 @@
       if (!f) return (last = null);
       if (follow && player) {
         if (typeof solids === 'function') solids = solids();
-        follower().stepAll([f], player, Array.isArray(solids) ? solids : [], dt);
+        var walk = Array.isArray(solids) ? solids : [], H = SA.heel;
+        var lead = H ? H.leader(player, walk, heelSide) : player;       // AS-0472: heel beside-and-behind, never between the camera and you
+        if (H && lead.side) heelSide = lead.side;
+        follower().stepAll([f], lead, walk, dt);
       }
       // Reached mamá (AS-0235): SA.missionReunion reports 'followed', logs the rescue and speaks; the view says `reunion` once
       // so the renderer bursts hearts and nuzzles. The step moves on, so the baby stops following and stays beside her.

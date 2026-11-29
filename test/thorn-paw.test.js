@@ -124,6 +124,47 @@ test('flow: empty hands on the thorny paw show "Usa las pinzas" with the icon, l
   assert.equal(SA.toolHint.current().highlightSlot, null);
 });
 
+test('AS-0251: a wrong tool pulses the needed tool slot for ~2 s, purely visual, and clears itself', () => {
+  const { SA, flow, care, calls, walkers } = setup();
+  const id = walkers[0].id;
+  SA.toolHint.clear();
+  assert.equal(flow.offer(id), true);
+  const wrong = SA.data.all('items').find((i) => i.id !== 'pinzas' && i.kind === 'tool');
+  assert.ok(wrong, 'a different tool exists');
+  const r = flow.onPick({ animalId: id, part: 'patas', item: wrong.id });
+  assert.deepEqual([r.status, r.reason], ['wrong', 'tool']);
+  assert.ok(care.active(), 'no penalty: the task continues');
+  const slot = SA.hotbar.slots().find((s) => s.id === 'pinzas').slot;
+  assert.equal(SA.toolHint.pulseSlot(), slot, 'the pinzas slot pulses');
+  assert.equal(SA.toolHint.pulseSlot({ now: () => Date.now() + SA.toolHint.PULSE_MS - 200 }), slot, 'still pulsing just before 2 s');
+  assert.equal(SA.toolHint.pulseSlot({ now: () => Date.now() + SA.toolHint.PULSE_MS + 50 }), null, 'clears itself after ~2 s');
+  assert.equal(SA.toolHint.pulseSlot(), null, 'and stays cleared');
+  assert.ok(calls.some((c) => c[0] === 'toast' && /🙈/.test(c[1])), 'the funny reaction is unchanged');
+  // right tool on the wrong part is a part miss, not a tool miss: no pulse
+  flow.onPick({ animalId: id, part: 'cola', item: 'pinzas' });
+  assert.equal(SA.toolHint.pulseSlot(), null);
+});
+
+test('AS-0251: neededItem/pulse/pulseSlot are pure helpers', () => {
+  const { SA } = setup();
+  const T = SA.toolHint;
+  assert.equal(T.neededItem({ item: 'cepillo' }), 'cepillo');
+  assert.equal(T.neededItem({ item: 'hands' }), null);
+  assert.equal(T.neededItem({ item: 'food' }), null);
+  assert.equal(T.neededItem({ item: 'martillo' }), null);
+  assert.equal(T.neededItem(null), null);
+  assert.equal(T.pulse('martillo'), false);
+  const slots = [{ slot: 1, id: 'botella' }, { slot: 3, id: 'cepillo' }];
+  let t = 1000;
+  assert.equal(T.pulse('cepillo', { now: () => t }), true);
+  assert.equal(T.pulseSlot({ now: () => t + 1999, equipped: null, slots }), 3);
+  assert.equal(T.pulseSlot({ now: () => t + 1000, equipped: 'cepillo', slots }), null, 'in hand: the pulse ends');
+  T.pulse('cepillo', { now: () => t });
+  assert.equal(T.pulseSlot({ now: () => t + 10, equipped: null, slots: [] }), null, 'not on the bar');
+  T.pulse('cepillo', { now: () => t });
+  assert.equal(T.pulseSlot({ now: () => t + 2000, equipped: null, slots }), null, 'expired at PULSE_MS');
+});
+
 test('toolHint: phrase and show are pure helpers; unknown items give nothing', () => {
   const { SA } = setup();
   assert.equal(SA.toolHint.phrase('pinzas'), 'Usa las pinzas');

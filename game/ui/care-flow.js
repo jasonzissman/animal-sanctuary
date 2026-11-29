@@ -124,6 +124,13 @@
       return true;
     }
 
+    // AS-0251: after the funny wrong-tool reaction, the hotbar slot of the tool the task needs pulses for ~2 s (purely visual, no text).
+    function pulseNeeded(task, res) {
+      if (res.reason !== 'tool' || !SA.toolHint || !SA.toolHint.neededItem) return;
+      var need = SA.toolHint.neededItem(task);
+      if (need) SA.toolHint.pulse(need);
+    }
+
     // Brushing an animal that is ALREADY shiny (AS-0464): a small sparkle, a happy hop and its "¡Qué bonito/a!" (at most every 3 s);
     // no care task is created or completed. The decision is pure (SA.shine.isRebrush); true when it handled the pick.
     var lastRebrush = -1e9, clockNow = o.now || function () { return Date.now(); };
@@ -150,7 +157,10 @@
         react(cur.animalId, cur.reaction);
         if (fx) fx.scrub(res.spotsLeft);
       } else if (res.status === 'wrong') {
-        if (!(res.reason === 'tool' && !res.item && res.part === cur.part && toolHint(cur))) wrongPairing(cur.animalId, res.item, res.itemLabel, res.part);
+        if (!(res.reason === 'tool' && !res.item && res.part === cur.part && toolHint(cur))) {
+          wrongPairing(cur.animalId, res.item, res.itemLabel, res.part);
+          pulseNeeded(cur, res);
+        }
       } else if (res.status === 'done') {
         finish(res);
       }

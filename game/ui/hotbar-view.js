@@ -93,7 +93,9 @@
     function highlightSlot() {
       try {
         var photo = SA.photoHint ? SA.photoHint.current().highlightSlot : null;
-        return photo || (SA.toolHint ? SA.toolHint.current().highlightSlot : null);     // AS-0460: "Usa las pinzas" lights the tool's slot
+        if (photo) return photo;
+        var tool = SA.toolHint ? SA.toolHint.current().highlightSlot : null;     // AS-0460: "Usa las pinzas" lights the tool's slot
+        return tool || (SA.toolHint ? SA.toolHint.pulseSlot() : null);           // AS-0251: ~2 s pulse on the needed tool after a wrong tool
       } catch (e) { return null; }
     }
     function reduced() {

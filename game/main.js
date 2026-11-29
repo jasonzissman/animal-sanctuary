@@ -131,6 +131,10 @@
     var compass = null;
     try { if (SA.compassView) compass = SA.compassView.create({ doc: root.document, runtime: rt, rig: stage.rig, camera: stage.camera }); }
     catch (e) { report('compass.start', e); }
+    // Your animal friend also leads the way to the compass target and the faint hint pointer's target (AS-0385).
+    var friendLead = null;
+    try { if (SA.friendLead) friendLead = SA.friendLead.create({ runtime: rt, getPlayer: function () { return stage.rig.getPlayer(); } }); }
+    catch (e) { report('friendLead.start', e); }
     // Faint hint pointer (AS-0365): the same arrow, low opacity, only after repeating a spoken direction twice.
     var hintCompass = null;
     try { if (SA.compassView) hintCompass = SA.compassView.create({ doc: root.document, runtime: rt, rig: stage.rig, camera: stage.camera, faint: true }); }
@@ -354,6 +358,7 @@
       if (ctl && ctl.updatePill) { try { ctl.updatePill(); } catch (e) { ctl.updatePill = null; report('missionPill.update', e); } }
       if (compass) { try { compass.update(dt); } catch (e) { compass = null; report('compass.update', e); } }
       if (hintCompass) { try { hintCompass.update(dt); } catch (e) { hintCompass = null; report('hintCompass.update', e); } }
+      if (friendLead) { try { friendLead.update(dt); } catch (e) { friendLead = null; report('friendLead.update', e); } }
       if (raceCount) { try { raceCount.update(dt); } catch (e) { raceCount = null; report('raceCount.update', e); } }
       if (hintFlow) { try { hintFlow.update(dt); } catch (e) { hintFlow = null; report('hintFlow.update', e); } }
       if (rerollWatch) { try { rerollWatch.update(dt); } catch (e) { rerollWatch = null; report('reroll.update', e); } }

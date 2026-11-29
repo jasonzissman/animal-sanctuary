@@ -451,6 +451,10 @@ current; when your change sets or changes something future tickets must follow, 
   counted). It sits then chases a butterfly when you stop, sleeps with Zzz when idle and `SA.sleep.isAsleep`, hops when `SA.rescueLog.record`
   (default log) fires, and a hint (`SA.mission.hint`, wrapped in main.js) calls `SA.friend.hint({x, z})`: it runs up to 6 units toward the nearest
   answer animal, calls (species sound + '¡Por aquí!') and returns. Choosing and renaming live on the Mis amigos board.
+  **Friend leads to compass targets (AS-0385):** `SA.friendLead` (`game/friend-lead.js`, pure; main.js calls `update(dt)` each frame) picks
+  `SA.missionRuntime.target()` (the compass target), else `hintTarget()` while `SA.missionDirections.hint()` shows the faint pointer, and calls
+  `SA.friend.hint(target)`: at once on a new target, then every 8 s while it stays; no target = normal following. Skipped when the friend is
+  already leading or you are within 4 of the target. No animal or mission ids.
   **"Mis amigos" model (AS-0467, slice 1 of AS-0398):** `SA.friendsBoard` (`game/friends-board.js`, pure) gives `cards()` (one per rescued animal
   + a final 'Ninguno' card `{ id: 'none', none: true }`; `current: true` marks the choice) and `choose(cardId)`. 'Nobody' is saved as
   `save.friend = { none: true }` (no version bump; `SA.friend.chooseNone()` / `isNone()`; `current()` is null, `pending()` false, so the

@@ -9,6 +9,7 @@
  *   kind       'tool' (starting kit, used on animals), 'habitat' (AS-0448: a building item, always on the hotbar, never saved; its id is a
  *              prop id from game/data/props.js: armed, a ground tap places it through SA.sandbox), 'food' (fed to animals) or 'find' (collected while exploring)
  *   stackable  true: you can hold many (count); false: you hold at most one
+ *   always     optional, true (AS-0486): stays on the hotbar even at count 0 (dimmed, "0"); habitat items always are
  */
 (function (root) {
   'use strict';
@@ -27,25 +28,29 @@
     if (KINDS.indexOf(it.kind) < 0) fail('kind', 'must be one of ' + KINDS.join(', '));
     if (typeof it.stackable !== 'boolean') fail('stackable', 'must be true or false');
     if ((it.kind === 'tool' || it.kind === 'habitat') && it.stackable) fail('stackable', 'tools and habitat items are not stackable');
+    if (it.always !== undefined && it.always !== true) fail('always', 'must be true when present');
     if (it.kind === 'food' && !SA.data.get('foods', it.id)) fail('id', 'food items must reuse a foods.js id');
   }
 
-  function item(id, icon, es, en, gender, kind, stackable) {
-    return { id: id, icon: icon, name: { es: es, en: en }, gender: gender, kind: kind, stackable: stackable };
+  function item(id, icon, es, en, gender, kind, stackable, always) {
+    var it = { id: id, icon: icon, name: { es: es, en: en }, gender: gender, kind: kind, stackable: stackable };
+    if (always) it.always = true;
+    return it;
   }
 
   var items = [
+    // AS-0486: hotbar order = Jason's set: cámara, pinzas, botella, cepillo, fresa, then the 4 building items, then finds.
     item('camara', '📷', 'la cámara', 'camera', 'f', 'tool', false),
-    item('cepillo', '🪮', 'el cepillo', 'brush', 'm', 'tool', false),
-    item('botella', '🫗', 'la botella de agua', 'water bottle', 'f', 'tool', false),   // AS-0455: gives water only (no washing)
     // AS-0459: las pinzas (f, plural) replace la venda. AS-0461: there is no tweezers emoji, so the icon is the drawn token (game/icons.js); never 🌵 or 🪡.
     item('pinzas', 'icon:pinzas', 'las pinzas', 'tweezers', 'f', 'tool', false),
+    item('botella', '🫗', 'la botella de agua', 'water bottle', 'f', 'tool', false),   // AS-0455: gives water only (no washing)
+    item('cepillo', '🪮', 'el cepillo', 'brush', 'm', 'tool', false),
+    item('fresa', '🍓', 'la fresa', 'strawberry', 'f', 'food', true, true),   // always on the bar: dimmed with "0" when empty
     // AS-0448: habitat building on the hotbar (ids and names match game/data/props.js; the star cost comes from the prop). Never in the save.
     item('arbol', '🌳', 'el árbol', 'tree', 'm', 'habitat', false),
     item('flores', '🌼', 'las flores', 'flowers', 'f', 'habitat', false),
     item('charca', '💧', 'la charca', 'pond', 'f', 'habitat', false),
     item('puente', '🌉', 'el puente', 'bridge', 'm', 'habitat', false),
-    item('fresa', '🍓', 'la fresa', 'strawberry', 'f', 'food', true),
     item('pluma', '🪶', 'la pluma', 'feather', 'f', 'find', false),     // AS-0336: the feather Mission 6 finds near the mountain trail
     item('bellota', '🌰', 'la bellota', 'acorn', 'f', 'find', false),   // AS-0348: the shiny acorn the mouse family gives back in Mission 8
     // AS-0351: what Mission 9 gathers near the build spot before building the rabbit home (mission-only pickups, kept in the bag)

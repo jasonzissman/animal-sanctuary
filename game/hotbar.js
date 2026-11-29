@@ -1,9 +1,11 @@
 /* SA.hotbar: pure slot/key mapping over SA.inventory (no THREE, no DOM). Load after game/inventory.js.
  *
- * Slots (up to MAX_SLOTS = 12) are the held inventory items plus the always-there habitat items, in items.js order; keys 1-9 equip
- * the first nine, a tap reaches the rest; anything past the 12th is not on the bar.
+ * Slots (up to MAX_SLOTS = 10) are Jason's fixed set (AS-0486) plus held finds, in items.js order; keys 1-9 equip the first nine, a tap
+ * reaches the 10th; anything past it is not on the bar (the 10th is the one mission 'find' slot).
  * - slots() -> [{ slot, id, count, icon, equipped, kind, cost }] (only filled slots; empty slots do not exist). Order = items.js order:
- *   tools, then the 4 habitat items (AS-0448: 🌳 🌼 💧 🌉, each with its star `cost` from props.js; null for other items), then food and finds.
+ *   📷 cámara, pinzas, 🫗 botella, 🪮 cepillo, 🍓 fresa (flagged `always` in items.js: on the bar at count 0, dimmed with "0"; equip is
+ *   refused at 0, so a tap or key there does nothing), then the 4 habitat items (AS-0448: 🌳 🌼 💧 🌉, each with its star `cost` from
+ *   props.js; null for other items), then held finds (missions).
  * - armedProp() -> prop id | null: the habitat item in hand (SA.sandbox places it on a ground tap, removes a tapped placed prop of the same id).
  * - slotItem(n) -> item id or null (empty or out-of-range slot)
  * - pressKey(key) -> result: '1'-'9' equips that slot (pressing the equipped slot's key keeps it in hand), '0' empties hands.
@@ -17,7 +19,7 @@
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var MAX_SLOTS = 12;   // AS-0448: 4 tools + 4 habitat items + food/finds; keys 1-9 reach the first nine, a tap reaches the rest
+  var MAX_SLOTS = 10;   // AS-0486: the fixed set (cámara, pinzas, botella, cepillo, fresa + 4 habitat items = 9) + 1 mission 'find' slot
 
   // AS-0448: a habitat item (arbol, flores, charca, puente) is a prop id; its star cost comes from game/data/props.js. null for other items.
   function propOf(id) { try { return SA.data.get('props', id) || null; } catch (e) { return null; } }   // props.js may not be loaded (tests)
@@ -31,8 +33,9 @@
     // Habitat items are always on the bar (never in the save); everything else is what the inventory holds. items.js order.
     var held = {};
     SA.inventory.list().forEach(function (it) { held[it.id] = it.count; });
-    return SA.data.all('items').filter(function (def) { return def.kind === 'habitat' || held[def.id] > 0; }).slice(0, MAX_SLOTS).map(function (def, i) {
-      return { slot: i + 1, id: def.id, count: held[def.id] || 1, icon: def.icon, equipped: def.id === eq, kind: def.kind, cost: costOf(def) };
+    // AS-0486: an item flagged `always` (la fresa) stays on the bar at count 0.
+    return SA.data.all('items').filter(function (def) { return def.kind === 'habitat' || def.always || held[def.id] > 0; }).slice(0, MAX_SLOTS).map(function (def, i) {
+      return { slot: i + 1, id: def.id, count: held[def.id] || (def.kind === 'habitat' ? 1 : 0), icon: def.icon, equipped: def.id === eq, kind: def.kind, cost: costOf(def) };
     });
   }
 

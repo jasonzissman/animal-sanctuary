@@ -193,7 +193,7 @@ test('sandbox: the real hotbar arms it (SA.hotbar.armedProp is the default) and 
   assert.equal(box.onGround(s), null, 'hands empty: nothing happens');
   SA.hotbar.pressKey('1');
   assert.equal(box.onGround(s), null, 'the camera in hand: nothing happens');
-  SA.hotbar.pressKey('5');                                  // 🌳
+  SA.hotbar.pressKey('6');                                  // 🌳
   assert.deepEqual([box.active(), box.selected()], [true, 'arbol']);
   assert.equal(box.onGround({ x: s.x + 0.3, z: s.z }).status, 'placed');
   assert.deepEqual([log, spoken], [['p1'], ['prop:arbol']]);

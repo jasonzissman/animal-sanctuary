@@ -53,7 +53,7 @@ test('AS-0450: ⛱️ la sombrilla is on the bar only while held (Mission 5); �
 test('habitat items sit after the tools and before food and finds, are never saved, and arming one names the prop to place', () => {
   const { SA, storage } = setup();
   SA.inventory.add('fresa', 2);
-  SA.inventory.add('espina', 1);
+  SA.inventory.add('hoja', 1);
   assert.deepEqual(plain(SA.hotbar.slots().map((x) => x.kind)),
     ['tool', 'tool', 'tool', 'tool', 'habitat', 'habitat', 'habitat', 'habitat', 'food', 'find']);
   assert.equal(SA.hotbar.armedProp(), null);
@@ -73,7 +73,7 @@ test('habitat items sit after the tools and before food and finds, are never sav
   SA.hotbar.pressKey('8');
   SA.save.flush();
   const again = setup(storage).SA;
-  assert.deepEqual(plain(again.save.get().inventory.items.map((i) => i.id)), ['camara', 'cepillo', 'botella', 'pinzas', 'fresa', 'espina'], 'the save holds no habitat items');
+  assert.deepEqual(plain(again.save.get().inventory.items.map((i) => i.id)), ['camara', 'cepillo', 'botella', 'pinzas', 'fresa', 'hoja'], 'the save holds no habitat items');
   assert.equal(again.hotbar.slots().filter((x) => x.kind === 'habitat').length, 4, 'the bar still shows them');
   assert.equal(again.inventory.equipped(), null, 'a reload never starts with a building item armed');
 });
@@ -120,16 +120,16 @@ test('tapping a slot equips it, tapping it again unequips, other slots switch, b
 test('slots show counts, follow inventory changes and cap at nine', () => {
   const { SA } = setup();
   SA.inventory.add('fresa', 3);
-  SA.inventory.add('espina', 2);
+  SA.inventory.add('hoja', 2);
   const s = SA.hotbar.slots();
   assert.equal(s.length, 10);
-  assert.deepEqual(plain(s.slice(8).map((x) => [x.slot, x.id, x.count])),[[9, 'fresa', 3], [10, 'espina', 2]]);
+  assert.deepEqual(plain(s.slice(8).map((x) => [x.slot, x.id, x.count])),[[9, 'fresa', 3], [10, 'hoja', 2]]);
   assert.equal(SA.hotbar.pressKey('9').id, 'fresa');
   assert.equal(SA.hotbar.slots()[8].equipped, true);
   // using up the equipped item empties hands and the slot closes up
   SA.inventory.remove('fresa', 3);
   assert.equal(SA.inventory.equipped(), null);
-  assert.equal(SA.hotbar.slotItem(9), 'espina');
+  assert.equal(SA.hotbar.slotItem(9), 'hoja');
   assert.equal(SA.hotbar.slotItem(10), null);
   // the shipped items stay under the cap: register a few fixture finds to hit it
   const extra = ['aaa', 'bbb', 'ccc', 'ddd'].map((id) => ({ id, icon: '?', name: { es: 'la ' + id, en: id }, gender: 'f', kind: 'find', stackable: true }));

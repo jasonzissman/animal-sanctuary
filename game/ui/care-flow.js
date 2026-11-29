@@ -107,6 +107,20 @@
       keys.forEach(function (k, i) { if (i) later(function () { say(k); }, WORD_GAP_MS); else say(k); });
     }
 
+    // Empty hands on the right part of a task that needs a tool (las pinzas on a thorn): a gentle "Usa las pinzas" with the tool's
+    // icon, a wobble, and the tool's hotbar slot lights up (SA.toolHint). Never a penalty. Returns false when no hint applies.
+    function toolHint(task) {
+      var it = task.item && task.item !== 'hands' && task.item !== 'food' ? itemDef(task.item) : null;
+      if (!it || !SA.toolHint) return false;
+      var h = SA.toolHint.show(task.item);
+      if (!h) return false;
+      sfx('boing');
+      react(task.animalId, 'wobble');
+      view.toast(h.icon + ' ' + h.text);
+      say('item:' + task.item);
+      return true;
+    }
+
     function onPick(p) {
       var cur = care.current();
       if (cur && cur.kind === 'alimentar') return onFeedPick(cur, p);
@@ -116,7 +130,7 @@
         react(cur.animalId, cur.reaction);
         if (fx) fx.scrub(res.spotsLeft);
       } else if (res.status === 'wrong') {
-        wrongPairing(cur.animalId, res.item, res.itemLabel, res.part);
+        if (!(res.reason === 'tool' && !res.item && res.part === cur.part && toolHint(cur))) wrongPairing(cur.animalId, res.item, res.itemLabel, res.part);
       } else if (res.status === 'done') {
         finish(res);
       }

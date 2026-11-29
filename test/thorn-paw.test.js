@@ -8,7 +8,7 @@ import { loadGame } from './helpers/vm.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/foods.js', 'game/data/clues.js', 'game/clues.js', 'game/save.js', 'game/audio.js', 'game/picking.js',
-  'game/data/items.js', 'game/inventory.js', 'game/data/actions.js', 'game/data/care.js', 'game/care.js', 'game/ui/care-flow.js',
+  'game/data/items.js', 'game/inventory.js', 'game/hotbar.js', 'game/tool-hint.js', 'game/data/actions.js', 'game/data/care.js', 'game/care.js', 'game/ui/care-flow.js',
   'game/map.js', 'game/animal-plan.js', 'game/wander.js', 'game/gait.js', 'game/render/instances.js', 'game/render/ambient.js'];
 
 function setup() {
@@ -26,13 +26,13 @@ function setup() {
   return { SA, care, flow, calls, walkers };
 }
 
-test('quitar la espina is data: a limp cue, gives the espina, says the new phrase; cue is validated', () => {
+test('quitar la espina is data: needs las pinzas, a limp cue, gives nothing, says the new phrase; cue is validated', () => {
   const { SA } = setup();
   const a = SA.data.get('actions', 'quitarespina');
-  assert.deepEqual([a.item, [...a.parts], a.cue, a.gives, a.say], ['hands', ['patas'], 'limp', 'espina', 'phrase:yacaminabien']);
+  assert.deepEqual([a.item, [...a.parts], a.cue, a.gives, a.say], ['pinzas', ['patas'], 'limp', undefined, 'phrase:yacaminabien']);
   assert.equal(SA.vocab.get('phrase:yacaminabien').es, '¡Ya camina bien!');
-  assert.equal(SA.vocab.get('item:espina').es, 'la espina');
-  assert.equal(SA.data.get('items', 'espina').name.es, 'la espina');
+  assert.ok(!SA.data.get('items', 'espina'), 'AS-0460: the espina item is gone');
+  assert.ok(!SA.data.all('items').some((i) => i.id === 'espina'));
   const task = SA.data.get('careTasks', 'quitarespina');
   assert.equal(task.rubs, 2);
   assert.ok(task.prompt.startsWith('Quita '));
@@ -47,7 +47,7 @@ test('tangled stays an alias of cue "tangled" in both directions', () => {
   const w = SA.data.get('actions', 'desenredar');
   assert.deepEqual([w.cue, w.tangled], ['tangled', true]);
   const base = SA.data.get('actions', 'quitarespina');
-  SA.data.register('actions', [{ ...base, id: 'pruebauno', cue: undefined, tangled: true, gives: undefined, say: undefined }]);
+  SA.data.register('actions', [{ ...base, id: 'pruebauno', cue: undefined, tangled: true, say: undefined }]);
   assert.equal(SA.data.get('actions', 'pruebauno').cue, 'tangled');
   assert.equal(SA.data.get('actions', 'quitarespina').tangled, undefined, 'a limp action is not tangled');
 });
@@ -63,38 +63,90 @@ test('only animals with patas can get the thorn task; it is a limp cue, not a ta
     else if (!has) assert.equal(t, null, a.id + ' has no patas');
     else {
       assert.ok(t, a.id);
-      assert.deepEqual([t.kind, t.part, t.cue, t.tangled, t.action, t.item], ['espina', 'patas', 'limp', false, 'quitarespina', 'hands']);
+      assert.deepEqual([t.kind, t.part, t.cue, t.tangled, t.action, t.item], ['espina', 'patas', 'limp', false, 'quitarespina', 'pinzas']);
       assert.equal(t.text, 'Quita la espina de las patas');
     }
   }
 });
 
-test('two tugs finish it; the done result carries the cue, the espina and the phrase', () => {
+test('two tugs with las pinzas finish it; the done result carries the cue and the phrase, gives nothing', () => {
   const { SA, care, walkers } = setup();
   const id = walkers[0].id;
   care.maybeStart(id, true, 'espina');
   assert.equal(care.tap({ animalId: id, part: 'patas', item: 'cepillo' }).reason, 'tool');
-  assert.equal(care.tap({ animalId: id, part: 'cola' }).reason, 'part');
+  assert.equal(care.tap({ animalId: id, part: 'patas' }).reason, 'tool', 'empty hands do not pull it out');
+  assert.equal(care.tap({ animalId: id, part: 'cola', item: 'pinzas' }).reason, 'part');
   assert.equal(care.current().remaining, 2);
-  assert.equal(care.tap({ animalId: id, part: 'patas' }).status, 'scrub');
-  const done = care.tap({ animalId: id, part: 'patas' });
-  assert.deepEqual([done.status, done.cue, done.tangled, done.gives, done.say], ['done', 'limp', false, 'espina', 'phrase:yacaminabien']);
+  assert.equal(care.tap({ animalId: id, part: 'patas', item: 'pinzas' }).status, 'scrub');
+  const done = care.tap({ animalId: id, part: 'patas', item: 'pinzas' });
+  assert.deepEqual([done.status, done.cue, done.tangled, done.gives, done.say], ['done', 'limp', false, null, 'phrase:yacaminabien']);
   assert.equal(SA.save.get().stars, 1);
 });
 
-test('flow: after 2 tugs the cue is freed, the espina is in the inventory and the new phrase plays', () => {
+test('flow: with pinzas, after 2 tugs the cue is freed, the phrase plays and no espina item is added', () => {
   const { SA, flow, calls, walkers } = setup();
-  const id = walkers[0].id, n = SA.inventory.count('espina');
+  const id = walkers[0].id, before = JSON.stringify(SA.inventory.list());
   assert.equal(flow.offer(id), true);
-  assert.equal(flow.onPick({ animalId: id, part: 'patas' }).status, 'scrub');
-  assert.equal(SA.inventory.count('espina'), n, 'not yet');
+  assert.equal(flow.onPick({ animalId: id, part: 'patas', item: 'pinzas' }).status, 'scrub');
   assert.ok(!calls.some((c) => c[0] === 'fx.free'));
-  assert.equal(flow.onPick({ animalId: id, part: 'patas' }).status, 'done');
-  assert.equal(SA.inventory.count('espina'), n + 1);
+  assert.equal(flow.onPick({ animalId: id, part: 'patas', item: 'pinzas' }).status, 'done');
+  assert.equal(JSON.stringify(SA.inventory.list()), before, 'the pulled thorn is not kept');
+  assert.equal(SA.inventory.count('espina'), 0);
   assert.ok(calls.some((c) => c[0] === 'fx.free' && c[1] === id && c[2] === 'limp'));
   assert.ok(!calls.some((c) => c[0] === 'fx.fly'), 'no happy flight for a limp');
   assert.ok(calls.some((c) => c[0] === 'say' && c[1] === 'phrase:yacaminabien'));
   assert.ok(calls.some((c) => c[0] === 'toast' && /Ya camina bien/.test(c[1])));
+});
+
+test('flow: empty hands on the thorny paw show "Usa las pinzas" with the icon, light the pinzas slot, and never remove the thorn', () => {
+  const { SA, flow, care, calls, walkers } = setup();
+  const id = walkers[0].id;
+  assert.equal(flow.offer(id), true);
+  for (let i = 0; i < 3; i++) {
+    const r = flow.onPick({ animalId: id, part: 'patas' });
+    assert.deepEqual([r.status, r.reason], ['wrong', 'tool']);
+  }
+  assert.equal(care.current().remaining, 2, 'still 2 tugs to go');
+  assert.ok(care.active());
+  const toasts = calls.filter((c) => c[0] === 'toast').map((c) => c[1]);
+  assert.deepEqual(toasts, Array(3).fill(SA.data.get('items', 'pinzas').icon + ' Usa las pinzas'));
+  assert.ok(calls.some((c) => c[0] === 'react' && c[2] === 'wobble'), 'a gentle wobble, no penalty');
+  assert.ok(calls.some((c) => c[0] === 'say' && c[1] === 'item:pinzas'));
+  const slot = SA.hotbar.slots().find((s) => s.id === 'pinzas').slot;
+  assert.equal(SA.toolHint.current().highlightSlot, slot, 'the pinzas slot is lit');
+  assert.equal(SA.toolHint.current({ now: () => Date.now() + SA.toolHint.SHOW_MS + 1 }).highlightSlot, null, 'the hint fades');
+  SA.inventory.equip('pinzas');
+  assert.equal(SA.toolHint.current().highlightSlot, null, 'picking the pinzas up ends it');
+  // a wrong tool (not empty hands) keeps the old funny names, and a wrong part with empty hands is not a tool hint
+  SA.toolHint.clear();
+  flow.onPick({ animalId: id, part: 'cola' });
+  assert.ok(calls.some((c) => c[0] === 'toast' && /🙈/.test(c[1])));
+  assert.equal(SA.toolHint.current().highlightSlot, null);
+});
+
+test('toolHint: phrase and show are pure helpers; unknown items give nothing', () => {
+  const { SA } = setup();
+  assert.equal(SA.toolHint.phrase('pinzas'), 'Usa las pinzas');
+  assert.equal(SA.toolHint.phrase('cepillo'), 'Usa el cepillo');
+  assert.equal(SA.toolHint.phrase('martillo'), null);
+  assert.equal(SA.toolHint.show('martillo'), null);
+  assert.equal(SA.toolHint.current().item, null);
+  assert.equal(SA.toolHint.current({ now: () => 0 }).item, null, 'nothing shown yet');
+  assert.deepEqual({ ...SA.toolHint.show('pinzas') }, { text: 'Usa las pinzas', icon: SA.data.get('items', 'pinzas').icon, item: 'pinzas' });
+  assert.deepEqual({ ...SA.toolHint.current({ equipped: null, slots: [] }) }, { item: 'pinzas', highlightSlot: null }, 'not on the bar: text only');
+});
+
+test('saves holding the retired espina item (and equipping it) migrate without it', () => {
+  const { SA } = setup();
+  const store = { santuario_save_v1: JSON.stringify({ version: 7, stars: 3, inventory: { items: [{ id: 'camara', count: 1 }, { id: 'pinzas', count: 1 },
+    { id: 'espina', count: 4 }, { id: 'fresa', count: 2 }], equipped: 'espina' } }) };
+  SA.save.reset();
+  const SA2 = loadGame(FILES, { localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } } });
+  const inv = SA2.save.get().inventory;
+  assert.deepEqual([...inv.items.map((i) => i.id)], ['camara', 'pinzas', 'fresa']);
+  assert.equal(inv.equipped, null);
+  assert.equal(SA2.save.get().stars, 3, 'the rest of the save is kept');
+  assert.equal(SA2.inventory.count('espina'), 0);
 });
 
 function fakeWalker(id) {

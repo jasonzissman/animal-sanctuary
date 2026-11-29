@@ -49,7 +49,7 @@
   // finished rescues of the removed mud need count as drinks, so the new badge's progress is carried over on every load.
   var RENAMED_BADGES = { 'heroe-del-barro': 'heroe-del-agua' };
   var RENAMED_NEEDS = { mud: 'drink' };
-  var RETIRED_ITEMS = { flor: true, platano: true, zanahoria: true, pez: true };   // removed items (AS-0154 flor, AS-0155 other foods): dropped from saved inventories. (AS-0351: 'hoja' is a real item again, Mission 9's leaves.)
+  var RETIRED_ITEMS = { flor: true, platano: true, zanahoria: true, pez: true, espina: true };   // removed items (AS-0154 flor, AS-0155 other foods, AS-0460 espina: a pulled thorn is not kept): dropped from saved inventories (and unequipped). (AS-0351: 'hoja' is a real item again, Mission 9's leaves.)
 
   var state = null;
   var dirty = false;

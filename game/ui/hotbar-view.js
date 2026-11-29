@@ -87,7 +87,10 @@
     }
 
     function highlightSlot() {
-      try { return SA.photoHint ? SA.photoHint.current().highlightSlot : null; } catch (e) { return null; }
+      try {
+        var photo = SA.photoHint ? SA.photoHint.current().highlightSlot : null;
+        return photo || (SA.toolHint ? SA.toolHint.current().highlightSlot : null);     // AS-0460: "Usa las pinzas" lights the tool's slot
+      } catch (e) { return null; }
     }
     function reduced() {
       try { return typeof root.matchMedia === 'function' && !!root.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }

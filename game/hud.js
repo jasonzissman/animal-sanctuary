@@ -45,6 +45,8 @@
   // PILL.width of its width (the width is also capped in px on big screens). Its SIZES entry is only a placeholder.
   var PILL = { height: 0.06, width: 0.45, maxWidth: 480 };
   function pill(W, H) { return [Math.min(Math.floor(W * PILL.width), PILL.maxWidth), Math.floor(H * PILL.height)]; }
+  var HOTBAR_SLOTS = 9, HOTBAR_MIN = 44, HOTBAR_GAP = 8;   // the hotbar's most slots, smallest tap target (px) and its gap (px)
+  var STRIP_MIN = 180;   // narrowest a transient text box may be squeezed beside the touch buttons (AS-0475)
   var GAP = { regular: 8, compact: 6 };
   var MARGIN = 12;
 
@@ -89,17 +91,11 @@
       ly += d[1] + G;
     });
 
-    // transient strip under the star badge, centred in the space left of the right column.
-    // (never higher than the bottom of the step pill, which sits at the top centre when the prompt is hidden)
-    var tw = Math.max(0, rightLimit - M), ty = Math.max(ly, M + pill(W, H)[1] + G);
-    pick('transient', on).forEach(function (id) {
-      var d = dim(id), w = Math.min(d[0], tw);
-      out[id] = rect(M + (tw - w) / 2, ty, w, d[1]);
-      ty += d[1] + G;
-    });
-
     // bottomCenter: hotbar at the bottom, feed tray above it.
-    var hb = dim('hotbar'), hw = Math.min(hb[0], W - 2 * M), hotbarTop = H - M - hb[1];
+    var hb = dim('hotbar'), hw = Math.min(hb[0], W - 2 * M);
+    // AS-0475: too narrow for one row of HOTBAR_SLOTS slots of at least HOTBAR_MIN px (under ~484 px wide): two rows, so slots stay big targets.
+    if (hw < HOTBAR_SLOTS * HOTBAR_MIN + (HOTBAR_SLOTS - 1) * HOTBAR_GAP) hb = [hb[0], 2 * hb[1] + HOTBAR_GAP];
+    var hotbarTop = H - M - hb[1];
     if (on.hotbar) out.hotbar = rect((W - hw) / 2, hotbarTop, hw, hb[1]);
     var ft = dim('feedTray'), fw = Math.min(ft[0], W - 2 * M);
     var tray = rect((W - fw) / 2, hotbarTop - G - ft[1], fw, ft[1]);   // always reserved, shown or not
@@ -128,6 +124,20 @@
     });
     // use sits lowest, then jump, then climb (zone order: use, jump, climb)
 
+    // transient strip under the star badge, centred in the space left of the right column.
+    // (never higher than the bottom of the step pill, which sits at the top centre when the prompt is hidden)
+    // AS-0475: on a narrow phone the two-row hotbar lifts the touch-button column up beside the strip: any strip element that reaches
+    // down to the column stops short of it (left of the buttons).
+    var narrow = W - 2 * M < HOTBAR_SLOTS * HOTBAR_MIN + (HOTBAR_SLOTS - 1) * HOTBAR_GAP;
+    var colLeft = W - M - op[0] - G - bw - G, colTop = by;   // by is now one gap above the column's top button
+    // (below STRIP_MIN px the text would not fit, as on a 320 px phone: the strip keeps its width; chips ignore pointer events)
+    var tw = Math.max(0, rightLimit - M), ty = Math.max(ly, M + pill(W, H)[1] + G), twNarrow = Math.max(0, Math.min(rightLimit, colLeft) - M);
+    pick('transient', on).forEach(function (id) {
+      var d = dim(id), cap = narrow && bw && ty + d[1] > colTop && twNarrow >= STRIP_MIN ? twNarrow : tw, w = Math.min(d[0], cap);
+      out[id] = rect(M + (cap - w) / 2, ty, w, d[1]);
+      ty += d[1] + G;
+    });
+
     // Mission step prompt (AS-0422, SA.missionStepStage): ONE pill that is shown centred (medium) and then settles at the top centre
     // (small). Both rects are always reserved. stepTop is centred between the star badge and the right column (never overlaps
     // them) and takes the place of the free-roam prompt, so the two are never on screen together. stepCentre sits above the middle
@@ -137,7 +147,11 @@
     var tw2 = Math.max(Math.min(pl[0], Math.floor(2 * half)), 1);
     out.stepTop = rect(W / 2 - tw2 / 2, M, tw2, pl[1]);
     var cw2 = Math.min(Math.floor(W * 0.8), 640);
-    out.stepCentre = rect((W - cw2) / 2, H * 0.3, cw2, Math.max(2 * pl[1], Math.round(H * 0.13)));
+    var ch2 = Math.max(2 * pl[1], Math.round(H * 0.13)), cy2 = H * 0.3;
+    if (W - 2 * M < HOTBAR_SLOTS * HOTBAR_MIN + (HOTBAR_SLOTS - 1) * HOTBAR_GAP) {   // AS-0475: the two-row hotbar lifts the touch buttons: stay above them
+      ['use', 'jump', 'climb'].forEach(function (id) { if (out[id]) cy2 = Math.min(cy2, out[id].top - G - ch2); });
+    }
+    out.stepCentre = rect((W - cw2) / 2, cy2, cw2, ch2);
 
     // floating elements: park each at the free spot nearest the screen centre.
     var placed = Object.keys(out).filter(function (k) { return k !== 'stepCentre'; }).map(function (k) { return out[k]; });
@@ -196,10 +210,19 @@
 
   // AS-0252: the hotbar slot edge (px) that fits `n` slots with `gap` between them in `rect` (the hotbar's placed rect): as big as the
   // rect's height, shrunk so the whole row fits the width (9 slots fit 600px wide: 56px each), never below `min` (default 24).
-  function slotSize(rect, n, gap, min) {
+  // AS-0475: when one row would give slots under HOTBAR_MIN px and the rect is tall enough for two rows, the slots wrap into two
+  // rows (hotbarRows) and the edge is the two-row size (9 slots at 375px wide: 5 + 4, 48px each).
+  function hotbarRows(rect, n, gap) {
     var cnt = Math.max(1, n || 1), g = gap == null ? 8 : gap;
-    return Math.max(min || 24, Math.min(rect.height, Math.floor((rect.width - g * (cnt - 1)) / cnt)));
+    var one = Math.min(rect.height, Math.floor((rect.width - g * (cnt - 1)) / cnt));
+    return cnt > 1 && one < HOTBAR_MIN && rect.height >= 2 * HOTBAR_MIN + g ? 2 : 1;
+  }
+  function slotSize(rect, n, gap, min) {
+    var cnt = Math.max(1, n || 1), g = gap == null ? 8 : gap, rows = hotbarRows(rect, cnt, g), per = Math.ceil(cnt / rows);
+    var h = Math.floor((rect.height - g * (rows - 1)) / rows);
+    if (rows === 1 && rect.height >= 2 * HOTBAR_MIN + g) h = Math.floor((rect.height - g) / 2);   // a few slots in a two-row rect stay one row of 2-row-size slots
+    return Math.max(min || 24, Math.min(h, Math.floor((rect.width - g * (per - 1)) / per)));
   }
 
-  SA.hud = { slotSize: slotSize, IDS: IDS, ZONES: ZONES, SIZES: SIZES, COMPACT_BELOW: COMPACT_BELOW, mode: mode, layout: layout, nudge: nudge, overlaps: hit, onScreen: inside };
+  SA.hud = { slotSize: slotSize, hotbarRows: hotbarRows, IDS: IDS, ZONES: ZONES, SIZES: SIZES, COMPACT_BELOW: COMPACT_BELOW, mode: mode, layout: layout, nudge: nudge, overlaps: hit, onScreen: inside };
 })(typeof window !== 'undefined' ? window : globalThis);

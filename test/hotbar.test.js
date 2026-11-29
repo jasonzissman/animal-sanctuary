@@ -384,3 +384,24 @@ test('hotbar view: the chip never shows while a message, animal name, part label
   toast.style.display = 'none'; v.update();
   assert.notEqual(chip.style.display, 'flex');                                               // and it does not return after 1.5 s
 });
+
+// AS-0475: on a 375px phone the bar's placed rect is two rows tall: the 9 slots wrap 5 + 4 and every slot is at least 44px.
+test('hotbar view: narrow phone wraps into two centred rows of slots at least 44px; wide screens stay one row', () => {
+  const placed = {};
+  const stub = (SA) => { SA.hudPlace = { refresh() {}, register: (id, el, opts) => { placed[id] = opts; } }; };
+  const g = loadGame([...FILES, 'game/hud.js', stub, 'game/ui/hotbar-view.js'], { localStorage: fakeStorage() });
+  g.save.load();
+  const v = g.hotbarView.create(fakeDoc().doc);
+  const bar = v.element;
+  const phone = g.hud.layout({ width: 375, height: 667 }).hotbar;
+  placed.hotbar.onPlace(phone);
+  assert.equal(bar.style.flexWrap, 'wrap');
+  assert.ok(bar.children.every((b) => parseInt(b.style.width, 10) >= 44 && b.style.width === b.style.height));
+  const slot = parseInt(bar.children[0].style.width, 10), pad = parseInt(bar.style.paddingLeft, 10);
+  const inner = phone.width - 2 * pad;
+  assert.ok(inner >= 5 * slot + 4 * 8 && inner < 6 * slot + 5 * 8, 'the padding leaves room for exactly 5 slots per row');
+  placed.hotbar.onPlace({ left: 0, top: 0, width: 712, height: 72 });
+  assert.equal(bar.style.flexWrap, 'nowrap');
+  assert.equal(bar.style.paddingLeft, '0px');
+  assert.equal(bar.children[0].style.width, '72px');
+});

@@ -221,7 +221,7 @@ current; when your change sets or changes something future tickets must follow, 
   instructions. Few icons: pill, stars and hotbar; touch controls only on touch. When in doubt, remove an icon.
   `game/hud.js` (AS-0150) is that layout: `SA.hud.layout({width,height}, visibleIds)` returns a rect for every HUD id from named zones
   (topLeft, topRight, transient strip, bottomCenter/Left/Right, floating); sizes live in its data table (regular and compact for
-  phones and for screens under 560 px high, AS-0252; the hotbar slot edge comes from `SA.hud.slotSize`, 56 px at 600 wide). New HUD elements add an id and size there, never a fixed CSS offset. AS-0148: the `prompt` rect is a small pill at top-left
+  phones and for screens under 560 px high, AS-0252; the hotbar slot edge comes from `SA.hud.slotSize`, 56 px at 600 wide; AS-0475: under ~484 px wide 9 slots cannot be 44 px in one row, so the hotbar rect is two rows tall (`SA.hud.hotbarRows`, 5 + 4 slots of 48 px) and the transient strip/step card stop short of the lifted touch buttons). New HUD elements add an id and size there, never a fixed CSS offset. AS-0148: the `prompt` rect is a small pill at top-left
   (height <= 6% of the viewport, width <= 45%, capped at 480 px; sized in `hud.js`, not the SIZES table). Tapping the pill replays the
   audio; it holds only the clue icon + short phrase (plus a plain 📷 badge when a photo is due): no replay, hint or camera buttons
   (the hint still reveals itself after 20 s; la cámara is in the hotbar). `game/ui/prompt.js` is migrated (pill, stars

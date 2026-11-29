@@ -142,6 +142,33 @@ test('narrow screens: 9 hotbar slots fit 600px wide at 44px or more; the chip ne
   assert.equal(hud.slotSize({ width: 100, height: 72 }, 9, 8), 24, 'never below the floor');
 });
 
+// AS-0475: portrait phones: 9 slots cannot be 44px in one row under ~484px wide, so they wrap into two rows of big slots.
+test('portrait phones (375 and 360 wide): every hotbar slot is at least 44px in two rows and clears the joystick, use, jump and climb buttons', () => {
+  for (const [w, h] of [[375, 667], [360, 640], [360, 740], [414, 896], [483, 800]]) {
+    const r = check(w, h, ALWAYS.concat(['hotbarChip', 'feedTray']), `${w}x${h}`);
+    assert.equal(hud.hotbarRows(r.hotbar, 9, 8), 2, `${w}x${h}: two rows`);
+    const slot = hud.slotSize(r.hotbar, 9, 8);
+    assert.ok(slot >= 44, `${w}x${h}: slot ${slot}px`);
+    assert.ok(2 * slot + 8 <= r.hotbar.height, `${w}x${h}: two rows fit the bar height`);
+    assert.ok(5 * slot + 4 * 8 <= r.hotbar.width, `${w}x${h}: 5 slots fit the bar width`);
+    for (const id of ['joystick', 'climb', 'use', 'jump', 'orbitPad']) assert.ok(!hud.overlaps(r.hotbar, r[id]), `${w}x${h}: hotbar vs ${id}`);
+    assert.ok(hud.overlaps(r.hotbar, r.hotbarChip) === false);
+  }
+  // fewer slots on a phone stay one row of the same two-row size
+  const r375 = hud.layout({ width: 375, height: 667 });
+  assert.equal(hud.hotbarRows(r375.hotbar, 5, 8), 1);
+  assert.equal(hud.slotSize(r375.hotbar, 5, 8), hud.slotSize(r375.hotbar, 9, 8));
+});
+
+test('484px wide and up: the hotbar is the single row it was (unchanged)', () => {
+  for (const [w, h] of [[484, 800], [560, 800], [768, 1024], [1280, 800]]) {
+    const r = hud.layout({ width: w, height: h });
+    assert.equal(hud.hotbarRows(r.hotbar, 9, 8), 1, `${w}x${h}`);
+    assert.equal(r.hotbar.height, w < 560 ? 48 : 72, `${w}x${h}: hotbar height`);
+    assert.ok(hud.slotSize(r.hotbar, 9, 8) >= 44);
+  }
+});
+
 test('index.html and the manifest load hud.js before prompt.js', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.indexOf('game/hud.js') > 0 && html.indexOf('game/hud.js') < html.indexOf('game/ui/prompt.js'));

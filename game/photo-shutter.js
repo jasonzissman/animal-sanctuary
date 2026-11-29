@@ -3,7 +3,8 @@
  * mesh), and so do a tap / click in the 3D view and the big 📷 button (game/ui/shutter-button.js). E / Enter never open the use chooser then.
  *
  *   SA.photoShutter.isKey(e)            true for Enter / E / Space without ctrl, meta or alt
- *   SA.photoShutter.equipped()          true while the camera is in hand
+ *   SA.photoShutter.keyAction(e, { equipped, paused })  pure: 'shoot' | 'swallow' | 'pass' (camera in hand: Space / E / Enter shoot, never jump)
+ *   SA.photoShutter.equipped()         true while the camera is in hand
  *   SA.photoShutter.targets(missions?, spawn?)  animal ids the current 'photo' step is about, or null: a step with an animal `target`
  *                                       -> [target]; a step `at: 'mama'|'baby'` (Mission 1) -> the spawned mamá AND baby (either counts)
  *                                       AS-0417: a story mission's photo step (hatch, party, camel, puppy, eagles, hollow tree, build spot, big tree, lookout)
@@ -22,6 +23,15 @@
   function isKey(e) {
     if (!e || e.ctrlKey || e.metaKey || e.altKey) return false;
     return e.key === 'Enter' || e.key === 'e' || e.key === 'E' || e.key === ' ' || e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter' || e.code === 'NumpadEnter';
+  }
+
+  /** The pure key decision (AS-0419). ctx { equipped, paused } -> 'shoot' (take the photo; the caller stops the event so Space never
+   *  jumps and E / Enter never open the use chooser), 'swallow' (a held key: stopped, no second photo) or 'pass' (not ours). */
+  function keyAction(e, ctx) {
+    if (!isKey(e) || !ctx || !ctx.equipped || ctx.paused) return 'pass';
+    var tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return 'pass';
+    return e.repeat ? 'swallow' : 'shoot';
   }
 
   function equipped() { return !!SA.inventory && SA.inventory.equipped() === SA.photo.CAMERA; }
@@ -83,14 +93,14 @@
       return SA.photo.shoot({ targets: tg, emit: o.emit || route, far: o.cue, many: many }, subs);
     }
     function onKey(e) {
-      if (!isKey(e) || !equipped() || (SA.picking && SA.picking.isPaused && SA.picking.isPaused())) return false;
-      var tag = e.target && e.target.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return false;
-      if (!e.repeat) shoot();
-      return true;
+      var paused = false;
+      try { paused = !!(SA.picking && SA.picking.isPaused && SA.picking.isPaused()); } catch (err) { paused = false; }
+      var act = keyAction(e, { equipped: equipped(), paused: paused });
+      if (act === 'shoot') shoot();
+      return act !== 'pass';
     }
     return { shoot: shoot, onKey: onKey };
   }
 
-  SA.photoShutter = { isKey: isKey, equipped: equipped, targets: targets, census: census, obstacles: obstacles, route: route, create: create };
+  SA.photoShutter = { isKey: isKey, keyAction: keyAction, equipped: equipped, targets: targets, census: census, obstacles: obstacles, route: route, create: create };
 })(typeof window !== 'undefined' ? window : globalThis);

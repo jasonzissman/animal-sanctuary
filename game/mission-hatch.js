@@ -11,6 +11,11 @@
  *   SA.missionHatch.snap(player?) a tap on the family with la cámara: while the 'photo' step is current, the camera is in hand and the kid
  *                                        is near the nest, takes the family photo -> { status: 'none' | 'nocamera' | 'far' | 'ignored' |
  *                                        'complete' | ... } (the runtime's result). The finish logs the mission sticker (badge 'patito-nuevo').
+ *   SA.missionHatch.useTargets() -> [{ id, kind: 'npc', source: 'hatch', role: 'baby'|'mama', x, z, reach }] (AS-0317) the duckling and mamá as E / Enter
+ *                                        targets for SA.spaceTarget (its npcs list) while the photo step is current and the family is out; else []. Stable objects.
+ *   SA.missionHatch.use(player?)          E / Enter on either: the same action as a tap (snap); with no camera in hand it puts la cámara in hand
+ *                                        (a tap does too) and returns true; otherwise true when the photo step moved on
+ *   SA.missionHatch.pickSize(role)        [w, h, d] of the enlarged invisible pick volume (touch) for 'baby' / 'mama' (the renderer builds it)
  *   SA.missionHatch.trail(from, to, o?) -> [{ x, z, rot, kind: 'foot' | 'feather' }]  PURE: tiny tracks from the nest edge to the egg
  *   SA.missionHatch.family(nest, seed?) -> { mama, baby }  PURE: where mamá and the hatchling stand beside the nest
  *   SA.missionHatch.onHatch / onSticker  hooks (main.js): the hatch moment { baby, mama }; the sticker earned { mission, badges }
@@ -20,7 +25,9 @@
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var SECONDS = 5, CRACK_SECONDS = 1.6, SNAP_REACH = 9, SAY_DELAY_MS = 1100, STEP = 0.7, SKIP = 1.2, SIDE = 0.2;
+  var SECONDS = 5, CRACK_SECONDS = 1.6, SNAP_REACH = 9, SAY_DELAY_MS = 1100, STEP = 0.7, SKIP = 1.2, SIDE = 0.2, USE_REACH = 3.4;
+  var PICK = { baby: [1.5, 1.4, 1.5], mama: [2.2, 2.4, 2.2] };   // generous for small fingers (AS-0317): well over the body-part boxes
+  var NONE = [];
 
   // Tiny tracks from the nest toward the egg: footprints (alternating left/right) with a feather every third mark.
   function trail(from, to, o) {
@@ -112,6 +119,30 @@
       return [{ id: spec.baby, x: fam.baby.x, z: fam.baby.z, y: fam.baby.y }, { id: spec.mama, x: fam.mama.x, z: fam.mama.z, y: fam.mama.y }];
     }
 
+    // AS-0317: the duckling and mamá as keyboard targets, only while a tap on them would take the photo (stable objects per family).
+    var targets = null, targetsKey = null;
+    function useTargets() {
+      var a = active(), s = a && a.stepData;
+      if (!spec || !fam || !s || s.kind !== 'photo' || st.phase !== 'hatched') return NONE;
+      if (targetsKey !== st.key) {
+        targetsKey = st.key;
+        targets = ['baby', 'mama'].map(function (role) {
+          return { id: 'family-' + role, kind: 'npc', source: 'hatch', role: role, x: fam[role].x, z: fam[role].z, reach: USE_REACH };
+        });
+      }
+      return targets;
+    }
+
+    function use(player) {
+      var r = snap(player);
+      if (r.status === 'nocamera') {
+        var inv = opts.inventory || SA.inventory;
+        if (inv && inv.equip((SA.photo && SA.photo.CAMERA) || 'camara')) { say('item:camara'); return true; }   // la cámara is in hand: press again
+        return false;
+      }
+      return r.status === 'complete' || r.status === 'step';
+    }
+
     function snap(player) {
       var a = active(), s = a && a.stepData;
       if (!spec || !s || s.kind !== 'photo' || (st.phase !== 'hatched')) return { status: 'none' };
@@ -130,7 +161,7 @@
       return r;
     }
 
-    var api = { update: update, view: view, snap: snap, photoSubjects: photoSubjects, create: create, onHatch: null, onSticker: null,
+    var api = { update: update, view: view, snap: snap, use: use, useTargets: useTargets, photoSubjects: photoSubjects, create: create, onHatch: null, onSticker: null,
       reach: SNAP_REACH };
     return api;
   }
@@ -139,6 +170,8 @@
   api.trail = trail;
   api.family = family;
   api.SECONDS = SECONDS;
+  api.USE_REACH = USE_REACH;
+  api.pickSize = function (role) { return (PICK[role] || PICK.baby).slice(); };
   api.CRACK_SECONDS = CRACK_SECONDS;
   SA.missionHatch = api;
 })(typeof window !== 'undefined' ? window : globalThis);

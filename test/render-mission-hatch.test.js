@@ -109,3 +109,34 @@ test('tapping the family with the camera takes the photo; a tap elsewhere does n
   assert.equal(r.tapAt(50, 50), false, 'a tap on empty ground');
   assert.equal(s.snaps.length, 1);
 });
+
+test('AS-0317: each family member has an enlarged invisible pick volume covering its body-part volumes; a tap above the duckling still hits', () => {
+  const { SA, THREE } = world();
+  const s = scripted(SA);
+  s.hatch.pickSize = SA.missionHatch.pickSize;
+  s.state.phase = 'hatched'; s.state.carry = 'placed';
+  const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) };
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
+  const r = SA.render.createMissionHatch(THREE, { scene: new THREE.Scene(), hatch: s.hatch, canvas, camera, getPlayer: () => ({ x: 1, z: 2 }) });
+  r.update(1);
+  const vols = r.familyPick();
+  assert.equal(vols.length, 2);
+  const baby = r.babyNode(), mama = r.familyNode('mama');
+  assert.ok(vols[0].parent === baby && vols[1].parent === mama);
+  assert.ok(!baby.userData.pickVolumes.includes(vols[0]), 'not an ordinary pick volume');
+  baby.updateMatrixWorld(true);
+  mama.updateMatrixWorld(true);
+  const size = (node) => new THREE.Box3().setFromObject(node).getSize(new THREE.Vector3());
+  [[vols[0], baby], [vols[1], mama]].forEach(([big, node]) => {
+    const b = size(big);
+    node.userData.pickVolumes.forEach((v) => {
+      const sz = size(v);
+      assert.ok(b.x >= sz.x - 1e-6 && b.y >= sz.y - 1e-6 && b.z >= sz.z - 1e-6, 'covers each part volume');
+    });
+  });
+  camera.position.set(s.nest.x, s.nest.y + 4, s.nest.z - 6);
+  camera.lookAt(baby.position.x, baby.position.y + 1.1, baby.position.z);
+  camera.updateMatrixWorld(true);
+  assert.equal(r.tapAt(50, 50), true, 'a tap a little above its body');
+  assert.equal(r.familyNode('x'), null);
+});

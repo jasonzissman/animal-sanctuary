@@ -216,6 +216,11 @@ test('view: pictures replace the icon, tap opens the big overlay with ✕ and �
   assert.equal(bigImg.src, JPEG);
   const overlay = walk(doc.body).find((n) => n.children.includes(bigImg));
   assert.equal(overlay.style.display, 'flex');
+  // AS-0553: an explicit width/height (800x600 fallback viewport here), not the picture's native size
+  const fit = plain(SA.album.bigSize(800, 600, 4 / 3));
+  assert.equal(bigImg.style.width, fit.w + 'px');
+  assert.equal(bigImg.style.height, fit.h + 'px');
+  assert.match(bigImg.style.cssText, /object-fit:contain/);
   const bar = overlay.children[1].children;
   assert.equal(bar[0].textContent, '✕');
   assert.equal(bar[1].textContent, '🔊');
@@ -223,6 +228,20 @@ test('view: pictures replace the icon, tap opens the big overlay with ✕ and �
   assert.deepEqual(said, ['animal:conejo', 'animal:conejo']);
   bar[0].fire('click');
   assert.equal(overlay.style.display, 'none');
+});
+
+// AS-0553: the enlarged picture is as big as fits, leaving the ✕/🔊 bar (88 px + 12 px gap) visible below it.
+test('bigSize: a 4:3 picture fills the viewport above the ✕/🔊 bar', () => {
+  const SA = setup();
+  for (const [vw, vh] of [[1280, 800], [1024, 768], [800, 1280], [390, 844]]) {
+    const z = plain(SA.album.bigSize(vw, vh, 4 / 3));
+    assert.ok(Math.abs(z.w / z.h - 4 / 3) < 0.01, `${vw}x${vh} keeps 4:3`);
+    assert.ok(z.w <= vw && z.h + 12 + 88 <= vh, `${vw}x${vh} leaves room for the buttons`);
+    if (vw > vh) assert.ok(z.w * z.h >= 0.5 * vw * vh, `${vw}x${vh} covers at least half the screen`);
+    else assert.ok(z.w >= 0.95 * vw, `${vw}x${vh} portrait spans the width (a 4:3 picture cannot cover half a tall screen)`);
+  }
+  assert.deepEqual(plain(SA.album.bigSize(0, 0)), { w: 40, h: 30 });   // junk sizes still give a positive size
+  assert.ok(SA.album.bigSize(1000, 1000, -1).w > 0);
 });
 
 test('view: no stored pictures or an unavailable store keeps the icon card', async () => {

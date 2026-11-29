@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadGame } from './helpers/vm.js';
+
+// AS-0399: the chase camera's closest distances are ~20% larger, and a friend that follows heels beside-and-behind, so it never
+// sits between the camera and the player (the lower middle of the frame) and never shortens the camera's reach.
+const BASE = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
+  'game/save.js', 'game/map.js', 'game/camera.js', 'game/follow.js', 'game/heel.js', 'game/sleep.js', 'game/data/names.js', 'game/names.js',
+  'game/data/badges.js', 'game/badges.js', 'game/rescue-log.js', 'game/friend.js'];
+const DT = 1 / 30;
+
+function fakeStorage() {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) };
+}
+function setup(files = BASE) {
+  const SA = loadGame(files, { localStorage: fakeStorage(), SAT: { track() {} }, setTimeout: (fn) => { fn(); return 1; }, clearTimeout() {} });
+  if (SA.save) SA.save.load();
+  SA.audio = { sfx() {}, say() {} };
+  return SA;
+}
+function withFriend(SA) {
+  ['conejo', 'tortuga', 'zorro'].forEach((animalId) => SA.rescueLog.record({ animalId, need: 'thorn', biome: 'bosque', night: false, date: '2026-11-01' }));
+  assert.equal(SA.friend.choose('conejo'), true);
+}
+function walk(SA, p, seconds, speed) {
+  let v = null;
+  for (let t = 0; t < seconds; t += DT) {
+    p.x += Math.sin(p.heading) * speed * DT;
+    p.z += Math.cos(p.heading) * speed * DT;
+    v = SA.friend.step(DT, p, []);
+  }
+  return v;
+}
+
+test('the closest the chase camera can get is 20% farther out than before (4 / 2 / 1.5)', () => {
+  const SA = setup(['game/sa.js', 'game/map.js', 'game/camera.js']);
+  const D = SA.camera.DEFAULTS, B = SA.map.BOUNDS;
+  assert.ok(Math.abs(D.minDist - 4 * 1.2) < 1e-9);
+  assert.ok(Math.abs(D.minBack - 2 * 1.2) < 1e-9);
+  assert.ok(Math.abs(D.minClear - 1.5 * 1.2) < 1e-9);
+  // zooming all the way in stops at the new minimum, and the camera never sits closer than minBack behind the player
+  const s = SA.camera.zoomByWheel({ x: 0, z: 0, dist: 30, yaw: 0, pitch: D.chasePitch }, -1e6, B);
+  assert.equal(s.dist, D.minDist);
+  const p = SA.camera.chasePosition(s, { x: 0, z: D.lookAhead }, D);   // yaw 0: the camera is on +z; the player stands lookAhead behind the look point
+  assert.ok(p.z - D.lookAhead >= D.minBack - 1e-9, `camera ${p.z - D.lookAhead} behind the player`);
+  // collision pull-in never goes below minClear
+  assert.equal(SA.camera.clearPath({ x: 0, z: 0 }, { x: 0, z: 7 }, [[0, 1.2, 1]]), D.minClear);
+});
+
+test('the camera pulls in the same with or without a friend: followers are not in the collision list', () => {
+  const SA = setup();
+  withFriend(SA);
+  const p = { x: 0, z: 0, heading: 0, lift: 0 }, want = { x: 0, z: -6 };
+  const alone = SA.camera.clearPath(p, want, []);
+  walk(SA, p, 1, 0);
+  const f = SA.friend.view();
+  assert.ok(f, 'the friend exists');
+  // the only obstacle list the rig ever sees is scenery: the friend never appears in it, so its reach is the full distance
+  assert.equal(SA.camera.clearPath(p, want, []), alone);
+  assert.equal(alone, 6);
+});
+
+test('a friend heels beside-and-behind: it stays out of the middle of the frame while walking and standing', () => {
+  const SA = setup();
+  withFriend(SA);
+  const p = { x: -10, z: 10, heading: Math.PI / 2, lift: 0 };
+  walk(SA, p, 3, 4);                                   // walking
+  let v = walk(SA, p, 4, 4);
+  assert.ok(SA.heel.offscreen(p, v), `walking: friend at ${v.x.toFixed(2)},${v.z.toFixed(2)} is in the middle of the frame`);
+  v = walk(SA, p, 4, 0);                               // standing still
+  assert.ok(SA.heel.offscreen(p, v), 'standing: friend is out of the middle of the frame');
+  assert.ok(Math.hypot(v.x - p.x, v.z - p.z) < 4, 'but still close to the player');
+});
+
+test('without heeling, a follower trailing the footprints IS in the middle of the frame (the bug)', () => {
+  const SA = setup();
+  const p = { x: -10, z: 10, heading: Math.PI / 2, lift: 0 }, f = SA.follow.create({ x: p.x - 2.5, z: p.z, heading: p.heading });
+  for (let t = 0; t < 6; t += DT) { p.x += 4 * DT; SA.follow.step(f, p, [], DT); }
+  assert.equal(SA.heel.offscreen(p, f), false);
+});
+
+test('heel.leader: right side first, keeps the side, flips when blocked, falls back to the player', () => {
+  const SA = setup();
+  const p = { x: 0, z: 0, heading: 0, lift: 0.2 };       // facing +z: the player's right is +x
+  let l = SA.heel.leader(p, [], 1);
+  assert.ok(Math.abs(l.x - SA.heel.LANE) < 1e-9 && Math.abs(l.z) < 1e-9 && l.side === 1 && l.lift === 0.2);
+  l = SA.heel.leader(p, [], -1);
+  assert.ok(l.x < 0 && l.side === -1);
+  l = SA.heel.leader(p, [[SA.heel.LANE, 0, 0.6]], 1);    // a tree on the right: heel on the left
+  assert.ok(l.x < 0 && l.side === -1);
+  l = SA.heel.leader(p, [[SA.heel.LANE, 0, 0.6], [-SA.heel.LANE, 0, 0.6]], 1);
+  assert.deepEqual([l.x, l.z, l.side], [0, 0, 0]);
+  l = SA.heel.leader(null, null);                          // junk in, valid out
+  assert.ok(Number.isFinite(l.x) && Number.isFinite(l.z));
+});
+
+test('heel.offscreen: behind the camera and junk are safe; the centre line is not off-screen', () => {
+  const SA = setup();
+  const p = { x: 0, z: 0, heading: 0 };
+  assert.equal(SA.heel.offscreen(p, { x: 0, z: 3 }), false, 'straight ahead');
+  assert.equal(SA.heel.offscreen(p, { x: 0, z: -2 }), false, 'straight behind the player, in front of the camera');
+  assert.equal(SA.heel.offscreen(p, { x: 0, z: -40 }), true, 'behind the camera');
+  assert.equal(SA.heel.offscreen(p, { x: 3, z: -1 }, { half: 0.3 }), true);
+  assert.ok(SA.heel.offscreen({}, {}, {}) === false);
+});

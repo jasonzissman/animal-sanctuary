@@ -232,6 +232,7 @@ globalThis.SA_MANIFEST = {
     'game/prop-avoid.js',
     'game/blocking.js',
     'game/follow.js',
+    'game/heel.js',
     'game/mission-baby.js',
     'game/data/badges.js',
     'game/badges.js',

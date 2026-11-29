@@ -258,3 +258,46 @@ test('AS-0316: a running mission wins over the saved egg, and the save version i
   assert.equal(ctx.SA.save.get().version, ctx.SA.save.VERSION);
   assert.equal(ctx.SA.save.migrate({ version: 7, stars: 2 }).carried, undefined);
 });
+
+// ---- AS-0481: place() never returns null while there is dry ground ----
+const SPEC = { item: 'huevo', to: 'nido', near: 'pond' };
+
+function realSolids() {
+  const SA = loadGame([...FILES, 'game/peaks.js', 'game/player.js', 'game/perch.js', 'game/data/pickups.js', 'game/pickups.js', 'game/decor-plan.js',
+    'game/data/decor.js', 'game/blocking.js']);
+  const decor = SA.decorPlan.plan({ seed: 42 }).map((e) => ({ x: e.x, z: e.z, decor: e.decor, scale: e.size }));
+  return { SA, solids: SA.station.obstacles().concat(SA.blocking.obstacles({ decor, propPoints: [], animals: [] })) };
+}
+
+test('AS-0481: two r=2 solids on the usual egg and nest spots still give a non-null place()', () => {
+  const { SA } = setup();
+  for (let seed = 1; seed <= 30; seed++) {
+    const free = SA.missionCarry.place(SPEC, seed, { solids: [] });
+    const solids = [[free.item.x, free.item.z, 2], [free.to.x, free.to.z, 2]];
+    assert.ok(SA.missionCarry.place(SPEC, seed, { solids }), `seed ${seed}`);
+  }
+});
+
+test('AS-0481: solids blanketing the pond belt (no spot keeps the normal margin) fall back instead of returning null', () => {
+  const { SA } = setup();
+  const P = SA.map.POND, solids = [];
+  for (let x = -30; x <= 30; x += 2) for (let z = -30; z <= 30; z += 2) solids.push([P.x + x, P.z + z, 1.2]);
+  const r = SA.missionCarry.place(SPEC, 5, { solids });
+  assert.ok(r, 'fallback found a spot');
+  assert.equal(JSON.stringify(SA.missionCarry.place(SPEC, 5, { solids })), JSON.stringify(r), 'deterministic');
+  for (const p of [r.item, r.to]) assert.equal(SA.map.isWater(p.x, p.z), false);
+});
+
+test('AS-0481: seeds that worked before keep their placement (solids that never matter do not change it)', () => {
+  const { SA } = setup();
+  for (let seed = 1; seed <= 40; seed++) {
+    const a = SA.missionCarry.place(SPEC, seed, { solids: [] }), b = SA.missionCarry.place(SPEC, seed, { solids: [[9999, 9999, 1]] });
+    assert.equal(JSON.stringify(a), JSON.stringify(b), `seed ${seed}`);
+  }
+});
+
+test('AS-0481: seed loop with the real obstacle list never returns null', () => {
+  const { SA, solids } = realSolids();
+  assert.ok(solids.length > 50, 'a real, crowded obstacle list');
+  for (let seed = 1; seed <= 300; seed++) assert.ok(SA.missionCarry.place(SPEC, seed, { solids }), `seed ${seed}`);
+});

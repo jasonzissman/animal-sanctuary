@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
+import { seededRng } from './helpers/rng.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
   'game/data/foods.js', 'game/data/items.js', 'game/save.js', 'game/inventory.js', 'game/photo.js', 'game/data/step-kinds.js', 'game/mission-run.js',
@@ -20,7 +21,7 @@ function setup() {
   const SA = loadGame(FILES);
   SA.save.reset();
   const tracked = [], cheers = [], said = [];
-  const missions = SA.missions.create({ missions: ROWS, track: (t, f) => tracked.push([t, f]) });
+  const missions = SA.missions.create({ rng: seededRng(37), missions: ROWS, track: (t, f) => tracked.push([t, f]) });
   const carry = SA.carry.create({ track: (t, f) => tracked.push([t, f]) });
   const rt = SA.missionRuntime.create({ missions, carry, locate, celebrate: (r) => cheers.push(r), track: (t, f) => tracked.push([t, f]) });
   const focus = SA.focus.create({ missions });

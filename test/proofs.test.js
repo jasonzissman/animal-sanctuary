@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
+import { seededRng } from './helpers/rng.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/save.js', 'game/data/vocab.js', 'game/photo.js', 'game/data/step-kinds.js',
   'game/mission-run.js', 'game/data/missions.js', 'game/missions.js', 'game/mission-runtime.js', 'game/map.js', 'game/station.js', 'game/npc.js', 'game/proofs.js',
@@ -18,7 +19,7 @@ function setup() {
   SA.save.reset();
   const tracked = [];
   const track = (t, f) => tracked.push([t, f]);
-  const missions = SA.missions.create({ missions: ROWS, track: () => {} });
+  const missions = SA.missions.create({ rng: seededRng(37), missions: ROWS, track: () => {} });
   const proofs = SA.proofs.create({ missions, track, now: () => new Date('2026-03-04T10:00:00Z') });
   const rt = SA.missionRuntime.create({ missions, proofs, celebrate: () => {}, track: () => {} });
   return { SA, missions, proofs, rt, tracked };

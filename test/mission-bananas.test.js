@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
+import { seededRng } from './helpers/rng.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
   'game/data/foods.js', 'game/data/items.js', 'game/save.js', 'game/map.js', 'game/station.js', 'game/npc.js', 'game/inventory.js', 'game/photo.js',
@@ -13,7 +14,7 @@ function setup() {
   const SA = loadGame(FILES);
   SA.save.reset();
   const said = [], tracked = [], cheers = [], gives = [];
-  const missions = SA.missions.create({ track: (t, f) => tracked.push([t, f]) });
+  const missions = SA.missions.create({ rng: seededRng(37), track: (t, f) => tracked.push([t, f]) });
   let rt = null;
   const bananas = SA.missionBananas.create({ missions, audio: { say: (k) => said.push(k) }, track: (t, f) => tracked.push([t, f]),
     report: (e) => rt.report(e) });

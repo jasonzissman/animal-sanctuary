@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
+import { seededRng } from './helpers/rng.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/save.js', 'game/photo.js', 'game/data/step-kinds.js', 'game/mission-run.js',
   'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js', 'game/mission-runtime.js'];
@@ -20,7 +21,7 @@ function setup(extra = {}) {
   const SA = loadGame(FILES);
   SA.save.reset();
   const tracked = [], cheers = [], said = [];
-  const missions = SA.missions.create({ missions: ROWS, track: (t, f) => tracked.push([t, f]) });
+  const missions = SA.missions.create({ rng: seededRng(37), missions: ROWS, track: (t, f) => tracked.push([t, f]) });
   const rt = SA.missionRuntime.create({ missions, track: (t, f) => tracked.push([t, f]), celebrate: (r) => cheers.push(r), ...extra });
   const focus = SA.focus.create({ missions });
   const shown = [];
@@ -161,7 +162,7 @@ test('default grant adds stars to the save and calls onStars; the default cheer 
   SA.save.reset();
   const sfx = [], stars = [];
   SA.audio = { sfx: (n) => sfx.push(n) };
-  const missions = SA.missions.create({ missions: ROWS });
+  const missions = SA.missions.create({ rng: seededRng(37), missions: ROWS });
   const rt = SA.missionRuntime.create({ missions });
   let toasts = 0;
   rt.onStars = (n) => stars.push(n);

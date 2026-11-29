@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
+import { seededRng } from './helpers/rng.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/save.js', 'game/data/missions.js', 'game/missions.js', 'game/missions-dialogue.js'];
 const plain = (o) => JSON.parse(JSON.stringify(o));
@@ -13,7 +14,7 @@ function setup(count = 3) {
   const SA = loadGame(FILES);
   SA.save.reset();
   const rows = Array.from({ length: count }, (_, i) => row(i + 1));
-  const missions = SA.missions.create({ missions: rows, track: () => {} });
+  const missions = SA.missions.create({ rng: seededRng(37), missions: rows, track: () => {} });
   const dlg = SA.missionsDialogue.create({ missions: rows });
   const finish = (id) => { missions.start(id); missions.complete(); };
   return { SA, rows, missions, dlg, finish };

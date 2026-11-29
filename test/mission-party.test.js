@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
 import { shutterShot } from './helpers/shutter-shot.js';
+import { seededRng } from './helpers/rng.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
   'game/data/foods.js', 'game/data/items.js', 'game/data/badges.js', 'game/save.js', 'game/map.js', 'game/station.js', 'game/inventory.js', 'game/photo.js',
@@ -18,7 +19,7 @@ function setup() {
   const said = [], sfx = [], tracked = [], melodies = [], timers = [], photos = [], cheers = [];
   const track = (t, f) => tracked.push([t, f]);
   const audio = { say: (k) => said.push(k), sfx: (n) => sfx.push(n), melody: (n) => melodies.push(n) };
-  const missions = SA.missions.create({ track });
+  const missions = SA.missions.create({ rng: seededRng(37), track });
   const friends = { current: () => (missions.active() ? { tree: TREE, friends: [{ id: 'conejo' }, { id: 'ciervo' }] } : null) };
   const rt = SA.missionRuntime.create({ missions, spawn: null, thing: { target: () => null }, celebrate: (r) => cheers.push(r), track });
   const log = SA.rescueLog.create({ track });

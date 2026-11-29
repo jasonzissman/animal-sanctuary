@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadGame } from './helpers/vm.js';
+import { seededRng } from './helpers/rng.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/props.js', 'game/data/foods.js', 'game/data/items.js', 'game/data/hand-models.js', 'game/save.js', 'game/mountain-trail.js', 'game/map.js',
@@ -19,7 +20,7 @@ function setup() {
   const SA = loadGame(FILES);
   SA.save.reset();
   const said = [], found = [];
-  const missions = SA.missions.create({ isNight: () => true });
+  const missions = SA.missions.create({ rng: seededRng(37), isNight: () => true });
   let rt = null;
   const sky = SA.missionSky.create({ missions, audio: { say: (k) => said.push(k), sfx: (n) => said.push('sfx:' + n) }, track: () => {}, report: (e) => rt.report(e),
     rescueLog: SA.rescueLog.create({}), albumPics: { shot: () => {} } });

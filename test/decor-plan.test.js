@@ -29,6 +29,27 @@ test('decor plan is deterministic and seeded', () => {
   assert.notDeepEqual(a, c);
 });
 
+test('decor plan is memoised per seed and read-only (AS-0502)', () => {
+  const a = SA.decorPlan.plan({ seed: 42 });
+  assert.equal(SA.decorPlan.plan({ seed: 42 }), a, 'same seed: the very same plan, not recomputed');
+  assert.equal(SA.decorPlan.plan(), a, 'the default seed is 42');
+  assert.equal(SA.decorPlan.plan({}), a);
+  const c = SA.decorPlan.plan({ seed: 43 });
+  assert.notEqual(c, a);
+  assert.notDeepEqual(c, a);
+  assert.equal(SA.decorPlan.plan({ seed: 43 }), c);
+  assert.ok(a.length > 100);
+  assert.ok(Object.isFrozen(a) && a.every((e) => Object.isFrozen(e)), 'array and entries are frozen');
+  assert.throws(() => a.push({}), { name: 'TypeError' });   // the vm realm's TypeError, so match by name
+  assert.throws(() => { a[0].x = 999; }, { name: 'TypeError' });
+  const before = a[0].x;
+  SA.decorPlan.resetCache();
+  const fresh = SA.decorPlan.plan({ seed: 42 });
+  assert.notEqual(fresh, a, 'resetCache recomputes');
+  assert.deepEqual(fresh, a);
+  assert.equal(fresh[0].x, before);
+});
+
 test('decor plan: every quadrant of every biome has decor, and it is all legal', () => {
   const plan = SA.decorPlan.plan();
   for (const biome of BIOMES) {

@@ -363,3 +363,16 @@ test('Mission 10 race phrases (AS-0361) are in the generator manifest, core and 
     assert.ok(core.clips[k], k + ' is planned in --core');
   }
 });
+
+test('every mission intro line and the scientist board lines are planned core clips (AS-0496)', () => {
+  const SA = loadGame(['game/sa.js', 'game/data-registry.js', 'game/data/vocab.js', 'game/data/missions.js', 'game/missions-dialogue.js']);
+  const planned = generate({ root: ROOT, exec: () => { throw new Error('must not run'); }, listOnly: true, core: true });
+  const es = new Map(loadManifest(ROOT).map((e) => [e.key, e.es]));
+  const texts = [...SA.data.all('missions').map((m) => m.intro.es), SA.missionsDialogue.VAMOS, SA.missionsDialogue.BRAVO, SA.missionsDialogue.NUEVA];
+  assert.ok(texts.length >= 15);
+  for (const t of texts) {
+    const k = SA.vocab.keyForText(t);
+    assert.ok(k && planned.clips[k], 'no planned clip for: ' + t);
+    assert.equal(es.get(k), t);
+  }
+});

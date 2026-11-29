@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
 import { seededRng } from './helpers/rng.js';
 
-const FILES = ['game/sa.js', 'game/data-registry.js', 'game/save.js', 'game/data/missions.js', 'game/missions.js', 'game/missions-dialogue.js'];
+const FILES = ['game/sa.js', 'game/data-registry.js', 'game/save.js', 'game/data/vocab.js', 'game/data/missions.js', 'game/missions.js', 'game/missions-dialogue.js'];
 const plain = (o) => JSON.parse(JSON.stringify(o));
 
 const row = (n, lines = 3) => ({ id: 'm' + n, n, es: 'Misión ' + n, en: 'Mission ' + n, icon: '⭐',
@@ -33,11 +33,25 @@ test('the shipped missions have ONE intro line of at most 4 words, with a pictur
   assert.equal(all[0].intro.es, '¡Ayuda al cerdito!');
 });
 
+test('every shipped intro line, ¡Vamos!, ¡Lo lograste! and ¡Nueva misión! has a vocab phrase: key (AS-0496)', () => {
+  const SA = loadGame(FILES);
+  const D = SA.missionsDialogue;
+  for (const m of SA.data.all('missions')) {
+    const k = SA.vocab.keyForText(m.intro.es);
+    assert.match(k || '', /^phrase:/, 'no vocab key for intro: ' + m.id + ' ' + m.intro.es);
+    assert.equal(D.keyFor(m.intro.es), k);
+    assert.equal(D.view(D.begin(m)).key, k, 'the card speaks the key');
+    assert.equal(SA.vocab.get(k).es, m.intro.es);
+  }
+  for (const t of [D.VAMOS, D.BRAVO, D.NUEVA]) assert.match(SA.vocab.keyForText(t) || '', /^phrase:/, t);
+  assert.equal(D.keyFor('Sin clave'), 'Sin clave', 'unknown text falls back to the plain text');
+});
+
 test('begin -> view is one card with the start button only (no next step)', () => {
   const { SA, rows } = setup();
   const D = SA.missionsDialogue;
   const v = D.view(D.begin(rows[0]));
-  assert.deepEqual(plain(v), { id: 'm1', title: 'Misión 1', icon: '⭐', line: { es: 'Línea 3.', icon: '🙂' }, button: 'start', label: '¡Vamos!' });
+  assert.deepEqual(plain(v), { id: 'm1', title: 'Misión 1', icon: '⭐', line: { es: 'Línea 3.', icon: '🙂' }, key: 'Línea 3.', button: 'start', label: '¡Vamos!' });
   assert.equal(D.advance, undefined);
   assert.equal(D.SIGUIENTE, undefined);
   assert.equal(D.EMPEZAR, undefined);
@@ -67,7 +81,8 @@ test('the celebration names the card that unlocked, and plays once', () => {
   const { dlg, finish, SA } = setup();
   finish('m1');
   const c = dlg.celebration();
-  assert.deepEqual(plain(c), { id: 'm1', unlockedId: 'm2', icon: '⭐', lines: ['¡Lo lograste!', '¡Nueva misión!'], sfx: 'fanfare' });
+  assert.deepEqual(plain(c), { id: 'm1', unlockedId: 'm2', icon: '⭐', lines: ['¡Lo lograste!', '¡Nueva misión!'],
+    keys: ['phrase:lograste', 'phrase:nuevamision'], sfx: 'fanfare' });
   dlg.markSeen();
   assert.equal(dlg.celebration(), null);
   assert.deepEqual(plain(SA.save.get().missions.celebrated), ['m1']);

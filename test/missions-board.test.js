@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
 
-const FILES = ['game/sa.js', 'game/data-registry.js', 'game/save.js', 'game/map.js', 'game/station.js', 'game/station-board.js', 'game/data/missions.js', 'game/missions.js',
+const FILES = ['game/sa.js', 'game/data-registry.js', 'game/save.js', 'game/data/vocab.js', 'game/map.js', 'game/station.js', 'game/station-board.js', 'game/data/missions.js', 'game/missions.js',
   'game/missions-board.js', 'game/missions-dialogue.js', 'game/ui/station-menu-view.js', 'game/ui/missions-board-view.js'];
 
 const row = (n) => ({ id: 'm' + n, n, es: 'Misión ' + n + ' nombre', en: 'Mission ' + n, icon: '🐷', intro: { es: 'Hola ' + n + '.', icon: '👋', en: 'Hi ' + n },
@@ -16,7 +16,7 @@ function setup(count = 4) {
   SA.missions = SA.missions.create({ missions: rows, rng: () => 0.5, track: () => {} });
   Object.assign(SA.missionsDialogue, SA.missionsDialogue.create({ missions: rows }));   // celebration reads these rows, not SA.data
   const said = [];
-  SA.audio = { say: (t) => said.push(t), sfx: () => {} };
+  SA.audio = { say: (t, done) => { said.push(t); if (done) done(); }, sfx: () => {} };
   return { SA, said };
 }
 
@@ -227,7 +227,7 @@ test('after finishing a mission the next visit celebrates once and points at the
   SA.missions.start('m1'); SA.missions.complete();
   SA.station.open('use');
   assert.deepEqual(sfx.includes('fanfare'), true);
-  assert.ok(said.includes('¡Lo lograste! ¡Nueva misión!'));
+  assert.deepEqual(said, ['phrase:lograste', 'phrase:nuevamision'], 'the celebration speaks vocab keys (recorded clips), one after the other');
   assert.match(cards()[1].style.cssText, /ff922b/, 'the unlocked row is highlighted');
   assert.match(cards()[1].children[1].textContent, /👇/);
   assert.doesNotMatch(cards()[0].style.cssText, /ff922b/);

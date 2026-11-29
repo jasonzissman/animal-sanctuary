@@ -291,6 +291,19 @@
     ['mira-el-telescopio', 'Mira el telescopio', 'Look through the telescope'], ['busca-las-constelaciones', 'Busca las constelaciones', 'Find the constellations'],
     ['foto-del-cielo', 'Foto del cielo', 'Photo of the sky']].forEach(function (p) { add('phrase', 'paso-' + p[0], p[1], p[2]); });
 
+  // Mission intro lines and the scientist's board lines (AS-0496): the text equals each mission's `intro.es` (game/data/missions.js) and the
+  // strings in SA.missionsDialogue (VAMOS, BRAVO; NUEVA is phrase:nuevamision), so SA.vocab.keyForText finds the key, the recorded clip
+  // plays, and the voice generator (scripts/voices.js) records them. test/missions-dialogue.test.js fails when an intro line has no key.
+  [['ayuda-al-cerdito', '¡Ayuda al cerdito!', 'Help the piglet!'], ['salva-el-huevo', '¡Salva el huevo!', 'Save the egg!'],
+    ['salva-al-perrito', '¡Salva al perrito!', 'Save the puppy!'], ['feliz-cumpleanos-mono', '¡Feliz cumpleaños, mono!', 'Happy birthday, monkey!'],
+    ['camello-enfermo', '¡El camello está enfermo!', 'The camel is sick!'], ['busca-la-pluma', '¡Busca la pluma!', 'Find the feather!'],
+    ['cuenta-los-animales', '¡Cuenta los animales!', 'Count the animals!'], ['faltan-fresas', '¡Faltan fresas!', 'Strawberries are missing!'],
+    ['construye-una-casa', 'Construye una casa', 'Build a house'], ['una-carrera', '¡Una carrera!', 'A race!'],
+    ['lleva-la-carta', '¡Lleva la carta!', 'Deliver the letter!'], ['mira-las-estrellas', '¡Mira las estrellas!', 'Look at the stars!']
+  ].forEach(function (p) { add('phrase', 'intro-' + p[0], p[1], p[2]); });
+  add('phrase', 'vamos', '¡Vamos!', "Let's go!");   // the start button of the scientist's intro card (SA.missionsDialogue.VAMOS)
+  add('phrase', 'lograste', '¡Lo lograste!', 'You did it!');   // the celebration strip (SA.missionsDialogue.BRAVO)
+
   SA.data.register('vocab', items);
   SA.vocab = {
     // Vocab key of the phrase: entry whose Spanish text is exactly `es` (a mission step line), or null. Lets the pill speak a recorded clip.

@@ -123,6 +123,25 @@ test('AS-0329: talk and collect (and goTo) steps have a step line keyed by the r
   assert.equal(r.lines[2].key, 'phrase:pasohabla');
 });
 
+test('AS-0335: the recover step has its own short line, other steps are unchanged', () => {
+  const SA = setup();
+  const S = SA.scientistTalk.STEPS;
+  assert.equal(S.recover.es, '¡Mañana estará mejor!');
+  assert.equal(S.recover.icon, '🌙');
+  assert.ok(S.recover.es.split(/\s+/).length <= 6);
+  assert.equal(SA.vocab.get(S.recover.key).es, S.recover.es);
+  const miss = (kind) => ({ active: () => ({ id: 'camello', mission: { es: 'Doctor del santuario', icon: '🩺' }, stepData: { kind } }), next: () => null });
+  let r = SA.scientistTalk.reminder({ missions: miss('recover') });
+  assert.deepEqual(roles(r), ['general', 'mission', 'step']);
+  assert.equal(r.lines[2].es, '¡Mañana estará mejor!');
+  assert.equal(r.lines[2].icon, '🌙');
+  assert.equal(r.lines[2].key, 'phrase:pasorecupera');
+  assert.equal(r.lines[2].en, 'Better tomorrow!');
+  r = SA.scientistTalk.reminder({ missions: miss('talk') });
+  assert.equal(r.lines[2].es, '¡Habla!');
+  assert.equal(S.photo.es, 'Tómale una foto');
+});
+
 // --- npc hook ------------------------------------------------------------------------------------------------------------
 
 test('the scientist is a Use target near her post, tappable from a generous range, and talk fires listeners', () => {

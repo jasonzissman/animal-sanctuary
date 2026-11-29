@@ -800,7 +800,9 @@ current; when your change sets or changes something future tickets must follow, 
   "Fotos" board with one framed card per proof in `SA.proofs` (little low-poly animal in its body colour + its Spanish name, or a gold star +
   "Misión N"). `game/photo-board.js` (`SA.photoBoard`, pure: 4x2 slots, pages of 8, `card()`, `signature()`) decides what and where;
   `game/render/photo-board.js` rebuilds the cards when the signature changes (polled by the scene), so it loads from the save and updates live.
-  It shows the newest page of 8; there is no paging control yet. `render/block-text.js` now spells A-Z, 0-9 and accents (Á É Í Ó Ú Ñ).
+  It shows the newest page of 8. **Paging (AS-0278):** with more than 8 proofs two big icon-only chevron arrows (no text) appear in the title
+  strip; a tap (`SA.render.createPhotoBoardTap`, near the board) calls `SA.photoBoard.turn(-1|+1)`, and a new proof snaps back to the newest page.
+  `render/block-text.js` now spells A-Z, 0-9 and accents (Á É Í Ó Ú Ñ).
 - **Tasks while roaming.** Missions ("Busca un animal con orejas largas") sit on a card while you explore freely. You
   complete a find by taking a photo with *la cámara*, and the photo album rewards exploring.
   Built (AS-0084): the round IS the photo mission. The top card keeps the clue, Replay and a 📷 badge (tap = equip la cámara);

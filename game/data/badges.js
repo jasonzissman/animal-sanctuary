@@ -57,7 +57,12 @@
     ['conejo', 'los conejos', 'rabbits'], ['pato', 'los patos', 'ducks'], ['tortuga', 'las tortugas', 'turtles'],
     ['mono', 'los monos', 'monkeys'], ['tucan', 'los tucanes', 'toucans'], ['rana', 'las ranas', 'frogs'],
     ['camello', 'los camellos', 'camels'], ['serpiente', 'las serpientes', 'snakes'], ['cabra', 'las cabras', 'goats'],
-    ['aguila', 'las águilas', 'eagles']
+    ['aguila', 'las águilas', 'eagles'],
+    ['zorrodesierto', 'los zorros del desierto', 'fennec foxes'], ['lagartija', 'las lagartijas', 'lizards'],
+    ['correcaminos', 'los correcaminos', 'roadrunners'], ['oso', 'los osos', 'bears'], ['llama', 'las llamas', 'llamas'],
+    ['condor', 'los cóndores', 'condors'], ['ciervo', 'los ciervos', 'deer'], ['ardilla', 'las ardillas', 'squirrels'],
+    ['jaguar', 'los jaguares', 'jaguars'], ['perezoso', 'los perezosos', 'sloths'], ['buho', 'los búhos', 'owls'],
+    ['murcielago', 'los murciélagos', 'bats']
   ];
 
   var rows = [

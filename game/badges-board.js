@@ -26,6 +26,9 @@
   var UNACCENT = { 'á': 'a', 'é': 'e', 'í': 'i', 'ó': 'o', 'ú': 'u' };
 
   function plural(w) {
+    var sp = w.indexOf(' ');
+    if (sp > 0) return plural(w.slice(0, sp)) + w.slice(sp);   // 'zorro del desierto' -> 'zorros del desierto'
+    if (/[aeiou]s$/.test(w)) return w;                          // 'correcaminos' does not change
     if (/[aeiou]$/.test(w)) return w + 's';
     if (/[áéíóú]n$/.test(w)) return w.replace(/[áéíóú]/, function (c) { return UNACCENT[c]; }) + 'es';
     return w + 'es';

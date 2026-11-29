@@ -4,7 +4,7 @@ import { loadGame } from './helpers/vm.js';
 
 // AS-0254: pure per-instance herd spots (3-5 per regular species) with minimum spacing.
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
-  'game/map.js', 'game/station.js', 'game/player.js', 'game/spacing.js', 'game/animal-plan.js'];
+  'game/map.js', 'game/peaks.js', 'game/station.js', 'game/player.js', 'game/spacing.js', 'game/animal-plan.js'];
 const load = () => {
   const SA = loadGame(FILES);
   const animals = SA.data.all('animals');
@@ -72,6 +72,25 @@ test('herdPlacements: each species spreads over several sub-areas of its biome, 
   }
   assert.equal(SA.animalPlan.subAreas('bosque').length, 6);
   assert.deepEqual(Array.from(SA.animalPlan.subAreas('luna')), []);
+});
+
+test('AS-0284: no montana home (herd or single placement) lies on a climbable peak mound', () => {
+  const { SA, world } = load();
+  assert.ok(SA.peaks.LIST.length > 0);
+  const mont = world.filter((a) => a.biome === 'montana');
+  assert.ok(mont.length > 0);
+  const ids = new Set(mont.map((a) => a.id));
+  const homes = SA.animalPlan.herdPlacements(world, {}).filter((s) => ids.has(s.animalId));
+  const singles = Object.entries(SA.animalPlan.placements(world, {})).filter(([id]) => ids.has(id)).map(([, s]) => s);
+  assert.ok(homes.length >= mont.length && singles.length === mont.length);
+  for (const s of homes.concat(singles)) {
+    for (const p of SA.peaks.LIST) {
+      assert.ok(Math.hypot(s.x - p.x, s.z - p.z) >= SA.peaks.BASE_R + SA.peaks.PAD, `${s.instanceId || ''} on ${p.id}`);
+    }
+    assert.equal(SA.peaks.moundY(s.x, s.z), -Infinity);
+  }
+  assert.ok(SA.animalPlan.onPeak(SA.peaks.LIST[0].x, SA.peaks.LIST[0].z, 0));
+  assert.ok(!SA.animalPlan.onPeak(0, 0, 0));
 });
 
 test('herdPlacements: deterministic, and a missing herd means one instance; placements() is unchanged', () => {

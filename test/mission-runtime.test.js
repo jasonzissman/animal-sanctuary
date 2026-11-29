@@ -184,3 +184,38 @@ test('the shipped missions are safe: a step with missing params never throws or 
   assert.doesNotThrow(() => SA.missionRuntime.report({ type: 'found', target: 'x' }));
   assert.equal(SA.missionRuntime.update({ x: 0, z: 0 }).status, 'none');
 });
+
+test('AS-0274: target() resolves goTo, deliver and carry steps through locate(); null when nothing can locate them', () => {
+  const rows = [{ id: 'm1', n: 1, es: 'Uno', en: 'One', icon: '1', reward: { stars: 1 }, steps: [
+    { kind: 'goTo', place: 'nido', line: line('Ve al nido', '🪺') },
+    { kind: 'carry', item: 'cubo', line: line('Recoge el cubo', '🪣') },
+    { kind: 'deliver', item: 'cubo', to: 'camello', line: line('Dale agua', '🐫') },
+    { kind: 'goTo', place: 'puente', noArrow: true, line: line('Ve al puente', '🌉') },
+    { kind: 'goTo', place: 'lejos', line: line('Ve lejos', '📍') }] }];
+  const SA = loadGame(FILES);
+  SA.save.reset();
+  const missions = SA.missions.create({ rng: seededRng(37), missions: rows });
+  const places = { nido: { x: 10, z: 4, r: 3 }, cubo: { x: -3, z: 7 }, camello: { x: 20, z: -5 }, puente: { x: 1, z: 1 } };
+  const rt = SA.missionRuntime.create({ missions, locate: (id) => places[id] || null, celebrate: () => {} });
+  assert.equal(rt.target(), null);                                        // no mission running
+  missions.start('m1');
+  assert.deepEqual({ ...rt.target() }, { x: 10, z: 4, role: 'place', id: 'nido' });
+  rt.report({ type: 'arrived', place: 'nido' });
+  assert.deepEqual({ ...rt.target() }, { x: -3, z: 7, role: 'item', id: 'cubo' });
+  rt.report({ type: 'carried', item: 'cubo' });
+  assert.deepEqual({ ...rt.target() }, { x: 20, z: -5, role: 'to', id: 'camello' });
+  rt.report({ type: 'delivered', item: 'cubo', to: 'camello' });
+  assert.equal(rt.target(), null);                                        // noArrow step: no compass even though locate() knows it
+  rt.report({ type: 'arrived', place: 'puente' });
+  assert.equal(rt.target(), null);                                        // locate() does not know 'lejos': no target
+  const none = SA.missionRuntime.create({ missions, celebrate: () => {} });
+  assert.equal(none.target(), null);                                      // nothing to locate with at all
+});
+
+test('AS-0274: the compass shows for a goTo target and hides when the target is gone', () => {
+  const SA = loadGame(FILES.concat(['game/compass.js']));
+  const t = { x: 40, z: 0, role: 'place', id: 'nido' };
+  const p = { x: 0, z: 0 };
+  assert.equal(SA.compass.evaluate({ target: t, player: p, cam: { yaw: 0 }, aspect: 1.6 }).show, true);
+  assert.equal(SA.compass.evaluate({ target: null, player: p, cam: { yaw: 0 }, aspect: 1.6 }).show, false);
+});

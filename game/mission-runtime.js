@@ -15,7 +15,9 @@
  *                                     radius, a 'find' step when the player is near the target (places/targets from locate()).
  *   SA.missionRuntime.target()        -> { x, z, role, id } | null   the current step's world target (AS-0233): the piglet's spot for
  *                                     find, mamá's for follow (SA.missionSpawn); the compass (AS-0228) reads this. null on a step
- *                                     with `noArrow: true` (AS-0364: Mission 11's spoken directions have no arrow)
+ *                                     with `noArrow: true` (AS-0364: Mission 11's spoken directions have no arrow). AS-0274: when no
+ *                                     world piece answers, a goTo (place) / deliver (to) / carry (item) step falls back to locate(id)
+ *                                     with role 'place' / 'to' / 'item'; null when nothing can locate it (the compass then hides)
  *   SA.missionRuntime.create({ missions?, run?, spawn?, locate?, grant?, celebrate?, track?, proofs? })   a separate instance (tests).
  *       proofs   a SA.proofs instance: a mission finished by a 'photo' event is recorded as a proof sent to the station (AS-0206)
  *       thing    a SA.missionCarry instance (AS-0313): update(player) picks the carried thing up when close; its locate / target
@@ -151,11 +153,30 @@
         target: function (s) { return first('target', s); }, hintTarget: function (s) { return first('hintTarget', s); } };
     }
 
+    // The place lookup shared by update() and the target fallback: opts.locate, the instance's own, or the spawned animals / world pieces.
+    function locator() {
+      var sp = spawner(), th = thing();
+      return opts.locate || api.locate || ((sp && sp.locate) || (th && th.locate) ? function (id) {
+        return (sp && sp.locate && sp.locate(id)) || (th && th.locate && th.locate(id)) || null;
+      } : null);
+    }
+
+    // AS-0274: goTo (its place), deliver (its drop-off) and carry (its item) steps always resolve a world target when anything can
+    // locate the id, so the compass never misses one just because a world piece has no `target()` of its own.
+    var FALLBACK = { goTo: ['place', 'place'], deliver: ['to', 'to'], carry: ['item', 'item'] };
+    function located(s) {
+      var f = FALLBACK[s.kind], id = f && s[f[0]];
+      if (typeof id !== 'string') return null;
+      var loc = locator(), at = null;
+      try { at = loc ? loc(id) : null; } catch (e) { at = null; }
+      return at && isFinite(at.x) && isFinite(at.z) ? { x: at.x, z: at.z, role: f[1], id: id } : null;
+    }
+
     function target() {
       var sp = spawner(), th = thing(), a;
       try { a = missions().active(); } catch (e) { return null; }
       if (!a || !a.stepData || a.stepData.noArrow === true) return null;      // AS-0364: a listen-and-find step (data flag) has no compass arrow
-      var t = (sp && sp.target(a.stepData)) || (th && th.target ? th.target(a.stepData) : null);
+      var t = (sp && sp.target(a.stepData)) || (th && th.target ? th.target(a.stepData) : null) || located(a.stepData);
       if (!t && a.stepData.kind === 'talk' && a.stepData.who === 'scientist' && SA.npc) {      // AS-0326: the compass points at her post
         var p = SA.npc.scientist();
         t = { x: p.x, z: p.z, role: 'npc', id: 'scientist' };
@@ -172,11 +193,9 @@
     }
 
     function update(player) {
-      var sp = spawner(), th = thing();
+      var th = thing();
       if (th && th.update && player) { try { th.update(player); } catch (e) { /* the egg never breaks the loop */ } }   // picks the thing up when close
-      var locate = opts.locate || api.locate || ((sp && sp.locate) || (th && th.locate) ? function (id) {
-        return (sp && sp.locate && sp.locate(id)) || (th && th.locate && th.locate(id)) || null;
-      } : null);
+      var locate = locator();
       if (!player || !locate) return { status: 'none' };
       var a;
       try { a = missions().active(); } catch (e) { return { status: 'none' }; }

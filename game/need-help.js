@@ -16,6 +16,15 @@
  *        a tool in hand on a hands task: pulse the bubble's ✋ and light the held tool's hotbar slot (tap it = empty hands)
  *   SA.needHelp.setFocus(need|null) (bubble, per frame) / pulseHands(need) (after a tool is tried, ~2 s) / handsSlot() -> slot|null (hotbar view)
  *   nh.shown() the last result; nh.reset().
+ *
+ * Progress dots for MULTI-TAP care tasks (AS-0542, slice 3 of AS-0529): desenredar / quitarespina tugs, acariciar and cepillar rubs; any
+ * task with `rubs` > 1 (rule from the task data, never an animal id; a feed task counts its own food).
+ *   SA.needHelp.progress.start(task) -> state | null   { animalId, total, filled, cheer: null | { key, es, en, last } }
+ *   SA.needHelp.progress.tap(res)    -> state | null   a care.tap() result: 'scrub' fills the next dot and sets the cheer ("¡Bien! ¡Otra vez!",
+ *        "¡Casi!" before the last one); 'done' fills them all (the usual celebration takes over, no cheer); a miss ('wrong') or anything
+ *        else changes nothing and gives no message (returns null)
+ *   SA.needHelp.progress.state() / .end()             the live state (the bubble reads it) / the task is over or put away
+ *   SA.needHelp.progress.dots(state) -> [bool]        one entry per tap needed, true = filled (no numbers are ever shown)
  */
 (function (root) {
   'use strict';
@@ -122,6 +131,36 @@
     return { update: update, shown: function () { return current; }, reset: function () { current = null; } };
   }
 
-  SA.needHelp = { REACH: REACH, HIDE_SLACK: HIDE_SLACK, FACE_HALF_ANGLE: FACE_HALF_ANGLE, CLOSE: CLOSE, lines: lines, line: line, create: create,
+  var CHEER = { more: 'phrase:bienotra', almost: 'phrase:casi' };
+  var prog = null;
+  function cheerRow(key, last) {
+    var v = SA.vocab && SA.vocab.get(key);
+    return v ? { key: key, es: v.es, en: v.en || '', last: !!last } : null;
+  }
+  var progress = {
+    start: function (task) {
+      prog = task && task.kind !== 'alimentar' && task.rubs > 1 && typeof task.animalId === 'string'
+        ? { animalId: task.animalId, total: task.rubs, filled: 0, cheer: null } : null;
+      return prog;
+    },
+    tap: function (res) {
+      if (!prog || !res) return null;
+      if (res.status === 'done') { prog.filled = prog.total; prog.cheer = null; return prog; }
+      if (res.status !== 'scrub' || typeof res.remaining !== 'number') return null;      // a miss: no dot, no message
+      prog.filled = Math.max(prog.filled, Math.min(prog.total, prog.total - res.remaining));
+      var almost = res.remaining === 1;
+      prog.cheer = cheerRow(almost ? CHEER.almost : CHEER.more, almost);
+      return prog;
+    },
+    state: function () { return prog; },
+    end: function () { prog = null; },
+    dots: function (st) {
+      var out = [];
+      if (st) for (var i = 0; i < st.total; i++) out.push(i < st.filled);
+      return out;
+    }
+  };
+
+  SA.needHelp = { progress: progress, REACH: REACH, HIDE_SLACK: HIDE_SLACK, FACE_HALF_ANGLE: FACE_HALF_ANGLE, CLOSE: CLOSE, lines: lines, line: line, create: create,
     isHands: isHands, handsHint: handsHint, setFocus: setFocus, pulseHands: pulseHands, handsSlot: handsSlot };
 })(typeof window !== 'undefined' ? window : globalThis);

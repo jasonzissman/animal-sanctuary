@@ -2,6 +2,8 @@
  * The camera is never moved: care happens from the chase camera behind the player.
  *   fx.show(task)        spots (red scrape, brush tangles, leaf, thorn by the task) on every instance of task.part
  *   fx.scrub(spotsLeft)  keeps only the first `spotsLeft` spots; each removed spot bursts into sparkles
+ *                        -> number removed; the spots that stay loosen (leaf tilts, thorn slides out) (AS-0542)
+ *   fx.sparkle()         a sparkle burst on the task's part (a pet takes no bit off)
  *   fx.hide()            removes any leftover spots
  *   fx.free(animalId, cue)  a cue task finished: clears the animal's cue (ambient.setCue null); cue 'tangled' also starts the
  *                        happy flyLoop. fx.fly(animalId) is free(animalId, 'tangled').
@@ -28,7 +30,7 @@
     var leafMats = [new THREE.MeshLambertMaterial({ color: 0x4caf50 }), new THREE.MeshLambertMaterial({ color: 0x7a5a2e })];   // leaf, twig
     var thornGeo = new THREE.ConeGeometry(0.4, 1.4, 5);
     var thornMats = [new THREE.MeshLambertMaterial({ color: 0x6d4c2a }), new THREE.MeshLambertMaterial({ color: 0x3f5a2a })];   // brown thorn, green base
-    var group = null, spots = [], bits = [], lastSpot = null;
+    var group = null, spots = [], bits = [], lastSpot = null, partPos = null;
     var seed = 1;
     function rand() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
 
@@ -48,6 +50,7 @@
       if (!group) return false;
       var meshes = partMeshes(group, task.part);
       if (task.part && !meshes.length) return false;      // a feed task has no part: only the zoom below
+      partPos = meshes.length ? meshes[0].position.clone() : null;
       // The look follows task.cue ('tangled' leaf bits, 'limp' thorn bits), never the animal: both sit on ONE part mesh.
       var cue = task.cue || (task.tangled ? 'tangled' : null);
       var palette = task.kind === 'cepillar' ? tangleMats
@@ -69,7 +72,7 @@
           spot.scale.setScalar(Math.max(0.08, Math.min(0.16, r * 1.6)));
           spot.rotation.set(0, 0, Math.cos(a) >= 0 ? -1.2 : 1.2);
         } else spot.scale.set(r, r * 0.6, r);
-        spot.userData = { mud: true, index: i };
+        spot.userData = { mud: true, index: i, cue: cue, dx: Math.cos(a), dz: Math.sin(a) };
         group.add(spot);
         spots.push(spot);
       }
@@ -89,13 +92,28 @@
       }
     }
 
+    // Returns how many spots came off (0 for a pet: the flow then calls sparkle()). AS-0542: the spots that stay LOOSEN a little each
+    // tug: a leaf bit tilts more and lifts, a thorn slides out along its own direction.
     function scrub(spotsLeft) {
+      var removed = 0;
       while (spots.length > Math.max(0, spotsLeft)) {
         var s = spots.pop();
         lastSpot = s.position.clone();
         if (group && group.parent) burst(s.position);
         if (s.parent) s.parent.remove(s);
+        removed += 1;
       }
+      spots.forEach(function (sp) {
+        var d = sp.userData;
+        if (d.cue === 'tangled') { sp.rotation.z += 0.35; sp.position.y += 0.012; }
+        else if (d.cue === 'limp') { sp.position.x += d.dx * 0.03; sp.position.z += d.dz * 0.03; }
+      });
+      return removed;
+    }
+
+    // A small sparkle burst on the part being helped (a pet or a brush stroke that takes no bit off).
+    function sparkle() {
+      if (group && group.parent && partPos) burst(partPos);
     }
 
     function uncue(animalId) {
@@ -131,6 +149,6 @@
       });
     }
 
-    return { show: show, scrub: scrub, fly: fly, free: free, hide: hide, update: update, spotCount: function () { return spots.length; } };
+    return { show: show, scrub: scrub, sparkle: sparkle, fly: fly, free: free, hide: hide, update: update, spotCount: function () { return spots.length; } };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

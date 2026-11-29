@@ -19,6 +19,9 @@
  *   (desenredar: "Quita la hoja de las alas"; each tug pulls a leaf bit off; the last one calls fx.fly(animalId), gives nothing
  *   (the leaf just falls and fades; an action's optional `gives` item still goes to the inventory) and speaks the action's `say` ("¡Ya puede volar!"))
  *   SA.careFlow.logRescue(task, deps?) the rescue-log entry for a finished task (AS-0276); prompt.js calls it from onDone (not for encounters)
+ *   (AS-0542: a multi-tap task (rubs > 1) keeps SA.needHelp.progress: each right tap fills a dot, sparkles, calls view.cheer(text) (optional)
+ *   and speaks "¡Bien! ¡Otra vez!" / "¡Casi!" instead of the instruction; a miss changes nothing. fx.scrub's result = bits removed;
+ *   with none, fx.sparkle() (optional) bursts on the part)
  *   flow.cancel()               a story mission started (SA.focus): the task on screen is put away quietly (no star, no miss)
  *   flow.replay()                   speaks the prompt again (a feed ask word by word, pulsing each food: view.pulseFood(id))
  */
@@ -59,6 +62,7 @@
       var task = care.maybeStart(animalId, force, kind);
       if (!task) return false;
       if (SA.picking && SA.picking.setActiveTask) SA.picking.setActiveTask(task);   // its animal's parts become aimable (AS-0128)
+      if (SA.needHelp && SA.needHelp.progress) SA.needHelp.progress.start(task);    // AS-0542: dots for a multi-tap task
       if (fx) fx.show(task);
       if (task.kind === 'alimentar') {
         view.showCare({ text: task.text, icon: food(task.food).icon, stars: stars() });
@@ -77,6 +81,7 @@
     function finish(res) {
       var finished = care.current();      // handed to onDone: a rescue mission needs to know which task ended
       stopSeq();
+      if (SA.needHelp && SA.needHelp.progress) SA.needHelp.progress.tap(res);       // all dots full for the celebration; ended when the task is put away
       if (SA.picking && SA.picking.setActiveTask) SA.picking.setActiveTask(null);
       if (SA.picking && SA.picking.setRubTarget) SA.picking.setRubTarget(null);
       if (fx) fx.scrub(0);
@@ -96,6 +101,7 @@
       say(phrase ? res.say : 'phrase:muybien');
       if (o.onFinish) { try { o.onFinish(finished); } catch (e) { /* a hook never breaks play */ } }
       later(function () {
+        if (SA.needHelp && SA.needHelp.progress && !care.active()) SA.needHelp.progress.end();
         if (fx) fx.hide();
         if (o.onDone) o.onDone(finished);
       }, NEXT_MS);
@@ -167,7 +173,11 @@
       if (res.status === 'scrub') {
         sfx(cur.sfx || 'splash');
         react(cur.animalId, cur.reaction);
-        if (fx) fx.scrub(res.spotsLeft);
+        var removed = fx ? fx.scrub(res.spotsLeft) : 0;
+        if (fx && !removed && fx.sparkle) fx.sparkle();      // AS-0542: a sparkle on the part even when no bit comes off (a pet or brush)
+        // AS-0542: a short cheer replaces the instruction (never repeated after a success): "¡Bien! ¡Otra vez!", "¡Casi!" before the last.
+        var pr = SA.needHelp && SA.needHelp.progress ? SA.needHelp.progress.tap(res) : null;
+        if (pr && pr.cheer) { vcall('cheer', pr.cheer.es); say(pr.cheer.key); }
       } else if (res.status === 'wrong') {
         if (!(res.reason === 'tool' && !res.item && res.part === cur.part && toolHint(cur))) {
           wrongPairing(cur.animalId, res.item, res.itemLabel, res.part);
@@ -240,6 +250,7 @@
       if (!care.active()) return false;
       stopSeq();
       care.cancel();
+      if (SA.needHelp && SA.needHelp.progress) SA.needHelp.progress.end();
       if (SA.picking && SA.picking.setActiveTask) SA.picking.setActiveTask(null);
       if (SA.picking && SA.picking.setRubTarget) SA.picking.setRubTarget(null);
       if (fx) { fx.scrub(0); fx.hide(); }

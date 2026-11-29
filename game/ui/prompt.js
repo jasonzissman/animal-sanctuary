@@ -159,7 +159,7 @@
   function createView(doc, handlers) {
     var noop = function () {};
     if (!doc || typeof doc.createElement !== 'function' || !doc.body) {
-      return { showRound: noop, showStep: noop, setKeyHint: noop, showChecklist: noop, showCare: noop, celebrate: noop, clear: noop, toast: noop, shake: noop, confetti: noop, showHint: noop,
+      return { showRound: noop, showStep: noop, setKeyHint: noop, showChecklist: noop, showCare: noop, cheer: noop, celebrate: noop, clear: noop, toast: noop, shake: noop, confetti: noop, showHint: noop,
         setStars: noop, setPill: noop, levelCue: noop, snapshot: noop, snapshotHide: noop };
     }
     handlers = handlers || {};
@@ -417,6 +417,8 @@
       setStars: function (n) { starsEl.textContent = '⭐ ' + n; },
       showHint: function () { setIcon(current, true); },
       celebrate: function (r) { setIcon(r.icon, false); starsEl.textContent = '⭐ ' + r.stars; },
+      // AS-0542: a good tug/rub of a multi-tap care task: the cheer ("¡Bien! ¡Otra vez!", "¡Casi!") replaces the instruction in the pill
+      cheer: function (msg) { text.textContent = String(msg); barText = String(msg); refit(); },
       clear: function () { text.textContent = ''; barText = ''; stepOn = false; endStep(); applyPill(); },
       // Proximity (AS-0225, SA.taskGate): a small task's pill shows only near its animal. Hiding keeps its content for when you return.
       setPill: function (on) { pillOn = !!on; applyPill(); },

@@ -74,9 +74,22 @@
     mesh.castShadow = true;
     mesh.frustumCulled = false;
     group.add(mesh);
+    var scopes = 0;
+    if (SA.render.buildTelescope) {   // a small telescope on each platform, visual only (AS-0306): no pick volume, no collision
+      list.forEach(function (t) {
+        var s = SA.lookouts.telescopeSpot(t), scope = SA.render.buildTelescope(THREE, { x: s.x, y: s.y, z: s.z });
+        if (scope.userData.pick) { scope.remove(scope.userData.pick); scope.userData.pick = null; }
+        scope.name = 'lookout-telescope';
+        scope.rotation.y = s.yaw;
+        scope.scale.set(s.scale, s.scale, s.scale);
+        scope.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+        group.add(scope);
+        scopes++;
+      });
+    }
     group.userData.climbId = list.map(function (t) { return t.id; });
     opts.scene.add(group);
     return { group: group, mesh: mesh, nodeFor: function (id) { return list.some(function (t) { return t.id === id; }) ? mesh : null; },
-      stats: function () { return { towers: list.length, triangles: out.idx.length / 3 }; } };
+      stats: function () { return { towers: list.length, triangles: out.idx.length / 3, telescopes: scopes }; } };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FILES = ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/map.js', 'game/peaks.js', 'game/station.js', 'game/camera.js',
-  'game/player.js', 'game/forest-paths.js', 'game/forest-streams.js', 'game/fallen-logs.js', 'game/surfaces.js', 'game/lookouts.js', 'game/render/lookouts.js'];
+  'game/player.js', 'game/forest-paths.js', 'game/forest-streams.js', 'game/fallen-logs.js', 'game/surfaces.js', 'game/lookouts.js', 'game/render/telescope.js', 'game/render/lookouts.js'];
 
 test('createLookouts builds one merged mesh with every tower and adds it to the scene', () => {
   const ctx = vm.createContext({ console });
@@ -27,4 +27,21 @@ test('createLookouts builds one merged mesh with every tower and adds it to the 
   assert.ok(view.mesh.geometry.boundingBox.max.y >= t.topY + t.railH - 1e-6, 'railing and ladder reach above the platform');
   assert.equal(view.nodeFor(t.id), view.mesh);
   assert.equal(view.nodeFor('nope'), null);
+});
+
+test('each platform gets a visual-only telescope at the computed spot (no pick volume)', () => {
+  const ctx = vm.createContext({ console });
+  ctx.window = ctx; ctx.self = ctx;
+  for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+  const { THREE, SA } = ctx;
+  const view = SA.render.createLookouts(THREE, { scene: new THREE.Scene() });
+  const scopes = view.group.children.filter((c) => c.name === 'lookout-telescope');
+  const list = SA.lookouts.towers();
+  assert.equal(scopes.length, list.length);
+  assert.equal(view.stats().telescopes, list.length);
+  scopes.forEach((sc, i) => {
+    const s = SA.lookouts.telescopeSpot(list[i]);
+    assert.ok(Math.abs(sc.position.x - s.x) < 1e-9 && Math.abs(sc.position.z - s.z) < 1e-9 && sc.position.y === list[i].topY);
+    sc.traverse((o) => assert.ok(!o.userData.telescopePick, 'no pick volume on the prop'));
+  });
 });

@@ -139,3 +139,21 @@ test('solids: the legs and sides block on the ground and the railing is gapless'
   for (let i = 1; i < north.length; i++) assert.ok(north[i][0] - north[i - 1][0] < 0.6);
   assert.ok(!SA.player || SA.player.RADIUS === 0.6);
 });
+
+test('telescopeSpot (AS-0306): on the platform, away from the ladder, clear of the arrival point and the rail posts, for every ladder side', () => {
+  const faces = [{ x: 0, z: -1 }, { x: 1, z: 0 }, { x: 0, z: 1 }, { x: -1, z: 0 }];
+  const cases = towers.concat(faces.map((face) => ({ ...towers[0], face })));
+  cases.forEach((t) => {
+    const s = LO.telescopeSpot(t), half = t.platform / 2;
+    assert.equal(JSON.stringify(JSON.parse(JSON.stringify(s))), JSON.stringify(s), 'plain data');
+    assert.equal(s.y, t.topY);
+    assert.ok(Math.abs(s.x - t.x) + s.radius <= half && Math.abs(s.z - t.z) + s.radius <= half, 'inside the platform');
+    assert.ok((s.x - t.x) * t.face.x + (s.z - t.z) * t.face.z < -1, 'on the side away from the ladder');
+    // A ladder lifts you to the platform centre (SA.climb KINDS.ladder.center): the prop keeps clear of it and of the player's body there.
+    assert.ok(Math.hypot(s.x - t.x, s.z - t.z) > s.radius + SA.player.RADIUS, 'clear of the arrival point');
+    LO.railSolids(t).forEach((c) => assert.ok(Math.hypot(s.x - c[0], s.z - c[1]) >= s.radius + c[2], 'no overlap with a rail post'));
+    const ladderTop = { x: t.x + t.face.x * half, z: t.z + t.face.z * half };
+    assert.ok(Math.hypot(s.x - ladderTop.x, s.z - ladderTop.z) > half + 0.5, 'far from the ladder top');
+    assert.ok(Math.abs(Math.sin(s.yaw) - t.face.x) < 1e-9 && Math.abs(Math.cos(s.yaw) - t.face.z) < 1e-9, 'tube points out, away from the ladder');
+  });
+});

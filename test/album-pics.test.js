@@ -97,6 +97,7 @@ function fakeIdb({ failOpen = false, failTx = false } = {}) {
       tx.objectStore = () => ({
         put(v, k) { if (!failTx) data.set(k, v); finish(); return {}; },
         get(k) { const r = { result: data.get(k) }; finish(); return r; },
+        getAllKeys() { const r = { result: [...data.keys()] }; finish(); return r; },
         delete(k) { data.delete(k); finish(); return {} }
       });
       return tx;
@@ -137,6 +138,43 @@ test('photoStore: missing, failing or throwing IndexedDB reports unavailable and
   const bad = SA.photoStore.create(fakeIdb({ failTx: true }));
   assert.equal(await bad.put('a', JPEG), false);
   assert.equal(await SA.photoStore.put('a', JPEG), false, 'the shared store has no indexedDB in node:vm');
+});
+
+// --- startup sweep (AS-0277) ---
+test('sweep(): deletes stored pictures that save.album does not reference and keeps the referenced ones', async () => {
+  const SA = setup();
+  const idb = fakeIdb();
+  const st = SA.photoStore.create(idb);
+  SA.album.add('conejo');
+  SA.album.addSky();
+  SA.save.update({ album: { conejo: { pics: [e(1), e(2)] }, cielo: { pics: [e(3)] } } });
+  for (const k of ['p1', 'p2', 'p3', 'stray-1', 'stray-2']) await st.put(k, JPEG);
+  assert.deepEqual(await st.keys(), ['p1', 'p2', 'p3', 'stray-1', 'stray-2']);
+  assert.equal(await SA.albumPics.sweep(st), 2);
+  assert.deepEqual([...idb.data.keys()], ['p1', 'p2', 'p3']);
+  assert.equal(await SA.albumPics.sweep(st), 0, 'a second sweep finds nothing');
+});
+
+test('sweep(): with an empty album everything stored is stray', async () => {
+  const SA = setup();
+  const idb = fakeIdb();
+  const st = SA.photoStore.create(idb);
+  await st.put('a', JPEG);
+  assert.equal(await SA.albumPics.sweep(st), 1);
+  assert.equal(idb.data.size, 0);
+});
+
+test('sweep(): no IndexedDB, failing transactions or a store without keys() resolve 0 and never throw', async () => {
+  const SA = setup();
+  for (const idb of [undefined, null, {}, fakeIdb({ failOpen: true }), fakeIdb({ failTx: true }), { open() { throw new Error('blocked'); } }]) {
+    const st = SA.photoStore.create(idb);
+    assert.equal(await st.keys(), null);
+    assert.equal(await SA.albumPics.sweep(st), 0);
+  }
+  assert.equal(await SA.albumPics.sweep(), 0, 'the shared store has no indexedDB in node:vm');
+  assert.equal(await SA.albumPics.sweep({ del() {} }), 0);
+  assert.equal(await SA.albumPics.sweep({ keys() { throw new Error('boom'); }, del() {} }), 0);
+  assert.equal(await SA.albumPics.sweep({ keys() { return Promise.reject(new Error('boom')); }, del() {} }), 0);
 });
 
 // --- the flow ---

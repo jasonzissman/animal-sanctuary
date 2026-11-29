@@ -46,7 +46,7 @@
 
     function show(task) {
       clear();
-      group = SA.render.instances.get(animals, task.animalId);   // AS-0255: the tapped / nearest instance of the species; ambient is keyed by group.name
+      group = SA.render.instances.forTask(animals, task.animalId);   // AS-0255 / AS-0479: the pinned instance, else the tapped / nearest one; ambient is keyed by group.name
       if (!group) return false;
       var meshes = partMeshes(group, task.part);
       if (task.part && !meshes.length) return false;      // a feed task has no part: only the zoom below

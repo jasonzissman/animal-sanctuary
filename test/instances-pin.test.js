@@ -19,3 +19,22 @@ test('instances.pin makes a species id resolve to the helped instance until unpi
   I.reset();
   assert.equal(I.get(animals, 'conejo').name, 'conejo#0', 'reset forgets pins');
 });
+
+// AS-0479: task ring and care-fx follow the pinned herd instance (SA.picking.pinnedInstance()).
+test('instances.forTask uses the picking pin when set, else the nearest instance', () => {
+  const SA = loadGame(['game/sa.js', 'game/render/instances.js']);
+  const I = SA.render.instances;
+  const mk = (name, animalId, x) => ({ name, visible: true, position: { x, z: 0 }, userData: { animalId, instanceId: name } });
+  const animals = { children: [mk('conejo#0', 'conejo', 0), mk('conejo#1', 'conejo', 50), mk('gato#0', 'gato', 51)] };
+  I.setNear(1, 0);
+  SA.picking = { pinnedInstance: () => null };
+  assert.equal(I.forTask(animals, 'conejo').name, 'conejo#0', 'no pin: nearest, as inst.get');
+  SA.picking = { pinnedInstance: () => 'conejo#1' };
+  assert.equal(I.forTask(animals, 'conejo').name, 'conejo#1', 'pinned beats the nearest herd mate');
+  assert.equal(I.forTask(animals, 'conejo#0').name, 'conejo#0', 'an instance key of another instance is still exact');
+  assert.equal(I.forTask(animals, 'gato').name, 'gato#0', 'a pin of another species is ignored');
+  SA.picking = { pinnedInstance: () => 'conejo#9' };
+  assert.equal(I.forTask(animals, 'conejo').name, 'conejo#0', 'a pin that no longer exists falls back to nearest');
+  delete SA.picking;
+  assert.equal(I.forTask(animals, 'conejo').name, 'conejo#0', 'no picking module: nearest');
+});

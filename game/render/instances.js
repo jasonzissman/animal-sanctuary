@@ -6,6 +6,7 @@
  *   inst.of(animals, animalId)         every group of that species (array, may be empty)
  *   inst.get(animals, key)             the group for `key`: an instanceId, else the species' one instance. A species id resolves to
  *                                      the instance tapped last (inst.tapped, for TAPPED_MS), else the one nearest inst.near, else the first.
+ *   inst.forTask(animals, key)         AS-0479: the SA.picking.pinnedInstance() group when it belongs to `key`, else inst.get (task ring, care-fx)
  *   inst.tapped(animalId, instanceId)  remember the instance the player just tapped, so species-keyed reactions play on it
  *   inst.pin(animalId, instanceId)     AS-0287: while an encounter helps one herd instance, a species id resolves to it (beats tap and
  *                                      distance); inst.unpin(animalId) releases it
@@ -72,9 +73,20 @@
     return best || (ids.length ? get(animals, ids[0]) : null);
   }
 
+  // AS-0479: the group a care/help effect belongs to. While SA.picking.pinnedInstance() names an instance of species `key` (or `key`
+  // itself), that group wins, so a herd mate becoming nearer mid-task never moves the ring or the care effects; else inst.get.
+  function forTask(animals, key) {
+    var pin = SA.picking && SA.picking.pinnedInstance ? SA.picking.pinnedInstance() : null;
+    if (pin && key) {
+      var g = byId(animals, pin);
+      if (g && (pin === key || (g.userData && g.userData.animalId === key))) return g;
+    }
+    return get(animals, key);
+  }
+
   var inst = SA.render.instances = {
     TAPPED_MS: TAPPED_MS, now: function () { return Date.now(); },
-    byId: byId, of: of, get: get, nearest: nearest,
+    byId: byId, of: of, get: get, nearest: nearest, forTask: forTask,
     tapped: function (animalId, instanceId) { if (animalId && instanceId) last[animalId] = { id: instanceId, at: inst.now() }; },
     setNear: function (x, z) { if (x === null || x === undefined) near = null; else { near = near || { x: 0, z: 0 }; near.x = x; near.z = z; } },
     pin: function (animalId, instanceId) { if (animalId && instanceId) pinned[animalId] = instanceId; },

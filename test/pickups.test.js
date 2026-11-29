@@ -25,19 +25,18 @@ function trees(SA) {
 test('pickup data validates and every item has a spoken exclamation agreeing in gender', () => {
   const SA = fresh();
   assert.equal(SA.vocab.get('found:fresa').es, '¡Una fresa!');
-  assert.deepEqual([...new Set(SA.data.all('pickups').map((r) => r.item))].sort(), ['fresa', 'roca'], 'fresa is the only food pickup');
+  assert.deepEqual([...new Set(SA.data.all('pickups').map((r) => r.item))].sort(), ['fresa'], 'fresa is the only pickup: no rocks to collect (AS-0450)');
   const feedable = new Set(SA.data.all('animals').filter((a) => !a.easterEgg && SA.data.all('foods').some((f) => f.diets.includes(a.traits.diet))).map((a) => a.biome));
   for (const biome of feedable) {
     assert.ok(SA.data.all('pickups').some((r) => r.item === 'fresa' && r.biomes.includes(biome)), 'strawberries grow in ' + biome);
   }
   assert.equal(SA.data.all('pickups').filter((r) => r.item === 'flor' || r.item === 'hoja').length, 0, 'no flower/leaf pickups');
   assert.equal(SA.data.all('pickups').filter((r) => /^(flor|hoja)-/.test(r.id)).length, 0, 'no flor-suelo / hoja-suelo rules');
-  assert.equal(SA.vocab.get('found:roca').es, '¡Una roca!');
   for (const r of SA.data.all('pickups')) assert.ok(SA.vocab.get('found:' + r.item), r.id);
   assert.throws(() => SA.data.register('pickups', [{ id: 'x', item: 'nope', where: 'ground', biomes: ['selva'], count: 1, respawn: 5 }]));
-  assert.throws(() => SA.data.register('pickups', [{ id: 'y', item: 'roca', where: 'sky', biomes: ['selva'], count: 1, respawn: 5 }]));
-  assert.throws(() => SA.data.register('pickups', [{ id: 'z', item: 'roca', where: 'ground', biomes: ['luna'], count: 1, respawn: 5 }]));
-  assert.throws(() => SA.data.register('pickups', [{ id: 'w', item: 'roca', where: 'ground', biomes: ['selva'], count: 0, respawn: 5 }]));
+  assert.throws(() => SA.data.register('pickups', [{ id: 'y', item: 'fresa', where: 'sky', biomes: ['selva'], count: 1, respawn: 5 }]));
+  assert.throws(() => SA.data.register('pickups', [{ id: 'z', item: 'fresa', where: 'ground', biomes: ['luna'], count: 1, respawn: 5 }]));
+  assert.throws(() => SA.data.register('pickups', [{ id: 'w', item: 'fresa', where: 'ground', biomes: ['selva'], count: 0, respawn: 5 }]));
 });
 
 test('layout is seeded: identical for the same seed, different for another', () => {
@@ -66,7 +65,7 @@ test('layout fills each rule per biome: canopy fruit, ground finds, bank fish', 
   }
   assert.ok(spots.some((s) => s.item === 'fresa' && s.where === 'tree'));
   assert.ok(spots.some((s) => s.item === 'fresa' && s.where === 'ground'));
-  assert.ok(spots.some((s) => s.item === 'roca' && s.where === 'ground'));
+  assert.ok(spots.some((s) => s.item === 'fresa' && s.where === 'ground' && s.where === 'ground'));
   for (const biome of ['bosque', 'selva', 'montana', 'desierto']) assert.ok(spots.some((s) => s.item === 'fresa' && s.biome === biome), 'a fresa in ' + biome);
 });
 
@@ -79,23 +78,23 @@ test('ground finds keep clear of decor and of each other', () => {
 
 test('walking into a find collects it into the inventory', () => {
   const SA = fresh(), w = SA.pickups.create({ trees: trees(SA), seed: 5 });
-  const rock = w.list().find((s) => s.item === 'roca');
-  assert.equal(SA.inventory.count('roca'), 0);
+  const rock = w.list().find((s) => s.item === 'fresa' && s.where === 'ground');
+  assert.equal(SA.inventory.count('fresa'), 0);
   assert.equal(w.collectNear({ x: rock.x + 5, z: rock.z, y: 0 }), null, 'too far');
   const got = w.collectNear({ x: rock.x + 0.5, z: rock.z, y: 0 });
-  assert.equal(got.item, 'roca');
+  assert.equal(got.item, 'fresa');
   assert.equal(got.id, rock.id);
-  assert.equal(SA.inventory.count('roca'), 1);
+  assert.equal(SA.inventory.count('fresa'), 1);
   assert.equal(w.list().find((s) => s.id === rock.id).available, false);
   assert.equal(w.collect(rock.id), null, 'cannot take it twice');
-  assert.equal(SA.inventory.count('roca'), 1);
+  assert.equal(SA.inventory.count('fresa'), 1);
   assert.equal(w.collect('nope'), null);
   assert.equal(w.nearest(null), null);
 });
 
 test('space radius is wider than the walk radius', () => {
   const SA = fresh(), w = SA.pickups.create({ trees: trees(SA), seed: 5 });
-  const rock = w.list().find((s) => s.item === 'roca');
+  const rock = w.list().find((s) => s.item === 'fresa' && s.where === 'ground');
   const p = { x: rock.x + 2, z: rock.z, y: 0 };
   assert.equal(w.nearest(p), null);
   assert.equal(w.nearest(p, SA.pickups.SPACE_RADIUS).id, rock.id);
@@ -113,7 +112,7 @@ test('canopy fruit needs the player up the tree', () => {
 
 test('collected finds respawn after their time, and the world never runs dry', () => {
   const SA = fresh(), w = SA.pickups.create({ trees: trees(SA), seed: 5 });
-  const rock = w.list().find((s) => s.item === 'roca'), rule = SA.data.get('pickups', rock.rule);
+  const rock = w.list().find((s) => s.item === 'fresa' && s.where === 'ground'), rule = SA.data.get('pickups', rock.rule);
   const p = { x: rock.x, z: rock.z, y: 0 };
   w.collectNear(p);
   assert.equal(w.update(0.5).length, 0, 'not yet');
@@ -122,8 +121,8 @@ test('collected finds respawn after their time, and the world never runs dry', (
   for (let t = 0; t < rule.respawn + 2 && !back.length; t++) back = w.update(1);
   assert.deepEqual(Array.from(back, (s) => s.id), [rock.id]);
   assert.equal(w.list().find((s) => s.id === rock.id).available, true);
-  assert.equal(w.collectNear(p).item, 'roca');
-  assert.equal(SA.inventory.count('roca'), 2);
+  assert.equal(w.collectNear(p).item, 'fresa');
+  assert.equal(SA.inventory.count('fresa'), 2);
   assert.equal(w.update(NaN).length, 0);
 });
 
@@ -160,13 +159,13 @@ test('render: pickups are drawn, collected on contact with sound + speech, hidde
   const spots = px.world.list();
   assert.equal(px.group.children.length, spots.length);
   assert.ok(spots.length >= 20);
-  const rock = spots.find((s) => s.item === 'roca');
+  const rock = spots.find((s) => s.item === 'fresa' && s.where === 'ground');
   px.update(0.1);
   assert.equal(log.length, 0, 'nothing nearby');
   Object.assign(player, { x: rock.x, z: rock.z });
   px.update(0.1);
-  assert.deepEqual(log, ['sfx:pop', 'say:found:roca']);
-  assert.equal(SA.inventory.count('roca'), 1);
+  assert.deepEqual(log, ['sfx:pop', 'say:found:fresa']);
+  assert.equal(SA.inventory.count('fresa'), 1);
   const node1 = px.group.children[spots.indexOf(rock)];
   assert.equal(node1.visible, false);
   Object.assign(player, { x: 0, z: 0 });
@@ -174,18 +173,18 @@ test('render: pickups are drawn, collected on contact with sound + speech, hidde
   assert.equal(node1.visible, true, 'grew back');
 
   // Space (via SA.spaceUse) reaches a little farther than walking does.
-  const flower = spots.filter((s) => s.item === 'roca')[1];
+  const flower = spots.filter((s) => s.item === 'fresa' && s.where === 'ground')[1];
   Object.assign(player, { x: flower.x + 2, z: flower.z });
   px.update(0.1);
-  assert.equal(SA.inventory.count('roca'), 1);
+  assert.equal(SA.inventory.count('fresa'), 1);
   assert.equal(listeners.keydown, undefined, 'no Space key of its own: SA.spaceUse dispatches');
   const near = px.world.reachable(player, SA.pickups.SPACE_RADIUS, []);
   assert.ok(near.some((n) => n.id === flower.id), 'reachable() lists finds within the Space radius');
   assert.ok(px.collectSpot(flower));
-  assert.equal(SA.inventory.count('roca'), 2);
+  assert.equal(SA.inventory.count('fresa'), 2);
   assert.equal(px.collectSpot(flower), null, 'already collected');
   assert.equal(px.world.reachable({ x: 1e6, z: 0 }, 2.4, []).length, 0);
-  assert.equal(log[log.length - 1], 'say:found:roca');
+  assert.equal(log[log.length - 1], 'say:found:fresa');
 });
 
 test('boot: index.html loads the pickup scripts in dependency order before the scene', () => {

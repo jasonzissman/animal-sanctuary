@@ -220,12 +220,16 @@ test('shade: the umbrella goes up beside the camel (la sombra), it lies down and
   rt.update(at(cur.stock.medicine));
   rt.update(at(cur.animal));
   doctor.update(at(cur.animal));
+  assert.equal(SA.inventory.has('sombrilla'), false, 'the umbrella is not in the bag before the step');
   rt.update(at(cur.stock.shade));
   assert.ok(said.includes('thing:sombrilla'));
   assert.equal(step(ctx), 'deliver');
+  assert.equal(SA.inventory.has('sombrilla'), true, 'AS-0450: while carried, the umbrella is a bag item (so it shows in the hotbar)');
+  assert.equal(SA.inventory.equipped(), 'sombrilla');
   assert.equal(doctor.view().rested, false);
   assert.equal(said.includes('thing:sombra'), false);
   const res = rt.update(at(cur.animal));
+  assert.equal(SA.inventory.has('sombrilla'), false, 'delivered by the camel: the umbrella leaves the bag again');
   assert.equal(res.status, 'step', 'the umbrella is followed by the wait (AS-0333)');
   assert.equal(step(ctx), 'recover');
   assert.equal(ctx.cheers.length, 0);

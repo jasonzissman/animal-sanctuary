@@ -11,7 +11,7 @@
  *   where     'land' (dry ground only) or 'shore' (on or beside water, e.g. a bridge)
  *   radius    keep-clear distance (world units) from the prop centre that wandering animals respect (SA.propAvoid)
  *   height    optional, solid only (AS-0176): top of the placed prop in world units; a jump above it clears it (rock only)
- *   mission   optional true (AS-0346): a story-mission prop (the hollow tree); the mission places it, so it is never in the sandbox tray
+ *   mission   optional true (AS-0346): a story-mission prop (the hollow tree); the mission places it, so it is never a hotbar habitat item (likewise sombrilla, Mission 5's shade; AS-0450 dropped the placeable rock)
  *   solid     true = also blocks the walking player (same radius); false = soft, the player walks through (flores)
  */
 (function (root) {
@@ -48,7 +48,6 @@
   var both = ['bosque', 'selva'];
   var props = [
     prop('flores', '🌼', 'las flores', 'flowers', 1, 'flowers', both, 'land', 1.2, false),
-    prop('roca', '🪨', 'la roca', 'rock', 1, 'rock', ['bosque', 'selva', 'desierto', 'montana'], 'land', 1.5, true),
     prop('arbol', '🌳', 'el árbol', 'tree', 2, 'tree', both, 'land', 1.5, true),
     prop('charca', '💧', 'la charca', 'pond', 3, 'pond', both, 'land', 2.4, true),
     prop('sombrilla', '⛱️', 'la sombrilla', 'umbrella', 2, 'umbrella', ['desierto'], 'land', 0.9, true),   // AS-0332: also the shade Mission 5 puts by the camel
@@ -58,7 +57,6 @@
   ];
   props.forEach(function (p) { if (p.id === 'arbolhueco') p.mission = true; });
 
-  props.forEach(function (p) { if (p.id === 'roca') p.height = 0.9; });   // a placed rock is low enough to hop over
   SA.data.defineKind('props', validateProp);
   SA.data.register('props', props);
   SA.data.register('vocab', props.map(function (p) {

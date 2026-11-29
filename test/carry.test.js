@@ -8,8 +8,8 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
 
 const line = (es, icon) => ({ es, icon });
 const ROWS = [{ id: 'm1', n: 1, es: 'Uno', en: 'One', icon: '1', reward: { stars: 3 },
-  steps: [{ kind: 'carry', item: 'roca', fragile: true, line: line('Lleva la roca', '🪨') },
-    { kind: 'deliver', item: 'roca', to: 'nido', line: line('Déjala en el nido', '🪺') }] },
+  steps: [{ kind: 'carry', item: 'pluma', fragile: true, line: line('Lleva la roca', '🪨') },
+    { kind: 'deliver', item: 'pluma', to: 'nido', line: line('Déjala en el nido', '🪺') }] },
 { id: 'm2', n: 2, es: 'Dos', en: 'Two', icon: '2', reward: { stars: 1 },
   steps: [{ kind: 'carry', item: 'cerdito', line: line('Lleva al cerdito', '🐷') },
     { kind: 'deliver', item: 'cerdito', to: 'mama', line: line('Con mamá', '🐖') }] }];
@@ -32,10 +32,10 @@ function setup() {
 test('pickUp: an item is added to the inventory and equipped; an animal fills the slot; holds() tells which', () => {
   const { SA, carry } = setup();
   assert.equal(carry.holds(), false);
-  assert.equal(carry.holds('roca'), false);
-  assert.equal(carry.pickUp('roca'), true);
-  assert.equal(SA.inventory.equipped(), 'roca');
-  assert.equal(carry.holds('roca'), true);
+  assert.equal(carry.holds('pluma'), false);
+  assert.equal(carry.pickUp('pluma'), true);
+  assert.equal(SA.inventory.equipped(), 'pluma');
+  assert.equal(carry.holds('pluma'), true);
   assert.equal(carry.holds('cerdito'), false);
   assert.equal(carry.pickUp('cerdito'), true);
   assert.equal(carry.holds('cerdito'), true);
@@ -51,7 +51,7 @@ test('a carry step advances only when the item is held', () => {
   carry.pickUp('cerdito');                                          // the wrong thing
   assert.equal(rt.update({ x: 0, z: 0 }).status, 'none');
   assert.equal(missions.active().step, 0);
-  carry.pickUp('roca');
+  carry.pickUp('pluma');
   assert.equal(rt.update({ x: 0, z: 0 }).status, 'step');
   assert.equal(missions.active().step, 1);
 });
@@ -70,7 +70,7 @@ test('a carry step with an animal (not an inventory item) works through the slot
 test('fragile: a jump wobbles the held thing, fades out, and never fails, drops or resets the step', () => {
   const { carry, rt, missions } = setup();
   missions.start('m1');
-  carry.pickUp('roca');
+  carry.pickUp('pluma');
   assert.equal(carry.fragile(), false);
   assert.equal(carry.jumped(), false);                              // not flagged fragile yet: no wobble
   assert.equal(carry.wobble().active, false);
@@ -85,20 +85,20 @@ test('fragile: a jump wobbles the held thing, fades out, and never fails, drops 
   for (let i = 0; i < 20; i++) { carry.update(0.016, { jump: null }); if (Math.abs(carry.wobble().angle) > 0.05) moved = true; }
   assert.ok(moved, 'the held thing swings');
   // still held, step untouched
-  assert.equal(carry.holds('roca'), true);
+  assert.equal(carry.holds('pluma'), true);
   assert.equal(missions.active().step, 1);
   for (let i = 0; i < 20; i++) carry.update(0.1, { jump: null });
   assert.deepEqual(JSON.parse(JSON.stringify(carry.wobble())), { active: false, angle: 0, tilt: 0, t: carry.DURATION });
-  assert.equal(carry.holds('roca'), true);
+  assert.equal(carry.holds('pluma'), true);
 });
 
 test('wobble: a held jump event triggers once; a double jump triggers again; non-fragile never wobbles', () => {
   const { carry } = setup();
-  carry.pickUp('roca');                                             // not fragile
+  carry.pickUp('pluma');                                             // not fragile
   carry.update(0.016, { jump: 'takeoff' });
   assert.equal(carry.wobble().active, false);
   carry.update(0.016, { jump: null });
-  carry.pickUp('roca', { fragile: true });
+  carry.pickUp('pluma', { fragile: true });
   carry.update(0.016, { jump: 'takeoff' });
   assert.equal(carry.wobble().active, true);
   for (let i = 0; i < 12; i++) carry.update(0.1, { jump: null });
@@ -114,28 +114,28 @@ test('wobble: a held jump event triggers once; a double jump triggers again; non
 test('a deliver step advances only when the carried item reaches its target', () => {
   const { carry, rt, missions } = setup();
   missions.start('m1');
-  carry.pickUp('roca');
+  carry.pickUp('pluma');
   rt.update({ x: 0, z: 0 });                                        // carry done
   assert.equal(rt.update({ x: 0, z: 0 }).status, 'none');           // far from the nido
   assert.equal(missions.active().step, 1);
   assert.equal(rt.update({ x: 7.4, z: 0 }).status, 'none');         // 2.6 away: just outside the default reach 2.5
-  assert.equal(carry.holds('roca'), true);
+  assert.equal(carry.holds('pluma'), true);
   assert.equal(rt.update({ x: 8, z: 0 }).status, 'complete');
-  assert.equal(carry.holds('roca'), false);
+  assert.equal(carry.holds('pluma'), false);
 });
 
 test('a deliver step does nothing when the item is not held, even at the target', () => {
   const { carry, rt, missions, SA } = setup();
   missions.start('m1');
-  carry.pickUp('roca');
+  carry.pickUp('pluma');
   rt.update({ x: 10, z: 0 });                                       // carry done (the step after is deliver, we are at the nido)
   carry.drop();
-  assert.equal(SA.inventory.has('roca'), false);
+  assert.equal(SA.inventory.has('pluma'), false);
   assert.equal(rt.update({ x: 10, z: 0 }).status, 'none');
   assert.equal(missions.active().step, 1);
-  assert.equal(carry.deliver({ x: 10, z: 0 }, { item: 'roca', to: 'nido' }, locate), null);
-  assert.equal(carry.deliver({ x: 10, z: 0 }, { item: 'roca', to: 'nowhere' }, locate), null);
-  assert.equal(carry.deliver(null, { item: 'roca', to: 'nido' }, locate), null);
+  assert.equal(carry.deliver({ x: 10, z: 0 }, { item: 'pluma', to: 'nido' }, locate), null);
+  assert.equal(carry.deliver({ x: 10, z: 0 }, { item: 'pluma', to: 'nowhere' }, locate), null);
+  assert.equal(carry.deliver(null, { item: 'pluma', to: 'nido' }, locate), null);
 });
 
 test('end to end: carry (fragile), jump-wobble, deliver completes the mission once with its reward; the pill follows each step', () => {
@@ -143,7 +143,7 @@ test('end to end: carry (fragile), jump-wobble, deliver completes the mission on
   missions.start('m1');
   pill.update();
   assert.equal(shown[shown.length - 1].icon, '🪨');
-  carry.pickUp('roca');
+  carry.pickUp('pluma');
   assert.equal(rt.update({ x: 0, z: 0 }).status, 'step');
   pill.update();
   assert.equal(shown[shown.length - 1].icon, '🪺');

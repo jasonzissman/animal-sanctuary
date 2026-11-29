@@ -19,6 +19,11 @@ current; when your change sets or changes something future tickets must follow, 
   removes + refunds it. `SA.spaceUse.setHabitat({ active, useAhead })` makes E / Enter build while a habitat item is armed (station boards
   and npcs still win; up a tree it does nothing). `props.frontGhost(player)` shows the green/red ghost each frame; a recent mouse hover keeps it
   under the pointer for 1.5 s so mouse-tap building still previews; unarmed hides it.
+  **Cleanup (AS-0450, slice 3 of AS-0382):** no sandbox toggle, tray or 🏡 entry remains (`game/ui/sandbox-view.js` is only the toast line; saved
+  props still restore at boot). **No 🪨:** the `roca` prop row, `roca` item, hand model and `roca-suelo` pickup are gone, so rocks are neither
+  placeable nor collectable (old saves ignore a held `roca`). **⛱️ `sombrilla`** is an item (`kind: 'find'`, non-stackable) only so Mission 5's
+  carry step can hold it: `SA.carry.pickUp` adds it to the bag and hand (so it shows on the hotbar) and `SA.carry.deliver` drops it at the
+  camel; it is never a habitat item (`armedProp()` is null) and never on the bar otherwise. Its prop row stays for `game/render/mission-doctor.js`.
 - **The camera is a shutter, not a pick (AS-0416).** While la cámara is the equipped hotbar item, Enter, E and Space, a tap/click
   anywhere in the 3D view, and a big 📷 button (bottom centre above the hotbar, only while the camera is in hand) all take a photo
   at once: no aiming at a mesh, and E / Enter never open the use chooser then (Space does not jump either). `SA.photoShutter`
@@ -755,7 +760,7 @@ current; when your change sets or changes something future tickets must follow, 
   silent. Easter-egg creatures only appear once photographed. `SA.album` (game/album.js, pure) reads/writes save `album: { animalId:
   'YYYY-MM-DD' }` (first-photo date, no images; `SA.photo.record` calls `SA.album.add`) and builds the cards from animal/part data
   (parts carry an optional `icon`); `game/ui/album-view.js` is the DOM page and pauses picking while open.
-- **Inventory and tools.** You start with *cámara, cepillo, esponja, venda* and find more (*fresas, rocas*;
+- **Inventory and tools.** You start with *cámara, cepillo, esponja, venda* and find more (*fresas*; rocas dropped in AS-0450;
   no flor/hoja items: flowers are walk-through decor only; `SA.save` drops retired `flor`/`hoja`/`platano`/`zanahoria`/`pez` from old saves).
   Food (AS-0155): `fresa` is the only active food in `foods.js` (kind kept for later); strawberries grow on trees and ground bushes
   in every biome; feed tasks ask only for fresas (counts stay) and the tray is just fresas; carnívoro/insectívoro animals get no feed task. Equip an item from the hotbar (tap or 1-9) and use it with **Space, a mouse click or a tap** on

@@ -32,10 +32,28 @@ test('slots map the starting kit to 1-4 then the 4 habitat items 5-8 (with star 
   assert.equal(SA.hotbar.slotItem(9), null);
 });
 
+test('AS-0450: ⛱️ la sombrilla is on the bar only while held (Mission 5); 🪨 la roca is never an item, a prop or a placeable', () => {
+  const { SA } = setup();
+  const ids = () => SA.hotbar.slots().map((x) => x.id);
+  assert.equal(ids().includes('sombrilla'), false, 'not on the bar by default');
+  assert.equal(ids().includes('roca'), false);
+  assert.equal(SA.data.get('items', 'roca'), null);
+  assert.equal(SA.data.get('props', 'roca'), null, 'no placeable rock');
+  assert.equal(SA.inventory.add('roca'), false, 'a rock cannot be collected either');
+  assert.equal(SA.data.get('items', 'sombrilla').name.es, 'la sombrilla');
+  assert.equal(SA.inventory.add('sombrilla'), true);
+  assert.equal(ids().includes('sombrilla'), true, 'while Mission 5 carries it');
+  assert.ok(SA.hotbar.slots().length <= SA.hotbar.MAX_SLOTS);
+  SA.hotbar.tapSlot(SA.hotbar.slots().find((x) => x.id === 'sombrilla').slot);
+  assert.equal(SA.hotbar.armedProp(), null, 'in hand it is not a building item: a ground tap never places it');
+  assert.equal(SA.inventory.remove('sombrilla'), true);
+  assert.equal(ids().includes('sombrilla'), false, 'gone again once delivered');
+});
+
 test('habitat items sit after the tools and before food and finds, are never saved, and arming one names the prop to place', () => {
   const { SA, storage } = setup();
   SA.inventory.add('fresa', 2);
-  SA.inventory.add('roca', 1);
+  SA.inventory.add('espina', 1);
   assert.deepEqual(plain(SA.hotbar.slots().map((x) => x.kind)),
     ['tool', 'tool', 'tool', 'tool', 'habitat', 'habitat', 'habitat', 'habitat', 'food', 'find']);
   assert.equal(SA.hotbar.armedProp(), null);
@@ -55,7 +73,7 @@ test('habitat items sit after the tools and before food and finds, are never sav
   SA.hotbar.pressKey('8');
   SA.save.flush();
   const again = setup(storage).SA;
-  assert.deepEqual(plain(again.save.get().inventory.items.map((i) => i.id)), ['camara', 'cepillo', 'esponja', 'venda', 'fresa', 'roca'], 'the save holds no habitat items');
+  assert.deepEqual(plain(again.save.get().inventory.items.map((i) => i.id)), ['camara', 'cepillo', 'esponja', 'venda', 'fresa', 'espina'], 'the save holds no habitat items');
   assert.equal(again.hotbar.slots().filter((x) => x.kind === 'habitat').length, 4, 'the bar still shows them');
   assert.equal(again.inventory.equipped(), null, 'a reload never starts with a building item armed');
 });
@@ -102,16 +120,16 @@ test('tapping a slot equips it, tapping it again unequips, other slots switch, b
 test('slots show counts, follow inventory changes and cap at nine', () => {
   const { SA } = setup();
   SA.inventory.add('fresa', 3);
-  SA.inventory.add('roca', 2);
+  SA.inventory.add('espina', 2);
   const s = SA.hotbar.slots();
   assert.equal(s.length, 10);
-  assert.deepEqual(plain(s.slice(8).map((x) => [x.slot, x.id, x.count])),[[9, 'fresa', 3], [10, 'roca', 2]]);
+  assert.deepEqual(plain(s.slice(8).map((x) => [x.slot, x.id, x.count])),[[9, 'fresa', 3], [10, 'espina', 2]]);
   assert.equal(SA.hotbar.pressKey('9').id, 'fresa');
   assert.equal(SA.hotbar.slots()[8].equipped, true);
   // using up the equipped item empties hands and the slot closes up
   SA.inventory.remove('fresa', 3);
   assert.equal(SA.inventory.equipped(), null);
-  assert.equal(SA.hotbar.slotItem(9), 'roca');
+  assert.equal(SA.hotbar.slotItem(9), 'espina');
   assert.equal(SA.hotbar.slotItem(10), null);
   // the shipped items stay under the cap: register a few fixture finds to hit it
   const extra = ['aaa', 'bbb', 'ccc', 'ddd'].map((id) => ({ id, icon: '?', name: { es: 'la ' + id, en: id }, gender: 'f', kind: 'find', stackable: true }));

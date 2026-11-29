@@ -23,7 +23,7 @@ function run(w, seconds, dt = 1 / 30) {
 test('props data carries a positive keep-clear radius, and validation rejects a bad one', () => {
   const SA = setup();
   for (const p of SA.data.all('props')) assert.ok(p.radius > 0 && p.radius <= 6, p.id);
-  const good = SA.data.get('props', 'roca');
+  const good = SA.data.get('props', 'arbol');
   for (const radius of [0, -1, NaN, '2', undefined, 7]) {
     assert.throws(() => SA.data.register('props', [{ ...good, id: 'zz', radius }]), /radius/);
   }
@@ -35,8 +35,8 @@ test('points(): one [x, z, radius] per valid record, radius from prop data, junk
     { id: 'p1', prop: 'arbol', x: 2, z: -4 },
     { id: 'p2', prop: 'charca', x: -6, z: 8 },
     { id: 'p3', prop: 'nope', x: 0, z: 0 },
-    { id: 'p4', prop: 'roca', x: NaN, z: 0 },
-    { id: 'p5', prop: 'roca', x: 'a', z: 0 },
+    { id: 'p4', prop: 'arbol', x: NaN, z: 0 },
+    { id: 'p5', prop: 'arbol', x: 'a', z: 0 },
     null,
     { id: 'p6' },
   ]);

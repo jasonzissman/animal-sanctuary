@@ -82,7 +82,7 @@ test('a jump with the fragile egg reacts once per takeoff, and a held takeoff ev
 test('no reaction for a thing that is not fragile or when nothing is carried', () => {
   const { carry, watch, sfx } = setup();
   assert.equal(watch.update(0.05, RUN), null);              // empty hands
-  carry.pickUp('roca');                                     // held but not flagged fragile
+  carry.pickUp('pluma');                                     // held but not flagged fragile
   assert.equal(watch.update(0.05, RUN), null);
   assert.equal(watch.update(0.05, JUMP), null);
   assert.deepEqual(sfx, []);

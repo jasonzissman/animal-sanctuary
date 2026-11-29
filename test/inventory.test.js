@@ -22,10 +22,10 @@ test('items data: starting tools, foods reusing foods.js ids, finds; articles ag
   const SA = setup();
   const items = SA.data.all('items');
   const ids = items.map((i) => i.id);
-  for (const id of ['camara', 'cepillo', 'esponja', 'venda', 'fresa', 'roca']) {
+  for (const id of ['camara', 'cepillo', 'esponja', 'venda', 'fresa', 'espina']) {
     assert.ok(ids.includes(id), id);
   }
-  for (const id of ['flor']) {
+  for (const id of ['flor', 'roca']) {
     assert.ok(!ids.includes(id), id + ' is not collectible');
     assert.equal(SA.data.all('vocab').filter((v) => v.key === 'item:' + id || v.key === 'found:' + id).length, 0, id + ' has no vocab');
   }
@@ -35,7 +35,7 @@ test('items data: starting tools, foods reusing foods.js ids, finds; articles ag
   assert.deepEqual(plain(SA.data.all('foods').map((f) => f.id)), ['fresa']);
   assert.ok(items.filter((i) => i.kind === 'food').every((i) => SA.data.get('foods', i.id)));
   assert.ok(items.filter((i) => i.kind === 'tool').every((i) => !i.stackable));
-  assert.equal(SA.data.get('vocab', 'item:roca').es, 'la roca');
+  assert.equal(SA.data.get('vocab', 'item:espina').es, 'la espina');
   assert.deepEqual(plain(SA.save.STARTING_KIT), ['camara', 'cepillo', 'esponja', 'venda']);
   assert.ok(SA.save.STARTING_KIT.every((id) => SA.data.get('items', id).kind === 'tool'));
 });
@@ -70,8 +70,8 @@ test('add/remove/count: stackables stack, tools do not, unknown or bad amounts a
   assert.equal(inv.add('camara'), false);
   assert.equal(inv.count('camara'), 1);
   for (const bad of ['nope', undefined, null, 42]) assert.equal(inv.add(bad), false);
-  for (const n of [0, -1, 1.5, NaN, '2']) assert.equal(inv.add('roca', n), false);
-  assert.equal(inv.count('roca'), 0);
+  for (const n of [0, -1, 1.5, NaN, '2']) assert.equal(inv.add('espina', n), false);
+  assert.equal(inv.count('espina'), 0);
   assert.equal(inv.add('flor'), false);
   assert.equal(inv.add('flor'), false);
   assert.equal(inv.remove('fresa'), true);
@@ -81,15 +81,15 @@ test('add/remove/count: stackables stack, tools do not, unknown or bad amounts a
   assert.equal(inv.remove('fresa', 2), true);
   assert.equal(inv.has('fresa'), false);
   assert.equal(inv.remove('fresa'), false);
-  assert.equal(inv.remove('roca', 0), false);
+  assert.equal(inv.remove('espina', 0), false);
 });
 
 test('list() follows items.js order and ignores unknown ids kept in the save', () => {
   const SA = setup();
-  SA.inventory.add('roca');
+  SA.inventory.add('espina');
   SA.inventory.add('fresa', 2);
   SA.save.update({ inventory: { items: [...SA.save.get().inventory.items, { id: 'mystery', count: 1 }] } });
-  assert.deepEqual(plain(SA.inventory.list().map((i) => i.id)), ['camara', 'cepillo', 'esponja', 'venda', 'fresa', 'roca']);
+  assert.deepEqual(plain(SA.inventory.list().map((i) => i.id)), ['camara', 'cepillo', 'esponja', 'venda', 'fresa', 'espina']);
   assert.equal(SA.inventory.list().find((i) => i.id === 'fresa').count, 2);
 });
 
@@ -107,7 +107,7 @@ test('equip works only for items you hold; removing the equipped item unequips i
   assert.equal(inv.equip('fresa'), true);
   inv.remove('fresa');
   assert.equal(inv.equipped(), 'fresa');
-  inv.add('roca');
+  inv.add('espina');
   assert.equal(inv.equipped(), 'fresa');
   inv.remove('fresa');
   assert.equal(inv.equipped(), null);
@@ -158,8 +158,8 @@ test('save normalises a damaged inventory: bad entries dropped, unowned equip cl
   assert.deepEqual(n({ items: 'x', equipped: 'camara' }), kit);
   assert.deepEqual(n({ items: [], equipped: 'camara' }), { items: [], equipped: null });
   assert.deepEqual(n({ items: [null, 5, { id: 'Bad' }, { id: 7, count: 1 }, { id: 'pez', count: 0 }, { id: 'pez', count: -2 },
-    { id: 'roca', count: 2.7 }, { id: 'roca', count: 9 }], equipped: 'pez' }), { items: [{ id: 'roca', count: 2 }], equipped: null });
-  assert.deepEqual(n({ items: [{ id: 'roca', count: 1 }], equipped: 'roca' }), { items: [{ id: 'roca', count: 1 }], equipped: 'roca' });
+    { id: 'espina', count: 2.7 }, { id: 'espina', count: 9 }], equipped: 'pez' }), { items: [{ id: 'espina', count: 2 }], equipped: null });
+  assert.deepEqual(n({ items: [{ id: 'espina', count: 1 }], equipped: 'espina' }), { items: [{ id: 'espina', count: 1 }], equipped: 'espina' });
 });
 
 test('old saves holding flor or other foods load cleanly with them removed (also the equipped one)', () => {
@@ -183,7 +183,7 @@ test('AS-0351: the leaves of Mission 9 (hoja) are a real item and survive a relo
 
 test('inventory keeps working without localStorage (in-memory fallback)', () => {
   const SA = loadGame(FILES);
-  assert.equal(SA.inventory.add('roca'), true);
-  assert.equal(SA.inventory.equip('roca'), true);
-  assert.equal(SA.inventory.equipped(), 'roca');
+  assert.equal(SA.inventory.add('espina'), true);
+  assert.equal(SA.inventory.equip('espina'), true);
+  assert.equal(SA.inventory.equipped(), 'espina');
 });

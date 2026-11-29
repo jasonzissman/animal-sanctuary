@@ -15,6 +15,7 @@
  *   SA.albumPics.list(animalId)         the saved [{ id, date }] of a species (oldest first)
  *   SA.albumPics.load(animalId, store?) Promise<[{ id, date, src }]>: those pictures read from the store (src = JPEG data URL); missing
  *                                       ones are skipped, [] when the store is unavailable. Never rejects (AS-0237, the album view).
+ *   SA.albumPics.sweep(store?)          Promise<number>: startup clean-up (AS-0277), deletes stored pictures that save.album does not reference.
  */
 (function (root) {
   'use strict';
@@ -91,8 +92,34 @@
     }
   }
 
+  // AS-0277: drops fire-and-forget, so a session closed between put and del can leave stray blobs. Run once at startup (never while a
+  // photo is in flight): deletes every stored key that no save.album entry references. Resolves with how many were deleted; 0 when the
+  // store is unavailable, the save cannot be read or the keys cannot be listed. Never rejects.
+  function sweep(st) {
+    try {
+      st = st || store || SA.photoStore;
+      if (!st || typeof st.keys !== 'function' || typeof st.del !== 'function' || !SA.save) return Promise.resolve(0);
+      var album = SA.save.get().album || {};   // absent until the first photo: then every stored picture is stray
+      if (typeof album !== 'object') return Promise.resolve(0);
+      var used = {};
+      Object.keys(album).forEach(function (k) {
+        var pics = album[k] && album[k].pics;
+        if (Array.isArray(pics)) pics.forEach(function (p) { if (p && typeof p.id === 'string') used[p.id] = true; });
+      });
+      return Promise.resolve(st.keys()).then(function (keys) {
+        if (!Array.isArray(keys)) return 0;
+        var stray = keys.filter(function (k) { return typeof k === 'string' && !Object.prototype.hasOwnProperty.call(used, k); });
+        return Promise.all(stray.map(function (k) {
+          try { return Promise.resolve(st.del(k)).then(function (ok) { return ok ? 1 : 0; }, function () { return 0; }); } catch (e) { return Promise.resolve(0); }
+        })).then(function (r) { return r.reduce(function (a, b) { return a + b; }, 0); });
+      }).catch(function () { return 0; });
+    } catch (e) {
+      return Promise.resolve(0);
+    }
+  }
+
   SA.albumPics = {
-    NEWEST: NEWEST, keep: keep, cropRect: cropRect, list: list, shot: shot, load: load,
+    NEWEST: NEWEST, keep: keep, cropRect: cropRect, list: list, shot: shot, load: load, sweep: sweep,
     setCapture: function (fn) { capture = typeof fn === 'function' ? fn : null; },
     setStore: function (s) { store = s || null; }
   };

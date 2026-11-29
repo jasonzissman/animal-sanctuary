@@ -38,6 +38,8 @@
           special: { cielo: function () { return stage.skyView ? stage.skyView.capture() : null; } } }));   // the sky photo (AS-0371)
       }
     } catch (e) { report('photoCapture.start', e); }
+    // Startup sweep (AS-0277): remove pictures a closed session left behind (stored but dropped from save.album). Best effort.
+    try { if (SA.albumPics && SA.albumPics.sweep) SA.albumPics.sweep(); } catch (e) { report('albumPics.sweep', e); }
     var game = null;
     // The rescue mission (SA.mission, played by SA.missionFlow): find an animal that fits, help it, then la cámara photo.
     try { game = SA.mission.create({ biome: function () { return SA.round.biomeForRig(stage.rig); } });

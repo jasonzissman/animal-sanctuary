@@ -87,6 +87,7 @@ globalThis.SA_MANIFEST = {
     'game/render/photo-board.js',
     'game/render/station-night.js',
     'game/render/telescope.js',
+    'game/render/station-rail.js',
     'game/render/station.js',
     'game/render/station-wardrobe.js',
     'game/render/station-poster.js',

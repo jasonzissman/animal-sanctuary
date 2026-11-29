@@ -43,9 +43,12 @@ test('the step pill: stepTop is a small top-centre pill clear of everything but 
     check(w, h, hud.IDS.filter((id) => id !== 'prompt' && id !== 'stepCentre'), `${w}x${h} with stepTop`);
     const r = hud.layout({ width: w, height: h });
     const top = r.stepTop, centre = r.stepCentre;
-    assert.ok(Math.abs(top.left + top.width / 2 - w / 2) <= 1, `${w}x${h}: stepTop centred`);
     assert.equal(top.top, 12);
-    assert.ok(top.height <= h * 0.06 && top.width <= w * 0.45, `${w}x${h}: stepTop is small`);
+    assert.ok(top.height <= h * 0.06, `${w}x${h}: stepTop is small`);
+    if (w >= hud.COMPACT_BELOW) {   // phones get the wide top row instead (AS-0424, below)
+      assert.ok(Math.abs(top.left + top.width / 2 - w / 2) <= 1, `${w}x${h}: stepTop centred`);
+      assert.ok(top.width <= w * 0.45, `${w}x${h}: stepTop is narrow`);
+    }
     assert.ok(hud.onScreen(centre, w, h));
     assert.ok(Math.abs(centre.left + centre.width / 2 - w / 2) <= 1, `${w}x${h}: stepCentre centred`);
     assert.ok(centre.height > top.height && centre.width >= top.width, `${w}x${h}: medium is bigger than small`);
@@ -54,6 +57,26 @@ test('the step pill: stepTop is a small top-centre pill clear of everything but 
       assert.ok(!hud.overlaps(centre, r[id]), `${w}x${h}: stepCentre vs ${id}`);
     }
   }
+});
+
+test('AS-0424: on a phone the step pill takes the whole top row left of the snapshot; the star badge sits below it', () => {
+  for (const [w, h] of [[375, 667], [390, 844], [414, 896]]) {
+    const r = hud.layout({ width: w, height: h });
+    assert.equal(r.stepTop.left, 12);
+    assert.equal(r.stepTop.left + r.stepTop.width, r.snapshot.left - 12, `${w}x${h}: spans up to the snapshot column`);
+    assert.ok(r.stepTop.width >= 190, `${w}x${h}: stepTop is wide enough for a 6-word line (${r.stepTop.width}px)`);
+    // with the prompt hidden (a mission step is showing) the stars still clear the pill, and transients clear both
+    const vis = hud.IDS.filter((id) => id !== 'prompt' && id !== 'stepCentre');
+    const v = check(w, h, vis, `${w}x${h} step + stars + transients`);
+    assert.ok(v.stars.top >= v.stepTop.top + v.stepTop.height, `${w}x${h}: stars below stepTop`);
+    // the free-roam prompt keeps its place and the stars stay under it
+    const p = hud.layout({ width: w, height: h }, ['prompt', 'stars']);
+    assert.equal(p.prompt.top, 12);
+    assert.ok(p.stars.top >= p.prompt.top + p.prompt.height);
+  }
+  // desktop / tablet: the pill stays centred and the stars keep the top-left corner when there is no prompt
+  assert.equal(hud.layout({ width: 1280, height: 800 }, ['stars']).stars.top, 12);
+  assert.equal(hud.layout({ width: 768, height: 1024 }, ['stars']).stars.top, 12);
 });
 
 test('every combination of transient overlays keeps the layout clean at 4 sizes', () => {

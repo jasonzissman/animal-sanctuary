@@ -16,7 +16,8 @@
  *   bottomLeft    the joystick                                                (stack up, above the tray if it reaches it)
  *   bottomRight   orbit pad (2x2), and left of it use / jump / climb          (stack up, above the tray if it reaches it)
  *   step          stepCentre (medium, above the screen middle) and stepTop (small, top centre): the ONE mission step pill, first centred,
- *                 then settled at the top (SA.missionStepStage). stepTop replaces the free-roam prompt, so it may share its space; always reserved
+ *                 then settled at the top (SA.missionStepStage). stepTop replaces the free-roam prompt, so it may share its space; always reserved.
+ *                 On a phone (< COMPACT_BELOW wide) stepTop spans the whole top row left of the snapshot and the star badge sits below it (AS-0424)
  *   floating      hintArrow and clickFx follow the camera / pointer; their rect is a free parking spot (nothing overlaps it)
  * Side columns always reserve the feed tray's slot, so touch buttons never jump when feeding starts.
  */
@@ -84,9 +85,11 @@
     var rightLimit = W - M - (on.snapshot ? dim('snapshot')[0] : 0) - M;   // content left of the right column ends here
 
     // topLeft: the prompt is a small pill, the star badge sits under it.
-    var ly = M;
+    // AS-0424: on a phone the step pill takes the whole top row, so the star badge always sits below it (even with no prompt).
+    var phone = W < COMPACT_BELOW, ly = M;
     pick('topLeft', on).forEach(function (id) {
       var d = dim(id);
+      if (id === 'stars' && phone) ly = Math.max(ly, M + pill(W, H)[1] + G);
       out[id] = rect(M, ly, d[0], d[1]);
       ly += d[1] + G;
     });
@@ -145,7 +148,9 @@
     var pl = pill(W, H), leftEdge = M + dim('stars')[0] + M;
     var half = Math.max(0, Math.min(W / 2 - leftEdge, rightLimit - W / 2));
     var tw2 = Math.max(Math.min(pl[0], Math.floor(2 * half)), 1);
-    out.stepTop = rect(W / 2 - tw2 / 2, M, tw2, pl[1]);
+    // AS-0424: on a phone (< COMPACT_BELOW px wide) the centred pill would be only ~140 px wide: it takes the whole top row left of the
+    // right column instead (about 255 px at 375 px wide), with the star badge pushed below it (see ly above).
+    out.stepTop = phone ? rect(M, M, Math.max(rightLimit - M, 1), pl[1]) : rect(W / 2 - tw2 / 2, M, tw2, pl[1]);
     var cw2 = Math.min(Math.floor(W * 0.8), 640);
     var ch2 = Math.max(2 * pl[1], Math.round(H * 0.13)), cy2 = H * 0.3;
     if (W - 2 * M < HOTBAR_SLOTS * HOTBAR_MIN + (HOTBAR_SLOTS - 1) * HOTBAR_GAP) {   // AS-0475: the two-row hotbar lifts the touch buttons: stay above them

@@ -7,7 +7,7 @@
  *       more stones sit along the stream. Same seed, same layout (default SEED). The default layout is built once and cached.
  *   SA.forestStreams.streams()     the cached default layout
  *   SA.forestStreams.halfWidth(t)  half the water width at fraction t (0..1) along a stream: a thin trickle at the source, wider downstream
- *   SA.forestStreams.distance(x, z) -> metres from the nearest stream centre line (Infinity when far); allocates nothing
+ *   SA.forestStreams.distance(x, z) -> metres from the nearest stream centre line (Infinity when far; optional 3rd arg widens the bounding-box cut-off); allocates nothing
  *   SA.forestStreams.inWater(x, z, pad?) true within the water's half width (+ pad) of a stream
  *   SA.forestStreams.stoneSolids() -> [[x, z, r, h], ...] the stones as LOW SOLIDS for SA.player (jump onto them, stand on top, h above ground)
  * The ground is NOT carved: the water is a thin ribbon laid on the terrain (game/render/forest-streams.js), so SA.map.isWater stays
@@ -134,8 +134,10 @@
     return px * px + pz * pz;
   }
 
-  function distance(x, z) {
-    var list = streams(), best = Infinity, reach = HALF_MAX + 0.5;
+  /** `maxReach` (optional, default HALF_MAX + 0.5) is how far past a stream's bounding box a point is still measured, so callers that fade
+   *  out over a wider band (the AS-0304 wet bank, 3.2 m) get a true distance there instead of an abrupt Infinity. */
+  function distance(x, z, maxReach) {
+    var list = streams(), best = Infinity, reach = maxReach > HALF_MAX + 0.5 ? maxReach : HALF_MAX + 0.5;
     for (var i = 0; i < list.length; i++) {
       var b = cachedBox[i];
       if (x < b.x0 - reach || x > b.x1 + reach || z < b.z0 - reach || z > b.z1 + reach) continue;

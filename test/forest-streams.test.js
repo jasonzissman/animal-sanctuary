@@ -171,9 +171,26 @@ test('terrain vertex colours beside a stream are darker than the same spot witho
   }
   let checked = 0;
   for (let x = -50; x < -2; x += 3.7) for (let z = -20; z < 20; z += 3.1) {
-    if (TC.forestStreams.distance(x, z) >= T.WET_REACH) { assert.deepEqual({ ...T.groundColor(x, z, 0, 7) }, { ...bare.groundColor(x, z, 0, 7) }); checked++; }
+    if (TC.forestStreams.distance(x, z, T.WET_REACH) >= T.WET_REACH) { assert.deepEqual({ ...T.groundColor(x, z, 0, 7) }, { ...bare.groundColor(x, z, 0, 7) }); checked++; }
   }
   assert.ok(checked > 10);
+});
+
+test('the wet-bank tint fades smoothly past a stream\'s bounding box and source tip (no abrupt cut-off)', () => {
+  const T = TC.terrain, FS = TC.forestStreams;
+  assert.equal(FS.distance(1e4, 1e4, T.WET_REACH), Infinity);
+  for (const st of FS.streams()) {
+    const ends = [st.points[0], st.points[st.points.length - 1]];
+    for (const q of st.points) ends.push(q);   // every vertex: covers the bbox extremes in all four directions
+    for (const q of ends) for (const [ux, uz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      let prev = null;
+      for (let d = 0; d <= 4; d += 0.25) {
+        const x = q[0] + ux * d, z = q[1] + uz * d, s = T.wetBank(FS.distance(x, z, T.WET_REACH));
+        if (prev !== null) assert.ok(Math.abs(s - prev) < 0.45, `jump ${prev} -> ${s} at (${x}, ${z})`);
+        prev = s;
+      }
+    }
+  }
 });
 
 test('with the real three.js: a thin foam strip hugs both banks of every stream', () => {

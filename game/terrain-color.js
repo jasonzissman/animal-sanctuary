@@ -147,7 +147,7 @@
         o.b += (DIRT_A[2] + (DIRT_B[2] - DIRT_A[2]) * dn - o.b) * k;
       }
     }
-    if (SA.forestStreams && x < FOREST_HI + 3 && x > FOREST_LO - 3) applyWet(o, wetBank(SA.forestStreams.distance(x, z)));   // AS-0304: darker wet banks
+    if (SA.forestStreams && x < FOREST_HI + 3 && x > FOREST_LO - 3) applyWet(o, wetBank(SA.forestStreams.distance(x, z, WET_REACH)));   // AS-0304: darker wet banks
     if (SA.mountainTrail && x < TRAIL_HI) {   // AS-0309: the switchback trail is lighter, warmer ground than the grey scree and the snow beside it
       var trail = SA.mountainTrail.strength(x, z);
       if (trail > 0) {

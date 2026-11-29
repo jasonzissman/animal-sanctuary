@@ -186,5 +186,7 @@ test('Álbum completo is still earned when every real species is photographed (w
   real.forEach((a) => SA.photo.record(a.id));
   await new Promise((r) => setTimeout(r, 20));
   assert.deepEqual(plain(SA.album.progress()), { found: real.length, total: real.length });
-  assert.ok(plain(badges.check([])).includes('album-completo'));
+  // AS-0276: the last photo already ran badges.check, so the badge is saved and a later check returns nothing new
+  assert.ok(plain(badges.earnedIds()).includes('album-completo'));
+  assert.deepEqual(plain(badges.check([])), []);
 });

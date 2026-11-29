@@ -489,6 +489,9 @@
           if (SA.missionRuntime && task) { try { SA.missionRuntime.report({ type: 'helped', animal: task.animalId, careTask: task.taskId }); } catch (e) { /* missions never break play */ } }
           // A roaming encounter's help (AS-0245): logged as a rescue and resolved; the card then clears like any finished small task.
           if (encFlow && encFlow.onCareDone(task)) { if (ctl) ctl.begin(); return; }
+          // Any other finished care task is one rescue in the log (AS-0276); a newly earned badge toasts like an encounter's.
+          var logged = SA.careFlow.logRescue(task);
+          if (logged && logged.earned && logged.earned.length) view.toast(logged.earned.map(function (b) { return b.icon; }).join(' ') + ' ' + logged.earned[0].es);
           if (!ctl) return; if (ctl.onCareDone) ctl.onCareDone(task); else ctl.begin(); } });
     }
     // o.mission (SA.mission): the rescue flow (find, help, photo; game/ui/mission-flow.js) drives the card instead of a plain round.

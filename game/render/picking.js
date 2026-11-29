@@ -53,12 +53,42 @@
       return out;
     }
 
+    // AS-0400: every pick volume is at least SA.pickZone.MIN_PX (TOUCH_PX for a finger) wide on screen, so thin legs, paws, ears and
+    // tails are easy to hit. Only the invisible boxes grow (from their planned size, userData.basePick); the drawn parts never change.
+    // Animals farther than FIT_RANGE keep their last size (they cannot be reached anyway).
+    var FIT_RANGE = 40, wv = new THREE.Vector3();
+    function fitVolumes(r, touch) {
+      if (!SA.pickZone) return;
+      camera.updateMatrixWorld();
+      animals.children.forEach(function (g) {
+        if (g.visible === false || !g.userData || !g.userData.pickVolumes || camera.position.distanceTo(g.position) > FIT_RANGE) return;
+        var scale = g.scale ? g.scale.x : 1;
+        g.userData.pickVolumes.forEach(function (v) {
+          var base = v.userData.basePick || (v.userData.basePick = [v.scale.x, v.scale.y, v.scale.z]);
+          wv.setFromMatrixPosition(v.matrixWorld);
+          var s = SA.pickZone.forView(base, { depth: camera.position.distanceTo(wv), fov: camera.fov || 50, viewH: r.height, scale: scale, touch: touch });
+          if (s[0] === v.scale.x && s[1] === v.scale.y && s[2] === v.scale.z) return;
+          v.scale.set(s[0], s[1], s[2]);
+          v.updateMatrixWorld(true);
+        });
+      });
+    }
+
+    // px from the pointer to a hit part's centre on screen: with overlapping enlarged zones the nearest part wins (choosePick).
+    function nearFn(r, clientX, clientY) {
+      return function (h) {
+        wv.setFromMatrixPosition(h.object.matrixWorld).project(camera);
+        return Math.hypot(r.left + (wv.x * 0.5 + 0.5) * r.width - clientX, r.top + (-wv.y * 0.5 + 0.5) * r.height - clientY);
+      };
+    }
+
     function pickAt(clientX, clientY) {
       var r = canvas.getBoundingClientRect();
       if (!r.width || !r.height) return null;
+      fitVolumes(r, lastType === 'touch');
       ndc.set(((clientX - r.left) / r.width) * 2 - 1, -(((clientY - r.top) / r.height) * 2 - 1));
       raycaster.setFromCamera(ndc, camera);
-      var hit = SA.animalPlan.choosePick(raycaster.intersectObjects(volumes(), false));
+      var hit = SA.animalPlan.choosePick(raycaster.intersectObjects(volumes(), false), SA.pickZone ? nearFn(r, clientX, clientY) : null);
       if (!hit) return null;
       var u = hit.object.userData;
       if (!partsOn(u.animalId)) return wholeHit(u.animalId, u.instanceId);

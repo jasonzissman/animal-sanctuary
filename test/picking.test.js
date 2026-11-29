@@ -104,7 +104,7 @@ function makeEl() {
 function stage(english, noTask) {
   const files = ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/data/parts.js',
     'game/data/biomes.js', 'game/data/animals.js', 'game/map.js', 'game/animal-plan.js', 'game/render/zigzag.js', 'game/render/instances.js', 'game/render/animals.js',
-    'game/picking.js', 'game/aim.js', 'game/render/picking.js'];
+    'game/picking.js', 'game/aim.js', 'game/pick-zone.js', 'game/render/picking.js'];
   const ctx = vm.createContext({ console });
   ctx.window = ctx; ctx.self = ctx;
   ctx.document = { createElement: makeEl, body: makeEl() };
@@ -355,4 +355,62 @@ test('a task on one animal leaves the others whole; its own parts glow, chip and
   s.handlers.pointerup(ev(400, 300));
   assert.deepEqual(said, ['part:' + part.part]);
   assert.equal(s.ctx.document.body.children[0].style.display, 'flex', 'the chip shows');
+});
+
+// ---- AS-0400: bigger invisible pick volumes for thin parts; overlapping zones pick the part nearest the pointer ----
+function legSpot(s, pxAside, noTask) {
+  // The mono's thin legs: only that one monkey is visible, with a care task on it, so its parts are individually pickable.
+  const { THREE, camera } = s;
+  const g = s.animals.getObjectByName('mono#0');
+  for (const c of s.animals.children) c.visible = c === g;
+  s.SA.picking.setActiveTask(noTask ? null : { animalId: 'mono', done: false });
+  s.animals.updateMatrixWorld(true);
+  const leg = g.userData.pickVolumes.filter((v) => v.userData.part === 'patas').sort((a, b) => a.position.y - b.position.y)[0];
+  const bottom = new THREE.Vector3(); leg.getWorldPosition(bottom);
+  camera.position.set(bottom.x + 5, bottom.y + 1.5, bottom.z + 5);
+  camera.lookAt(bottom); camera.updateMatrixWorld(true);
+  const p = bottom.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * 800 + pxAside, y: (-p.y * 0.5 + 0.5) * 600, leg };
+}
+
+test('a tap a little beside a leg (inside the enlarged zone) picks the leg; the drawn model is untouched', () => {
+  const s = stage(false);
+  const meshes = s.g.children.filter((m) => !m.userData.pick).map((m) => m.scale.toArray().join());
+  const spot = legSpot(s, 21);
+  const hit = s.picking.pickAt(spot.x, spot.y);
+  assert.ok(hit && hit.part === 'patas', 'beside the leg still picks the leg: ' + JSON.stringify(hit && hit.part));
+  assert.deepEqual(s.g.children.filter((m) => !m.userData.pick).map((m) => m.scale.toArray().join()), meshes, 'visible meshes unchanged');
+  const base = spot.leg.userData.basePick;
+  assert.ok(spot.leg.scale.x >= base[0] && spot.leg.scale.z >= base[2], 'never shrunk');
+  assert.ok(spot.leg.scale.x > base[0], 'the thin leg zone grew');
+  // How far beside the leg a tap still picks it: reaches farther than with the old, un-grown volumes (what made legs hard to click).
+  const reach = (st) => {
+    let px = 0;
+    for (; px < 120; px += 2) {
+      const sp = legSpot(st, px), h = st.picking.pickAt(sp.x, sp.y);
+      if (!h || h.part !== 'patas') break;
+    }
+    return px;
+  };
+  const old = stage(false);
+  delete old.SA.pickZone;
+  assert.ok(reach(s) >= reach(old) + 6, 'the enlarged zone reaches farther beside the leg: ' + reach(s) + ' vs ' + reach(old));
+});
+
+test('partsActive rule unchanged: with no task a tap beside the leg is the whole animal, never a part', () => {
+  const s = stage(false, true);
+  const spot = legSpot(s, 16, true);
+  const hit = s.picking.pickAt(spot.x, spot.y);
+  assert.ok(!hit || hit.part === null);
+});
+
+test('a finger gets a bigger zone than a mouse', () => {
+  const s = stage(false);
+  const spot = legSpot(s, 0);
+  s.picking.pickAt(spot.x, spot.y);
+  const mouse = spot.leg.scale.x;
+  s.handlers.pointerdown(ev(spot.x, spot.y));
+  s.handlers.pointerup(ev(spot.x, spot.y));     // touch pointer: lastType = touch
+  s.picking.pickAt(spot.x, spot.y);
+  assert.ok(spot.leg.scale.x > mouse, 'touch zone is larger');
 });

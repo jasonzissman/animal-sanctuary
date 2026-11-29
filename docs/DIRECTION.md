@@ -805,6 +805,11 @@ current; when your change sets or changes something future tickets must follow, 
   outline wraps the whole animal, Use/tap emits `{ animalId, item? }` with no `part`, nothing glows. Pure rule `SA.aim.partsActive(animalId,
   careTask)`; `SA.careFlow` calls `SA.picking.setActiveTask(task)` on offer and `(null)` on finish; `render/picking.js` gives whole-animal
   hits `{ part: null, mesh: body, node: group }`. Code reading a pick must treat a missing `part` as "the animal" (default `'cuerpo'`).
+- **Small parts have a minimum tap zone (AS-0400).** Every invisible pick volume is grown each pick/hover (never the drawn mesh) so
+  no side is under `SA.pickZone.MIN_PX` (44 px; `TOUCH_PX` 64 for a finger) on screen, capped at 1 m (`game/pick-zone.js`, pure;
+  `render/picking.js` `fitVolumes` keeps the planned size in `userData.basePick`). Zones then overlap, so `SA.animalPlan.choosePick(hits,
+  near)` picks, among hits just behind the nearest surface, the part whose projected centre is nearest the pointer. Reach and
+  `partsActive` rules are unchanged.
 - **Forgiving aim.** The nearest in-reach part within a generous radius highlights and stays highlighted, so being a
   few pixels off the feet still counts. A 7-year-old should never fight the aim. Built (AS-0081): `SA.aim` (game/aim.js,
   pure) = `nearest(pointer, candidates, {touch})` + `create()` sticky target with hysteresis (acquire 48px, ×1.5 for touch,

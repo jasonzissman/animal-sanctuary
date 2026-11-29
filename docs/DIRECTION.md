@@ -46,6 +46,10 @@ current; when your change sets or changes something future tickets must follow, 
   photo missions need only `photoSubjects()` + registering the module name in `SA.photoMissions`. The census step photographs EVERY
   listed animal in range in the frame (`SA.photo.shoot` `many`; one pick each). The telescope's sky photo is `SA.missionSky.snap()`:
   the 📷 button or Enter / E / Space inside the sky view (`game/ui/sky-view-ui.js`; the world's shutter is paused there).
+  **Viewfinder (AS-0418):** while la cámara is equipped, corner brackets frame the middle of the view, sized from
+  `SA.photo.FRAME_FRACTION` (the area the photo counts). A `far` shutter verdict shows a brief icon cue (🚶➡️) and speaks
+  `phrase:mascerca` "¡Más cerca!" instead of the old "¡Acércate!" bubble; it fades by itself, never a miss. `game/ui/viewfinder.js`
+  (`SA.viewfinder`: pure `frameRect` / `cueFor` / `fade`, thin DOM `create`).
   **Photo step hint (AS-0423):** while a photo/census step is current and la cámara is NOT equipped, the step pill adds a small
   "⏎ / tap" chip and the camera hotbar slot glows green (pulsing; static under reduced motion). Both vanish once it is in hand.
   The decision is the pure `SA.photoHint.state({ step, equipped, slots })` (`game/photo-hint.js`); the pill and `hotbar-view.js` only apply it.

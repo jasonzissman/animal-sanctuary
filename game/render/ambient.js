@@ -51,14 +51,22 @@
 
     // Live [x, z, bodyRadius] of every other GROUND animal (wander position, so a flyLoop's circle does not count), so a
     // wanderer keeps SA.spacing.GAP from them on every step. Treetop animals live in the canopy and are left out.
+    // AS-0500: each wanderer owns one scratch array (and its [x, z, r] tuples), refilled in place on every step; SA.wander only reads it
+    // within that step, so nothing is allocated per wander step once the pool has grown to the herd size.
     function othersOf(id) {
+      var pts = [], used = 0;
       return function () {
-        var pts = [];
-        if (!rigList) return pts;      // called while the rigs are still being built
-        for (var i = 0; i < rigList.length; i++) {
-          var o = rigList[i];
-          if (rigKeys[i] !== id && !o.perched) pts.push([o.wx, o.wz, o.r]);
+        used = 0;
+        if (rigList) {      // else called while the rigs are still being built
+          for (var i = 0; i < rigList.length; i++) {
+            var o = rigList[i];
+            if (rigKeys[i] === id || o.perched) continue;
+            var p = pts[used] || (pts[used] = [0, 0, 0]);
+            p[0] = o.wx; p[1] = o.wz; p[2] = o.r;
+            used++;
+          }
         }
+        pts.length = used;
         return pts;
       };
     }
@@ -221,6 +229,6 @@
 
     function setAvoid(points) { rigList.forEach(function (r) { r.w.setAvoid(points); }); }
 
-    return { update: update, hold: hold, release: release, pin: pin, unpin: unpin, setCue: setCue, setTangled: setTangled, flyLoop: flyLoop, setAvoid: setAvoid, rigs: rigs };
+    return { update: update, hold: hold, release: release, pin: pin, unpin: unpin, setCue: setCue, setTangled: setTangled, flyLoop: flyLoop, setAvoid: setAvoid, rigs: rigs, rigKeys: rigKeys, rigList: rigList };   // AS-0500: the cached arrays, for per-frame loops (sleep-fx)
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -15,7 +15,7 @@
     var group = new THREE.Group();
     group.name = 'sleepFx';
     opts.scene.add(group);
-    var pool = [], snore = null, ranked = [];
+    var pool = [], snore = null, ranked = [], listed = null, listKeys = null, listRigs = null;
 
     function build() {
       for (var s = 0; s < SLOTS; s++) {
@@ -40,12 +40,19 @@
       t += Math.min(dt, 0.1);
       var pl = opts.getPlayer ? opts.getPlayer() : null, px = pl ? pl.x : 0, pz = pl ? pl.z : 0;
       ranked.length = 0;
-      Object.keys(rigs).forEach(function (k) {
-        var r = rigs[k];
-        if (!r.sleeping || r.sleepAmt < 0.5) return;
+      // AS-0500: iterate a cached rig list (ambient's own rigKeys / rigList, built once) instead of Object.keys(rigs) every frame;
+      // a bare rigs object (tests) is listed once and again only if the object itself is replaced.
+      var keys = opts.ambient.rigKeys, list = opts.ambient.rigList;
+      if (!keys || !list) {
+        if (listed !== rigs) { listed = rigs; listKeys = Object.keys(rigs); listRigs = listKeys.map(function (k) { return rigs[k]; }); }
+        keys = listKeys; list = listRigs;
+      }
+      for (var ri = 0; ri < list.length; ri++) {
+        var r = list[ri];
+        if (!r.sleeping || r.sleepAmt < 0.5) continue;
         var d = Math.hypot(r.g.position.x - px, r.g.position.z - pz);
-        if (d <= RANGE) ranked.push({ k: k, r: r, d: d });
-      });
+        if (d <= RANGE) ranked.push({ k: keys[ri], r: r, d: d });
+      }
       ranked.sort(function (a, b) { return a.d - b.d; });
       var n = Math.min(ranked.length, SLOTS);
       if (n && !pool.length) build();

@@ -247,6 +247,27 @@ test('sleep-fx: Zzz float over near sleepers only, face the camera, fade, and a 
   assert.equal(visible().length, 0, 'it woke: the Zzz are gone');
 });
 
+test('AS-0500: sleep-fx lists the rigs once (ambient.rigList) and never calls Object.keys per frame', () => {
+  const ctx = vm.createContext({ console });
+  ctx.window = ctx;
+  for (const f of ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/sleep.js', 'game/render/block-text.js', 'game/render/sleep-fx.js']) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+  }
+  const { THREE, SA } = ctx;
+  SA.audio = { sfx() {} };
+  const rig = (x) => ({ sleeping: true, sleepAmt: 1, top: 1, sy: 1, animal: {}, g: { position: { x, y: 0, z: 0 } } });
+  const rigs = { 'a#0': rig(2), 'b#0': rig(3) };
+  const ambient = { rigs, rigKeys: Object.keys(rigs), rigList: Object.keys(rigs).map((k) => rigs[k]) };
+  const fx = SA.render.createSleepFx(THREE, { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), ambient, getPlayer: () => ({ x: 0, z: 0 }) });
+  fx.update(0.05);   // builds the pool
+  const ctxObject = vm.runInContext('Object', ctx), real = ctxObject.keys;
+  let calls = 0;
+  ctxObject.keys = function () { calls++; return real.apply(this, arguments); };
+  try { for (let i = 0; i < 5; i++) fx.update(0.05); } finally { ctxObject.keys = real; }
+  assert.equal(calls, 0, 'no Object.keys per frame');
+  assert.equal(fx.group.children.filter((c) => c.visible).length, 6, 'both sleepers still get their Zzz');
+});
+
 test('index.html and the manifest load the new scripts, sleep.js before anything that uses it', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const pos = (f) => html.indexOf(`src="${f}"`);

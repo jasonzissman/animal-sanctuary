@@ -222,3 +222,22 @@ test('AS-0287: the flow helps the needy herd instance: care by species, pinned t
   assert.deepEqual(unpins, [[species.id, task.instanceId]]);
   assert.equal(t.enc.need(task.instanceId), null, 'only that instance was resolved');
 });
+
+test('AS-0500: update hands the scheduler one reused animals buffer (no new array per frame), with the same slim entries', () => {
+  const SA = loadGame(FILES);
+  const seen = [];
+  const enc = { sync: (input) => seen.push({ arr: input.animals, copy: input.animals.map((a) => ({ ...a })), near: input.near }), tasks: () => [] };
+  const ef = SA.encounterFlow.create({ encounters: enc, care: { active: () => false }, audio: { say() {}, sfx() {} } });
+  const herd = [{ id: 'conejo', instanceId: 'conejo#0', x: 1, z: 2, parts: ['x'] }, { id: 'zorro', x: 3, z: 4 }];
+  ef.update(herd, { x: 0, z: 0 });
+  ef.update(herd.slice(0, 1));
+  ef.update(herd);
+  assert.equal(seen[0].arr, seen[1].arr);
+  assert.equal(seen[1].arr, seen[2].arr);
+  assert.equal(JSON.stringify(seen[0].copy), JSON.stringify([{ id: 'conejo', instanceId: 'conejo#0', x: 1, z: 2 }, { id: 'zorro', x: 3, z: 4 }]));
+  assert.equal(seen[1].copy.length, 1);
+  assert.deepEqual(seen[0].near, { x: 0, z: 0 });
+  assert.equal(seen[1].near, null);
+  ef.update(null);
+  assert.equal(seen[3].copy.length, 0);
+});

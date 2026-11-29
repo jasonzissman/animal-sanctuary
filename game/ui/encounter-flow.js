@@ -153,8 +153,19 @@
     }
 
     // animals = [{ id (species), instanceId?, x, z }] in play; player = { x, z } lets the scheduler know who is near (AS-0287).
+    // AS-0500: no per-frame allocation of a fresh animals array: the slim { id, instanceId, x, z } entries (they drop `parts`, so
+    // sync resolves the species data by id) live in a reused buffer, grown only when more animals are in play. sync keeps no reference to them.
+    var syncIn = { animals: [], near: null }, slim = [];
     function update(animals, player) {
-      enc.sync({ animals: (animals || []).map(function (a) { return { id: a.id, instanceId: a.instanceId, x: a.x, z: a.z }; }), near: player || null });
+      var n = animals ? animals.length : 0, buf = syncIn.animals;
+      for (var i = 0; i < n; i++) {
+        var a = animals[i], s = slim[i] || (slim[i] = {});
+        s.id = a.id; s.instanceId = a.instanceId; s.x = a.x; s.z = a.z;
+        buf[i] = s;
+      }
+      buf.length = n;
+      syncIn.near = player || null;
+      enc.sync(syncIn);
     }
 
     function needs() {

@@ -540,7 +540,34 @@ test('Space/E target: the wet puppy on the bank during the dry step only, near i
   for (let i = 0; i < c.pupState.need; i++) assert.equal(thing.use(near), true);
   assert.equal(c.pupState.wet, false);
   assert.equal(missions.active().stepData.kind, 'photo', 'the dry step advanced');
-  assert.equal(thing.useTargets().length, 0, 'dry: no longer a brush target');
+  assert.equal(thing.useTargets().length, 1, 'the photo step offers the same puppy (AS-0482)');
+});
+
+// AS-0482: the finale photo as an E / Enter target, the no-camera keyboard path.
+test('Space/E target: the dry puppy on the photo step only, near it only; use() takes the photo like a tap and completes the mission', () => {
+  const ctx = toDry();
+  const { SA, thing, missions, c, at } = ctx;
+  assert.equal(missions.active().stepData.kind, 'dry');
+  SA.inventory.equip('cepillo');
+  for (let i = 0; i < c.pupState.need; i++) thing.rub(at({ x: c.bank.x + 1, z: c.bank.z }));
+  assert.equal(missions.active().stepData.kind, 'photo');
+  const ts = thing.useTargets();
+  assert.equal(ts.length, 1);
+  assert.equal(ts[0].kind, 'npc');
+  assert.equal(ts[0].source, 'pup');
+  const chooser = SA.spaceTarget.create();
+  const near = at({ x: c.bank.x + 1.5, z: c.bank.z }), far = at({ x: c.bank.x + 12, z: c.bank.z });
+  assert.equal(chooser.choose({ player: far, npcs: ts }), null, 'far from the puppy: no target');
+  assert.equal(chooser.choose({ player: near, npcs: ts }).ref, ts[0], 'near the puppy: it is the target');
+  // No camera in hand: the first press puts it in hand (never punishing); the second takes the photo.
+  assert.equal(thing.use(near), true);
+  assert.equal(SA.inventory.equipped(), 'camara');
+  assert.equal(missions.active().stepData.kind, 'photo');
+  assert.equal(thing.use(near), true);
+  assert.equal(missions.active(), null);
+  assert.equal(missions.status('rio'), 'done');
+  assert.equal(SA.save.get().photos.perrito, 1, 'the photo is kept for the album');
+  assert.equal(thing.useTargets().length, 0, 'no target after the photo');
   assert.equal(thing.use(near), false);
 });
 

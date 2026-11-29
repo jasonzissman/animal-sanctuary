@@ -364,7 +364,7 @@
       ], easterEgg: false },
     { id: 'rana', feet: 'paw', name: { es: 'rana', en: 'frog', gender: 'f' }, icon: '🐸', biome: 'selva', herd: 5,
       markings: { type: 'spots', color: '#237a2c', count: 7 },   // AS-0408: darker green spots; paw = broad flat webbed feet
-      traits: { size: 'pequeño', color: 'verde', movement: 'salta', diet: 'insectívoro', legs: 4 },
+      traits: { size: 'pequeño', color: 'verde', movement: 'salta', alsoMoves: ['nada'], diet: 'insectívoro', legs: 4 },   // AS-0264: frogs swim too
       parts: [
         p('cuerpo', '#4cc04a', [0.9, 0.6, 1], 1, [0, 0.4, 0]), p('cabeza', '#4cc04a', 0.5, 1, [0, 0.7, 0.5]),
         eyes(0.22, [0.18, 1.0, 0.55], '#f4f4a0'), p('patas', '#2f9a35', [0.15, 0.5, 0.3], 4, [0.3, 0.25, 0])
@@ -391,19 +391,19 @@
       ], CAMEL_SCALE), easterEgg: false },
     { id: 'serpiente', feet: 'none', name: { es: 'serpiente', en: 'snake', gender: 'f' }, icon: '🐍', biome: 'desierto', herd: 3,
       markings: { type: 'bands', color: '#7a3a14', count: 9 },   // AS-0407: dark bands along the body
-      traits: { size: 'mediano', color: 'naranja', movement: 'repta', diet: 'carnívoro', legs: 0 },
+      traits: { size: 'mediano', color: 'naranja', movement: 'repta', alsoMoves: ['nada'], diet: 'carnívoro', legs: 0 },   // AS-0264: snakes swim too
       parts: [
         p('cuerpo', '#e08a3c', [0.45, 0.45, 2.4], 1, [0, 0.3, 0]), p('cabeza', '#e08a3c', 0.55, 1, [0, 0.4, 1.4]),
         eyes(0.1, [0.15, 0.52, 1.58]), p('cola', '#c06a24', [0.2, 0.2, 0.7], 1, [0, 0.2, -1.5])
       ], easterEgg: false },
     { id: 'cabra', feet: 'hoof', name: { es: 'cabra', en: 'goat', gender: 'f' }, icon: '🐐', biome: 'montana', herd: 4,
-      traits: { size: 'mediano', color: 'blanco', movement: 'trepa', diet: 'herbívoro', legs: 4 },
+      traits: { size: 'mediano', color: 'gris', movement: 'trepa', diet: 'herbívoro', legs: 4 },   // AS-0264: a grey mountain goat
       parts: [
-        p('cuerpo', '#f2efe6', [0.9, 0.8, 1.3], 1, [0, 0.9, 0]), p('cabeza', '#f2efe6', 0.55, 1, [0, 1.25, 0.62]),
-        p('cuernos', '#8a7a62', [0.1, 0.4, 0.1], 2, [0.16, 1.65, 0.58]), p('orejas', '#d8d2c4', [0.3, 0.14, 0.1], 2, [0.3, 1.3, 0.62]),
-        p('hocico', '#d8d2c4', 0.2, 1, [0, 1.21, 0.88]), p('cola', '#d8d2c4', [0.15, 0.15, 0.45], 1, [0, 1.15, -0.65]),
-        p('patas', '#c8c2b4', [0.14, 0.75, 0.14], 4, [0.28, 0.375, 0]), eyes(0.09, [0.16, 1.31, 0.82]),
-        p('pelo', '#ffffff', [0.55, 0.2, 0.8], 1, [0, 1.3, -0.1]), p('barriga', '#e6e0d0', [0.55, 0.3, 0.6], 1, [0, 0.55, 0.3])
+        p('cuerpo', '#9a9ea6', [0.9, 0.8, 1.3], 1, [0, 0.9, 0]), p('cabeza', '#9a9ea6', 0.55, 1, [0, 1.25, 0.62]),
+        p('cuernos', '#5a4a36', [0.1, 0.4, 0.1], 2, [0.16, 1.65, 0.58]), p('orejas', '#7e828a', [0.3, 0.14, 0.1], 2, [0.3, 1.3, 0.62]),
+        p('hocico', '#7e828a', 0.2, 1, [0, 1.21, 0.88]), p('cola', '#7e828a', [0.15, 0.15, 0.45], 1, [0, 1.15, -0.65]),
+        p('patas', '#6c7078', [0.14, 0.75, 0.14], 4, [0.28, 0.375, 0]), eyes(0.09, [0.16, 1.31, 0.82]),
+        p('pelo', '#b4b8c0', [0.55, 0.2, 0.8], 1, [0, 1.3, -0.1]), p('barriga', '#aeb2ba', [0.55, 0.3, 0.6], 1, [0, 0.55, 0.3])
       ], easterEgg: false },
     { id: 'aguila', feet: 'claw', name: { es: 'águila', en: 'eagle', gender: 'f' }, icon: '🦅', biome: 'montana', herd: 3,
       traits: { size: 'grande', color: 'marrón', movement: 'vuela', diet: 'carnívoro', legs: 2 },
@@ -604,12 +604,12 @@
         p('cuello', '#a58660', [0.35, 0.15, 0.35], 1, [0, 1.22, 0.1])   // a fluffy feather collar: "cuello corto" is the búho's own clue
       ], easterEgg: false },
     { id: 'murcielago', feet: 'claw', name: { es: 'murciélago', en: 'bat', gender: 'm' }, icon: '🦇', biome: 'selva', herd: 3, perch: 'tree', active: 'night', sleepPose: 'hang',
-      traits: { size: 'pequeño', color: 'negro', movement: 'vuela', diet: 'insectívoro', legs: 2 },
+      traits: { size: 'pequeño', color: 'gris', movement: 'vuela', diet: 'insectívoro', legs: 2 },   // AS-0264: grey, so "gris" has more matches
       parts: [
-        // A small dark bat: furry body, pointed ears, wide wings, little pale eyes and a pink nose ("nariz corta" is its own clue).
-        p('cuerpo', '#2a2630', [0.45, 0.5, 0.6], 1, [0, 0.5, 0]), p('cabeza', '#3a3440', 0.34, 1, [0, 0.85, 0.2]),
-        p('orejas', '#2a2630', [0.1, 0.3, 0.1], 2, [0.12, 1.1, 0.18]), eyes(0.12, [0.09, 0.9, 0.34], '#f4e8a0'),
-        p('alas', '#4a4252', [0.05, 0.7, 1.1], 2, [0.4, 0.55, 0]), p('patas', '#2a2630', [0.06, 0.25, 0.06], 2, [0.1, 0.2, 0]),
+        // A small grey bat: furry body, pointed ears, wide wings, little pale eyes and a pink nose ("nariz corta" is its own clue).
+        p('cuerpo', '#74747e', [0.45, 0.5, 0.6], 1, [0, 0.5, 0]), p('cabeza', '#85858f', 0.34, 1, [0, 0.85, 0.2]),
+        p('orejas', '#74747e', [0.1, 0.3, 0.1], 2, [0.12, 1.1, 0.18]), eyes(0.12, [0.09, 0.9, 0.34], '#f4e8a0'),
+        p('alas', '#9a9aa6', [0.05, 0.7, 1.1], 2, [0.4, 0.55, 0]), p('patas', '#74747e', [0.06, 0.25, 0.06], 2, [0.1, 0.2, 0]),
         p('nariz', '#d98aa0', 0.07, 1, [0, 0.82, 0.38])
       ], easterEgg: false }
   ]);

@@ -243,3 +243,19 @@ test('length counts the main part entry plus its `also` pieces (compound tails)'
   assert.ok(texts.includes('Busca el animal con cola larga'));
   assert.ok(!texts.some((t) => /cola corta/.test(t)));
 });
+
+test('real data gives "gris" and "nada" clues several matching animals (AS-0264)', () => {
+  const SA = load();
+  const all = SA.data.all('animals').filter((a) => !a.easterEgg && !a.story);   // only the animals that live in the world
+  const grey = all.filter((a) => a.traits.color === 'gris').map((a) => a.id);
+  const swims = all.filter((a) => a.traits.movement === 'nada' || (a.traits.alsoMoves || []).includes('nada')).map((a) => a.id);
+  assert.ok(grey.length >= 4, `grey: ${grey}`);   // before AS-0264 only conejo and perezoso were grey
+  for (const id of ['conejo', 'perezoso', 'cabra', 'murcielago']) assert.ok(grey.includes(id), id);
+  const greyClue = SA.clues.candidates(grey, null).find((c) => c.key === 'trait-color:gris');
+  assert.ok(greyClue && greyClue.answerIds.length >= 4);
+  assert.ok(swims.length >= 4, `swims: ${swims}`);
+  for (const id of ['rana', 'serpiente']) assert.ok(swims.includes(id), id);
+  const clue = SA.clues.candidates(swims, null).find((c) => c.key === 'trait-movement:nada');
+  assert.ok(clue && clue.answerIds.length >= 4);
+  for (const id of swims) assert.ok(SA.clues.matches(clue, id), id);
+});

@@ -5,7 +5,8 @@
  * (game/data/step-kinds.js) and SA.carry holds and drops the item (the 'deliver' step drops it at `to`).
  *
  *   SA.missionCarry.place(spec, seed, opts?)  -> { item: {id,x,z,y}, to: {id,x,z,y} } | null   PURE, deterministic from the seed;
- *                                                opts.solids [[x, z, r], ...] (the player's obstacle list) are kept clear
+ *                                                opts.solids [[x, z, r], ...] (the player's obstacle list) are kept clear; if crowded, deterministic
+ *                                                fallbacks (AS-0481) relax the margin, then widen the ring, so it is null only without dry ground
  *   SA.missionCarry.sync(opts?)   -> the current { key, spec, item, to, phase } | null; reads SA.missions.active(): places on a new
  *                                    mission/seed, clears (and lets go of a held item) when none runs. phase: 'ground' | 'held' | 'placed'
  *   SA.missionCarry.update(player) polled each frame: while the current step is the 'carry' of this item and the player is within
@@ -34,16 +35,24 @@
     return null;
   }
 
-  function dryOk(x, z, solids) {
+  // `margin` is the clearance kept beyond a solid's radius (1 normally; 0 in the fallback); `null` ignores solids (the last resort).
+  function dryOk(x, z, solids, margin) {
     var M = SA.map, B = M.BOUNDS;
     if (x < B.minX + EDGE || x > B.maxX - EDGE || z < B.minZ + EDGE || z > B.maxZ - EDGE) return false;
     if (M.isWater(x, z) || M.nearWater(x, z, 0.8) || M.groundHeight(x, z) < M.WATER_LEVEL + 0.45) return false;
     var h = M.groundHeight(x, z);
     if (Math.abs(M.groundHeight(x + 1, z) - h) > 0.6 || Math.abs(M.groundHeight(x, z + 1) - h) > 0.6) return false;
     if (SA.station && SA.station.inFootprint(x, z, 2.5)) return false;
-    for (var i = 0; i < solids.length; i++) if (Math.hypot(solids[i][0] - x, solids[i][1] - z) < solids[i][2] + 1) return false;
+    if (margin === null) return true;
+    for (var i = 0; i < solids.length; i++) if (Math.hypot(solids[i][0] - x, solids[i][1] - z) < solids[i][2] + margin) return false;
     return true;
   }
+
+  // AS-0481: when solids crowd the pond the normal tries can all fail, which would leave the mission with nothing to carry. After them
+  // come deterministic fallback passes, each retrying with a relaxed solid margin and/or a wider ring, ending with no solid check at all
+  // (terrain rules still hold), so place() only returns null when the anchor itself has no dry ground.
+  var FALLBACKS = [{ margin: 0, extra: 0 }, { margin: 1, extra: 3 }, { margin: 0, extra: 3 }, { margin: 1, extra: 6 }, { margin: 0, extra: 6 },
+    { margin: null, extra: 6 }, { margin: null, extra: 12 }];
 
   function place(spec, seed, opts) {
     var M = SA.map, a = spec && anchorOf(spec.near || 'pond');
@@ -51,17 +60,22 @@
     var solids = (opts && opts.solids) || [];
     var rand = M.rng(((typeof seed === 'number' ? seed : 1) >>> 0) + 5003);
     function at(id, p) { return { id: id, x: p[0], z: p[1], y: M.groundHeight(p[0], p[1]) }; }
-    for (var t = 0; t < TRIES; t++) {
-      var ang = rand() * Math.PI * 2, rr = a.r + NEST_RING + rand() * 1.5;
-      var n = [a.x + Math.cos(ang) * rr, a.z + Math.sin(ang) * rr];
-      if (!dryOk(n[0], n[1], solids)) continue;
-      for (var k = 0; k < 12; k++) {
-        var ea = rand() * Math.PI * 2, d = APART + rand() * 2;
-        var e = [n[0] + Math.cos(ea) * d, n[1] + Math.sin(ea) * d];
-        if (dryOk(e[0], e[1], solids)) return { item: at(spec.item, e), to: at(spec.to, n) };
+    function attempt(margin, extra) {
+      for (var t = 0; t < TRIES; t++) {
+        var ang = rand() * Math.PI * 2, rr = a.r + NEST_RING + rand() * (1.5 + extra);
+        var n = [a.x + Math.cos(ang) * rr, a.z + Math.sin(ang) * rr];
+        if (!dryOk(n[0], n[1], solids, margin)) continue;
+        for (var k = 0; k < 12; k++) {
+          var ea = rand() * Math.PI * 2, d = APART + rand() * 2;
+          var e = [n[0] + Math.cos(ea) * d, n[1] + Math.sin(ea) * d];
+          if (dryOk(e[0], e[1], solids, margin)) return { item: at(spec.item, e), to: at(spec.to, n) };
+        }
       }
+      return null;
     }
-    return null;
+    var found = attempt(1, 0);   // the normal path: unchanged, so a seed that worked before places exactly as before
+    for (var f = 0; !found && f < FALLBACKS.length; f++) found = attempt(FALLBACKS[f].margin, FALLBACKS[f].extra);
+    return found;
   }
 
   function create(opts) {

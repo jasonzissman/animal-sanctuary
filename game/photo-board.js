@@ -24,7 +24,13 @@
   var HEX = /^#[0-9a-fA-F]{6}$/;
   var GOLD = '#ffd24a', GREY = '#b8b0a0';
 
+  // AS-0521: with no size given, the slots and arrows come from the shared poster layout (SA.posterLayout 'fotosBoard': title band with the arrows
+  // beside it, then the grid), so the cards are bigger and never touch the title. A size given by a caller keeps the old fixed-strip maths.
+  function layoutOf() { return SA.posterLayout ? SA.posterLayout.forPoster('fotosBoard', false) : null; }
+
   function slots(w, h) {
+    var lay = w === undefined && h === undefined ? layoutOf() : null;
+    if (lay) return lay.parts.previews.map(function (b, i) { return { col: i % COLS, row: Math.floor(i / COLS), x: b.x, y: b.y, w: b.w, h: b.h }; });
     w = w || 3.6; h = h || 2.2;
     var areaW = w - 2 * PAD, areaH = h - TITLE_H - 2 * PAD, cw = (areaW - (COLS - 1) * GAP) / COLS, ch = (areaH - (ROWS - 1) * GAP) / ROWS, out = [];
     for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) {
@@ -91,6 +97,8 @@
     return true;
   }
   function arrows(w, h) {
+    var lay = w === undefined && h === undefined ? layoutOf() : null;
+    if (lay && lay.parts.sides) return [{ dir: -1, x: lay.parts.sides[0].x, y: lay.parts.sides[0].y, size: lay.parts.sides[0].w }, { dir: 1, x: lay.parts.sides[1].x, y: lay.parts.sides[1].y, size: lay.parts.sides[1].w }];
     w = w || 3.6; h = h || 2.2;
     var size = TITLE_H * 0.8, x = w / 2 - PAD - size / 2 - 0.05, y = h / 2 - TITLE_H / 2 - 0.05;
     return [{ dir: -1, x: -x, y: y, size: size }, { dir: 1, x: x, y: y, size: size }];

@@ -61,7 +61,7 @@ test('the missions, Insignias and photo boards, the bed, door, bench and roof ge
   for (const [x, z, r] of gear) assert.ok(Math.abs(x - L.cx) + r <= half.w && Math.abs(z - L.cz) + r <= half.d, 'on the roof');
   for (let i = 0; i < gear.length; i++) for (let j = i + 1; j < gear.length; j++) assert.ok(Math.hypot(gear[i][0] - gear[j][0], gear[i][1] - gear[j][1]) > gear[i][2] + gear[j][2], 'gear apart');
   // Clear wall space for posters: the west and east walls have long free runs besides the photo board and the bed.
-  assert.ok(2 * L.halfD - P.width >= 6, 'wall space beside the photo board');
+  assert.ok(2 * L.halfD - P.width >= 5.5, 'wall space beside the photo board (AS-0521: the board is 5.4 m long now)');
   assert.ok(L.window.x + L.window.width / 2 < L.cx + L.halfW - L.wallT / 2);
 });
 
@@ -105,6 +105,8 @@ test('collisions: boxes and obstacle circles follow the new walls, and nothing b
   // Every interior corner has room to stand: a player-sized circle fits beside the walls and furniture.
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const x = L.cx + sx * (L.halfW - L.wallT / 2 - 0.9), z = L.cz + sz * (L.halfD - L.wallT / 2 - 0.9);
+    const A = S.spots().find((s) => s.id === 'armario').box;
+    if (x > A.x0 - 1 && x < A.x1 + 1 && z > A.z0 - 1 && z < A.z1 + 1) continue;   // the wardrobe corner is the wardrobe (AS-0431)
     if (L.bed && Math.abs(x - L.bed.x) < L.bed.w / 2 + 1 && Math.abs(z - L.bed.z) < L.bed.d / 2 + 1) continue;   // the bed corner is the bed
     assert.ok(!hit(x, z), `corner ${sx},${sz} is free`);
   }

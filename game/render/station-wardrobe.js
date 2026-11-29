@@ -24,21 +24,23 @@
       group.add(mesh);
       return mesh;
     }
+    // AS-0521: the cabinet is 1.5x bigger (2.4 x 0.9 x 3.0); the door details were drawn for 1.6 x 2.0, so they scale by kx (across) and ky (up).
+    var kx = A.w / 1.6, ky = H / 2.0;
     var fz = b.z0, mid = (b.x0 + b.x1) / 2;   // the front face looks into the room (-z)
     slab(wood, b.x0, b.x1, y0, y0 + H, b.z0, b.z1);                                    // body
     slab(trim, b.x0 - 0.05, b.x1 + 0.05, y0 + H, y0 + H + 0.1, b.z0 - 0.05, b.z1);    // crown
     slab(trim, b.x0 - 0.03, b.x1 + 0.03, y0, y0 + 0.12, b.z0 - 0.03, b.z1);           // plinth
-    slab(trim, mid - 0.02, mid + 0.02, y0 + 0.14, y0 + H - 0.1, fz - 0.03, fz);        // the seam between the doors
+    slab(trim, mid - 0.02, mid + 0.02, y0 + 0.14 * ky, y0 + H - 0.1 * ky, fz - 0.03, fz);        // the seam between the doors
     // Left door: a tall mirror in a frame.
-    slab(trim, b.x0 + 0.08, mid - 0.05, y0 + 0.2, y0 + H - 0.14, fz - 0.03, fz);
-    slab(glass, b.x0 + 0.15, mid - 0.12, y0 + 0.3, y0 + H - 0.24, fz - 0.05, fz - 0.03);
+    slab(trim, b.x0 + 0.08 * kx, mid - 0.05 * kx, y0 + 0.2 * ky, y0 + H - 0.14 * ky, fz - 0.03, fz);
+    slab(glass, b.x0 + 0.15 * kx, mid - 0.12 * kx, y0 + 0.3 * ky, y0 + H - 0.24 * ky, fz - 0.05, fz - 0.03);
     // Right door: a shirt and trousers doodle, so it reads as clothes without a word.
-    slab(shirt, mid + 0.2, mid + 0.6, y0 + 1.4, y0 + 1.75, fz - 0.04, fz - 0.01);
-    slab(shirt, mid + 0.1, mid + 0.7, y0 + 1.55, y0 + 1.75, fz - 0.04, fz - 0.01);
-    slab(pants, mid + 0.22, mid + 0.58, y0 + 0.6, y0 + 1.2, fz - 0.04, fz - 0.01);
+    slab(shirt, mid + 0.2 * kx, mid + 0.6 * kx, y0 + 1.4 * ky, y0 + 1.75 * ky, fz - 0.04, fz - 0.01);
+    slab(shirt, mid + 0.1 * kx, mid + 0.7 * kx, y0 + 1.55 * ky, y0 + 1.75 * ky, fz - 0.04, fz - 0.01);
+    slab(pants, mid + 0.22 * kx, mid + 0.58 * kx, y0 + 0.6 * ky, y0 + 1.2 * ky, fz - 0.04, fz - 0.01);
     [-0.12, 0.12].forEach(function (dx) {   // knobs
       var k = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), knob);
-      k.position.set(mid + dx, y0 + 1.0, fz - 0.07);
+      k.position.set(mid + dx * kx, y0 + 1.0 * ky, fz - 0.07);
       group.add(k);
     });
     // The enlarged invisible tap volume: still raycast, never drawn or outlined.

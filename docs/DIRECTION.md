@@ -268,6 +268,12 @@ current; when your change sets or changes something future tickets must follow, 
   their content there and place meshes from the returned boxes (no fixed W/H constants). Mis fotos and Animales vistos are ~1.6-2x the old 1.5 x 1.1 m; the
   first two `posterSpots()` are therefore "big" (2.6 x 2.3 m, pitch 2.9) and the rest stay 1.5 x 1.1. Every spot keeps its bottom edge 0.85 m above the floor and
   the poster hangs with its bottom on it. Animales vistos now has an English title too ("Seen animals") and its "N / total" count is its own small canvas.
+  **Every other station wall item uses it too (AS-0521, slice 4 of AS-0517):** `SA.posterLayout.specs` also holds `misiones` (two title lines via `lines`, then a doodle band),
+  `insignias`, `fotosBoard` (title between two page arrows = `side` boxes, then the 4 x 2 card grid; `SA.photoBoard.slots()/arrows()` read it), `amigos` and `grownup`;
+  `linesFor(name, english)` gives the title lines and `parts.anchors` where each goes. Each board/poster is ~1.5x its old size with its BOTTOM edge unchanged (Use from the floor):
+  missions 4.8 x 2.9, Insignias 2.4 x 2.2, photo board 5.4 x 3.4, Mis amigos and Para grandes 2.4 x 1.8 (pitch 2.5; the two big spots keep 2.6 x 2.3, pitch 2.7), wardrobe 2.4 x 0.9 x 3.0.
+  Each spec's `host` is the panel or spot it must fit (test/poster-layout.test.js checks every poster in both languages). The photo board now fills most of the west wall, so
+  `amigos` takes the last poster slot of any wall when the west wall has none. There is no separate bed sign on the station (nothing to lay out).
   **"Animales vistos 🐾" poster (AS-0440, slice 3 of AS-0379):** hangs on `SA.station.vistosSpot()` (the second free poster spot); `SA.station.vistosTarget()`
   (`source: 'vistos'`) is a Use target and `scene.js openSeen()` opens `SA.seenView` (`ui/seen-view.js`, a full-screen list like the album, no station card).
   The pure `SA.seenAnimals` (`seen-animals.js`) derives the seen set from existing save data only (album, photos, proofs, rescues incl. the census mission's

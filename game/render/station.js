@@ -129,7 +129,7 @@
     }
     // The "Insignias" board on the front wall, left of the doorway, facing into the room (AS-0239).
     if (SA.render.createStationBoard && L.badgesBoard) {
-      var badges = SA.render.createStationBoard(THREE, { key: 'badgesBoard', badges: true, id: 'station-badges', titles: { es: ['Insignias'], en: ['Badges'] } });
+      var badges = SA.render.createStationBoard(THREE, { key: 'badgesBoard', badges: true, id: 'station-badges' });
       g.add(badges.group);
       g.userData.badgesBoard = badges;
     }

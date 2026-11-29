@@ -135,13 +135,13 @@ test('page: keyboard hold (Enter) works; no DOM is a harmless no-op', () => {
 test('the 3D poster builds with real three.js, hangs on the spot and carries an invisible tap volume', () => {
   const ctx = vm.createContext({ console });
   ctx.window = ctx; ctx.self = ctx;
-  for (const f of ['game/vendor/three.min.js', ...BASE.slice(0, 8), 'game/render/block-text.js', 'game/render/station-grownup.js']) {
+  for (const f of ['game/vendor/three.min.js', ...BASE.slice(0, 8), 'game/poster-layout.js', 'game/render/block-text.js', 'game/render/station-grownup.js']) {
     vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
   }
   const { SA, THREE } = ctx;
   const p = SA.render.createStationGrownup(THREE), spot = SA.station.grownupSpot();
   assert.equal(p.group.name, 'grownupPoster');
-  assert.deepEqual([p.group.position.x, p.group.position.y, p.group.position.z], [spot.x, spot.y, spot.z]);
+  assert.deepEqual([p.group.position.x, p.group.position.y, p.group.position.z], [spot.x, spot.y - spot.height / 2 + SA.posterLayout.forPoster('grownup').H / 2 + 0.04, spot.z]);   // AS-0521: the sheet hangs with its bottom on the spot's bottom
   let picks = 0, meshes = 0;
   p.group.traverse((o) => { if (o.isMesh) meshes++; if (o.userData && o.userData.stationBoardPick) { picks++; assert.equal(o.visible, false); } });
   assert.equal(picks, 1); assert.ok(meshes > 10, 'paper, letters and the padlock');

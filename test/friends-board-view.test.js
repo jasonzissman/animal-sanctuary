@@ -10,7 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FILES = ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
   'game/save.js', 'game/map.js', 'game/station.js', 'game/station-board.js', 'game/follow.js', 'game/sleep.js', 'game/data/names.js', 'game/names.js',
   'game/data/badges.js', 'game/badges.js', 'game/rescue-log.js', 'game/friend.js', 'game/friends-board.js', 'game/space-target.js',
-  'game/render/block-text.js', 'game/render/station-amigos.js', 'game/ui/friends-board-view.js'];
+  'game/poster-layout.js', 'game/render/block-text.js', 'game/render/station-amigos.js', 'game/ui/friends-board-view.js'];
 
 function fakeStorage() {
   const m = new Map();
@@ -71,7 +71,7 @@ test('the 3D board hangs on the spot, faces into the room and carries an invisib
   const { SA, THREE } = boot();
   const spot = SA.station.amigosSpot(), b = SA.render.createStationAmigos(THREE);
   assert.equal(b.group.name, 'amigosBoard');
-  assert.deepEqual([b.group.position.x, b.group.position.y, b.group.position.z], [spot.x, spot.y, spot.z]);
+  assert.deepEqual([b.group.position.x, b.group.position.y, b.group.position.z], [spot.x, spot.y - spot.height / 2 + SA.posterLayout.forPoster('amigos').H / 2 + 0.04, spot.z]);   // AS-0521: the sheet hangs with its bottom on the spot's bottom
   let pick = null, meshes = 0;
   b.group.traverse((o) => { if (o.isMesh) meshes++; if (o.userData && o.userData.stationBoardPick) pick = o; });
   assert.ok(meshes > 10, 'paper, title letters, paw and hearts');

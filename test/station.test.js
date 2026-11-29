@@ -123,7 +123,7 @@ test('player.spawn() falls back to a fixed bosque spot when the station is not l
 test('buildStation makes a flat-shaded model of primitives (no textures) from the layout', () => {
   const ctx = vm.createContext({ console });
   ctx.window = ctx; ctx.self = ctx;
-  for (const f of ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/map.js', 'game/station.js', 'game/render/block-text.js', 'game/render/station-board.js', 'game/render/station.js']) {
+  for (const f of ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/map.js', 'game/station.js', 'game/poster-layout.js', 'game/render/block-text.js', 'game/render/station-board.js', 'game/render/station.js']) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   }
   const g = ctx.SA.render.buildStation(ctx.THREE);
@@ -173,7 +173,7 @@ test('the missions board is inside the station, faces the doorway and keeps clea
 test('the missions board model has a title that switches Spanish <-> English with the scaffold toggle (AS-0210)', () => {
   const ctx = vm.createContext({ console });
   ctx.window = ctx; ctx.self = ctx;
-  for (const f of ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/map.js', 'game/station.js', 'game/render/block-text.js', 'game/render/station-board.js']) {
+  for (const f of ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/map.js', 'game/station.js', 'game/poster-layout.js', 'game/render/block-text.js', 'game/render/station-board.js']) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   }
   let english = false;
@@ -213,7 +213,7 @@ test('the missions board model has a title that switches Spanish <-> English wit
 test('the Insignias board model: medal doodles, a one-line title (Insignias <-> Badges), turned to face into the room (AS-0239)', () => {
   const ctx = vm.createContext({ console });
   ctx.window = ctx; ctx.self = ctx;
-  for (const f of ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/map.js', 'game/station.js', 'game/render/block-text.js', 'game/render/station-board.js']) {
+  for (const f of ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/map.js', 'game/station.js', 'game/poster-layout.js', 'game/render/block-text.js', 'game/render/station-board.js']) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   }
   let english = false;

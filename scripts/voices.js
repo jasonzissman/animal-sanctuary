@@ -5,7 +5,7 @@
 // the clip (keys without a clip keep falling back to speechSynthesis).
 //   node scripts/voices.js [--force] [--core] [--voice Paulina] [--list]
 //   --force  re-render clips that already exist      --core  only parts, animals, biomes, phrases, foods, items and finds (plus a few
-//            single keys: number:un/una and the census plural verbs and diet adjectives)
+//            single keys: number:un/una and the census plural verbs, diet adjectives, colours and singular movement verbs)
 //   --voice  use this voice instead of auto-picking  --list  print the planned clips and exit
 // Voice preference: Paulina (es-MX), then Mónica (es-ES), then any other es_* voice.
 // Clips are written as AAC with `say --data-format=aac`; if that fails, as AIFF converted with `afconvert`.
@@ -28,6 +28,26 @@ export const CENSUS_KEYS = [
   ...['saltan', 'nadan', 'vuelan', 'trepan', 'caminan lento', 'corren', 'reptan'].map((v) => 'movement:' + v),
   ...['herbívor', 'carnívor', 'omnívor', 'insectívor'].flatMap((s) => ['o', 'os', 'a', 'as'].map((e) => 'adj:' + s + e))
 ];
+// Census tick keys (AS-0503): when a photo ticks a census entry, mission-census speaks `trait:value` ('color:gris',
+// 'movement:nada'). Derived from game/data so new colours or animal movements are picked up automatically: every
+// color: key in vocab.js, and the singular form of each movement an animal has (traits.movement and alsoMoves).
+export function censusTickKeys(root = ROOT) {
+  const ctx = vm.createContext({ console });
+  ctx.window = ctx;
+  for (const f of ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js']) {
+    vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+  }
+  const data = ctx.window.SA.data;
+  const moves = new Set();
+  for (const a of data.all('animals')) {
+    const t = a.traits || {};
+    if (t.movement) moves.add(t.movement);
+    for (const m of t.alsoMoves || []) moves.add(m);
+  }
+  const colors = data.all('vocab').map((v) => v.key).filter((k) => k.startsWith('color:'));
+  return [...colors, ...[...moves].sort().map((m) => 'movement:' + m)];
+}
+export const CENSUS_TICK_KEYS = censusTickKeys();
 // Day/night keys (AS-0370): the greeting main.js speaks on load (phrase:buenasnoches/buenosdias, then thing:luna|sol and
 // thing:estrellas), the bed's thing:noche/thing:sol, and thing:cielo from Mission 12's sky say-map. The phrase: ones are
 // already core through the phrase group; the thing: ones must be listed because the thing group is full-run only.
@@ -39,7 +59,7 @@ export const AVATAR_KEYS = [
   ...['azul', 'verde', 'rosa', 'naranja', 'gris'].flatMap((w) => ['adj:' + w, 'adj:' + w + (/[ae]$/.test(w) ? 's' : 'es')]),
   'adj:marrón', 'adj:marrones'
 ];
-export const CORE_KEYS = ['number:un', 'number:una', ...CENSUS_KEYS, ...NIGHT_KEYS, ...AVATAR_KEYS];
+export const CORE_KEYS = ['number:un', 'number:una', ...CENSUS_KEYS, ...CENSUS_TICK_KEYS, ...NIGHT_KEYS, ...AVATAR_KEYS];
 /** True when a vocab key belongs in the core (classroom) clip set. */
 export const isCoreKey = (key) => CORE_GROUPS.includes(key.split(':')[0]) || CORE_KEYS.includes(key);
 export const SIZE_BUDGET = 3 * 1024 * 1024;

@@ -6,7 +6,8 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { loadGame } from './helpers/vm.js';
 import {
-  clipName, parseVoices, pickVoice, renderClipsJs, loadManifest, generate, CLIPS_FILE, isCoreKey, MANIFEST_FILES, CENSUS_KEYS, NIGHT_KEYS
+  clipName, parseVoices, pickVoice, renderClipsJs, loadManifest, generate, CLIPS_FILE, isCoreKey, MANIFEST_FILES, CENSUS_KEYS, NIGHT_KEYS,
+  CENSUS_TICK_KEYS, SIZE_BUDGET
 } from '../scripts/voices.js';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -362,6 +363,36 @@ test('Mission 10 race phrases (AS-0361) are in the generator manifest, core and 
     assert.equal(full.clips[k], 'assets/voice/' + clipName(k) + '.m4a');
     assert.ok(core.clips[k], k + ' is planned in --core');
   }
+});
+
+test('census tick keys (AS-0503): every color: key and each singular movement: key are core and planned, derived from data', () => {
+  const keys = loadManifest(ROOT).map((e) => e.key);
+  const SA = loadGame(['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js']);
+  const moves = new Set();
+  for (const a of SA.data.all('animals')) [a.traits.movement, ...(a.traits.alsoMoves || [])].forEach((m) => m && moves.add(m));
+  assert.equal(moves.size, 7);
+  const colors = keys.filter((k) => k.startsWith('color:'));
+  assert.equal(colors.length, 10);
+  const wanted = [...colors, ...[...moves].map((m) => 'movement:' + m)];
+  const planned = generate({ root: ROOT, exec: () => { throw new Error('must not run'); }, listOnly: true, core: true });
+  for (const k of wanted) {
+    assert.ok(keys.includes(k), k + ' is in the manifest');
+    assert.ok(isCoreKey(k), k + ' is a core key');
+    assert.ok(planned.clips[k], k + ' is planned in --core');
+  }
+  assert.deepEqual([...CENSUS_TICK_KEYS].sort(), wanted.sort());
+  // Existing core keys are unchanged; non-census siblings stay full-run only.
+  for (const k of CENSUS_KEYS) assert.ok(isCoreKey(k));
+  assert.ok(!isCoreKey('size:mediano') && !isCoreKey('diet:herbívoro'));
+});
+
+test('the census tick keys add only a small slice of the clip size budget (AS-0503)', () => {
+  const dir = path.join(ROOT, 'assets/voice');
+  const sizes = fs.readdirSync(dir).filter((f) => f.endsWith('.m4a')).map((f) => fs.statSync(path.join(dir, f)).size);
+  assert.ok(sizes.length > 0);
+  const worstClip = Math.max(...sizes);
+  assert.equal(CENSUS_TICK_KEYS.length, 17);
+  assert.ok(CENSUS_TICK_KEYS.length * worstClip <= SIZE_BUDGET / 4, 'the 17 new clips must stay under a quarter of SIZE_BUDGET');
 });
 
 test('every mission intro line and the scientist board lines are planned core clips (AS-0496)', () => {

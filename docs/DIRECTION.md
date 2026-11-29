@@ -840,6 +840,13 @@ current; when your change sets or changes something future tickets must follow, 
   `phrase:quebonita` by the animal's gender. `SA.render.createShineFx` (`game/render/shine-fx.js`) swaps that animal's part meshes to cloned,
   lighter, more saturated materials with a soft emissive + specular sheen and restores the shared originals exactly at the end (it keeps
   `userData.baseMaterial` in step so the pick glow stays correct). Tune the look in `SA.shine.LOOK`. Mission 3's brushed puppy gets it too.
+  **Shiny sparkles (AS-0464, slice 2 of AS-0396):** `SA.shine.start` emits a `'start'` event and `SA.shine.sparkle(key)` a `'sparkle'` one
+  (`SA.shine.on(fn)`); `SA.render.createShineSparkles` (`game/render/shine-sparkles.js`) draws a 12-star burst for `'start'` and a 4-star one for
+  `'sparkle'`, plus 3 twinkling glints circling each shiny animal that fade with `SA.shine.intensity` and vanish when the shine ends. One shared
+  star texture and one pool of 64 sprites (24 kept back for glints), nothing allocated per animal or frame. Brushing an already-shiny animal
+  (item `cepillo`, no part, no task on it: pure `SA.shine.isRebrush`) goes through `SA.careFlow.rebrush` (called first by the prompt and
+  mission controllers): sparkle, chime, a happy hop and "¡Qué bonito/a!" (at most every 3 s), and NO care task, star or round. It does not
+  extend the shine.
   Removed (AS-0454, Jason: "stuck in mud makes no sense"): the `sunk` cue, the `sacardelbarro` action, the `barro` care kind and need,
   the sunk puddle render and the barro/atascado vocab are gone.
   Built (AS-0456): thirst. Need `sed` 💧 (care task `darbeber`, kind `beber`; word `drink`; hint "tiene sed"; 💧 only ever means thirst) goes

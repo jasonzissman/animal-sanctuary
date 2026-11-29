@@ -229,6 +229,7 @@
     }
 
     function onPick(p) {
+      if (care && care.rebrush && care.rebrush(p)) return { status: 'sparkle' };   // brushing a shiny animal again: a sparkle, no task (AS-0464)
       if (care && care.active()) return care.onPick(p);
       var m = cur();
       if (!m || m.done || !p || typeof p.animalId !== 'string') return { status: 'ignored' };

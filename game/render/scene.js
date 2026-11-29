@@ -300,7 +300,7 @@
     var missionLog = SA.render.createMissionLog && SA.missionLog ? SA.render.createMissionLog(THREE, { scene: scene, solids: function () { return obstacles(); }, getPlayer: rig.getPlayer, canvas: renderer.domElement, camera: camera }) : null;
     // The monkey's birthday bananas in the selva (mission 4, AS-0326): they exist only while that mission runs.
     var missionBananas = SA.render.createMissionBananas && SA.missionBananas ? SA.render.createMissionBananas(THREE, { scene: scene, solids: function () { return obstacles(); } }) : null;
-    var missionGather = SA.render.createMissionGather && SA.missionGather ? SA.render.createMissionGather(THREE, { scene: scene, solids: function () { return obstacles(); } }) : null;   // AS-0351
+    var missionGather = SA.render.createMissionGather && SA.missionGather ? SA.render.createMissionGather(THREE, { scene: scene }) : null;   // AS-0351; its solids come from the one SA.missionSolids.set below (AS-0484)
     // The party friends and the monkey's tree (mission 4, AS-0327): invited friends follow the player (SA.missionFriends -> SA.follow.stepGroup).
     var missionFriends = SA.render.createMissionFriends && SA.missionFriends ? SA.render.createMissionFriends(THREE, { scene: scene, solids: function () { return obstacles(); }, getPlayer: rig.getPlayer }) : null;
     // Your animal friend (AS-0175): one rescued animal follows you (SA.friend -> SA.follow), idles, sleeps at night and leads to hints.
@@ -317,7 +317,9 @@
     // The empty basket, paw prints, crumbs and the log to walk under (mission 8, AS-0347): the prints show only on the 'Sigue las huellas' step.
     var missionTrail = SA.render.createMissionTrail && SA.missionTrail ? SA.render.createMissionTrail(THREE, { scene: scene }) : null;
     // The build spot and the new rabbit family beside it (mission 9, AS-0350): they exist only while that mission runs.
-    var missionHome = SA.render.createMissionHome && SA.missionHome ? SA.render.createMissionHome(THREE, { scene: scene, solids: function () { return obstacles(); }, getPlayer: rig.getPlayer, canvas: renderer.domElement, camera: camera }) : null;
+    var missionHome = SA.render.createMissionHome && SA.missionHome ? SA.render.createMissionHome(THREE, { scene: scene, getPlayer: rig.getPlayer, canvas: renderer.domElement, camera: camera }) : null;
+    // ONE call gives Mission 9's build spot and its gathered materials the same live walk list, so they cannot diverge (AS-0484).
+    if (SA.missionSolids) SA.missionSolids.set(function () { return obstacles(); });
     // The race course: start line with the rabbit, a path of flags and the big tree (mission 10, AS-0354): it exists only while that mission runs.
     var missionRace = SA.render.createMissionRace && SA.missionRace ? SA.render.createMissionRace(THREE, { scene: scene, getPlayer: rig.getPlayer, canvas: renderer.domElement, camera: camera }) : null;
     // The mailbox on the lookout tower for the lost-message mission (mission 11, AS-0364): it exists only while that mission runs.

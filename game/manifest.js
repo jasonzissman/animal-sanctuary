@@ -243,6 +243,7 @@ globalThis.SA_MANIFEST = {
     'game/mission-sky.js',
     'game/photo-missions.js',
     'game/mission-gather.js',
+    'game/mission-solids.js',
     'game/trail-route.js',
     'game/mission-trail.js',
     'game/ui/care-flow.js',

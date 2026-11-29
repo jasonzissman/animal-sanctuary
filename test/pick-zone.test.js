@@ -66,6 +66,29 @@ test('choosePick with a nearness function: overlapping zones pick the part neare
   assert.equal(part([hit('cuerpo', 2, 5, 1), hit('patas', 0.01, 6, 0)], near), 'cuerpo', 'hits far behind the nearest surface are ignored');
 });
 
+test('choosePick with a wanted part (AS-0491): the task\'s part wins overlapping volumes; otherwise the smallest / nearest as before', () => {
+  const hit = (part, volume, distance, px, animalId = 'a') => ({ distance, px, object: { userData: { part, pickVolume: volume, animalId } } });
+  const near = (h) => h.px;
+  const part = (hits, n, want) => SA.animalPlan.choosePick(hits, n, want).object.userData.part;
+  const hits = [hit('orejas', 0.05, 5, 3), hit('cola', 0.01, 5.1, 40), hit('cuerpo', 2, 5, 9)];
+  assert.equal(part(hits, near), 'orejas', 'no task: nearest (as before)');
+  assert.equal(part(hits, near, { animalId: 'a', part: 'cola' }), 'cola', 'the wanted cola beats the nearer orejas');
+  assert.equal(part(hits, null, { part: 'cuerpo' }), 'cuerpo', 'works without a nearness fn and without an animal id');
+  assert.equal(part(hits, near, { animalId: 'a', part: 'alas' }), 'orejas', 'wanted part not hit: nothing is blocked');
+  assert.equal(part(hits, near, { animalId: 'b', part: 'cola' }), 'orejas', 'a same-named part of another animal is not wanted');
+  assert.equal(part(hits, near, null), 'orejas');
+  assert.equal(part([hit('cuerpo', 2, 5, 1), hit('cola', 0.01, 7, 0)], near, { part: 'cola' }), 'cuerpo', 'a wanted part far behind the surface is not eligible');
+  assert.equal(part([hit('cuerpo', 2, 5, 1), hit('cola', 0.01, 5.8, 30)], near, { part: 'cola' }), 'cola', 'but a tail behind the enlarged body volume is');
+  assert.equal(part([hit('patas', 0.02, 5, 9), hit('patas', 0.01, 5, 9), hit('garras', 0.005, 5, 1)], near, { part: 'patas' }), 'patas');
+  assert.equal(SA.animalPlan.choosePick([hit('patas', 0.02, 5, 9), hit('patas', 0.01, 5, 9)], near, { part: 'patas' }).object.userData.pickVolume, 0.01, 'ties among wanted hits: smallest volume');
+});
+
+test('choosePick without a task: the smallest overlapping volume wins over a larger one (AS-0491)', () => {
+  const hit = (part, volume, distance) => ({ distance, object: { userData: { part, pickVolume: volume } } });
+  assert.equal(SA.animalPlan.choosePick([hit('cuerpo', 2, 5), hit('cola', 0.01, 5.1), hit('patas', 0.3, 5.1)]).object.userData.part, 'cola');
+  assert.equal(SA.animalPlan.choosePick([hit('cuerpo', 2, 5), hit('cola', 0.01, 5.1)], null, null).object.userData.part, 'cola');
+});
+
 test('drawnRadiusPx: the mean half-extent in pixels; 0 when unknown (AS-0490)', () => {
   const o = { depth: 8, fov: 50, viewH: 600 };
   assert.ok(Math.abs(Z.drawnRadiusPx([0.3, 0.6, 0.9], o) - pxOf(0.3)) < 1e-9, 'mean 0.6 m -> 0.3 m radius');

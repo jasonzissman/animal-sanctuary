@@ -456,3 +456,17 @@ test('a finger gets a bigger zone than a mouse', () => {
   s.picking.pickAt(spot.x, spot.y);
   assert.ok(spot.leg.scale.x > mouse, 'touch zone is larger');
 });
+
+test('SA.picking.wantedPart is the active task\'s animal + part; null with no task, a done task or no part (AS-0491)', () => {
+  const SA = loadGame(LOGIC);
+  assert.equal(SA.picking.wantedPart(), null);
+  const task = { animalId: 'conejo', part: 'cola', done: false };
+  SA.picking.setActiveTask(task);
+  assert.deepEqual({ ...SA.picking.wantedPart() }, { animalId: 'conejo', part: 'cola' });
+  task.done = true;
+  assert.equal(SA.picking.wantedPart(), null);
+  SA.picking.setActiveTask({ animalId: 'conejo', part: null, kind: 'alimentar', done: false });
+  assert.equal(SA.picking.wantedPart(), null, 'a feed task has no part');
+  SA.picking.setActiveTask(null);
+  assert.equal(SA.picking.wantedPart(), null);
+});

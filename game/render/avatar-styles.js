@@ -12,7 +12,7 @@
   var SA = root.SA;
   SA.render = SA.render || {};
 
-  var HAIR = 'hair', TOP = 'top', BOTTOM = 'bottom', SHOES = 'shoes', SKIN = 'skin', WHITE = 0xffffff, DARK = 0x222222;
+  var HAIR = 'hair', TOP = 'top', BOTTOM = 'bottom', SHOES = 'shoes', SKIN = 'skin', WHITE = 0xffffff, DARK = 0x222222, FRAME = 0x2f6fd0;   // FRAME: not dark, so glasses stand out against the darkest skin (0x5a3422) too
 
   SA.render.createAvatarStyles = function (THREE, c) {
     var built = { hair: {}, top: {}, bottom: {}, shoes: {}, accessory: {}, gender: {} };
@@ -34,7 +34,7 @@
         long: hair(function (g) {   // a curtain down the back and a lock at each side
           cap(g);
           c.box(0.5, 0.36, 0.1, HAIR, 0, 1.27, -0.27, g);
-          c.box(0.07, 0.3, 0.14, HAIR, -0.25, 1.22, 0, g); c.box(0.07, 0.3, 0.14, HAIR, 0.25, 1.22, 0, g);
+          c.box(0.07, 0.26, 0.14, HAIR, -0.25, 1.24, 0, g); c.box(0.07, 0.26, 0.14, HAIR, 0.25, 1.24, 0, g);   // locks end above the shoulders (y 1.11)
         }),
         curly: hair(function (g) {   // a smaller cap under a fluffy ring of curls
           c.ball(0.27, 0.2, 0.28, HAIR, 0, 1.43, -0.05, g);
@@ -52,8 +52,8 @@
         braids: hair(function (g) {   // two plaits down from the sides, each a chain of knots with a bow
           cap(g);
           [-1, 1].forEach(function (s) {
-            [1.26, 1.14, 1.02].forEach(function (y) { c.ball(0.065, 0.075, 0.065, HAIR, s * 0.27, y, -0.02, g); });
-            c.ball(0.05, 0.05, 0.05, 0xf08bb0, s * 0.27, 0.93, -0.02, g);
+            [1.25, 1.15, 1.05].forEach(function (y) { c.ball(0.065, 0.075, 0.065, HAIR, s * 0.235, y, -0.02, g); });   // tucked in beside the shoulder, not through it
+            c.ball(0.05, 0.05, 0.05, 0xf08bb0, s * 0.235, 0.97, -0.02, g);
           });
         }),
         buzz: hair(function (g) { c.ball(0.265, 0.15, 0.265, HAIR, 0, 1.48, -0.03, g); })   // a thin shell on top, no fringe
@@ -93,14 +93,19 @@
       },
       accessory: {
         nada: function () { return []; },
-        sombrero: hair(function (g) { c.ball(0.4, 0.035, 0.4, 0xc8913a, 0, 1.56, 0, g); c.ball(0.23, 0.14, 0.23, 0xd9a64a, 0, 1.64, 0, g); c.ball(0.235, 0.03, 0.235, 0xb4423a, 0, 1.58, 0, g); }),
-        gafas: hair(function (g) {   // square dark frames round each eye, a bridge and arms to the ears
+        sombrero: hair(function (g) {   // sits at y 1.61 so the tallest curls (top 1.65) stay inside the brim and the cap top (1.67) inside the crown
+          c.ball(0.4, 0.035, 0.4, 0xc8913a, 0, 1.61, 0, g); c.ball(0.23, 0.14, 0.23, 0xd9a64a, 0, 1.69, 0, g); c.ball(0.235, 0.03, 0.235, 0xb4423a, 0, 1.63, 0, g);
+        }),
+        gafas: hair(function (g) {   // square bright frames (they show on every skin tone) round each eye, a bridge and arms that run back to the ears
+          var Z = 0.24;   // just in front of the face at the eyes (the head surface is z ~0.23 there)
           [-0.09, 0.09].forEach(function (x) {
-            c.box(0.16, 0.018, 0.02, DARK, x, 1.435, 0.245, g); c.box(0.16, 0.018, 0.02, DARK, x, 1.325, 0.245, g);
-            c.box(0.018, 0.12, 0.02, DARK, x - 0.075, 1.38, 0.245, g); c.box(0.018, 0.12, 0.02, DARK, x + 0.075, 1.38, 0.245, g);
+            c.box(0.16, 0.018, 0.02, FRAME, x, 1.43, Z, g); c.box(0.16, 0.018, 0.02, FRAME, x, 1.325, Z, g);   // top bar sits under the eyebrows (1.44+)
+            c.box(0.018, 0.12, 0.02, FRAME, x - 0.075, 1.38, Z, g); c.box(0.018, 0.12, 0.02, FRAME, x + 0.075, 1.38, Z, g);
           });
-          c.box(0.06, 0.018, 0.02, DARK, 0, 1.39, 0.25, g);
-          c.box(0.02, 0.018, 0.2, DARK, -0.25, 1.39, 0.13, g); c.box(0.02, 0.018, 0.2, DARK, 0.25, 1.39, 0.13, g);
+          c.box(0.06, 0.018, 0.02, FRAME, 0, 1.39, 0.245, g);
+          [-1, 1].forEach(function (s) {   // from the outer corner of the frame (x 0.17, z 0.23) to the ear (x 0.255, z 0.02), hugging the head
+            c.box(0.02, 0.018, 0.23, FRAME, s * 0.2125, 1.39, 0.125, g).rotation.y = -s * 0.384;
+          });
         })
       },
       gender: {

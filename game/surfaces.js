@@ -21,7 +21,7 @@
  *                                     wall off the ground below) but come from ropeSolidsAt(x, z): the whole obstacle list for a player standing on it
  *   SA.surfaces.ropeSolidsAt(x, z)    -> the rope decks' rail circles when (x, z) is over a rope deck (scene.js uses them INSTEAD of every ground obstacle, so a
  *                                     peak's solid ring or a boulder under the bridge never blocks the crossing), else null
- *   SA.surfaces.confine(prev, next)   -> next, with its sideways offset clamped inside the rails when prev stood on a rope deck (camera-rig applies it after each step)
+ *   SA.surfaces.confine(prev, next)   -> next, with its sideways offset clamped inside the rails when prev stood on a deck: river bridge, placed puente or rope deck (camera-rig applies it after each step)
  *   SA.surfaces.exitTo(x, z, y)       -> the deck top at (x, z) when a deck is within 0.6 of the height y (stepping off a summit onto the rope bridge), else null
  * Rendering: game/render/bridges.js (river bridges) and the 'bridge' builder in game/render/props.js (the sandbox puente).
  */
@@ -208,15 +208,21 @@
     return null;
   }
 
-  /** After a walking step (camera-rig): a player who was on a rope deck can never end up beside it. The rail circles do the pushing; this is the airtight
-   *  guarantee (running into a rail seam can slip a circle-only wall): the sideways offset is clamped inside the rails, the way along the deck is untouched. */
+  /** The decks whose rails confine a walker: every river bridge and placed puente (their rails are solids() circles), then the fixed rope decks. */
+  function railedDecks() { return decks().concat(fixed.filter(function (d) { return d.rope; })); }
+
+  /** After a walking step (camera-rig): a player who was on a railed deck can never end up beside it. The rail circles do the pushing; this is the airtight
+   *  guarantee (running into a rail seam can slip a circle-only wall, AS-0159, AS-0312): the sideways offset is clamped inside the rails, the way along the deck is
+   *  untouched. Rails run along the flat part only (halfLen - ramp), so the sloped ends of a river bridge stay open to the banks. A rope deck only counts for a
+   *  player within reach of its planks (the ground beneath is free); other decks, like their solids, ignore height. */
   function confine(prev, next) {
     if (!prev || !next || next.climb) return next;
-    for (var i = 0; i < fixed.length; i++) {
-      var d = fixed[i];
-      if (!d.rope || deckFor(d, prev.x, prev.z, prev.y) === null) continue;   // prev walked on the ground beneath it, not on the planks
+    var list = railedDecks();
+    for (var i = 0; i < list.length; i++) {
+      var d = list[i], span = d.halfLen - (d.ramp || 0);
+      if (!(d.railR > 0) || (d.rope && deckFor(d, prev.x, prev.z, prev.y) === null)) continue;   // prev walked on the ground beneath a rope deck, not on the planks
       var p = local(d, prev.x, prev.z), q = local(d, next.x, next.z), lim = d.halfWid - d.railR - 0.1;
-      if (Math.abs(p.v) > d.halfWid || Math.abs(p.u) > d.halfLen || Math.abs(q.u) > d.halfLen || Math.abs(q.v) <= lim) continue;
+      if (Math.abs(p.v) > d.halfWid || Math.abs(p.u) > span || Math.abs(q.u) > span || Math.abs(q.v) <= lim) continue;
       var v = q.v < 0 ? -lim : lim;
       var out = {};
       for (var k in next) out[k] = next[k];

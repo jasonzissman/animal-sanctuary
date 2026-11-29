@@ -5,7 +5,7 @@
  *   (react(animalId, reaction) plays an animal reaction; inventory defaults to SA.inventory)
  *   flow.offer(animalId, force?, kind?, quiet?) -> boolean   (quiet: do not speak the prompt; an encounter speaks its own call first) maybe starts a task (force = no random chance, kind = only that task kind; shows "Lava las patas" with the tool's icon, speaks it, makes
  *                                     the part rub-able); false when no task was started
- *   flow.active()                     a task is in progress
+ *   flow.active()                     a task is in progress     flow.current() the task | null     flow.nudge() counts one stuck-nudge hint (SA.stuckFlow, AS-0513)
  *   flow.onPick({ animalId, part, item? })  routes a Space/click/tap/rub with the equipped item: the right tool on the right
  *                                     part (action table, game/data/actions.js) plays the action's sfx and reaction and takes
  *                                     spots away; any other pairing = boing + the tool and part names toasted and spoken (no
@@ -238,7 +238,7 @@
       return true;
     }
 
-    return { offer: offer, active: care.active, rebrush: rebrush, onPick: onPick, onFeed: onFeed, replay: replay, cancel: cancel };
+    return { offer: offer, active: care.active, current: care.current, nudge: function () { return care.nudge ? care.nudge() : null; }, rebrush: rebrush, onPick: onPick, onFeed: onFeed, replay: replay, cancel: cancel };
   }
 
   // AS-0276: a finished care task is one rescue in the log (SA.rescueLog): the animal, the need word its task answers ('thorn', 'drink',

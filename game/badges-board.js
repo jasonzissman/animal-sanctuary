@@ -59,6 +59,7 @@
       var n = rule.count || 1, one = n === 1, num = n + ' ';
       if (rule.kind === 'hatch') return 'Salva ' + num + (one ? 'huevo' : 'huevos');
       if (rule.kind === 'nest') return 'Salva ' + num + (one ? 'aguilucho' : 'aguiluchos');
+      if (rule.kind === 'doctor') return 'Cura ' + num + (one ? 'camello' : 'camellos');
       if (rule.kind === 'river') return 'Salva ' + num + (one ? 'perrito' : 'perritos');
       if (rule.kind === 'race') return 'Haz ' + num + (one ? 'carrera' : 'carreras');
       if (rule.kind === 'letter') return 'Lleva ' + num + (one ? 'carta' : 'cartas');

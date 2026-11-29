@@ -192,6 +192,20 @@ test('560px wide and up: the hotbar is the single row it was (AS-0549: ✋ + nin
   }
 });
 
+test('AS-0583: at 667x375 (compact landscape phone) the snapshot card never overlaps the orbit pad', () => {
+  const r = hud.layout({ width: 667, height: 375 });
+  for (const id of ['orbitPad', 'use', 'jump', 'climb', 'joystick', 'hotbar', 'feedTray', 'stars']) {
+    assert.ok(!hud.overlaps(r.snapshot, r[id]), `snapshot vs ${id}`);
+  }
+  assert.ok(!hud.overlaps(r.snapshot, r.orbitPad), JSON.stringify([r.snapshot, r.orbitPad]));
+  assert.ok(r.snapshot.height >= 64 && r.snapshot.height <= hud.SIZES.compact.snapshot[1]);
+  // the card keeps its full size where there is room (tall phone, desktop)
+  assert.equal(hud.layout({ width: 375, height: 667 }).snapshot.height, hud.SIZES.compact.snapshot[1]);
+  assert.equal(hud.layout({ width: 1280, height: 800 }).snapshot.height, hud.SIZES.regular.snapshot[1]);
+  // the card's slot is stable: the same whether or not the pad is showing
+  assert.deepEqual(hud.layout({ width: 667, height: 375 }, ['snapshot']).snapshot, r.snapshot);
+});
+
 test('index.html and the manifest load hud.js before prompt.js', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.indexOf('game/hud.js') > 0 && html.indexOf('game/hud.js') < html.indexOf('game/ui/prompt.js'));

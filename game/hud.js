@@ -50,6 +50,7 @@
   var STRIP_MIN = 180;   // narrowest a transient text box may be squeezed beside the touch buttons (AS-0475)
   var GAP = { regular: 8, compact: 6 };
   var MARGIN = 12;
+  var SNAPSHOT_MIN_H = 64;   // shortest the snapshot card may be squeezed above the orbit pad (AS-0583)
 
   var ZONES = {
     topLeft: ['prompt', 'stars'],
@@ -118,6 +119,12 @@
     var bw = colB.length ? Math.max.apply(null, colB.map(function (id) { return dim(id)[0]; })) : 0;
     var rb = baseFor(W - M - op[0] - G - bw, op[0] + G + bw);
     if (on.orbitPad) out.orbitPad = rect(W - M - op[0], rb - op[1], op[0], op[1]);
+    // AS-0583: on a short landscape phone (667x375) the pad's slot reaches up under the snapshot card: shorten the card (never below
+    // SNAPSHOT_MIN_H) so it ends one gap above the pad. Both are reserved slots, so this holds whether or not either is showing.
+    var padSlot = rect(W - M - op[0], rb - op[1], op[0], op[1]);
+    if (out.snapshot && hit(out.snapshot, padSlot)) {
+      out.snapshot.height = Math.max(SNAPSHOT_MIN_H, padSlot.top - G - out.snapshot.top);
+    }
     var by = rb;
     colB.forEach(function (id) {
       var d = dim(id);

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FILES = ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
-  'game/save.js', 'game/map.js', 'game/station.js', 'game/station-board.js', 'game/follow.js', 'game/sleep.js', 'game/data/names.js', 'game/names.js',
+  'game/save.js', 'game/map.js', 'game/station.js', 'game/station-board.js', 'game/follow-unstick.js', 'game/follow.js', 'game/sleep.js', 'game/data/names.js', 'game/names.js',
   'game/data/badges.js', 'game/badges.js', 'game/rescue-log.js', 'game/friend.js', 'game/friends-board.js', 'game/space-target.js',
   'game/poster-layout.js', 'game/render/block-text.js', 'game/render/station-amigos.js', 'game/ui/friends-board-view.js'];
 

@@ -4,7 +4,7 @@ import { loadGame } from './helpers/vm.js';
 
 // AS-0175: the animal friend: unlock after 3 rescues, choose + name, persistence, follow / idle / celebrate / sleep, hint leading, the scientist's offer.
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
-  'game/save.js', 'game/map.js', 'game/follow.js', 'game/sleep.js', 'game/data/names.js', 'game/names.js', 'game/data/badges.js', 'game/badges.js',
+  'game/save.js', 'game/map.js', 'game/follow-unstick.js', 'game/follow.js', 'game/sleep.js', 'game/data/names.js', 'game/names.js', 'game/data/badges.js', 'game/badges.js',
   'game/rescue-log.js', 'game/friend.js', 'game/data/foods.js', 'game/data/items.js', 'game/inventory.js', 'game/station.js', 'game/npc.js',
   'game/data/missions.js', 'game/missions.js', 'game/scientist-talk.js'];
 const DT = 1 / 30;

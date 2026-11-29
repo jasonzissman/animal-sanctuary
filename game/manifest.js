@@ -254,6 +254,7 @@ globalThis.SA_MANIFEST = {
     'game/habitat.js',
     'game/prop-avoid.js',
     'game/blocking.js',
+    'game/follow-unstick.js',
     'game/follow.js',
     'game/heel.js',
     'game/mission-baby.js',

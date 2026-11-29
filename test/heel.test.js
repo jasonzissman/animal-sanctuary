@@ -5,7 +5,7 @@ import { loadGame } from './helpers/vm.js';
 // AS-0399: the chase camera's closest distances are ~20% larger, and a friend that follows heels beside-and-behind, so it never
 // sits between the camera and the player (the lower middle of the frame) and never shortens the camera's reach.
 const BASE = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
-  'game/save.js', 'game/map.js', 'game/camera.js', 'game/follow.js', 'game/heel.js', 'game/sleep.js', 'game/data/names.js', 'game/names.js',
+  'game/save.js', 'game/map.js', 'game/camera.js', 'game/follow-unstick.js', 'game/follow.js', 'game/heel.js', 'game/sleep.js', 'game/data/names.js', 'game/names.js',
   'game/data/badges.js', 'game/badges.js', 'game/rescue-log.js', 'game/friend.js'];
 const DT = 1 / 30;
 

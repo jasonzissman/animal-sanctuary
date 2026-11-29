@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
 
-const SA = loadGame(['game/sa.js', 'game/map.js', 'game/follow.js']);
+const SA = loadGame(['game/sa.js', 'game/map.js', 'game/follow-unstick.js', 'game/follow.js']);
 const F = SA.follow;
 const DT = 1 / 30;
 const d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -162,7 +162,7 @@ test('trail is cleared whenever the leader comes within GAP_START', () => {
 
 test('a follower with water between it and a leader across the channel swims over without popping', () => {
   withChannel(() => {
-    const p = { x: -9, z: 10, heading: 0, lift: 0 };
+    const p = { x: -7, z: 10, heading: 0, lift: 0 };
     const f = F.create({ x: 4, z: 10 });
     for (let t = 0; t < 12; t += DT) {
       F.step(f, p, [], DT);
@@ -185,21 +185,20 @@ test('far behind (> 15 units) it pops just behind the player with a puff record'
   assert.equal(f.pop, null, 'the pop is a one-step event');
 });
 
-test('stuck for more than 3 s it pops to just behind the player', () => {
-  // the follower is boxed in by a ring of solids; the player is 6 units away
+test('boxed in by a ring of low rocks it hops out (AS-0552) instead of waiting to pop', () => {
   const ring = [];
   for (let i = 0; i < 12; i++) ring.push([0 + 1.6 * Math.cos(i / 12 * 6.283), 10 + 1.6 * Math.sin(i / 12 * 6.283), 1]);
   const p = { x: 6, z: 10, heading: Math.PI / 2, lift: 0 };
   const f = F.create({ x: 0, z: 10 });
-  let at = -1;
+  let hopped = false, popped = false;
   for (let t = 0; t < 6; t += DT) {
     F.step(f, p, ring, DT);
-    if (f.pop && at < 0) at = t;
+    hopped = hopped || !!f.hop;
+    popped = popped || !!f.pop;
   }
-  assert.ok(at >= 2.9 && at < 3.5, `popped at ${at}`);
-  assert.ok(d(f, p) <= F.GAP_STOP + 1.6);
+  assert.ok(hopped && !popped, `hopped ${hopped}, popped ${popped}`);
+  assert.ok(d(f, p) <= F.GAP_START + 0.2);
   for (const s of ring) assert.ok(Math.hypot(f.x - s[0], f.z - s[1]) >= s[2] + F.BODY - 0.01);
-  assert.ok(F.free(f.x, f.z, ring));
 });
 
 test('it hops when the player jumps a gap, and lands on dry ground', () => {

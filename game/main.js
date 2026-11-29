@@ -293,10 +293,9 @@
     // Your animal friend (AS-0175): the picture cards (from the scientist or the station's 'Mi amigo' row) and the rename card; it cheers on a rescue.
     try {
       if (SA.friendCard && SA.friend) {
-        SA.friendCard.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); }, nameCard: nameCard,
-          body: stationMenu && stationMenu.body ? stationMenu.body : null });
+        SA.friendCard.create(root.document, { nameCard: nameCard });
         if (SA.names) SA.names.onRescued(function () { SA.friend.celebrate(); });
-        // The scientist's offer after the 3rd rescue: she says it when you talk to her (scientist-talk) and the 🐾 button opens the cards.
+        // After the 3rd rescue the scientist only points at the Mis amigos board (scientist-talk); she offers no buttons.
       }
     } catch (e) { report('friend.start', e); }
     // No 🎒 menu, ⚙️ drawer or 🔊 button (AS-0438). The saved graphics choice is still applied (pin a level, or Auto = fps-driven).

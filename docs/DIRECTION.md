@@ -396,16 +396,15 @@ current; when your change sets or changes something future tickets must follow, 
   reloads; a story animal keeps its species id); `save.names = { id: { animalId, name, adj? } }` (optional, no version bump). `render/name-labels.js` floats the
   name over a named animal within ~9 units; a plain Use (no part, no camera) says '¡Hola, Luna la rápida!'; the album shows '💛 Mis amigos' chips. New name/adjective
   words are data rows, never code. Story missions' own photos do not offer the card yet (only the rescue loop does); they can call `SA.names.rescued(animalId)`.
-- **Animal friend (AS-0175).** After 3 rescues (`SA.rescueLog` rows, or 3 named animals) the scientist's talk/greeting adds a line
-  'Uno de tus amigos quiere acompañarte.' (`SA.scientistTalk` role `friend`, shown only while `SA.friend.pending()`) and a 🐾 button opens
-  `ui/friend-card.js`: one picture card per rescued species (named ones show 'Canela la valiente'); a tap picks it and, if unnamed, opens the name
-  card (`SA.nameCard.offer(id, { exact, force, done })`). Only one friend: `save.friend = { id, animalId }` (optional; id = the named herd instance
+- **Animal friend (AS-0175).** After 3 rescues (`SA.rescueLog` rows, or 3 named animals) the scientist's talk/greeting adds one short line
+  '¡Elige un amigo en el tablero!' (`SA.scientistTalk` role `amigos`, key `phrase:eligeamigo`, only while `SA.friend.pending()`; AS-0469: she has no
+  choice role and her card never shows option buttons). `ui/friend-card.js` is now only the rename glue (`SA.friendCard.rename()` calls
+  `SA.nameCard.offer(id, { exact, force, done })`); the old picture-card picker and the station's 'Mi amigo' row are gone. Only one friend: `save.friend = { id, animalId }` (optional; id = the named herd instance
   or the species id; the name stays in `save.names`). `SA.friend` (`game/friend.js`, pure) steps the friend with `SA.follow` and reports
   `view.mode` (`follow | sit | chase | sleep | celebrate | run | call`); `render/friend.js` draws it OUTSIDE the herd group (never picked or
   counted). It sits then chases a butterfly when you stop, sleeps with Zzz when idle and `SA.sleep.isAsleep`, hops when `SA.rescueLog.record`
   (default log) fires, and a hint (`SA.mission.hint`, wrapped in main.js) calls `SA.friend.hint({x, z})`: it runs up to 6 units toward the nearest
-  answer animal, calls (species sound + '¡Por aquí!') and returns. The station card shows a 'Mi amigo' row with 🔄 swap and ✏️ rename
-  (`ui/friend-card.js`, source other than 'badges'); when posters on the walls replace the menu (AS-0379), move that row to a poster, same API.
+  answer animal, calls (species sound + '¡Por aquí!') and returns. Choosing and renaming live on the Mis amigos board.
   **"Mis amigos" model (AS-0467, slice 1 of AS-0398):** `SA.friendsBoard` (`game/friends-board.js`, pure) gives `cards()` (one per rescued animal
   + a final 'Ninguno' card `{ id: 'none', none: true }`; `current: true` marks the choice) and `choose(cardId)`. 'Nobody' is saved as
   `save.friend = { none: true }` (no version bump; `SA.friend.chooseNone()` / `isNone()`; `current()` is null, `pending()` false, so the
@@ -414,7 +413,7 @@ current; when your change sets or changes something future tickets must follow, 
   hearts + invisible pick volume). `SA.station.amigosTarget()` (`source: 'amigos'`) is a Use target like the posters: E / Enter / tap (`scene.js openAmigos()`)
   opens `SA.friendsBoardView` (`ui/friends-board-view.js`, a full-screen page, no station card): a big card per `SA.friendsBoard.cards()`, the current one ringed
   green with ✓; a tap calls `SA.friendsBoard.choose`; the current friend's card has ✏️, which closes the board and calls `SA.friendCard.rename()`.
-  Removing the scientist's offer is the last slice.
+  AS-0469 (slice 3) removed the scientist's offer button and the station row.
   Story-mission hints (`SA.missionRuntime.target()`) do not lead yet.
 - **Small inventory (AS-0154, AS-0155).** Tools (cámara, cepillo, botella, pinzas; AS-0459: las pinzas (f, plural; AS-0461: no tweezers emoji exists and 🪡 is a needle, so the icon is the drawn token `icon:pinzas` from `game/icons.js`: `SA.icons.set(el, str)` renders it as inline SVG in the hotbar, chip, prompt, toasts and badge views, `SA.icons.draw(ctx, …)` paints it on the need-icon sprite; data keeps `icon` a string, and 🌵 stays only for real cacti and the desert badge) replaced la venda, `SA.save` carries an old `venda` over to `pinzas`, and the scraped-part `curar` task, action and bandage drawing are gone; AS-0455: 🫗 la botella de agua replaced la esponja, it gives water only, and there is no washing), la fresa as the only food, and rocks.
   No flor or hoja collectibles. Add items only when a mission needs them; fewer is better.

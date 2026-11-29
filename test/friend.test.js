@@ -174,14 +174,21 @@ test('onChange fires on choose and clear; the scientist offers the friend after 
   const { SA } = setup();
   const seen = [];
   const off = SA.friend.onChange((c) => seen.push(c && c.animalId));
-  assert.equal(SA.scientistTalk.reminder().lines.some((l) => l.role === 'friend'), false);
+  const roles = () => Array.from(SA.scientistTalk.reminder().lines, (l) => l.role);
+  const NO_CHOICE = ['friend', 'choice', 'button', 'option'];
+  assert.equal(roles().includes('amigos'), false);
   rescue(SA, 'conejo', 'tortuga', 'pato');
-  const line = SA.scientistTalk.reminder().lines.filter((l) => l.role === 'friend')[0];
-  assert.equal(line.es, 'Uno de tus amigos quiere acompañarte.');
-  assert.equal(line.key, 'phrase:amigoacompanar');
-  assert.ok(SA.vocab.get('phrase:amigoacompanar'));
+  // AS-0469: one short pointer at the Mis amigos board; no line of hers ever has a choice/button role
+  const lines = SA.scientistTalk.reminder().lines;
+  assert.equal(lines.filter((l) => l.role === 'amigos').length, 1);
+  const line = lines.filter((l) => l.role === 'amigos')[0];
+  assert.equal(line.es, '¡Elige un amigo en el tablero!');
+  assert.equal(line.key, 'phrase:eligeamigo');
+  assert.ok(line.es.split(/\s+/).length <= 6);
+  assert.ok(SA.vocab.get('phrase:eligeamigo'));
+  assert.equal(roles().some((r) => NO_CHOICE.includes(r)), false);
   SA.friend.choose('pato');
-  assert.equal(SA.scientistTalk.reminder().lines.some((l) => l.role === 'friend'), false);
+  assert.equal(roles().includes('amigos'), false);
   SA.friend.clear();
   off();
   SA.friend.choose('pato');

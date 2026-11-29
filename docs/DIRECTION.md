@@ -360,6 +360,9 @@ current; when your change sets or changes something future tickets must follow, 
   several tree kinds, moving water, faceted rocks, soft shadows. Each biome has character (forest paths, streams and fallen
   logs to jump; desert dunes, arch, oasis; mountain trail, waterfall; jungle giant trees, vines, waterfall). Keep adding
   variety with discretion: fun, never cluttered, ~60 fps (instancing, auto quality).
+  **Density on the 2x map (AS-0283):** strawberry pickups are 16 ground + 12 canopy per biome, dealt round-robin into the four
+  quadrants of each strip and kept `SA.pickups.MIN_SPACING` (6 m) apart; encounters allow up to `MAX` 8 needy animals, refill after a
+  15 s cooldown, and `SA.encounters.sync` gives the biome with the fewest needs the next one, so every biome gets some.
   Things to climb and cross (AS-0158 to AS-0160): river bridges, a rope bridge between mountain peaks, ladders up the
   station and lookout towers. Walkable surfaces and climb targets are generic data, so more can be added freely.
   Walkable decks (AS-0158): `SA.surfaces` (pure, `game/surfaces.js`) holds decks `{ x, z, dx, dz, halfLen, halfWid, y, ramp, railR }`:

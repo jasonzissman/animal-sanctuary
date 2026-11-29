@@ -76,6 +76,28 @@ test('ground finds keep clear of decor and of each other', () => {
   for (let i = 0; i < spots.length; i++) for (let j = i + 1; j < spots.length; j++) assert.ok(Math.hypot(spots[i].x - spots[j].x, spots[i].z - spots[j].z) >= 1.6);
 });
 
+test('2x map (AS-0283): every biome quadrant has ground finds, at least MIN_SPACING apart', () => {
+  const SA = fresh(), spots = SA.pickups.layout({ trees: trees(SA), seed: 80 });
+  const ground = spots.filter((s) => s.where === 'ground');
+  for (const biome of ['montana', 'bosque', 'selva', 'desierto']) {
+    const r = SA.map.biomeRange(biome), mine = ground.filter((s) => s.biome === biome);
+    assert.ok(mine.length >= 12, biome + ' has plenty of finds: ' + mine.length);
+    for (const east of [false, true]) {
+      for (const south of [false, true]) {
+        const n = mine.filter((s) => (s.x >= r.centerX) === east && (s.z >= 0) === south).length;
+        assert.ok(n >= 3, `${biome} ${east ? 'east' : 'west'} ${south ? 'south' : 'north'} has ${n} finds`);
+      }
+    }
+  }
+  assert.ok(SA.pickups.MIN_SPACING >= 5);
+  for (let i = 0; i < ground.length; i++) {
+    for (let j = i + 1; j < ground.length; j++) {
+      assert.ok(Math.hypot(ground[i].x - ground[j].x, ground[i].z - ground[j].z) >= SA.pickups.MIN_SPACING, ground[i].id + ' vs ' + ground[j].id);
+    }
+  }
+  assert.ok(spots.length >= 80, 'about 2x the old counts: ' + spots.length);
+});
+
 test('walking into a find collects it into the inventory', () => {
   const SA = fresh(), w = SA.pickups.create({ trees: trees(SA), seed: 5 });
   const rock = w.list().find((s) => s.item === 'fresa' && s.where === 'ground');

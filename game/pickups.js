@@ -24,7 +24,8 @@
   var SPACE_RADIUS = 2.4;
   var REACH_VERTICAL = 2.5;
   var HOVER = 0.6;          // ground/water finds float this far above the terrain so they read and bob
-  var GAP = 1.6;            // min distance between a find and decor / another find
+  var GAP = 1.6;            // min distance between a find and decor
+  var MIN_SPACING = 6;      // min distance between two ground/water finds, so the 2x map reads as spread out, not clumped (AS-0283)
   var MAX_DT = 1;
 
   function hash(str, seed) {
@@ -33,10 +34,15 @@
     return h;
   }
 
-  function clear(x, z, taken) {
-    for (var i = 0; i < taken.length; i++) {
-      var dx = taken[i][0] - x, dz = taken[i][1] - z;
+  function clear(x, z, taken, finds) {
+    var i, dx, dz;
+    for (i = 0; i < taken.length; i++) {
+      dx = taken[i][0] - x; dz = taken[i][1] - z;
       if (dx * dx + dz * dz < GAP * GAP) return false;
+    }
+    for (i = 0; i < finds.length; i++) {
+      dx = finds[i][0] - x; dz = finds[i][1] - z;
+      if (dx * dx + dz * dz < MIN_SPACING * MIN_SPACING) return false;
     }
     return true;
   }
@@ -67,7 +73,7 @@
   }
 
   function layout(opts) {
-    var M = SA.map, out = [], taken = (opts.avoid || []).map(function (a) { return [a[0], a[1]]; });
+    var M = SA.map, out = [], finds = [], taken = (opts.avoid || []).map(function (a) { return [a[0], a[1]]; });
     var seed = opts.seed === undefined ? 1 : opts.seed, canopy = {};
     SA.data.all('pickups').forEach(function (rule) {
       rule.biomes.forEach(function (biome) {
@@ -86,17 +92,17 @@
             var bp = bankPoint(M, rand, range);
             if (!bp) break;
             x = bp[0]; z = bp[1];
-            if (!onLand(M, x, z, 'water') || !clear(x, z, taken)) continue;
+            if (!onLand(M, x, z, 'water') || !clear(x, z, taken, finds)) continue;
             y = M.groundHeight(x, z) + HOVER;
-            taken.push([x, z]);
+            finds.push([x, z]);
           } else {
             var q = made % 4, cx = (range.lo + range.hi) / 2, xa = q & 1 ? cx : range.lo + 2, xb = q & 1 ? range.hi - 2 : cx;
             var za = q & 2 ? 0 : M.BOUNDS.minZ + 2, zb = q & 2 ? M.BOUNDS.maxZ - 2 : 0;
             x = xa + rand() * (xb - xa);
             z = za + rand() * (zb - za);
-            if (!onLand(M, x, z, rule.where) || !clear(x, z, taken)) continue;
+            if (!onLand(M, x, z, rule.where) || !clear(x, z, taken, finds)) continue;
             y = M.groundHeight(x, z) + HOVER;
-            taken.push([x, z]);
+            finds.push([x, z]);
           }
           out.push({ id: rule.id + '#' + biome + '#' + made, rule: rule.id, item: rule.item, where: rule.where, biome: biome, x: x, y: y, z: z });
           made++;
@@ -163,5 +169,5 @@
     };
   }
 
-  SA.pickups = { WALK_RADIUS: WALK_RADIUS, SPACE_RADIUS: SPACE_RADIUS, REACH_VERTICAL: REACH_VERTICAL, layout: layout, create: create };
+  SA.pickups = { WALK_RADIUS: WALK_RADIUS, SPACE_RADIUS: SPACE_RADIUS, MIN_SPACING: MIN_SPACING, REACH_VERTICAL: REACH_VERTICAL, layout: layout, create: create };
 })(typeof window !== 'undefined' ? window : globalThis);

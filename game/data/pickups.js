@@ -32,9 +32,10 @@
 
   var rules = [
     // Strawberries are the only food (AS-0155): on trees where there are canopies, on bushes (ground) in every biome.
-    // Counts doubled with the 2x map (AS-0248); the layout deals them round-robin into the four quadrants of each strip.
-    rule('fresa-arbol', 'fresa', 'tree', ['bosque', 'selva'], 6, 60),
-    rule('fresa-arbusto', 'fresa', 'ground', ['bosque', 'selva', 'montana', 'desierto'], 8, 60)
+    // Counts scaled for the 2x map (AS-0248, AS-0283): the layout deals them round-robin into the four quadrants of each strip,
+    // at least SA.pickups.MIN_SPACING apart, so every quadrant of every biome has finds.
+    rule('fresa-arbol', 'fresa', 'tree', ['bosque', 'selva'], 12, 60),
+    rule('fresa-arbusto', 'fresa', 'ground', ['bosque', 'selva', 'montana', 'desierto'], 16, 60)
   ];
 
   SA.data.defineKind('pickups', validatePickup);

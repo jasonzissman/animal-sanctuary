@@ -77,6 +77,7 @@
       // When collision pulls the camera in, its height shrinks too (SA.camera.pulledHeight) so the view never steepens (AS-0393).
       var look = C.DEFAULTS.lookY + frame.addLookY;
       var py = SA.map.cameraHeight(C.pulledHeight(fr, p, px, pz, look) + camY, px, pz, undefined, player.y);   // player.y: a bridge deck under the camera is the floor when you walk on it (AS-0305)
+      if (SA.station && SA.station.room && !player.climb) py = C.roomHeight(py, player, SA.station.room());   // AS-0519: below the ceiling while the player is in the station
       if (SA.peaks && SA.peaks.cameraY) py = SA.peaks.cameraY(px, py, pz, player.x, (player.y || 0) + 1, player.z, 0.4);   // never inside / behind a peak (AS-0214)
       camera.position.set(px, py, pz);
       camera.lookAt(state.x, look + camY, state.z);   // look at about animal height (higher near treetops)
@@ -272,6 +273,7 @@
         }
         var want = C.chasePosition(framed(), player), full = Math.hypot(want.x - player.x, want.z - player.z);
         var kept = full > 1e-6 ? C.clearPath(player, want, player.climb ? [] : obs, null, player.climb || !SA.station ? [] : SA.station.layout().walls) / full : 1;   // up a tree: nothing in the way
+        if (kept > 0 && full > 1e-6 && SA.station && SA.station.room && !player.climb) kept = Math.min(kept, C.roomClear(player, want, SA.station.room()) / full);   // AS-0519: inside the room, wall to wall
         clearK = C.easeClearance(clearK, kept, dt);
         apply();
       },

@@ -256,7 +256,14 @@
     return out;
   }
 
-  SA.station = { pad: pad, layout: layout, collisionBoxes: collisionBoxes, obstacles: obstacles, spawn: spawn, inFootprint: inFootprint, avoidPoints: avoidPoints, climbTarget: climbTarget,
+  /** AS-0519: the room inside the walls ({ x0, x1, z0, z1, y0, y1 }: the walls' inner faces, the floor and the ceiling = the roof's underside)
+   * for SA.camera.roomClear / roomHeight, which keep the chase camera inside while the player is. */
+  function room() {
+    var L = layout(), t = L.wallT / 2;
+    return { x0: L.cx - L.halfW + t, x1: L.cx + L.halfW - t, z0: L.cz - L.halfD + t, z1: L.cz + L.halfD - t, y0: L.floorY, y1: L.roof.y };
+  }
+
+  SA.station = { pad: pad, layout: layout, room: room, collisionBoxes: collisionBoxes, obstacles: obstacles, spawn: spawn, inFootprint: inFootprint, avoidPoints: avoidPoints, climbTarget: climbTarget,
     posterSpots: posterSpots, spots: spots, ARMARIO_H: ARMARIO_H,
     DOOR_W: DOOR_W, SPAWN_GAP: SPAWN_GAP, OLD_HALF_W: OLD_HALF_W, OLD_HALF_D: OLD_HALF_D };
 })(typeof window !== 'undefined' ? window : globalThis);

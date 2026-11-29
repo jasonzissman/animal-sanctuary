@@ -9,6 +9,7 @@
  *     Returns null when no unique clue is left that was not used recently (callers may then widen the animals).
  *     state.level (optional, 1..3): 2 and 3 give multi-trait clues from game/clue-levels.js (intermediate, challenge).
  *     Single-fact clues (partAdjective, trait) may be satisfied by SEVERAL animals ("the one that swims" = duck AND turtle):
+ *     but never ALL of them: with 2+ animals in play at least one distractor does not match (AS-0494).
  *     clue.answerIds lists them all (in play), clue.answer.animalId is one of them (rotated by the rng so the
  *     silhouette hint does not always show the same animal), clue.match is the data to test any animal against.
  *   SA.clues.matches(clue, animal) -> boolean   pure: does this animal (object or id) satisfy the clue? clue.match is a
@@ -114,6 +115,8 @@
   function consider(out, animals, clue, match, unique) {
     var hits = animals.filter(function (a) { return matches({ match: match }, a); });
     if (unique ? hits.length !== 1 : hits.length < 1) return;
+    // AS-0494: with several animals in play at least one must NOT match, else the pick is trivial ("the one that swims" when all swim)
+    if (!unique && animals.length > 1 && hits.length >= animals.length) return;
     clue.match = match;
     clue.answer = { animalId: hits[0].id };
     clue.answerIds = hits.map(function (a) { return a.id; });

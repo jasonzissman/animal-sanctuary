@@ -41,7 +41,7 @@
     function relayout() { if (SA.hudPlace) SA.hudPlace.refresh(); }
     function sizeSlots() {
       var rect = barRect || { width: 9999, height: 72 }, gap = 8, n = Math.max(1, buttons.length);
-      slot = Math.max(28, Math.min(rect.height, Math.floor((rect.width - gap * (n - 1)) / n)));
+      slot = Math.max(24, Math.min(rect.height, Math.floor((rect.width - gap * (n - 1)) / n)));
       buttons.forEach(function (b) { b.style.width = slot + 'px'; b.style.height = slot + 'px'; b.style.fontSize = Math.round(slot * 0.4) + 'px'; });
     }
     if (SA.hudPlace) {
@@ -109,10 +109,12 @@
         b.textContent = s.icon;
         b.setAttribute('aria-label', SA.data.get('items', s.id).name.es);
         b.setAttribute('aria-pressed', s.equipped ? 'true' : 'false');
-        if (s.count > 1) {
+        // A stack shows its count; a habitat item (AS-0448) shows its star cost as a small number: just a digit, no words.
+        var tag = typeof s.cost === 'number' ? String(s.cost) : (s.count > 1 ? String(s.count) : '');
+        if (tag) {
           var badge = doc.createElement('span');
           badge.style.cssText = BADGE;
-          badge.textContent = String(s.count);
+          badge.textContent = tag;
           b.appendChild(badge);
         }
         b.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); SA.hotbar.tapSlot(s.slot); update(); });

@@ -6,7 +6,8 @@
  *   name       { es: 'la cámara' (article + accents), en: 'camera' }
  *   gender     'm' | 'f' (must agree with the article in name.es)
  *   icon       emoji shown on the hotbar
- *   kind       'tool' (starting kit, used on animals), 'food' (fed to animals) or 'find' (collected while exploring)
+ *   kind       'tool' (starting kit, used on animals), 'habitat' (AS-0448: a building item, always on the hotbar, never saved; its id is a
+ *              prop id from game/data/props.js: armed, a ground tap places it through SA.sandbox), 'food' (fed to animals) or 'find' (collected while exploring)
  *   stackable  true: you can hold many (count); false: you hold at most one
  */
 (function (root) {
@@ -14,7 +15,7 @@
   var SA = root.SA;
   var fail = SA.data.fail;
 
-  var KINDS = ['tool', 'food', 'find'];
+  var KINDS = ['tool', 'habitat', 'food', 'find'];
 
   function validateItem(it) {
     if (!/^[a-z]+$/.test(it.id)) fail('id', 'must be lowercase ASCII letters');
@@ -25,7 +26,7 @@
     if (typeof it.icon !== 'string' || !it.icon) fail('icon', 'must be an emoji string');
     if (KINDS.indexOf(it.kind) < 0) fail('kind', 'must be one of ' + KINDS.join(', '));
     if (typeof it.stackable !== 'boolean') fail('stackable', 'must be true or false');
-    if (it.kind === 'tool' && it.stackable) fail('stackable', 'tools are not stackable');
+    if ((it.kind === 'tool' || it.kind === 'habitat') && it.stackable) fail('stackable', 'tools and habitat items are not stackable');
     if (it.kind === 'food' && !SA.data.get('foods', it.id)) fail('id', 'food items must reuse a foods.js id');
   }
 
@@ -38,6 +39,11 @@
     item('cepillo', '🪮', 'el cepillo', 'brush', 'm', 'tool', false),
     item('esponja', '🧽', 'la esponja', 'sponge', 'f', 'tool', false),
     item('venda', '🩹', 'la venda', 'bandage', 'f', 'tool', false),
+    // AS-0448: habitat building on the hotbar (ids and names match game/data/props.js; the star cost comes from the prop). Never in the save.
+    item('arbol', '🌳', 'el árbol', 'tree', 'm', 'habitat', false),
+    item('flores', '🌼', 'las flores', 'flowers', 'f', 'habitat', false),
+    item('charca', '💧', 'la charca', 'pond', 'f', 'habitat', false),
+    item('puente', '🌉', 'el puente', 'bridge', 'm', 'habitat', false),
     item('fresa', '🍓', 'la fresa', 'strawberry', 'f', 'food', true),
     item('roca', '🪨', 'la roca', 'rock', 'f', 'find', true),
     item('espina', '🌵', 'la espina', 'thorn', 'f', 'find', true),      // pulled out of a paw (action quitarespina)

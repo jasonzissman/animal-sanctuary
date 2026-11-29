@@ -152,40 +152,60 @@ test('rayToGround finds the terrain point under a camera ray', () => {
   assert.equal(SA.habitat.rayToGround(null, dir), null);
 });
 
-function controller(SA) {
+// AS-0448: the controller is driven by the armed hotbar item, so the tests arm it through `hand.id` (the same shape as SA.hotbar.armedProp).
+function controller(SA, scene = {}) {
   const log = [];
   const spoken = [];
   const sfx = [];
+  const hand = { id: null };
   const box = SA.sandbox.create({
-    scene: { add: (r) => log.push(['add', r.id]), remove: (id) => log.push(['remove', id]) },
-    view: {
-      setActive: (on) => log.push(['active', on]), select: (id) => log.push(['select', id]),
-      setStars: (n) => log.push(['stars', n]), toast: (m) => log.push(['toast', m]),
-    },
+    scene: { add: (r) => log.push(['add', r.id]), remove: (id) => log.push(['remove', id]), ...scene },
+    view: { setStars: (n) => log.push(['stars', n]), toast: (m) => log.push(['toast', m]) },
     audio: { say: (k) => spoken.push(k), sfx: (n) => sfx.push(n) },
-    onMode: (on) => log.push(['mode', on]),
+    armed: () => hand.id,
   });
-  return { box, log, spoken, sfx };
+  return { box, log, spoken, sfx, hand };
 }
 
-test('sandbox: inactive mode ignores taps; toggle announces the mode', () => {
+test('sandbox: with nothing armed (or a non-habitat item) every tap is ignored', () => {
   const SA = setup();
-  const { box, log } = controller(SA);
-  assert.equal(box.select('arbol'), null);
+  const { box, log, hand } = controller(SA);
+  assert.equal(box.active(), false);
   assert.equal(box.onGround({ x: 0, z: 0 }), null);
-  assert.equal(box.toggle(), true);
-  assert.ok(log.some((l) => l[0] === 'mode' && l[1] === true));
-  assert.equal(box.toggle(), false);
+  assert.equal(box.onPropTap('p1'), null);
+  hand.id = 'dragon';
+  assert.equal(box.active(), false, 'unknown prop ids are never armed');
+  assert.equal(box.onGround({ x: 0, z: 0 }), null);
+  assert.deepEqual(log, []);
+  assert.equal(typeof box.toggle, 'undefined', 'no sandbox mode any more');
+  assert.equal(typeof box.select, 'undefined');
 });
 
-test('sandbox: select then tap the ground places the prop and says its Spanish name', () => {
-  const SA = setup(5);
-  const { box, log, spoken, sfx } = controller(SA);
+test('sandbox: the real hotbar arms it (SA.hotbar.armedProp is the default) and a ground tap places and says the Spanish name', () => {
+  const SA = loadGame([...LOGIC, 'game/inventory.js', 'game/data/foods.js', 'game/data/items.js', 'game/hotbar.js']);
+  SA.save.reset();
+  SA.save.update({ stars: 5 });
+  const log = [], spoken = [];
+  const box = SA.sandbox.create({ scene: { add: (r) => log.push(r.id), remove() {} }, view: { toast() {} }, audio: { say: (k) => spoken.push(k), sfx() {} } });
   const s = spot(SA, 'arbol', 'selva');
-  box.toggle();
-  assert.equal(box.select('arbol'), 'arbol');
-  assert.equal(box.select('arbol'), null, 'tapping again deselects');
-  box.select('arbol');
+  assert.equal(box.active(), false);
+  assert.equal(box.onGround(s), null, 'hands empty: nothing happens');
+  SA.hotbar.pressKey('1');
+  assert.equal(box.onGround(s), null, 'the camera in hand: nothing happens');
+  SA.hotbar.pressKey('5');                                  // 🌳
+  assert.deepEqual([box.active(), box.selected()], [true, 'arbol']);
+  assert.equal(box.onGround({ x: s.x + 0.3, z: s.z }).status, 'placed');
+  assert.deepEqual([log, spoken], [['p1'], ['prop:arbol']]);
+  assert.equal(SA.save.get().stars, 3);
+  assert.equal(SA.hotbar.armedProp(), 'arbol', 'the item stays armed');
+});
+
+test('sandbox: a ground tap places the armed prop, says its Spanish name, charges stars and keeps it armed', () => {
+  const SA = setup(5);
+  const { box, log, spoken, sfx, hand } = controller(SA);
+  const s = spot(SA, 'arbol', 'selva');
+  hand.id = 'arbol';
+  assert.equal(box.active(), true);
   const res = box.onGround({ x: s.x + 0.3, z: s.z });
   assert.equal(res.status, 'placed');
   assert.deepEqual(spoken, ['prop:arbol']);
@@ -193,39 +213,81 @@ test('sandbox: select then tap the ground places the prop and says its Spanish n
   assert.ok(log.some((l) => l[0] === 'add' && l[1] === 'p1'));
   assert.ok(log.some((l) => l[0] === 'toast' && l[1] === '🌳 el árbol'));
   assert.ok(log.some((l) => l[0] === 'stars' && l[1] === 3));
-  assert.equal(box.selected(), null, 'selection clears after placing');
+  assert.equal(box.selected(), 'arbol', 'still armed so the child can keep building');
+  assert.equal(SA.habitat.list().length, 1);
+});
+
+test('sandbox: every habitat item places under the existing biome/terrain rules, with its own cost', () => {
+  const SA = setup(20);
+  const { box, hand } = controller(SA);
+  const want = { arbol: ['selva', 2], flores: ['bosque', 1], charca: ['selva', 3] };
+  for (const [id, [biome, cost]] of Object.entries(want)) {
+    hand.id = id;
+    const before = SA.save.get().stars;
+    assert.equal(box.onGround(spot(SA, id, biome)).status, 'placed', id);
+    assert.equal(before - SA.save.get().stars, cost, id);
+  }
+  hand.id = 'puente';
+  const shore = [];
+  for (let x = -38; x <= 38; x += 2) for (let z = -22; z <= 22; z += 2) if (SA.habitat.check('puente', x, z).ok) shore.push({ x, z });
+  assert.ok(shore.length, 'a bridge has a legal shore spot');
+  assert.equal(box.onGround(shore[0]).status, 'placed');
 });
 
 test('sandbox: unaffordable or invalid spots get a gentle phrase, no change, no speech', () => {
   const SA = setup(0);
-  const { box, log, spoken, sfx } = controller(SA);
+  const { box, log, spoken, sfx, hand } = controller(SA);
   const s = spot(SA, 'arbol', 'selva');
-  box.toggle();
-  box.select('arbol');
+  hand.id = 'arbol';
   assert.equal(box.onGround(s).reason, 'stars');
-  assert.ok(log.some((l) => l[0] === 'toast' && l[1] === SA.sandbox.MESSAGES.stars));
+  assert.ok(log.some((l) => l[0] === 'toast' && l[1] === '⭐ Necesitas más'));
   assert.deepEqual(spoken, []);
   assert.ok(sfx.includes('boing'));
-  assert.equal(box.selected(), 'arbol', 'selection stays so the child can try elsewhere');
+  assert.equal(box.selected(), 'arbol', 'still armed so the child can try elsewhere');
   assert.equal(SA.habitat.list().length, 0);
-  box.select('arbol');
-  assert.equal(box.onGround(s).status, 'idle');
+  // wrong biome, wrong terrain and occupied: the 🙈 phrases, never a penalty
+  SA.save.update({ stars: 10 });
+  log.length = 0;
+  let wrong = null;
+  const B = SA.map.BOUNDS;
+  for (let x = B.minX; x <= B.maxX && !wrong; x += 2) for (let z = B.minZ; z <= B.maxZ && !wrong; z += 2) if (SA.habitat.check('arbol', x, z).reason === 'biome') wrong = { x, z };
+  assert.ok(wrong, 'a spot outside the tree biomes exists');
+  assert.equal(box.onGround(wrong).reason, 'biome');
+  assert.ok(log.some((l) => l[0] === 'toast' && l[1] === '🙈 Aquí no'));
+  hand.id = 'puente';
+  log.length = 0;
+  let dry = null;
+  for (let x = B.minX; x <= B.maxX && !dry; x += 2) for (let z = B.minZ; z <= B.maxZ && !dry; z += 2) if (SA.habitat.check('puente', x, z).reason === 'terrain') dry = { x, z };
+  assert.ok(dry, 'dry ground in the bridge biome exists');
+  assert.equal(box.onGround(dry).reason, 'terrain', 'a bridge needs water');
+  assert.ok(log.some((l) => l[0] === 'toast' && l[1] === '🙈 Aquí no'));
+  hand.id = 'arbol';
+  box.onGround(s);
+  log.length = 0;
+  assert.equal(box.onGround(s).reason, 'occupied');
+  assert.ok(log.some((l) => l[0] === 'toast' && l[1] === '🙈 Ya hay algo'));
+  assert.equal(SA.habitat.list().length, 1);
+  assert.equal(box.onGround(null), null);
 });
 
-test('sandbox: tapping a placed prop removes it and refunds; ignored while a prop is selected', () => {
+test('sandbox: tapping a placed prop of the armed kind removes it and refunds; another kind is left alone', () => {
   const SA = setup(5);
-  const { box, log } = controller(SA);
+  const { box, log, hand } = controller(SA);
   const s = spot(SA, 'arbol', 'selva');
-  box.toggle();
-  box.select('arbol');
+  hand.id = 'arbol';
   box.onGround(s);
-  box.select('roca');
-  assert.equal(box.onPropTap('p1'), null, 'a selected prop means taps are for placing');
-  box.select('roca');
+  assert.equal(SA.save.get().stars, 3);
+  hand.id = 'flores';
+  assert.equal(box.onPropTap('p1'), null, 'flowers in hand do not take a tree away');
+  assert.equal(SA.habitat.list().length, 1);
+  hand.id = null;
+  assert.equal(box.onPropTap('p1'), null, 'nothing armed: the tap does nothing');
+  hand.id = 'arbol';
   const r = box.onPropTap('p1');
   assert.deepEqual([r.status, r.refund, r.stars], ['removed', 2, 5]);
   assert.ok(log.some((l) => l[0] === 'remove' && l[1] === 'p1'));
   assert.ok(log.some((l) => l[0] === 'toast' && l[1] === '+2 ⭐'));
+  assert.equal(SA.save.get().stars, 5);
   assert.equal(box.onPropTap('p1').status, 'missing');
 });
 
@@ -249,32 +311,23 @@ test('picking.setPaused silences emit', () => {
   assert.deepEqual(seen, ['orejas']);
 });
 
-test('sandbox view: tray has one button per prop with cost, dims unaffordable ones (fake DOM)', () => {
+test('sandbox view: no tray and no buttons any more, just a toast line (fake DOM)', () => {
   const SA = setup();
   const made = [];
   const mk = (tag) => {
-    const e = { tag, style: {}, children: [], listeners: {}, textContent: '', attrs: {},
-      appendChild(c) { this.children.push(c); }, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(ev, fn) { this.listeners[ev] = fn; } };
+    const e = { tag, style: {}, children: [], textContent: '', attrs: {},
+      appendChild(c) { this.children.push(c); }, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener() {} };
     made.push(e);
     return e;
   };
-  const calls = [];
-  const view = SA.sandboxView.create({ createElement: mk, body: { appendChild() {} } }, { select: (id) => calls.push(id) });
-  assert.ok(!made.some((e) => e.attrs['aria-label'] === 'Hábitat' || e.textContent === '🏡'), 'no 🏡 HUD button (AS-0438)');
-  const tree = made.find((e) => e.attrs['aria-label'] === 'el árbol');
-  tree.listeners.click();
-  assert.deepEqual(calls, ['arbol']);
-  assert.ok(tree.children.some((c) => c.textContent === '⭐ 2'));
-  view.setStars(1);
-  assert.equal(tree.style.opacity, '0.5');
-  view.setStars(2);
-  assert.equal(tree.style.opacity, '1');
-  view.setActive(true);
-  view.select('arbol');
-  assert.equal(tree.style.background, '#ffe9a8');
-  view.toast('hola');
-  view.setActive(false);
-  assert.deepEqual(Object.keys(SA.sandboxView.create(null, {})).sort(), ['select', 'setActive', 'setStars', 'toast']);
+  const view = SA.sandboxView.create({ createElement: mk, body: { appendChild() {} } });
+  assert.equal(made.filter((e) => e.tag === 'button').length, 0, 'the prop tray is gone (AS-0448)');
+  assert.equal(made.length, 1);
+  view.toast('🌳 el árbol');
+  assert.equal(made[0].textContent, '🌳 el árbol');
+  assert.equal(made[0].style.display, 'flex');
+  view.setStars(3);
+  assert.deepEqual(Object.keys(SA.sandboxView.create(null)).sort(), ['setStars', 'toast']);
 });
 
 // ---- 3D with the real vendored three.js (geometry needs no WebGL) ----
@@ -308,7 +361,9 @@ test('render props: builds each prop from data, removes it, and 50 props stay li
   // taps: dragging never acts; a tap on a placed prop removes it, a tap on empty ground goes to onGround
   const got = [];
   let selected = false;
-  props.bind({ active: () => true, selected: () => selected, onGround: (pt) => got.push(['ground', Math.round(pt.x)]), onPropTap: (id) => got.push(['prop', id]) });
+  // (like SA.sandbox: onPropTap answers a removal only when the armed kind matches, otherwise null and the tap falls through to the ground)
+  props.bind({ active: () => true, selected: () => selected, onGround: (pt) => got.push(['ground', Math.round(pt.x)]),
+    onPropTap: (id) => { got.push(['prop', id]); return selected ? null : { status: 'removed' }; } });
   const ev = (x, y) => ({ pointerId: 1, clientX: x, clientY: y });
   listeners.pointerdown(ev(400, 300)); listeners.pointermove(ev(500, 300)); listeners.pointerup(ev(500, 300));
   assert.deepEqual(got, []);
@@ -319,7 +374,8 @@ test('render props: builds each prop from data, removes it, and 50 props stay li
   assert.deepEqual(got.pop(), ['prop', 'mid']);
   selected = true;
   listeners.pointerdown(ev(400, 300)); listeners.pointerup(ev(400, 300));
-  assert.equal(got.pop()[0], 'ground', 'with a prop selected the tap places instead');
+  assert.equal(got.pop()[0], 'ground', 'a tap on a prop of another kind places instead');
+  assert.deepEqual(got.pop(), ['prop', 'mid']);
   listeners.pointercancel();
 });
 
@@ -345,24 +401,24 @@ test('habitat.preview: snapped spot with green/red validity, null without a usab
   assert.equal(SA.habitat.preview(null, s), null);
 });
 
-test('sandbox: any selection change hides the ghost (place, put back, mode end)', () => {
+test('sandbox: arming, switching, putting away and placing all clear the ghost (sync is called every frame)', () => {
   const SA = setup(5);
   let hides = 0;
-  const box = SA.sandbox.create({
-    scene: { add() {}, remove() {}, hideGhost: () => hides++ },
-    view: { setActive() {}, select() {}, setStars() {}, toast() {} },
-    audio: { say() {}, sfx() {} },
-  });
+  const { box, hand } = controller(SA, { hideGhost: () => hides++ });
   const s = spot(SA, 'arbol', 'selva');
-  box.toggle();
-  hides = 0;
-  box.select('arbol');
-  assert.equal(hides, 1);
+  box.sync();
+  assert.equal(hides, 0, 'nothing armed, nothing changed');
+  hand.id = 'arbol';
+  box.sync(); box.sync();
+  assert.equal(hides, 1, 'arming clears it once');
   box.onGround(s);
   assert.equal(hides, 2, 'placing clears it');
-  box.select('arbol');
-  box.toggle();
-  assert.equal(hides, 4, 'leaving placement mode clears it');
+  hand.id = 'flores';
+  box.sync();
+  assert.equal(hides, 3, 'switching item clears it');
+  hand.id = null;
+  box.sync();
+  assert.equal(hides, 4, 'putting the item away clears it');
 });
 
 test('render ghost: green on valid spots, red on invalid, hidden on touch release and when selection ends', () => {
@@ -444,20 +500,16 @@ test('ghostRefresh.decide: show only when active, selected and a finite pointer 
   assert.equal(d(null).show, false);
 });
 
-test('sandbox: picking a prop asks the scene to refresh its ghost; putting it back does not', () => {
+test('sandbox: arming a habitat item asks the scene to refresh its ghost; putting it away does not', () => {
   const SA = setup(5);
   const calls = [];
-  const box = SA.sandbox.create({
-    scene: { add() {}, remove() {}, hideGhost: () => calls.push('hide'), refreshGhost: () => calls.push('refresh') },
-    view: { setActive() {}, select() {}, setStars() {}, toast() {} },
-    audio: { say() {}, sfx() {} },
-  });
-  box.toggle();
-  calls.length = 0;
-  box.select('arbol');
+  const { box, hand } = controller(SA, { hideGhost: () => calls.push('hide'), refreshGhost: () => calls.push('refresh') });
+  hand.id = 'arbol';
+  box.sync();
   assert.deepEqual(calls, ['hide', 'refresh']);
   calls.length = 0;
-  box.select('arbol');
+  hand.id = null;
+  box.sync();
   assert.deepEqual(calls, ['hide']);
 });
 

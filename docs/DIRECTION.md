@@ -8,6 +8,12 @@ current; when your change sets or changes something future tickets must follow, 
 - **Third-person exploration game.** You play a kid character in a free-roam world, with the camera behind and a
   little above them. You walk up to animals to do things. The old top-down/orbit view is no longer the main view;
   the orbit keys and buttons now swing the camera around the player.
+- **Habitat building is hotbar items (AS-0448, slice 1 of AS-0382).** `game/data/items.js` has four `kind: 'habitat'` items whose ids are
+  prop ids: 🌳 `arbol`, 🌼 `flores`, 💧 `charca`, 🌉 `puente` (order: tools, these, then food and finds; MAX_SLOTS = 12, keys 1-9 reach the
+  first nine). They are always held (`SA.inventory` never saves them; one in hand is in memory only, so a reload starts empty-handed) and each
+  slot shows its star cost as a small number. `SA.hotbar.armedProp()` names the armed prop. `SA.sandbox` has no mode or tray: with one armed,
+  a ground tap places it through `SA.habitat` (cost/biome/terrain/spacing, toasts "⭐ Necesitas más" / "🙈 Aquí no", speaks `prop:<id>`), a tap
+  on a placed prop of the same kind removes it and refunds the stars. Picking and the hotbar stay on. New buildable props: add the prop row plus a habitat item.
 - **The camera is a shutter, not a pick (AS-0416).** While la cámara is the equipped hotbar item, Enter, E and Space, a tap/click
   anywhere in the 3D view, and a big 📷 button (bottom centre above the hotbar, only while the camera is in hand) all take a photo
   at once: no aiming at a mesh, and E / Enter never open the use chooser then (Space does not jump either). `SA.photoShutter`

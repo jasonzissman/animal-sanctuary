@@ -15,6 +15,7 @@
  *   SA.lookouts.solids()       -> [[x, z, r], ...] the ground footprint (corner legs, the sides and the ladder foot) for SA.player.step
  *   SA.lookouts.near(x, z, pad?) true within pad of a tower base or its ladder approach (trees, plants and animals keep off)
  *   SA.lookouts.railSolids(tower) / SA.lookouts.zones(tower) the pieces above, for one tower
+ *   SA.lookouts.telescopeSpot(tower) -> { x, z, y, yaw, radius, scale }  where the visual-only telescope prop stands (back of the platform, away from the ladder)
  * Rendering: game/render/lookouts.js (one merged mesh).
  */
 (function (root) {
@@ -28,7 +29,8 @@
   var HEIGHT = 4.4;         // platform height above the highest ground under the base (a few player heights: you can see far)
   var RAIL_H = 0.95, RAIL_R = 0.16, RAIL_STEP = 0.5, RAIL_INSET = 0.18;   // the railing posts: gapless for a 0.6 body
   var LEG_R = 0.3, LEG_STEP = 0.55;
-  var LADDER_GAP = 5;       // metres of open approach kept in front of the ladder
+  var SCOPE_R = 0.3, SCOPE_SCALE = 0.55;   // the platform telescope prop: footprint radius and size relative to the station's telescope
+  var LADDER_GAP = 5;      // metres of open approach kept in front of the ladder
   var FACES = [{ x: 0, z: -1 }, { x: 1, z: 0 }, { x: 0, z: 1 }, { x: -1, z: 0 }];
   var cached = null, cachedTargets = null, cachedSolids = null;
 
@@ -97,6 +99,14 @@
     return out;
   }
 
+  /** Where the little telescope prop stands on a tower's platform (AS-0306): against the railing on the side AWAY from the ladder, so it is
+   *  nowhere near the ladder top or the platform centre where a climber arrives. Pure data: { x, z, y, yaw, radius, scale }. yaw turns the
+   *  telescope (built pointing -z) so its tube points outward, away from the ladder. radius is its footprint on the platform. */
+  function telescopeSpot(t) {
+    var f = t.face, inner = t.platform / 2 - RAIL_INSET - RAIL_R, radius = SCOPE_R, u = -(inner - radius - 0.12);
+    return { x: t.x + f.x * u, z: t.z + f.z * u, y: t.topY, yaw: Math.atan2(f.x, f.z), radius: radius, scale: SCOPE_SCALE };
+  }
+
   /** Ground zones where nobody can start a climb: beside and behind the tower, and the corners flanking the ladder side. */
   function zones(t) {
     var h = t.base / 2, far = 5, f = t.face, side = h + 0.8;
@@ -144,5 +154,6 @@
   }
 
   SA.lookouts = { SEED: SEED, BIOMES: BIOMES, BASE: BASE, PLATFORM: PLATFORM, HEIGHT: HEIGHT, RAIL_H: RAIL_H, RAIL_R: RAIL_R, layout: layout, towers: towers,
-    targets: targets, target: target, solids: solids, groundSolids: groundSolids, railSolids: railSolids, zones: zones, near: near };
+    targets: targets, target: target, solids: solids, groundSolids: groundSolids, railSolids: railSolids, zones: zones, near: near,
+    telescopeSpot: telescopeSpot };
 })(typeof window !== 'undefined' ? window : globalThis);

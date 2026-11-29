@@ -89,6 +89,10 @@ current; when your change sets or changes something future tickets must follow, 
 - **The avatar stays framed above the bottom HUD (AS-0546).** The default chase view keeps the avatar's head, chest, hips and knees on screen and above
   the hotbar while standing, walking and running, at desktop, 4:3 tablet and landscape-phone sizes (pure check: `SA.cameraFit`, `game/camera-fit.js`;
   `test/camera-fit.test.js`). It is tuned with `SA.camera.DEFAULTS.lookY` (0.4): change a chase default only with that test passing.
+- **Treetop framing (AS-0547).** Up a tree (a climb top) the camera pulls back and up until the avatar AND any animal perched within
+  ~4 m are on screen above the bottom HUD (`SA.camera.canopyFrame`, `game/camera-canopy.js`, solved from the chase geometry and the
+  viewport the rig passes; `test/camera-canopy.test.js` at desktop, tablet and landscape-phone sizes). Leaves/branches never collide with
+  the camera up a tree, and a trunk pull-in left from the ground relaxes within ~0.5 s of climbing.
 - **One camera: the chase camera.** Everything happens from behind the player: finding animals, care, reveals. No
   overhead, close-up or focus views, and no camera that leaves the player. To draw attention to something, turn the
   player and chase camera toward it. In code: `SA.render.createCameraRig` is chase-only (the classic top-down mode,

@@ -6,6 +6,8 @@
  * AS-0402 (seeing ahead wins over seeing treetops): while the player moves or turns on the ground the framing adds NOTHING; a perched
  * animal ahead frames only after ~1.2 s standing still, softly and capped (<= 2.5 deg pitch, 1.5 m back, 1.5 m look-at), eased in slowly
  * (SA.camera.frameRate). Up a canopy / climbing the full framing stays. ctx.moving = the player moves or turns now.
+ * AS-0547: up a canopy with an animal perched within ~4 m, game/camera-canopy.js solves the pull-back so the avatar AND the animal fit
+ * on screen above the bottom HUD (ctx.aspect, ctx.hudTop = HUD top as a fraction of the height; the rig passes both).
  *
  *   SA.camera.frameAbove(player, points, o?, ctx?) -> { weight, addDist, addPitch, addLookY, addFov }
  *       player { x, z, y?, heading?, climb? }  points [{ x, y, z }] (perched animals, canopy pickups: world positions)
@@ -81,6 +83,11 @@
     if (inCanopy) bestW = 1;   // up a tree you always see the canopy around you
     if (!(bestW > 0)) return { weight: 0, addDist: 0, addPitch: 0, addLookY: 0, addFov: 0 };
     if (inCanopy) {
+      // AS-0547: an animal perched within ~4 m: pull back and up until the avatar AND the animal are on screen above the HUD.
+      if (C.canopyFrame && C.canopyPoints(player, list).length > 2) {
+        var cf = C.canopyFrame(player, list, ctx);
+        return { weight: 1, addDist: cf.addDist, addPitch: cf.addPitch, addLookY: cf.addLookY, addFov: cf.addFov };
+      }
       var look = Math.max(o.canopyLook, Math.min(o.maxLook, bestUp * o.lookPerUnit));
       return { weight: bestW, addDist: o.addDist * bestW, addPitch: o.addPitch * bestW, addLookY: look * bestW, addFov: o.addFov * bestW };
     }

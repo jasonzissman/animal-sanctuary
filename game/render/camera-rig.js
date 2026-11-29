@@ -26,6 +26,7 @@
 
   SA.render.createCameraRig = function (THREE, canvas, camera, hooks) {
     var C = SA.camera, B = SA.map.BOUNDS;
+    var CLIMB_EASE = { clearInRate: C.DEFAULTS.clearInRate, clearOutRate: 8 };   // AS-0547: up a tree the camera reaches back out fast
     var threshold = (SA.picking && SA.picking.DRAG_THRESHOLD) || 10;
     // hooks.chase = { obstacles() -> [[x, z, r], ...] }: WASD/arrows walk the SA.player avatar (up/down = walk,
     // left/right = turn), the camera follows from behind, Q/E/R/F and drags swing it round the player, and pan gestures
@@ -267,14 +268,17 @@
           // AS-0216: walking resets the wait at once; a usable ground target (hooks.chase.ground()) cancels the look-up.
           still = moving ? 0 : C.frameHold(still, dt > 0 ? Math.hypot(player.x - before.x, player.z - before.z) / dt : 0, dt);   // AS-0402: turning counts as moving
           var ground = !!(hooks && hooks.chase && hooks.chase.ground && hooks.chase.ground());
+          var size = { width: canvas.clientWidth || viewH() * 4 / 3, height: viewH() };   // AS-0547: the treetop framing keeps animals above the bottom HUD
+          var hudTop = player.climb && SA.cameraFit && SA.hud ? SA.cameraFit.hudTop(size) / size.height : undefined;
           var ftarget = dragging ? C.NO_FRAME : C.frameAbove(player, above, null,
-            { ground: ground, still: still, moving: moving, dist: state.dist, pitch: state.pitch, fov: baseFov });
+            { ground: ground, still: still, moving: moving, dist: state.dist, pitch: state.pitch, fov: baseFov, aspect: size.width / size.height, hudTop: hudTop });
           frame = C.easeFrame(frame, ftarget, dt, C.frameRate ? C.frameRate(frame, ftarget, !!player.climb) : 6);   // AS-0402: slow in, no snapping
         }
         var want = C.chasePosition(framed(), player), full = Math.hypot(want.x - player.x, want.z - player.z);
         var kept = full > 1e-6 ? C.clearPath(player, want, player.climb ? [] : obs, null, player.climb || !SA.station ? [] : SA.station.layout().walls) / full : 1;   // up a tree: nothing in the way
         if (kept > 0 && full > 1e-6 && SA.station && SA.station.room && !player.climb) kept = Math.min(kept, C.roomClear(player, want, SA.station.room()) / full);   // AS-0519: inside the room, wall to wall
-        clearK = C.easeClearance(clearK, kept, dt);
+        // AS-0547: a pull-in left over from the trunk on the ground relaxes quickly once you are up the tree (nothing there to hit).
+        clearK = C.easeClearance(clearK, kept, dt, player.climb ? CLIMB_EASE : null);
         apply();
       },
       /** The avatar's { x, z, y, heading, climb } (climb: null | 'up' | 'canopy' | 'down'), whether it moved this frame, and the

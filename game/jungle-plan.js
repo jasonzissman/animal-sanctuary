@@ -38,7 +38,8 @@
   var FALL_R = 4.2, FALL_H = 5, FALL_FACE = 0.4, FALL_TRIES = 400;   // waterfall footprint radius, the lip's height above the water, how far the face stands inside the water edge
   var CLEAR_COUNT = 2, CLEAR_TRIES = 600, CLEAR_R = 6, TINT_FADE = 2.5;   // clearings: up to 2, open radius ~6 m (+- 1), tint fades over 2.5 m beyond it
   var FALLBACK = { height: 15, radius: 4.2 };   // used when SA.perch is not loaded (kind 'giant' in game/perch.js is the source)
-  var cached = null, cachedSolids = null, cachedTargets = null;
+  var PERCH_MIN = 3, PERCH_MAX = 5, FRUIT_MIN = 1, FRUIT_MAX = 3, SPOT_PAD = 0.6;   // canopy spots per giant (AS-0392): perches, fruit among them, margin to the trunk and the top's rim
+  var cached = null, cachedSolids = null, cachedTargets = null, cachedCanopy = null;
 
   function kind() { var K = SA.perch && SA.perch.KINDS; return (K && K.giant) || FALLBACK; }
 
@@ -190,6 +191,18 @@
     }));
   }
 
-  SA.junglePlan = { SEED: SEED, COUNT: COUNT, MIN_COUNT: MIN_COUNT, SPACING: SPACING, POND_GAP: POND_GAP, layout: layout, get: get, solids: solids,
+  /** The giants as canopy trees for SA.perch.spots / SA.pickups (AS-0392), the same shape as scene.js's `trees` plus per-giant seeded counts:
+   *  perches (3..5 branch spots), fruit (1..3 of them grow fruit) and ring (spot distance from the trunk centre: past the solid trunk, inside the
+   *  standable top, so every spot is reachable from the climb and none lands inside a trunk). Deterministic per giant (seed + index). */
+  function canopyTrees() {
+    return cachedCanopy || (cachedCanopy = get().giants.map(function (g, i) {
+      var rand = SA.map.rng(SEED * 97 + i * 13 + 5), perches = PERCH_MIN + Math.floor(rand() * (PERCH_MAX - PERCH_MIN + 1));
+      var fruit = FRUIT_MIN + Math.floor(rand() * (FRUIT_MAX - FRUIT_MIN + 1));
+      return { x: g.x, z: g.z, y: g.y, scale: 1, kind: 'giant', perches: perches, fruit: Math.min(fruit, perches),
+        ring: [g.solidR + SPOT_PAD, Math.max(g.solidR + SPOT_PAD, g.topR - SPOT_PAD)] };
+    }));
+  }
+
+  SA.junglePlan = { canopyTrees: canopyTrees, SEED: SEED, COUNT: COUNT, MIN_COUNT: MIN_COUNT, SPACING: SPACING, POND_GAP: POND_GAP, layout: layout, get: get, solids: solids,
     near: near, inClearing: inClearing, clearingStrength: clearingStrength, TINT_FADE: TINT_FADE, targets: targets, avoidPoints: avoidPoints };
 })(typeof window !== 'undefined' ? window : globalThis);

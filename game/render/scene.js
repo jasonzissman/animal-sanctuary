@@ -124,7 +124,9 @@
     // The station building (AS-0194) is a third kind of data target in the same list.
     var climbables = trees.concat(SA.peaks ? SA.peaks.targets() : [], SA.station && SA.station.climbTarget ? [SA.station.climbTarget()] : [], SA.lookouts ? SA.lookouts.targets() : [], SA.junglePlan ? SA.junglePlan.targets() : []);   // + the lookout-tower ladders (AS-0160) and the selva's giant trees (AS-0388)
     // Collectable finds (SA.pickups): fruit up in the canopies, rocks/flowers/leaves on the ground, fish on the banks.
-    var pickups = SA.render.createPickups && SA.pickups ? SA.render.createPickups(THREE, { getPlayer: rig.getPlayer, trees: trees, avoid: avoid, seed: 80, container: container }) : null;
+    // Canopy trees for perch spots and fruit: the decor trees plus the selva's giants with their seeded perch/fruit counts (AS-0392).
+    var canopyTrees = trees.concat(SA.junglePlan && SA.junglePlan.canopyTrees ? SA.junglePlan.canopyTrees() : []);
+    var pickups = SA.render.createPickups && SA.pickups ? SA.render.createPickups(THREE, { getPlayer: rig.getPlayer, trees: canopyTrees, avoid: avoid, seed: 80, container: container }) : null;
     if (pickups) scene.add(pickups.group);
     // Use targets of the station area: the missions board inside (AS-0211) and the scientist (AS-0204), stable lists. The doorway is none.
     var boardTargets = SA.station && SA.station.boardTargets ? SA.station.boardTargets() : [];
@@ -266,7 +268,7 @@
     var autoRing = SA.render.createAutoClimbRing ? SA.render.createAutoClimbRing(THREE, { scene: scene, getAutoClimb: rig.autoClimb }) : null;
     // Wanderers also keep out of the spawn circle, so the player never starts beside (or has to wait for) an animal.
     var spawnZone = SA.player && SA.player.spawnZone ? [SA.player.spawnZone()] : [];
-    var ambient = SA.render.createAmbient({ animals: animals, avoid: avoid.concat(spawnZone), trees: trees });
+    var ambient = SA.render.createAmbient({ animals: animals, avoid: avoid.concat(spawnZone), trees: canopyTrees });
     // Tree animals give a tell from the ground (AS-0117): a shadow below them, now and then rustling leaves and a soft call.
     // Built after the ambient system, which marks the tree dwellers (userData.perched).
     // The animals a story mission places (mission 1: the lost piglet and mamá, AS-0233): same animal builder, own group, solids = the walk list.

@@ -79,7 +79,12 @@
       rule.biomes.forEach(function (biome) {
         var rand = M.rng(hash(rule.id + '/' + biome, seed)), range = M.biomeRange(biome);
         if (rule.where === 'tree' && !canopy[biome]) canopy[biome] = SA.perch.spots(opts.trees, biome, seed);
-        var free = rule.where === 'tree' ? canopy[biome].slice() : null;
+        // Trees that declare their own fruit count (the selva's giants, AS-0392) grow exactly that many, on their fruit-flagged spots;
+        // their other spots stay perch-only. Every other canopy spot is dealt by the rule's count as before.
+        var free = rule.where === 'tree' ? canopy[biome].filter(function (c) { return c.fruit === undefined; }) : null;
+        if (rule.where === 'tree') canopy[biome].forEach(function (c) {
+          if (c.fruit === true) out.push({ id: rule.id + '#' + biome + '#g' + out.length, rule: rule.id, item: rule.item, where: rule.where, biome: biome, x: c.x, y: c.y, z: c.z });
+        });
         for (var n = 0, made = 0; made < rule.count && n < rule.count * 60; n++) {
           var x, y, z;
           if (free) {

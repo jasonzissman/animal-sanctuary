@@ -4,7 +4,7 @@
  *       A rect for EVERY id in SA.hud.IDS. visibleIds (default: all) says which elements are on screen right now: those are
  *       packed into their zone and never overlap each other and stay fully on-screen. A hidden id gets the rect it would
  *       have if everything were visible (its reserved slot), so showing it later needs no re-layout of the others.
- *   SA.hud.mode(size) -> 'regular' | 'compact'     (compact below COMPACT_BELOW px wide: phones; smaller element sizes)
+ *   SA.hud.mode(size) -> 'regular' | 'compact'     (compact below COMPACT_BELOW px wide (phones) or 560 px high (landscape small tablets); smaller element sizes)
  *   SA.hud.SIZES / SA.hud.ZONES: the data tables (element sizes per mode, and which ids live in which zone).
  *
  * Zones (stacking rules):
@@ -61,7 +61,10 @@
   var IDS = [];
   Object.keys(ZONES).forEach(function (z) { IDS = IDS.concat(ZONES[z]); });
 
-  function mode(size) { return size.width < COMPACT_BELOW ? 'compact' : 'regular'; }
+  // AS-0252: compact also for short screens (a landscape small iPad / Chromebook, < COMPACT_SHORT px high): the regular controls
+  // plus the feed tray's reserved slot would stack off the top of the screen.
+  var COMPACT_SHORT = 560;
+  function mode(size) { return size.width < COMPACT_BELOW || (size.height != null && size.height < COMPACT_SHORT) ? 'compact' : 'regular'; }
   function rect(l, t, w, h) { return { left: Math.round(l), top: Math.round(t), width: Math.round(w), height: Math.round(h) }; }
   function hit(a, b) { return a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height; }
   function inside(r, W, H) { return r.left >= 0 && r.top >= 0 && r.left + r.width <= W && r.top + r.height <= H; }
@@ -191,5 +194,12 @@
     return best || base;
   }
 
-  SA.hud = { IDS: IDS, ZONES: ZONES, SIZES: SIZES, COMPACT_BELOW: COMPACT_BELOW, mode: mode, layout: layout, nudge: nudge, overlaps: hit, onScreen: inside };
+  // AS-0252: the hotbar slot edge (px) that fits `n` slots with `gap` between them in `rect` (the hotbar's placed rect): as big as the
+  // rect's height, shrunk so the whole row fits the width (9 slots fit 600px wide: 56px each), never below `min` (default 24).
+  function slotSize(rect, n, gap, min) {
+    var cnt = Math.max(1, n || 1), g = gap == null ? 8 : gap;
+    return Math.max(min || 24, Math.min(rect.height, Math.floor((rect.width - g * (cnt - 1)) / cnt)));
+  }
+
+  SA.hud = { slotSize: slotSize, IDS: IDS, ZONES: ZONES, SIZES: SIZES, COMPACT_BELOW: COMPACT_BELOW, mode: mode, layout: layout, nudge: nudge, overlaps: hit, onScreen: inside };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -160,9 +160,9 @@
         if (SA.hotbar.pressKey(e.key).action !== 'none' && hotbar) hotbar.update();
       });
     } catch (e) { report('hotbar.start', e); }
-    // Big icon-only "use" button for touch (shows while a part is highlighted; same path as Space / click / tap).
+    // Big icon-only "use" button for touch (shows while SA.spaceUse has a target: part, tree, pickup, board; same path as E / Enter).
     var useBtn = null;
-    try { if (SA.useButton) useBtn = SA.useButton.create(root.document, stage.picking, root); } catch (e) { report('useButton.start', e); }
+    try { if (SA.useButton) useBtn = SA.useButton.create(root.document, stage.picking, root, stage.spaceUse); } catch (e) { report('useButton.start', e); }
     // The camera's shutter (AS-0416): with la cámara equipped, Enter / E / Space, a tap in the 3D view and the big 📷 button all take a photo
     // of what is in view (flash, sound, album, the mission); E / Enter then never open the use chooser. The capture phase runs first.
     var shutterBtn = null;

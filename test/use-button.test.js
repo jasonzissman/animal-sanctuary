@@ -59,6 +59,49 @@ test('the first touch enables the button on a non-coarse device', () => {
   assert.equal(s.el.style.display, 'block');
 });
 
+function setupUse(kind) {
+  const SA = loadGame(LOGIC);
+  SA.inventory = { equipped: () => 'pinzas' };
+  let t = kind ? { kind } : null;
+  const used = [], picked = [];
+  const spaceUse = { target: () => t, use: () => used.push(t.kind) };
+  const picking = { target: () => null, useTarget: () => picked.push(1) };
+  const { el, doc } = fakeDoc();
+  const win = { matchMedia: () => ({ matches: true }), addEventListener() {} };
+  const btn = SA.useButton.create(doc, picking, win, spaceUse);
+  return { btn, el, used, picked, set: k => { t = k ? { kind: k } : null; } };
+}
+
+test('AS-0261: with spaceUse the button shows for a part, tree, pickup and board, not with no target', () => {
+  const s = setupUse(null);
+  s.btn.update();
+  assert.equal(s.el.style.display, 'none');
+  for (const k of ['part', 'tree', 'pickup', 'board', 'npc']) {
+    s.set(k); s.btn.update();
+    assert.equal(s.el.style.display, 'block', k);
+  }
+  s.set(null); s.btn.update();
+  assert.equal(s.el.style.display, 'none');
+});
+
+test('AS-0261: pressing it calls spaceUse.use() (same as E / Enter), never picking.useTarget', () => {
+  const s = setupUse('tree');
+  s.btn.update();
+  s.el.listeners.pointerdown({ preventDefault() {}, stopPropagation() {} });
+  s.set('pickup');
+  s.el.listeners.pointerdown({ preventDefault() {}, stopPropagation() {} });
+  assert.deepEqual(s.used, ['tree', 'pickup']);
+  assert.equal(s.picked.length, 0);
+});
+
+test('AS-0261: the equipped tool icon shows for a part, 🤚 for a tree or pickup', () => {
+  const s = setupUse('part');
+  s.btn.update();
+  assert.ok(s.el.innerHTML.startsWith('<svg'));
+  s.set('tree'); s.btn.update();
+  assert.equal(s.el.textContent, '🤚');
+});
+
 test('without a DOM or a picking object it is a harmless no-op', () => {
   const SA = loadGame(LOGIC);
   assert.equal(SA.useButton.create(null, {}, null).element, null);

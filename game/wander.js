@@ -28,7 +28,7 @@
   'use strict';
   var SA = root.SA;
 
-  var MAX_SPEED = 1.8;          // hard cap, world units per second (the map is 80 wide; animals are ~1 unit big)
+  var MAX_SPEED = 1.8;          // hard cap, world units per second (the map is 224 x 72, see SA.map.BOUNDS; animals are ~1 unit big)
   var MAX_DT = 0.1;
   var MIN_SEPARATION = 2;       // wander targets stay at least this far from other animals (soft: see pickTarget)
   var PUSH_SPEED = 3.5;         // gentle push-apart speed for animals that start (or end up) inside the gap

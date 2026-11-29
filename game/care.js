@@ -30,7 +30,7 @@
  *       the task continues. Feed tasks ignore tool taps (see feed).
  *       A finished 'cepillar' also starts SA.shine for the animal (AS-0463) and the 'done' result carries `shiny: true` and `say`
  *       'phrase:quebonito' | 'phrase:quebonita' by the animal's gender (spoken and toasted by SA.careFlow instead of "¡Muy bien!").
- *       Visible cue (action.cue, game/data/actions.js): task and 'done' result carry `cue` ('tangled' | 'limp' | null; the render
+ *       Visible cue (action.cue, game/data/actions.js): task and 'done' result carry `cue` ('tangled' | 'limp' | 'tremble' | null; the render
  *       picks the animation by it) and `tangled` (the old alias, true for cue 'tangled').
  *       Tangled wing (kind 'desenredar', cue 'tangled'): the leaf is stuck (the render makes the bird hop, not fly); 3 right
  *       tugs (empty hands on the wing) finish it and the 'done' result carries `gives` (item id the flow adds to the inventory)

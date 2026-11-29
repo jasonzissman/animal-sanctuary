@@ -81,6 +81,7 @@ globalThis.SA_MANIFEST = {
     'game/rocks.js',
     'game/mountain-plan.js',
     'game/grotto-plan.js',
+    'game/grotto-shell.js',
     'game/render/rocks.js',
     'game/render/decor-dry.js',
     'game/render/trees.js',

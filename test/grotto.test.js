@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/data/animals.js', 'game/data/badges.js',
   'game/data/vocab.js', 'game/mountain-trail.js', 'game/map.js', 'game/peaks.js', 'game/save.js', 'game/station.js', 'game/player.js', 'game/rocks.js', 'game/surfaces.js',
-  'game/lookouts.js', 'game/forest-streams.js', 'game/mountain-plan.js', 'game/jungle-plan.js', 'game/grotto-plan.js', 'game/badges.js', 'game/stickers.js',
+  'game/lookouts.js', 'game/forest-streams.js', 'game/mountain-plan.js', 'game/jungle-plan.js', 'game/grotto-plan.js', 'game/grotto-shell.js', 'game/badges.js', 'game/stickers.js',
   'game/treasure.js', 'game/scientist-talk.js', 'game/badges-board.js', 'game/render/waterfall.js', 'game/render/grotto.js'];
 
 function boot(extra = []) {
@@ -249,6 +249,54 @@ test('badge data: treasure rules validate', () => {
   assert.throws(() => SA.data.register('badges', [{ id: 'x-mal2', es: 'Mal', icon: '💎', rule: { treasure: 1, count: 1 } }]), /treasure/);
 });
 
+// AS-0573: the rock seals the cave visually. Rays from eye height all round to the chest are blocked unless they pass through the tunnel mouth (the curtain).
+const SH = SA.grottoShell;
+const lp = (s, x, z, dy) => { const l = GP.toLocal(s, x, z), w = GP.toWorld(s, l.lx, l.lz); return { x: l.lx, z: l.lz, y: SA.map.groundHeight(w.x, w.z) + dy }; };
+
+test('sealed to the eye: from anywhere outside, a ray to the chest is blocked by rock unless it passes through the curtain', () => {
+  let tested = 0, through = 0;
+  for (const s of GP.sites()) {
+    const chest = { x: s.chest.lx, z: s.chest.lz, y: SA.map.groundHeight(s.chest.x, s.chest.z) + 0.5 };
+    const centre = { x: s.chamber.lx, z: s.chamber.lz };
+    assert.equal(SH.blocked(s, chest, chest), false, 'the chest itself stands in the open');
+    for (const R of [4, 6, 9, 14]) for (let i = 0; i < 72; i++) {
+      const a = i / 72 * Math.PI * 2, p = { x: centre.x + Math.cos(a) * R, z: centre.z + Math.sin(a) * R };
+      const w = GP.toWorld(s, p.x, p.z), z = GP.zone(w.x, w.z);
+      if (!z || z.zone !== 'outside' || GP.near(w.x, w.z, 0.3)) continue;
+      for (const dy of [0.5, 1.6, 3]) {
+        const eye = lp(s, w.x, w.z, dy);
+        if (SH.blocked(s, eye, eye)) continue;   // standing inside the cliff's rock: not a viewpoint
+        const t = (0 - eye.x) / (chest.x - eye.x), zAt = eye.z + (chest.z - eye.z) * t, yAt = eye.y + (chest.y - eye.y) * t;
+        const door = eye.x > 0 && Math.abs(zAt) < GP.HALF_W && yAt < s.tunnel.top;   // from the pond side, straight through the doorway
+        tested++;
+        if (door) { through++; continue; }
+        assert.ok(SH.blocked(s, eye, chest), `${s.id}: an open view to the chest from R${R} a${i} eye+${dy}`);
+      }
+    }
+    // from in front of the curtain, aimed at the doorway, nothing blocks the way in
+    const front = { x: 3, z: 0, y: SA.map.groundHeight(GP.toWorld(s, 3, 0).x, GP.toWorld(s, 3, 0).z) + 1.2 };
+    assert.equal(SH.blocked(s, front, { x: -1.2, z: 0, y: front.y }), false, 'the tunnel mouth is open');
+  }
+  assert.ok(tested > 400, 'many viewpoints tested: ' + tested);
+  assert.ok(through > 0, 'some views do go in through the curtain');
+});
+
+test('sealed shell data: the tunnel columns follow the walls, the roof starts at the cliff and the dome slot is no wider than the tunnel', () => {
+  for (const s of GP.sites()) {
+    const S = SH.get(s);
+    assert.equal(S.pillars.length, s.walls.length);
+    assert.ok(S.pillars.every((p) => p.r > 0.7 && p.y1 >= S.roofTop && p.y0 < S.floor + 0.3));
+    assert.ok(S.slabs.length >= 1 && S.slabs[0].y0 >= s.tunnel.top, 'the roof sits on the cliff lintel');
+    assert.ok(S.roofTop >= S.floor + S.dome.ky * S.dome.r, 'the roof covers the dome slot to its top');
+    assert.ok(Math.sin(S.gapHalf) * S.dome.r <= 0.96, 'the slot is about the tunnel width');
+    assert.equal(S.cliff.length, 3);
+    // the dome's far side is solid from outside, the tunnel's roof is solid from above
+    const far = { x: s.chamber.lx - Math.cos(s.chamber.open) * 6, z: s.chamber.lz - Math.sin(s.chamber.open) * 6, y: S.floor + 1.5 };
+    assert.equal(SH.blocked(s, far, { x: s.chamber.lx, z: s.chamber.lz, y: S.floor + 0.5 }), true);
+    assert.equal(SH.blocked(s, { x: S.slabs[0].x, z: S.slabs[0].z, y: S.roofTop + 2 }, { x: S.slabs[0].x, z: S.slabs[0].z, y: S.roofTop - 0.2 }), true);
+  }
+});
+
 // ---- the renderer, against the real three.js r128 ----
 
 function stage(opts = {}) {
@@ -289,9 +337,11 @@ test('render: walking into the cave hides the cliff and shell; the curtain splas
     assert.ok(t.sounds.includes('splash'), 'splash through the water');
     t.grotto.update(0.1, at(s, s.chamber.lx, s.chamber.lz));
     assert.equal(v.outer.visible, false);
+    assert.ok(v.tunnel.length > 4 && v.tunnel.every((m) => !m.visible), 'the tunnel rock hides with the shell');
     assert.ok(t.falls.montana.cliffMeshes.every((m) => !m.visible), 'the camera can see in');
     t.grotto.update(0.1, at(s, 4, 0));
     assert.equal(v.outer.visible, true);
+    assert.ok(v.tunnel.every((m) => m.visible), 'and shows again outside');
     assert.ok(t.falls.montana.cliffMeshes.every((m) => m.visible));
   } finally { t.restore(); }
 });

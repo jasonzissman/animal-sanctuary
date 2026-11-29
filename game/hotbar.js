@@ -7,6 +7,8 @@
  *   refused at 0, so a tap or key there does nothing), then the 4 habitat items (AS-0448: 🌳 🌼 💧 🌉, each with its star `cost` from
  *   props.js; null for other items), then ONE held mission 'find' item (AS-0487): only while the active mission still needs it
  *   (SA.missionItems.needed(): the current step's item first), so a leftover pluma never shows.
+ *   `affordable` (AS-0451) is false for a habitat slot whose star cost exceeds the save's stars (the bar dims it); true for all others.
+ * - affordable(cost, stars) -> bool: pure; no cost (null) is always true. The signature includes it, so earning/spending stars re-renders.
  * - armedProp() -> prop id | null: the habitat item in hand (SA.sandbox places it on a ground tap, removes a tapped placed prop of the same id).
  * - slotItem(n) -> item id or null (empty or out-of-range slot)
  * - pressKey(key) -> result: '1'-'9' equips that slot (pressing the equipped slot's key keeps it in hand), '0' empties hands.
@@ -29,6 +31,13 @@
     return p ? p.cost : null;
   }
 
+  // AS-0451: pure affordability check. A slot with no cost (null) is always fine; a cost needs at least that many stars.
+  function affordable(cost, stars) {
+    if (typeof cost !== 'number') return true;
+    return typeof stars === 'number' && stars === stars && stars >= cost;
+  }
+  function starCount() { try { return SA.save.get().stars; } catch (e) { return 0; } }   // save.js may not be loaded (tests)
+
   function slots() {
     var eq = SA.inventory.equipped();
     // Habitat items are always on the bar (never in the save); everything else is what the inventory holds. items.js order.
@@ -44,8 +53,11 @@
         .sort(function (a, b) { return need.indexOf(a.id) - need.indexOf(b.id); }).slice(0, 1);
     }
     var defs = SA.data.all('items').filter(function (def) { return def.kind !== 'find' && (def.kind === 'habitat' || def.always || held[def.id] > 0); }).concat(finds);
+    var stars = starCount();
     return defs.slice(0, MAX_SLOTS).map(function (def, i) {
-      return { slot: i + 1, id: def.id, count: held[def.id] || (def.kind === 'habitat' ? 1 : 0), icon: def.icon, equipped: def.id === eq, kind: def.kind, cost: costOf(def) };
+      var cost = costOf(def);
+      return { slot: i + 1, id: def.id, count: held[def.id] || (def.kind === 'habitat' ? 1 : 0), icon: def.icon, equipped: def.id === eq, kind: def.kind, cost: cost,
+        affordable: affordable(cost, stars) };
     });
   }
 
@@ -104,9 +116,9 @@
   }
 
   function signature() {
-    return slots().map(function (s) { return s.id + ':' + s.count + (s.equipped ? '*' : ''); }).join('|');
+    return slots().map(function (s) { return s.id + ':' + s.count + (s.equipped ? '*' : '') + (s.affordable ? '' : '$'); }).join('|');
   }
 
-  SA.hotbar = { MAX_SLOTS: MAX_SLOTS, slots: slots, armedProp: armedProp, slotItem: slotItem, pressKey: pressKey, tapSlot: tapSlot, nameChip: nameChip, signature: signature,
+  SA.hotbar = { MAX_SLOTS: MAX_SLOTS, slots: slots, affordable: affordable, armedProp: armedProp, slotItem: slotItem, pressKey: pressKey, tapSlot: tapSlot, nameChip: nameChip, signature: signature,
     CHIP_MS: CHIP_MS, chipVisible: chipVisible };
 })(typeof window !== 'undefined' ? window : globalThis);

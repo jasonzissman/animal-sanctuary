@@ -226,7 +226,8 @@ test('hotbar view: one big icon button per item, count badge, highlighted equipp
   // AS-0486: the empty strawberry slot stays, dimmed, with "0"
   assert.equal(bar.children[4].children[0].textContent, '0');
   assert.equal(bar.children[4].style.opacity, '0.45');
-  assert.ok(bar.children.filter((b, i) => i !== 4).every((b) => b.style.opacity === undefined), 'only the empty slot is dimmed');
+  assert.ok(bar.children.slice(0, 4).every((b) => b.style.opacity === undefined), 'tools are not dimmed');
+  assert.ok(bar.children.slice(5).every((b) => b.style.opacity === '0.45'), 'AS-0451: with 0 stars every habitat slot is dimmed');
   assert.equal(bar.children[0].attrs['aria-label'], 'la cámara');
   assert.ok(bar.children.every((b) => b.style.width === '72px' && b.style.height === '72px'));
   assert.ok(bar.children.slice(0, 4).every((b) => b.children.length === 0));
@@ -404,4 +405,48 @@ test('hotbar view: narrow phone wraps into two centred rows of slots at least 44
   assert.equal(bar.style.flexWrap, 'nowrap');
   assert.equal(bar.style.paddingLeft, '0px');
   assert.equal(bar.children[0].style.width, '72px');
+});
+
+test('AS-0451: affordable(cost, stars) is pure: no cost is always fine, a cost needs enough stars', () => {
+  const { SA } = setup();
+  assert.equal(SA.hotbar.affordable(null, 0), true);
+  assert.equal(SA.hotbar.affordable(3, 2), false);
+  assert.equal(SA.hotbar.affordable(3, 3), true);
+  assert.equal(SA.hotbar.affordable(3, 9), true);
+  assert.equal(SA.hotbar.affordable(1, undefined), false);
+  assert.equal(SA.hotbar.affordable(1, NaN), false);
+});
+
+test('AS-0451: habitat slots report affordability from the save stars; the signature changes when stars cross a cost', () => {
+  const { SA } = setup();
+  const aff = () => plain(SA.hotbar.slots().slice(5).map((x) => x.affordable));   // costs 2, 1, 3, 3
+  assert.deepEqual(aff(), [false, false, false, false]);
+  assert.ok(SA.hotbar.slots().slice(0, 5).every((x) => x.affordable), 'non-habitat slots are always affordable');
+  const sig0 = SA.hotbar.signature();
+  SA.save.update({ stars: 2 });
+  assert.deepEqual(aff(), [true, true, false, false]);
+  assert.notEqual(SA.hotbar.signature(), sig0);
+  const sig2 = SA.hotbar.signature();
+  SA.save.update({ stars: 3 });
+  assert.deepEqual(aff(), [true, true, true, true]);
+  assert.notEqual(SA.hotbar.signature(), sig2);
+  SA.save.update({ stars: 0 });
+  assert.equal(SA.hotbar.signature(), sig0, 'spending back to 0 restores the dimmed signature');
+});
+
+test('AS-0451: the hotbar view re-renders dimming when stars are earned or spent, without a reload', () => {
+  const view = loadGame([...FILES, 'game/icons.js', 'game/ui/hotbar-view.js'], { localStorage: fakeStorage() });
+  view.save.load();
+  const v = view.hotbarView.create(fakeDoc().doc);
+  const bar = v.element;
+  const dimmed = () => bar.children.slice(5).map((b) => b.style.opacity === '0.45');
+  assert.deepEqual(dimmed(), [true, true, true, true]);
+  view.save.update({ stars: 2 }); v.update();
+  assert.deepEqual(dimmed(), [false, false, true, true]);
+  assert.equal(bar.children[5].attrs['data-sa-unaffordable'], undefined);
+  assert.equal(bar.children[7].attrs['data-sa-unaffordable'], '1');
+  view.save.update({ stars: 1 }); v.update();
+  assert.deepEqual(dimmed(), [true, false, true, true]);
+  bar.children[8].on.pointerdown({ preventDefault() {}, stopPropagation() {} });   // a dimmed slot still arms (never punishing)
+  assert.equal(view.inventory.equipped(), 'puente');
 });

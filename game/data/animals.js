@@ -364,7 +364,7 @@
       ], easterEgg: false },
     { id: 'rana', feet: 'paw', name: { es: 'rana', en: 'frog', gender: 'f' }, icon: '🐸', biome: 'selva', herd: 5,
       markings: { type: 'spots', color: '#237a2c', count: 7 },   // AS-0408: darker green spots; paw = broad flat webbed feet
-      traits: { size: 'pequeño', color: 'verde', movement: 'salta', diet: 'insectívoro', legs: 4 },
+      traits: { size: 'pequeño', color: 'verde', movement: 'salta', alsoMoves: ['nada'], diet: 'insectívoro', legs: 4 },   // AS-0264: frogs swim too
       parts: [
         p('cuerpo', '#4cc04a', [0.9, 0.6, 1], 1, [0, 0.4, 0]), p('cabeza', '#4cc04a', 0.5, 1, [0, 0.7, 0.5]),
         eyes(0.22, [0.18, 1.0, 0.55], '#f4f4a0'), p('patas', '#2f9a35', [0.15, 0.5, 0.3], 4, [0.3, 0.25, 0])
@@ -391,7 +391,7 @@
       ], CAMEL_SCALE), easterEgg: false },
     { id: 'serpiente', feet: 'none', name: { es: 'serpiente', en: 'snake', gender: 'f' }, icon: '🐍', biome: 'desierto', herd: 3,
       markings: { type: 'bands', color: '#7a3a14', count: 9 },   // AS-0407: dark bands along the body
-      traits: { size: 'mediano', color: 'naranja', movement: 'repta', diet: 'carnívoro', legs: 0 },
+      traits: { size: 'mediano', color: 'naranja', movement: 'repta', alsoMoves: ['nada'], diet: 'carnívoro', legs: 0 },   // AS-0264: snakes swim too
       parts: [
         p('cuerpo', '#e08a3c', [0.45, 0.45, 2.4], 1, [0, 0.3, 0]), p('cabeza', '#e08a3c', 0.55, 1, [0, 0.4, 1.4]),
         eyes(0.1, [0.15, 0.52, 1.58]), p('cola', '#c06a24', [0.2, 0.2, 0.7], 1, [0, 0.2, -1.5])

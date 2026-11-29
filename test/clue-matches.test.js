@@ -18,15 +18,17 @@ function animal(id, parts, traits = {}, biome = 'bosque') {
   };
 }
 
-test('a "nada" clue accepts the duck and the turtle (real data), and nothing else', () => {
+const SWIMMERS = ['pato', 'rana', 'serpiente', 'tortuga'];   // AS-0264: frog and snake also swim (alsoMoves)
+
+test('a "nada" clue accepts every swimmer (duck, turtle, frog, snake; real data), and nothing else', () => {
   const SA = load();
   const animals = real(SA);
   const clue = clueByKey(SA, animals, 'trait-movement:nada');
   assert.ok(clue);
   assert.equal(clue.text, 'Busca el animal que nada');
   const accepted = animals.filter((a) => SA.clues.matches(clue, a)).map((a) => a.id).sort();
-  assert.deepEqual(accepted, ['pato', 'tortuga']);
-  assert.deepEqual([...clue.answerIds].sort(), ['pato', 'tortuga']);
+  assert.deepEqual(accepted, SWIMMERS);
+  assert.deepEqual([...clue.answerIds].sort(), SWIMMERS);
   assert.equal(SA.clues.matches(clue, 'tortuga'), true);       // ids work too
   assert.equal(SA.clues.matches(clue, 'conejo'), false);
 });
@@ -147,16 +149,16 @@ test('round.pick is correct for every matching animal (naming the picked one) an
   assert.equal(game.pick({ animalId: other, part: 'cuerpo' }).status, 'ignored');
 });
 
-test('swim round over real data: both the duck and the turtle complete it', () => {
+test('swim round over real data: every swimmer completes it', () => {
   const SA = load();
   const animals = real(SA);
-  for (const pickId of ['pato', 'tortuga']) {
+  for (const pickId of SWIMMERS) {
     SA.save.reset();
     const game = SA.round.create({ animals, rng: SA.clues.makeRng(3), track: () => {} });
     let r = null;
     for (let i = 0; i < 400 && !(r && r.clue.key === 'trait-movement:nada'); i++) r = game.start();
     assert.equal(r.clue.key, 'trait-movement:nada');
-    assert.deepEqual([...r.answerIds].sort(), ['pato', 'tortuga']);
+    assert.deepEqual([...r.answerIds].sort(), SWIMMERS);
     const res = game.pick({ animalId: pickId, part: 'cuerpo' });
     assert.equal(res.status, 'correct');
     assert.equal(res.animalId, pickId);

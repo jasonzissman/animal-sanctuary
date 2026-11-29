@@ -38,7 +38,8 @@
     opts = opts || {};
     var rng = opts.rng || SA.clues.makeRng(Date.now());
     var now = opts.now || function () { return Date.now(); };
-    var cluesState = { animals: null, recent: [], types: TYPES };
+    // AS-0384: in the dark the awake night animals are favoured (SA.sleep.weight reads the animal data's nightWeight)
+    var cluesState = { animals: null, recent: [], types: TYPES, weigh: function (id) { return SA.sleep ? SA.sleep.weight(id) : 1; } };
     var seq = 0, m = null, startedAt = 0;
 
     function animals() {

@@ -175,11 +175,21 @@
     if (!pool.length) pool = candidates(state.animals, state.types).filter(fresh);   // beginner clues are the fallback
     if (!pool.length) return null;
     var r = typeof rng === 'function' ? rng() : 0;
-    var at = Math.min(pool.length - 1, Math.floor(r * pool.length));
+    // AS-0384: state.weigh(animalId) -> weight (>= 1) lets the caller favour animals (the awake night animals in the dark); absent = uniform.
+    var weigh = typeof state.weigh === 'function' ? state.weigh : null;
+    var idsOf = function (c) { return c.answerIds && c.answerIds.length ? c.answerIds : [c.answer && c.answer.animalId]; };
+    var weightsOf = function (ids) { return ids.map(function (id) { var w = weigh(id); return typeof w === 'number' && w > 0 ? w : 1; }); };
+    var at = Math.min(pool.length - 1, Math.floor(r * pool.length)), frac = Math.max(0, r * pool.length - at);
+    var picked = null;
+    if (weigh) {
+      var cw = pool.map(function (c) { return Math.max.apply(null, weightsOf(idsOf(c))); });
+      if (cw.some(function (w) { return w !== 1; })) { picked = SA.sleep ? SA.sleep.pickAt(cw, r) : null; if (picked) { at = picked.at; frac = picked.frac; } }
+    }
     var clue = pool[at], ids = clue.answerIds;
     if (ids && ids.length > 1) {      // several animals fit: the rng's leftover fraction picks the one the hint shows
-      var frac = Math.max(0, r * pool.length - at);
-      var answer = { animalId: ids[Math.min(ids.length - 1, Math.floor(frac * ids.length))] };
+      var iw = picked ? weightsOf(ids) : null;
+      var ia = iw && iw.some(function (w) { return w !== 1; }) ? SA.sleep.pickAt(iw, frac).at : Math.min(ids.length - 1, Math.floor(frac * ids.length));
+      var answer = { animalId: ids[ia] };
       if (clue.answer && clue.answer.part) answer.part = clue.answer.part;
       clue = Object.assign({}, clue, { answer: answer });
     }

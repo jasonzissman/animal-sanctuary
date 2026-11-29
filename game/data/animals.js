@@ -31,6 +31,8 @@
  *             the engine just reads parts, so nothing special-cases an id.
  *   active    optional 'day' (default) | 'night' (AS-0171): when it is awake. A day animal dozes at dusk and through the night, a night
  *             animal (búho, murciélago) sleeps by day (SA.sleep, game/sleep.js). Story animals and easter eggs never sleep.
+ *   nightWeight optional number 1..20 (AS-0384, default 1): how much likelier an awake night animal is to be picked for a clue, mission
+ *             rescue or encounter in the dark (SA.sleep.weight). By day every animal weighs 1.
  *   sleepPose optional 'curl' (default: lies down, squashed, eyes closed) | 'hang' (hangs upside down, like a bat)
  *   easterEgg boolean (false for real animals)
  *   unlock    easter eggs only: the condition that reveals it (plain data, evaluated by game/unlocks.js)
@@ -156,6 +158,7 @@
     if (typeof a.easterEgg !== 'boolean') fail('easterEgg', 'must be true or false');
     if (a.story !== undefined && typeof a.story !== 'boolean') fail('story', 'must be true or false');
     if (a.active !== undefined) oneOf(a.active, ['day', 'night'], 'active');
+    if (a.nightWeight !== undefined && !(typeof a.nightWeight === 'number' && a.nightWeight >= 1 && a.nightWeight <= 20)) fail('nightWeight', 'must be a number from 1 to 20');
     if (a.feet !== undefined) oneOf(a.feet, FEET, 'feet');
     if (a.markings !== undefined) validateMarkings(a.markings, seen);
     if (a.sleepPose !== undefined) oneOf(a.sleepPose, ['curl', 'hang'], 'sleepPose');
@@ -591,7 +594,7 @@
       ], easterEgg: false },
     // Night animals (AS-0171): awake from dusk to dawn, asleep by day (SA.sleep). Both perch in trees; the bat hangs upside down asleep.
     // They are listed LAST so the seeded herd placement of every older animal stays exactly where it was.
-    { id: 'buho', feet: 'claw', name: { es: 'búho', en: 'owl', gender: 'm' }, icon: '🦉', biome: 'bosque', herd: 3, perch: 'tree', active: 'night',
+    { id: 'buho', feet: 'claw', name: { es: 'búho', en: 'owl', gender: 'm' }, icon: '🦉', biome: 'bosque', herd: 3, perch: 'tree', active: 'night', nightWeight: 4,
       markings: { type: 'spots', color: '#d9c29a', count: 10 },   // AS-0408: pale flecks on the brown feathers
       traits: { size: 'mediano', color: 'marrón', movement: 'vuela', diet: 'carnívoro', legs: 2 },
       parts: [
@@ -603,7 +606,7 @@
         p('barriga', '#e8d9b8', [0.55, 0.55, 0.3], 1, [0, 0.75, 0.35]),
         p('cuello', '#a58660', [0.35, 0.15, 0.35], 1, [0, 1.22, 0.1])   // a fluffy feather collar: "cuello corto" is the búho's own clue
       ], easterEgg: false },
-    { id: 'murcielago', feet: 'claw', name: { es: 'murciélago', en: 'bat', gender: 'm' }, icon: '🦇', biome: 'selva', herd: 3, perch: 'tree', active: 'night', sleepPose: 'hang',
+    { id: 'murcielago', feet: 'claw', name: { es: 'murciélago', en: 'bat', gender: 'm' }, icon: '🦇', biome: 'selva', herd: 3, perch: 'tree', active: 'night', nightWeight: 4, sleepPose: 'hang',
       traits: { size: 'pequeño', color: 'gris', movement: 'vuela', diet: 'insectívoro', legs: 2 },   // AS-0264: grey, so "gris" has more matches
       parts: [
         // A small grey bat: furry body, pointed ears, wide wings, little pale eyes and a pink nose ("nariz corta" is its own clue).

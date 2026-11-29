@@ -201,3 +201,44 @@ test('a reload on the deliver step puts the egg back in hand, so the kid can sti
   assert.equal(thing.current().phase, 'placed');
   assert.ok(said.includes('thing:nido'));
 });
+
+test('AS-0316: the placed egg is saved and drawn in the same nest after a reload (mission finished, none running)', () => {
+  const ctx = startEgg(setup());
+  const cur = ctx.thing.current();
+  ctx.rt.update(at(cur.item));
+  ctx.rt.update(at(cur.to, 1, 0));
+  ctx.thing.update(at(cur.to));
+  assert.equal(ctx.thing.current().phase, 'placed');
+  const seed = ctx.missions.active().seed;
+  const saved = ctx.SA.save.get().carried;
+  assert.deepEqual({ ...saved }, { mission: 'huevo', seed, x: cur.to.x, z: cur.to.z });
+  assert.equal(ctx.missions.complete().status, 'complete');      // the photo step finishes the mission: nothing active any more
+  assert.equal(ctx.missions.active(), null);
+  // "reload": a fresh mission-carry knows nothing but the save
+  const thing = ctx.SA.missionCarry.create({ missions: ctx.missions, carry: ctx.SA.carry.create({ track: () => {} }), audio: { say: () => {} }, track: () => {} });
+  const back = thing.sync();
+  assert.equal(back.phase, 'placed');
+  assert.equal(back.to.x, cur.to.x);
+  assert.equal(back.to.z, cur.to.z);
+  assert.equal(back.to.id, 'nido');
+  assert.equal(thing.locate('nido').x, cur.to.x);
+  assert.equal(thing.update(at(cur.to)), 'placed');
+});
+
+test('AS-0316: a save without `carried` restores nothing, and a bad or unknown row is ignored', () => {
+  const { SA, missions } = setup();
+  assert.equal(SA.missionCarry.create({ missions, track: () => {} }).sync(), null);
+  SA.save.update({ carried: { mission: 'no-such-mission', seed: 1, x: 3, z: 4 } });
+  assert.equal(SA.missionCarry.create({ missions, track: () => {} }).sync(), null);
+  SA.save.update({ carried: { mission: 'huevo', seed: 1, x: 'a', z: 4 } });
+  assert.equal(SA.save.get().carried, undefined, 'a malformed row is dropped by the save');
+});
+
+test('AS-0316: a running mission wins over the saved egg, and the save version is unchanged', () => {
+  const ctx = startEgg(setup());
+  ctx.SA.save.update({ carried: { mission: 'huevo', seed: 5, x: 1, z: 2 } });
+  const thing = ctx.SA.missionCarry.create({ missions: ctx.missions, track: () => {} });
+  assert.equal(thing.sync().phase, 'ground');
+  assert.equal(ctx.SA.save.get().version, ctx.SA.save.VERSION);
+  assert.equal(ctx.SA.save.migrate({ version: 7, stars: 2 }).carried, undefined);
+});

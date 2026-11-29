@@ -7,6 +7,8 @@
  *          missions = { done: [id], active: null | { id, step, seed, replay, wait? }, celebrated?: [id], waiting?, completions? } (AS-0177, SA.missions;
  *          AS-0198 celebrated; absent until used). AS-0333: `wait` = { session, mark } stamps a mission sitting on a 'recover' step (it recovers on
  *          a new session or after `completions` passes `mark`); `waiting` is the same shape parked while another mission runs; optional, no version bump.
+ *          carried = { mission, seed, x, z } (AS-0316, SA.missionCarry): the egg placed in its nest by a finished mission, so a reload draws it
+ *          there again; optional, absent until placed, no version bump.
  *          rescues = [{ kind, mission, animal?, key?, animalId?, need?, biome?, night?, date? }] one row per finished rescue (AS-0235, AS-0167;
  *          SA.rescueLog), badges = [id] earned badge ids (SA.badges). Both optional: absent until the first rescue / badge.
  *          proofs = [{ id, kind: 'rescue'|'mission', animalId?, missionId?, date?, celebrated }] (v6, AS-0206, SA.proofs): proof photos sent to
@@ -183,6 +185,7 @@
     if (s.introSeen !== undefined && typeof s.introSeen !== 'boolean') delete out.introSeen;   // retired flag: kept only when it is a boolean
     if (s.album !== undefined) out.album = normalizeAlbum(s.album);   // optional, like photos: absent until the first photo
     if (s.missions !== undefined) out.missions = normalizeMissions(s.missions);   // optional: absent until the first mission starts
+    if (s.carried !== undefined) { var cd = normalizeCarried(s.carried); if (cd) out.carried = cd; else delete out.carried; }   // optional placed egg (AS-0316, SA.missionCarry)
     if (s.rescues !== undefined) out.rescues = normalizeRescues(s.rescues);       // optional rescue log (AS-0235): absent until the first rescue
     if (s.proofs !== undefined) out.proofs = normalizeProofs(s.proofs);           // optional proof photos sent to the station (AS-0206, SA.proofs)
     if (s.badges !== undefined) out.badges = normalizeBadges(s.badges);           // optional earned badge ids (AS-0167, SA.badges)
@@ -315,6 +318,13 @@
   }
 
   // Missions (AS-0177): done = unique mission ids, active = null or { id, step, seed, replay } (one at a time).
+  // Placed carried thing (AS-0316): { mission, seed, x, z } = the finished mission, its seed and where the nest stands. Bad data is dropped.
+  function normalizeCarried(c) {
+    if (!isObj(c) || typeof c.mission !== 'string' || !/^[a-z][a-z0-9-]*$/.test(c.mission)) return null;
+    if (typeof c.x !== 'number' || typeof c.z !== 'number' || !isFinite(c.x) || !isFinite(c.z)) return null;
+    return { mission: c.mission, seed: count(c.seed, 0), x: c.x, z: c.z };
+  }
+
   function normalizeMissions(m) {
     var out = { done: [], active: null };
     if (!isObj(m)) return out;

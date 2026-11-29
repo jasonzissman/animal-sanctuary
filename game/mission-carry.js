@@ -18,7 +18,9 @@
  *   SA.missionCarry.setSolids(listOrFn)  the walk list kept clear when placing (scene.js sets it; the default is none)
  *   SA.missionCarry.create({ missions?, carry?, audio?, track?, solids? })   a separate instance (tests)
  * A mission with `carry.hatch` continues after the delivery with a 'hatch' and a 'photo' step (SA.missionHatch, game/mission-hatch.js).
- * After the last step the egg stays in the nest (phase 'placed') until another mission with a carry spec starts.
+ * After the last step the egg stays in the nest (phase 'placed') until another mission with a carry spec starts. AS-0316: once placed
+ * it is saved (SA.save `carried` = { mission, seed, x, z }) and sync() puts it back in the nest on a reload with no mission running.
+ * create() also takes `save` (tests).
  */
 (function (root) {
   'use strict';
@@ -74,11 +76,36 @@
       try { if (opts.track) opts.track(type, f); else if (root.SAT && root.SAT.track) root.SAT.track(type, f); } catch (e) { /* telemetry never breaks play */ }
     }
 
+    function store() { return opts.save || SA.save; }
+    // AS-0316: a finished mission leaves its thing resting at the drop-off; the save keeps { mission, seed, x, z } (SA.save `carried`) so a
+    // reload draws it there again. Best effort: without a save (or a mission row with a carry spec) nothing is restored.
+    function remember() {
+      if (!cur || !cur.mission) return;
+      try { store().update({ carried: { mission: cur.mission, seed: cur.seed, x: cur.to.x, z: cur.to.z } }); } catch (e) { /* saving never breaks play */ }
+    }
+    function restore() {
+      try {
+        var c = store().get().carried, row = null;
+        if (!c) return null;
+        missions().list().forEach(function (m) { if (m.id === c.mission) row = m; });
+        var spec = row && row.carry;
+        if (!spec || !SA.map) return null;
+        var to = { id: spec.to, x: c.x, z: c.z, y: SA.map.groundHeight(c.x, c.z) };
+        return { key: c.mission + ':' + c.seed, spec: spec, mission: c.mission, seed: c.seed, item: { id: spec.item, x: c.x, z: c.z, y: to.y }, to: to, phase: 'placed' };
+      } catch (e) { return null; }
+    }
+
+    var restored = false;
     function sync(o) {
       var a = null;
       try { a = missions().active(); } catch (e) { a = null; }
       var spec = a && a.mission && a.mission.carry;
       var key = spec ? a.id + ':' + a.seed : null;
+      if (!a && !cur && !restored) {                   // a fresh page load with no mission running: the placed egg is back in its nest
+        restored = true;
+        cur = restore();
+        if (cur) { emit(); return cur; }
+      }
       if ((cur && cur.key) === key) return cur;
       if (cur && cur.phase === 'held' && !carry().holds(cur.spec.item)) finish();   // dropped at the nest on the very step that ended the mission
       if (!a && cur && cur.phase === 'placed') return cur;                           // a finished mission leaves the egg resting in its nest
@@ -86,12 +113,12 @@
       var src = (o && o.solids) || solidsSrc;
       var solids = typeof src === 'function' ? src() : src || [];
       var spots = spec ? place(spec, a.seed, { solids: solids }) : null;
-      cur = spots ? { key: key, spec: spec, item: spots.item, to: spots.to, phase: 'ground' } : null;
+      cur = spots ? { key: key, spec: spec, mission: a.id, seed: a.seed, item: spots.item, to: spots.to, phase: 'ground' } : null;
       emit();
       return cur;
     }
 
-    function setPhase(p) { cur.phase = p; emit(); }
+    function setPhase(p) { cur.phase = p; if (p === 'placed') remember(); emit(); }
     function finish() {
       setPhase('placed');
       say('thing:' + cur.spec.to);

@@ -390,6 +390,20 @@ test('flow (feed): shows the tray, counts aloud, bounces wrong food with a giggl
   assert.equal(f.timers.length, 1);
 });
 
+test('AS-0267: care-flow calls onFinish as a task ends (before the onDone delay); a throwing hook never breaks it', () => {
+  const f = flowSetup();
+  const order = [], timers = [];
+  const only = { ...f.care, maybeStart: (id) => f.care.maybeStart(id, true, 'alimentar') };
+  const flow = f.SA.careFlow.create({ care: only, view: new Proxy({}, { get: () => () => {} }), audio: { say() {}, sfx() {} },
+    later: (fn) => timers.push(fn), onFinish: (t) => { order.push('finish'); assert.ok(t); throw new Error('hook'); }, onDone: () => order.push('done') });
+  assert.equal(flow.offer('conejo'), true);
+  const task = f.care.current();
+  for (let n = 1; n <= task.count; n++) flow.onFeed(task.food);
+  assert.deepEqual(order, ['finish'], 'finish fired at once, onDone waits for the timer');
+  timers.forEach((fn) => fn());
+  assert.deepEqual(order, ['finish', 'done']);
+});
+
 test('flow (thorn): a tug on the paw with las pinzas shows the pinzas icon, sets a rub target and draws no bandage', () => {
   const f = flowSetup();
   const only = { ...f.care, maybeStart: (id) => f.care.maybeStart(id, true, 'espina') };

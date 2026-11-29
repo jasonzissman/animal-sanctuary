@@ -387,6 +387,43 @@ test('a replaced mission (begin again) releases the pinned animal, and pin error
   assert.doesNotThrow(() => { find(bad); bad.flow.begin(); });
 });
 
+test('AS-0267: begin() while a story mission runs releases a pinned animal (board abandon / switch path)', () => {
+  const pin = stubPin();
+  const t = setup({ extra: { pin } });
+  const id = find(t).answerIds[0];
+  t.SA.focus = { allowsSmall: () => false };
+  assert.equal(t.flow.begin(), null);
+  assert.deepEqual(pin.calls, [['pin', id], ['unpin', id]]);
+  t.flow.begin();
+  assert.equal(pin.calls.length, 2, 'released once');
+});
+
+test('AS-0267: Replay in the gap after the last help task says the photo card, not the old one', () => {
+  const t = setup({ level: 2 });
+  const m = find(t);
+  assert.equal(m.tasks.length, 2);
+  const clue = t.said.at(-1);
+  t.said.length = 0;
+  t.flow.onCareFinish({ taskId: m.tasks[0].id });           // first of two ends: the next task is not drawn yet
+  t.care.activeTask = null;
+  t.flow.replay();
+  assert.deepEqual(t.said, [], 'no stale card is repeated');
+  t.flow.onCareDone({ taskId: m.tasks[0].id });
+  t.flow.onCareFinish({ taskId: m.tasks[1].id });           // the last one ends
+  t.care.activeTask = null;
+  t.said.length = 0;
+  t.flow.replay();
+  assert.deepEqual(t.said, ['phrase:tomalefoto']);
+  assert.notEqual(t.said[0], clue);
+  t.flow.onCareDone({ taskId: m.tasks[1].id });
+  assert.equal(m.step, 'photo');
+  t.said.length = 0;
+  t.flow.replay();
+  assert.deepEqual(t.said, ['phrase:tomalefoto'], 'and after the gap too');
+  t.flow.onCareFinish({ taskId: 'x' });                      // outside the help step: ignored
+  assert.equal(t.said.length, 1);
+});
+
 test('the card shows find, then each help task with its icon, then the photo card with the camera badge; Replay follows the step', () => {
   const SA = loadGame(FILES);
   SA.save.reset();

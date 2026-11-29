@@ -92,6 +92,7 @@
       var phrase = res.say && SA.vocab && SA.vocab.get(res.say);
       view.toast((phrase ? phrase.es : '¡Muy bien!') + ' ⭐');
       say(phrase ? res.say : 'phrase:muybien');
+      if (o.onFinish) { try { o.onFinish(finished); } catch (e) { /* a hook never breaks play */ } }
       later(function () {
         if (fx) fx.hide();
         if (o.onDone) o.onDone(finished);

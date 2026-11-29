@@ -306,6 +306,25 @@ test('the active mission shows En curso with Continuar and Abandonar that work',
   assert.deepEqual(said, ['Misión 2', 'Continuar']);
 });
 
+test('AS-0267: Abandonar tells SA.focus at once so the small-task flow restarts and frees a pinned animal', () => {
+  const { SA, cards } = board(3);
+  const calls = [];
+  SA.focus = { update: () => { calls.push(SA.missions.active()); } };
+  SA.missions.start('m1');
+  SA.station.open('use');
+  find(cards()[0], (n) => /Abandonar/.test(n.textContent) && n.listeners.click).listeners.click({ stopPropagation() {} });
+  assert.deepEqual(calls, [null], 'focus.update ran after the mission was dropped');
+});
+
+test('AS-0267: a throwing SA.focus never breaks Abandonar', () => {
+  const { SA, cards } = board(3);
+  SA.focus = { update: () => { throw new Error('x'); } };
+  SA.missions.start('m1');
+  SA.station.open('use');
+  assert.doesNotThrow(() => find(cards()[0], (n) => /Abandonar/.test(n.textContent) && n.listeners.click).listeners.click({ stopPropagation() {} }));
+  assert.equal(SA.missions.active(), null);
+});
+
 test('AS-0445: Otra vez ↻ restarts a done mission at once when nothing else runs', () => {
   const { SA, said, menu, cards } = board(3);
   SA.missions.start('m1'); SA.missions.complete(); SA.missionsDialogue.markSeen();

@@ -131,6 +131,19 @@ test('every feed vocab key (number:un/una, phrase:y, foodsg:*, foodpl:*) is in t
   assert.ok(!isCoreKey('number:3'));
 });
 
+test('item:, found: and phrase:yapuedevolar keys are in the manifest, core and planned', () => {
+  const keys = loadManifest(ROOT).map((e) => e.key);
+  assert.ok(MANIFEST_FILES.includes('game/data/items.js') && MANIFEST_FILES.includes('game/data/pickups.js'));
+  assert.ok(isCoreKey('item:cepillo') && isCoreKey('found:fresa') && isCoreKey('phrase:yapuedevolar'));
+  const items = keys.filter((k) => k.startsWith('item:'));
+  const finds = keys.filter((k) => k.startsWith('found:'));
+  assert.ok(items.includes('item:cepillo') && items.includes('item:pinzas') && items.includes('item:camara'));
+  assert.ok(finds.includes('found:fresa'));
+  assert.ok(keys.includes('phrase:yapuedevolar'));
+  const planned = generate({ root: ROOT, exec: () => { throw new Error('must not run'); }, listOnly: true, core: true });
+  for (const k of [...items, ...finds, 'phrase:yapuedevolar']) assert.ok(planned.clips[k], k + ' is planned in --core');
+});
+
 test('manifest includes vocab keys from props.js, clues.js and clue-levels.js, without duplicates', () => {
   const manifest = loadManifest(ROOT);
   const keys = manifest.map((e) => e.key);

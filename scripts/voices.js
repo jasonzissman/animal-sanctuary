@@ -4,7 +4,7 @@
 // the generated game/data/voice-clips.js, which SA.vocab.applyClips() turns into entry.clip so SA.audio.say plays
 // the clip (keys without a clip keep falling back to speechSynthesis).
 //   node scripts/voices.js [--force] [--core] [--voice Paulina] [--list]
-//   --force  re-render clips that already exist      --core  only parts, animals, biomes and phrases
+//   --force  re-render clips that already exist      --core  only parts, animals, biomes, phrases, foods, items and finds
 //   --voice  use this voice instead of auto-picking  --list  print the planned clips and exit
 // Voice preference: Paulina (es-MX), then Mónica (es-ES), then any other es_* voice.
 // Clips are written as AAC with `say --data-format=aac`; if that fails, as AIFF converted with `afconvert`.
@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const CLIP_DIR = 'assets/voice';
 export const CLIPS_FILE = 'game/data/voice-clips.js';
-export const CORE_GROUPS = ['part', 'animal', 'biome', 'phrase', 'foodsg', 'foodpl'];
+export const CORE_GROUPS = ['part', 'animal', 'biome', 'phrase', 'foodsg', 'foodpl', 'item', 'found'];
 // Single keys of otherwise non-core groups that feed prompts speak ("una zanahoria"); other numbers stay full-run only.
 export const CORE_KEYS = ['number:un', 'number:una'];
 /** True when a vocab key belongs in the core (classroom) clip set. */
@@ -30,9 +30,11 @@ const PREFERRED = ['paulina', 'monica'];
 // foods.js registers the foodsg:/foodpl: keys; it needs animals (diets), which need parts and biomes.
 // props.js registers prop:*, clues.js the adj:* and phrase:buscaanimal* keys, clue-levels.js the multi-trait phrases
 // (it needs the clueTemplates kind from clues.js). Keys already in vocab.js are skipped by those files, so no duplicates.
+// items.js registers item:* (tools, food, habitat items; needs props/foods), pickups.js the found:* exclamations (it
+// validates biomes through SA.map, so game/map.js loads first; it is pure and standalone).
 export const MANIFEST_FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js',
   'game/data/animals.js', 'game/data/vocab.js', 'game/data/foods.js', 'game/data/props.js', 'game/data/clues.js',
-  'game/data/clue-levels.js'];
+  'game/data/clue-levels.js', 'game/data/items.js', 'game/map.js', 'game/data/pickups.js'];
 
 /** Loads the vocab manifest in a vm context: [{ key, es }]. */
 export function loadManifest(root = ROOT) {

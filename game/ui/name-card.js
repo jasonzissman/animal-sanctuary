@@ -4,7 +4,8 @@
  *   card.offer(animalId) -> true when the card opened (false when it is open already, the animal has no individual id, or it is already named)
  *   card.isOpen()   card.close()   card.element
  * Step 1: five big spoken name cards. Step 2: five big adjective cards (icon + the word that agrees with the animal). They sit in a wrapping
- * grid (3 columns on a laptop, 2 on a phone) that fits without scrolling and leaves room for a sixth card (✏️ Escribe, AS-0555). Tapping a card says it
+ * grid (3 columns on a laptop, 2 on a phone) that fits without scrolling. The name step has a sixth card, ✏️ Escribe (AS-0567): a big text field
+ * plus a ✔ that stays disabled until the text is a valid name (SA.names.sanitizeCustom), then on to the adjectives (pick-only). Tapping a card says it
  * ('Luna', then 'Luna la rápida') and moves on; the last tap saves the name, says '¡Hola, Luna la rápida!' and the card closes. ✕ skips at
  * any time (a name picked already is kept by itself). Never required, never a penalty. 🔊 repeats the question. A no-op without a DOM.
  */
@@ -46,7 +47,7 @@
     doc.body.appendChild(wrap);
     ['pointerdown', 'mousedown', 'touchstart'].forEach(function (ev) { wrap.addEventListener(ev, function (e) { if (e && e.stopPropagation) e.stopPropagation(); }); });
 
-    var session = null, opened = false, busy = false, onDone = null;
+    var session = null, opened = false, busy = false, onDone = null, typing = false;
 
     function setOpen(on) {
       if (on === opened) return;
@@ -55,10 +56,37 @@
       if (o.onToggle) o.onToggle(on);
     }
 
+    // ✏️ Escribe (AS-0567): a big text field and a ✔ that stays disabled until the text is a valid name. Names only; adjectives are pick-only.
+    function renderTyping() {
+      var input = el('input', 'box-sizing:border-box;width:100%;min-width:0;padding:.3em .5em;font:700 clamp(1.6rem,6vh,2.4rem) system-ui,sans-serif;' +
+        'color:#24543a;background:#fff;border:.12em solid #24543a;border-radius:.6em;text-align:center;');
+      input.type = 'text'; input.maxLength = 12; input.placeholder = '✏️';
+      input.setAttribute('aria-label', 'Escribe');
+      input.setAttribute('autocomplete', 'off'); input.setAttribute('autocapitalize', 'words'); input.setAttribute('spellcheck', 'false');
+      var ok = el('button', BTN + 'min-height:clamp(64px,12vh,96px);width:100%;font-size:clamp(1.8rem,6vh,2.6rem);', '✔');
+      ok.type = 'button'; ok.setAttribute('aria-label', 'Listo');
+      function sync() { var good = !!SA.names.sanitizeCustom(input.value); ok.disabled = !good; ok.style.opacity = good ? '1' : '.35'; return good; }
+      function submit() { if (sync()) typeName(input.value); }
+      input.addEventListener('input', sync);
+      input.addEventListener('keydown', function (e) { if (e && e.stopPropagation) e.stopPropagation(); if (e && (e.key === 'Enter')) submit(); });
+      ok.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); submit(); });
+      row.appendChild(input); row.appendChild(ok);
+      sync();
+      if (typeof input.focus === 'function') later(function () { try { input.focus(); } catch (e) { /* no keyboard */ } }, 0);
+    }
+
+    function typeName(raw) {
+      if (!session || busy || !session.type(raw)) return;
+      typing = false;
+      say(session.text());
+      render();
+    }
+
     function render() {
       while (row.firstChild) row.removeChild(row.firstChild);
       if (!session) return;
       chosenLine.textContent = session.text();
+      if (typing) { renderTyping(); return; }
       session.options().forEach(function (opt, i) {
         var b = el('button', BTN + 'min-width:0;min-height:clamp(80px,14vh,120px);padding:.3em .4em;font-size:clamp(1.1rem,3.6vh,1.6rem);' +
           'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1em;');
@@ -69,6 +97,16 @@
         b.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); pick(i, opt); });
         row.appendChild(b);
       });
+      if (session.step === 'name') {     // the sixth card; the adjective step has none
+        var w = el('button', BTN + 'min-width:0;min-height:clamp(80px,14vh,120px);padding:.3em .4em;font-size:clamp(1.1rem,3.6vh,1.6rem);' +
+          'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1em;background:#e8f6ee;');
+        w.type = 'button';
+        w.setAttribute('aria-label', 'Escribe');
+        w.appendChild(el('div', 'font-size:clamp(1.8rem,6vh,2.8rem);line-height:1.1;', '✏️'));
+        w.appendChild(el('div', 'max-width:100%;overflow-wrap:anywhere;', 'Escribe'));
+        w.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); if (busy) return; typing = true; say('Escribe'); render(); });
+        row.appendChild(w);
+      }
     }
 
     function pick(i, opt) {
@@ -115,7 +153,7 @@
       if (!id || (SA.names.has(id) && !opts.force)) return false;
       onDone = typeof opts.done === 'function' ? opts.done : null;
       session = SA.names.session(id);
-      busy = false;
+      busy = false; typing = false;
       title.textContent = '🐾 ¿Cómo se llama?';
       render();
       setOpen(true);

@@ -16,7 +16,9 @@
  *   SA.names.rescued(animalId)           tells the listeners that a rescue photo was just taken (mission-flow); onRescued(fn) subscribes
  *   SA.names.rescuedOnce(animalId)       the story missions' (3 to 6) photo step: rescued() at most once per animal id per session (AS-0369)
  *   SA.names.animalOf(individualId)      the species id ('conejo#2' -> 'conejo')
- * Telemetry: names.given { animalId, name, adj } and names.skipped { animalId }.
+ *   SA.names.sanitizeCustom(text)        a typed name cleaned ('  sofía ' -> 'Sofía') or '' when refused (AS-0567); give(id, { custom: text }, adjId?)
+ *                                        stores it as { animalId, custom } with no name id; session.type(text) is the name step's ✏️ Escribe card
+ * Telemetry: names.given { animalId, name, adj } (a typed name sends custom: true instead of name, never the text) and names.skipped { animalId }.
  */
 (function (root) {
   'use strict';
@@ -72,25 +74,33 @@
   function has(id) { return typeof id === 'string' && Object.prototype.hasOwnProperty.call(store(), id); }
 
   function build(id, row) {
-    if (!row || !SA.data.get('names', row.name)) return null;
+    var custom = row ? sanitizeCustom(row.custom) : '';
+    if (!row || (!custom && !SA.data.get('names', row.name))) return null;
     var animalId = row.animalId || animalOf(id), g = genderOf(animalId), animal = SA.data.get('animals', animalId);
     var adj = row.adj ? SA.data.get('nameAdjectives', row.adj) : null;
-    return { id: id, animalId: animalId, name: row.name, adj: adj ? adj.id : '', gender: g, icon: animal && animal.icon || '🐾',
-      text: compose(row.name, adj, g) };
+    return { id: id, animalId: animalId, name: custom ? '' : row.name, custom: custom, adj: adj ? adj.id : '', gender: g,
+      icon: animal && animal.icon || '🐾', text: compose(custom ? { id: '', es: custom, g: 'x' } : row.name, adj, g) };
   }
   function get(id) { return has(id) ? build(id, store()[id]) : null; }
   function text(id) { var e = get(id); return e ? e.text : ''; }
   function greeting(id) { var t = text(id); return t ? '¡Hola, ' + t + '!' : ''; }
 
+  // A typed name (AS-0567): the rule lives in SA.save.sanitizeName (the save re-checks it on load). '' = refused.
+  function sanitizeCustom(s) { return SA.save && SA.save.sanitizeName ? SA.save.sanitizeName(s) : ''; }
+
+  // nameId is a name id, or { custom: 'max' } for a typed name (stored as custom, with no name id).
   function give(id, nameId, adjId) {
-    if (typeof id !== 'string' || !ID.test(id) || !SA.save || !SA.data.get('names', nameId)) return false;
+    if (typeof id !== 'string' || !ID.test(id) || !SA.save) return false;
+    var custom = nameId && typeof nameId === 'object' ? sanitizeCustom(nameId.custom) : '';
+    if (!custom && !SA.data.get('names', nameId)) return false;
     if (adjId && !SA.data.get('nameAdjectives', adjId)) return false;
-    var row = { animalId: animalOf(id), name: nameId };
+    var row = { animalId: animalOf(id), name: custom ? '' : nameId, custom: custom };   // '' clears the other kind when an animal is renamed
     row.adj = adjId || '';     // '' clears an older adjective when an animal is renamed with a name alone (the save drops the empty value)
     var patch = { names: {} };
     patch.names[id] = row;
     SA.save.update(patch);
-    track('names.given', { animalId: row.animalId, name: nameId, adj: adjId || '' });
+    // a typed name is never sent: only custom: true
+    track('names.given', custom ? { animalId: row.animalId, custom: true, adj: adjId || '' } : { animalId: row.animalId, name: nameId, adj: adjId || '' });
     return true;
   }
 
@@ -100,25 +110,34 @@
 
   function session(id, rng) {
     var animalId = animalOf(id), g = genderOf(animalId);
-    var st = { step: 'name', result: null }, chosen = null, opts = offerNames(animalId, rng);
+    var st = { step: 'name', result: null }, chosen = null, typed = false, opts = offerNames(animalId, rng);
+    function label() { return typed ? { id: '', es: chosen, g: 'x' } : chosen; }     // what compose() takes for the picked name
+    function pickedName() { return typed ? { custom: chosen } : chosen; }            // what give() takes
     function options() {
       if (st.step === 'name') return opts.map(function (n) { return { id: n.id, icon: '🏷️', es: n.es, speak: n.es }; });
-      if (st.step === 'adj') return opts.map(function (a) { return { id: a.id, icon: a.icon, es: g === 'f' ? a.f : a.m, speak: compose(chosen, a, g) }; });
+      if (st.step === 'adj') return opts.map(function (a) { return { id: a.id, icon: a.icon, es: g === 'f' ? a.f : a.m, speak: compose(label(), a, g) }; });
       return [];
     }
     function choose(i) {
       if (st.step === 'name' && opts[i]) { chosen = opts[i].id; st.step = 'adj'; opts = offerAdjectives(animalId, rng); return st.step; }
-      if (st.step === 'adj' && opts[i] && give(id, chosen, opts[i].id)) { st.result = get(id); st.step = 'done'; }
+      if (st.step === 'adj' && opts[i] && give(id, pickedName(), opts[i].id)) { st.result = get(id); st.step = 'done'; }
       return st.step;
     }
     function skip() {
-      if (st.step === 'adj' && chosen && give(id, chosen)) st.result = get(id);   // a name alone is still a name
+      if (st.step === 'adj' && chosen && give(id, pickedName())) st.result = get(id);   // a name alone is still a name
       else if (st.step === 'name') track('names.skipped', { animalId: animalId });
       st.step = 'done';
       return st.step;
     }
-    return { get step() { return st.step; }, get result() { return st.result; }, options: options, choose: choose, skip: skip,
-      text: function () { return chosen ? compose(chosen, null, g) : ''; }, individualId: id, animalId: animalId };
+    // the ✏️ Escribe card (AS-0567): a typed name moves on to the adjective step like a picked one; false when it is refused
+    function type(raw) {
+      var c = st.step === 'name' ? sanitizeCustom(raw) : '';
+      if (!c) return false;
+      chosen = c; typed = true; st.step = 'adj'; opts = offerAdjectives(animalId, rng);
+      return true;
+    }
+    return { get step() { return st.step; }, get result() { return st.result; }, options: options, choose: choose, skip: skip, type: type,
+      text: function () { return chosen ? compose(label(), null, g) : ''; }, individualId: id, animalId: animalId };
   }
 
   function onRescued(fn) { if (typeof fn === 'function') listeners.push(fn); }
@@ -135,6 +154,6 @@
     return true;
   }
 
-  SA.names = { article: article, compose: compose, offerNames: offerNames, offerAdjectives: offerAdjectives, give: give, get: get, has: has,
+  SA.names = { article: article, compose: compose, sanitizeCustom: sanitizeCustom, offerNames: offerNames, offerAdjectives: offerAdjectives, give: give, get: get, has: has,
     text: text, greeting: greeting, friends: friends, session: session, rescued: rescued, rescuedOnce: rescuedOnce, onRescued: onRescued, animalOf: animalOf };
 })(typeof window !== 'undefined' ? window : globalThis);

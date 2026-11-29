@@ -205,9 +205,11 @@ test('name card: name card, adjective card, saved and greeted aloud', () => {
   assert.deepEqual(toggles, [true]);
   assert.equal(card.offer('tortuga'), false, 'one card at a time');
   const cards = () => buttons(doc).filter((b) => b.children.length === 2);
-  assert.equal(cards().length, 5, 'five name cards');
+  assert.equal(cards().length, 6, 'five name cards plus ✏️ Escribe');
+  assert.equal(cards().filter((b) => b.attrs['aria-label'] === 'Escribe').length, 1);
   cards()[0].click();
-  assert.equal(cards().length, 5, 'five adjective cards');
+  assert.equal(cards().length, 5, 'five adjective cards, no typing');
+  assert.equal(buttons(doc).some((b) => b.attrs['aria-label'] === 'Escribe'), false);
   cards()[0].click();
   const result = SA.names.get('tortuga#1');
   assert.ok(result, 'saved for that individual');
@@ -267,4 +269,107 @@ test('name labels: a named animal near the player shows its name; far away or un
   labels.update(0.1, null);
   assert.equal(labels.count(), 0);
   assert.equal(SA.render.createNameLabels(THREE, { scene, animals, doc: { createElement: () => ({}) } }).count(), 0, 'no canvas: quietly nothing');
+});
+
+// ---- typed names (AS-0567) ----
+
+test('sanitizeCustom: trims, capitalises, keeps accents, spaces and hyphens; refuses empty, 13+, digits and symbols', () => {
+  const { SA } = setup();
+  const s = (x) => SA.names.sanitizeCustom(x);
+  assert.equal(s('max'), 'Max');
+  assert.equal(s(' Sofía '), 'Sofía');
+  assert.equal(s('Ana-Luz'), 'Ana-Luz');
+  assert.equal(s('ñandú  pepe'), 'Ñandú pepe');
+  assert.equal(s('Pingüino'), 'Pingüino');
+  assert.equal(s('abcdefghijkl'), 'Abcdefghijkl', '12 characters is fine');
+  for (const bad of ['', '   ', 'abcdefghijklm', '1234', 'Max2', '!!!', '-', '- Max', 'Max<b>', 'Max😀', null, 7, {}]) assert.equal(s(bad), '', String(bad));
+});
+
+test('a typed name is saved as custom, speaks and shows as "Max el valiente", and survives a reload', () => {
+  const storage = fakeStorage();
+  const a = setup(storage);
+  assert.equal(a.SA.names.give('conejo#1', 'luna', 'rapido'), true, 'a preset first');
+  assert.equal(a.SA.names.give('conejo#1', { custom: ' max ' }, 'valiente'), true, 'then renamed by typing');
+  assert.equal(a.SA.names.give('conejo#2', { custom: 'Ana-Luz' }), true);
+  assert.equal(a.SA.names.give('conejo#3', { custom: '1234' }), false);
+  assert.equal(a.SA.names.give('conejo#3', { custom: 'x'.repeat(13) }), false);
+  assert.equal(a.SA.names.has('conejo#3'), false);
+  assert.equal(a.SA.names.text('conejo#1'), 'Max el valiente');
+  assert.equal(a.SA.names.greeting('conejo#1'), '¡Hola, Max el valiente!');
+  assert.equal(a.SA.names.text('conejo#2'), 'Ana-Luz');
+  assert.deepEqual(JSON.parse(JSON.stringify(a.SA.save.get().names['conejo#1'])), { animalId: 'conejo', custom: 'Max', adj: 'valiente' });
+  assert.ok(a.SA.save.flush());
+  const b = loadGame(FILES, { localStorage: storage });
+  assert.equal(b.names.text('conejo#1'), 'Max el valiente');
+  assert.equal(b.names.get('conejo#1').custom, 'Max');
+  assert.equal(b.names.friends().map((f) => f.text).sort().join(), 'Ana-Luz,Max el valiente');
+  // a preset after a typed name clears the custom
+  assert.equal(b.names.give('conejo#1', 'coco'), true);
+  assert.equal(b.names.text('conejo#1'), 'Coco');
+});
+
+test('names.given for a typed name says custom: true and never the text', () => {
+  const { SA, events } = setup();
+  SA.names.give('gato#1', { custom: 'Sofía' }, 'valiente');
+  const ev = events.filter((e) => e[0] === 'names.given');
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0][1].custom, true);
+  assert.equal(JSON.stringify(ev[0][1]).includes('Sof'), false);
+  assert.equal('name' in ev[0][1], false);
+});
+
+test('save.names keeps a good custom, re-sanitises it, and drops bad custom values', () => {
+  const storage = fakeStorage({ santuario_save_v1: JSON.stringify({ version: 6, names: {
+    'conejo#1': { animalId: 'conejo', custom: 'max', adj: 'valiente' }, 'conejo#2': { custom: '12345' }, 'conejo#3': { custom: 'x'.repeat(13) },
+    'conejo#4': { custom: '<b>' }, 'conejo#5': { custom: 7 }, 'conejo#6': { custom: '', name: 'luna' }, 'conejo#7': { custom: 'Pepe', name: 'luna' } } }) });
+  const SA = loadGame(FILES, { localStorage: storage });
+  assert.deepEqual(JSON.parse(JSON.stringify(SA.save.get().names)), {
+    'conejo#1': { animalId: 'conejo', custom: 'Max', adj: 'valiente' }, 'conejo#6': { animalId: 'conejo', name: 'luna' },
+    'conejo#7': { animalId: 'conejo', custom: 'Pepe' } });
+});
+
+test('session.type moves a typed name on to the adjective step; bad text is refused; skip keeps the typed name', () => {
+  const { SA } = setup();
+  const s = SA.names.session('tortuga#1', seq(0.1, 0.5));
+  assert.equal(s.type('9'), false);
+  assert.equal(s.step, 'name');
+  assert.equal(s.type('  pipa '), true);
+  assert.equal(s.step, 'adj');
+  assert.equal(s.type('otra'), false, 'adjectives are pick-only');
+  assert.equal(s.text(), 'Pipa');
+  const opt = s.options()[0];
+  assert.match(opt.speak, /^Pipa la \S+$/);
+  s.choose(0);
+  assert.equal(s.step, 'done');
+  assert.match(SA.names.text('tortuga#1'), /^Pipa la /);
+  const t = SA.names.session('tortuga#2');
+  t.type('Sol'); t.skip();
+  assert.equal(SA.names.text('tortuga#2'), 'Sol');
+});
+
+test('name card: ✏️ Escribe opens a text field, ✔ is disabled until the name is valid, then the adjectives follow', () => {
+  const said = [];
+  const { SA } = setup(fakeStorage(), { setTimeout: () => 1 });
+  const doc = fakeDoc();
+  const card = SA.nameCard.create(doc, { audio: { say: (t) => said.push(t) }, resolve: (a) => a + '#1' });
+  card.offer('tortuga');
+  buttons(doc).find((b) => b.attrs['aria-label'] === 'Escribe').click();
+  const input = walk(doc.body).find((n) => n.tag === 'input');
+  const ok = () => buttons(doc).find((b) => b.attrs['aria-label'] === 'Listo');
+  assert.ok(input);
+  assert.equal(ok().disabled, true, 'empty');
+  const type = (v) => { input.value = v; input.listeners.input.forEach((f) => f({})); };
+  type('1234'); assert.equal(ok().disabled, true, 'digits');
+  type('abcdefghijklm'); assert.equal(ok().disabled, true, 'too long');
+  ok().click();
+  assert.equal(SA.names.has('tortuga#1'), false, 'a disabled ✔ does nothing');
+  type('Ana-Luz'); assert.equal(ok().disabled, false);
+  ok().click();
+  assert.equal(said[said.length - 1], 'Ana-Luz');
+  assert.equal(walk(doc.body).some((n) => n.tag === 'input'), false, 'adjectives have no typing');
+  const cards = buttons(doc).filter((b) => b.children.length === 2);
+  assert.equal(cards.length, 5);
+  cards[0].click();
+  assert.match(SA.names.text('tortuga#1'), /^Ana-Luz la \S+$/);
+  assert.equal(said[said.length - 1], SA.names.greeting('tortuga#1'));
 });

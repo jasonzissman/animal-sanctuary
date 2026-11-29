@@ -17,7 +17,7 @@
  *          SA.rescueLog), badges = [id] earned badge ids (SA.badges). Both optional: absent until the first rescue / badge.
  *          proofs = [{ id, kind: 'rescue'|'mission', animalId?, missionId?, date?, picId?, celebrated }] (v6, AS-0206, SA.proofs): proof photos sent to
  *          the station and whether the scientist already cheered each. Optional: absent until the first proof.
- *          names = { '<individualId>': { animalId, name, adj? } } (AS-0169, SA.names): pet names of rescued animals, keyed by herd instance id
+ *          names = { '<individualId>': { animalId, name | custom, adj? } } (AS-0169, SA.names; custom = a typed name, AS-0567): pet names of rescued animals, keyed by herd instance id
  *          ('conejo#2'); name / adj are data ids ('luna', 'rapido'). Optional: absent until the first naming; no version bump.
  *          daynight = { t } (AS-0170, SA.daynight): ms into the day/night cycle; optional, no version bump.
  *          treasure = { opened: [siteId], cosmetics: [id] } (AS-0174, SA.treasure): the waterfall chests already opened and the rewards found; optional.
@@ -246,13 +246,27 @@
 
   // Pet names (AS-0169): { '<individualId>': { animalId, name, adj? } }. The key is an animal id with an optional '#n' herd instance
   // ('conejo#2'); name / adj are data ids (lowercase words). Bad rows are dropped; at most 200 are kept.
+  // A name a child typed (AS-0567): letters (with á é í ó ú ü ñ), single spaces and hyphens, starting with a letter, 1 to 12 characters,
+  // trimmed, first letter capitalised. Returns '' for anything else. SA.names.sanitizeCustom is this same function.
+  var CUSTOM_OK = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ -]*$/;
+  function sanitizeName(s) {
+    if (typeof s !== 'string') return '';
+    var t = s.replace(/\s+/g, ' ').replace(/^ | $/g, '');
+    if (!t || t.length > 12 || !CUSTOM_OK.test(t)) return '';
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+
+  // A typed name is { animalId, custom } with no name id (AS-0567); a valid custom wins over a leftover name id.
   function normalizeNames(n) {
     var out = {}, word = /^[a-z][a-z0-9]*$/, key = /^[a-z0-9_-]+(#\d+)?$/, animal = /^[a-z0-9_-]+$/;
     if (!isObj(n)) return out;
     Object.keys(n).slice(0, 200).forEach(function (id) {
       var v = n[id];
-      if (!key.test(id) || !isObj(v) || typeof v.name !== 'string' || !word.test(v.name)) return;
-      var row = { animalId: typeof v.animalId === 'string' && animal.test(v.animalId) ? v.animalId : id.split('#')[0], name: v.name };
+      if (!key.test(id) || !isObj(v)) return;
+      var custom = sanitizeName(v.custom);
+      if (!custom && (typeof v.name !== 'string' || !word.test(v.name))) return;
+      var row = { animalId: typeof v.animalId === 'string' && animal.test(v.animalId) ? v.animalId : id.split('#')[0] };
+      if (custom) row.custom = custom; else row.name = v.name;
       if (typeof v.adj === 'string' && word.test(v.adj)) row.adj = v.adj;
       out[id] = row;
     });
@@ -548,6 +562,7 @@
     update: update,
     flush: flush,
     reset: reset,
+    sanitizeName: sanitizeName,
     isPersistent: function () { storage(); return persistent; }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

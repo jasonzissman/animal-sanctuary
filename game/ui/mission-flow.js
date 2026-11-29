@@ -160,7 +160,7 @@
     }
 
     // AS-0267: a help task just finished; its card stays on screen ~2 s before onCareDone. Replay in that gap must not repeat the old
-    // card: it says the photo card when this was the last task, and stays quiet when another task (not yet drawn) is next.
+    // card: it says the photo card when this was the last task, and says the next task's line (care.peek, AS-0477) when another task follows.
     function onCareFinish(task) {
       var m = cur();
       if (!m || m.done || m.step !== 'help') return;

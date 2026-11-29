@@ -6,6 +6,8 @@
  * Nothing is drawn unless the mission runs. Nothing here knows a mission id or an animal id.
  * On the 'photo' step a tap on any rabbit calls thing.snap(player) (la cámara is put in hand on a first tap, like the other photo missions); only the
  * family's own meshes are raycast, never the whole scene.
+ * AS-0353: when view().finished turns true (the last layer went on this session; never on a reload of a finished home) a ~3 s celebration plays once: a
+ * confetti burst over the home (Mission 4's party renderer, SA.render.createMissionParty, in its `burst` mode) and the rabbits hop twice; then it is cleared.
  *   update(dt)   once per frame; returns the group it manages
  *   tapAt(x, y)  client coordinates -> true when a rabbit was hit and the photo counted
  */
@@ -14,6 +16,7 @@
   var SA = root.SA;
   SA.render = SA.render || {};
 
+  var BURST_SECONDS = 2.8, HOP_SECONDS = 1.3, HOP_HEIGHT = 0.55;     // the finish celebration (AS-0353): confetti ~2.8 s, two hops in the first ~1.3 s
   var EARTH = 0x8a6a45, STAKE = 0x6b4a2b, FLAG = 0xff8a3d, GLOW = 0xffe08a;
 
   // The marker at the spot's centre (group-local, origin on the ground): earth patch, four stakes with pennants, and the glow ring (returned for pulsing).
@@ -46,10 +49,12 @@
     group.name = 'missionHome';
     opts.scene.add(group);
     var key = null, rabbits = [], ring = null, t = 0, house = null, shown = {}, popAt = {}, wobbles = 0, wobbleT = 9, wasBuilt = false, builtT = 0;
+    var burstT = -1, celebrated = false, party = null, burstView = null;
 
     function rebuild(cur) {
       while (group.children.length) group.remove(group.children[0]);
       rabbits = []; ring = null; house = null; shown = {}; popAt = {}; wobbles = 0; wobbleT = 9; wasBuilt = false; builtT = 0;
+      burstT = -1; celebrated = false; burstView = null;
       if (!cur) return;
       var mk = buildMarker(THREE, cur.spot.r);
       mk.group.position.set(cur.spot.x, cur.spot.y, cur.spot.z);
@@ -111,6 +116,17 @@
       });
     }
 
+    // The celebration: the confetti reuses the party renderer through a one-line view adapter (made on first use); no view = nothing drawn and the shower cleared.
+    function celebrate(cur, v, dt) {
+      if (v && v.finished && !celebrated) { celebrated = true; burstT = 0; }
+      if (burstT >= 0) { burstT += dt || 0; if (burstT > BURST_SECONDS) burstT = -1; }
+      burstView = burstT >= 0 && cur ? { key: cur.key + ':done', phase: 'party', t: burstT, tree: { x: cur.spot.x, z: cur.spot.z, y: cur.spot.y }, monkey: null, animals: [] } : null;
+      if (!party && burstView && SA.render.createMissionParty) {
+        party = SA.render.createMissionParty(THREE, { scene: opts.scene, thing: { view: function () { return burstView; } }, burst: { confetti: 40, top: 5.5, radius: 3.6, speed: 2.4 } });
+      }
+      if (party) party.update(dt);
+    }
+
     function update(dt) {
       var cur = thing.current();
       var k = cur ? cur.key : null;
@@ -124,8 +140,10 @@
       }
       animateHome(v, dt);
       moveIn(dt);
+      celebrate(cur, v, dt);
+      var hop = burstT >= 0 && burstT < HOP_SECONDS ? Math.abs(Math.sin(burstT / HOP_SECONDS * Math.PI * 2)) * HOP_HEIGHT : 0;     // two hops, then still
       rabbits.forEach(function (e) {
-        e.m.position.y = e.cy +(e.baby || e.walk ? Math.abs(Math.sin(t * (e.walk ? 7 : 3) + e.phase)) * (e.walk ? 0.12 : 0.08) : 0);
+        e.m.position.y = e.cy + hop + (e.baby || e.walk ? Math.abs(Math.sin(t * (e.walk ? 7 : 3) + e.phase)) * (e.walk ? 0.12 : 0.08) : 0);
       });
       return group;
     }

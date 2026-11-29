@@ -3,6 +3,8 @@
  * confetti (little flat paper squares that tumble), all primitives with flat colours; nothing is drawn otherwise. update(dt) runs once per
  * frame: it ticks the party (its timer, the tune) and animates. A tap or click on the monkey or a friend with la cámara in hand takes the
  * party photo (SA.missionParty.snap); `getTargets()` gives the animals (SA.render.createMissionFriends().partyNodes).
+ * AS-0353: the same renderer draws Mission 9's short confetti burst over the finished home (render/mission-home.js passes `burst`): { confetti?, top?,
+ * radius?, speed? } -> no balloons, a smaller and faster shower; `thing` then only needs view() (tick() is optional). The shower is cleared when the view ends.
  */
 (function (root) {
   'use strict';
@@ -22,20 +24,23 @@
     opts.scene.add(group);
     var paper = new THREE.PlaneGeometry(0.22, 0.14), balloonGeo = new THREE.SphereGeometry(0.42, 8, 6), stringGeo = new THREE.CylinderGeometry(0.012, 0.012, 1, 3);
     var mats = COLORS.map(function (c) { return flat(THREE, c); }), stringMat = new THREE.MeshBasicMaterial({ color: 0xf4f4f4 });
+    var burst = opts.burst || null, nConfetti = burst && burst.confetti || CONFETTI, nBalloons = burst ? 0 : BALLOONS;
+    var top = burst && burst.top || TOP, spread = burst && burst.radius ? burst.radius / 6 : 1, speed = burst && burst.speed || 1;
     var confetti = [], balloons = [], key = null, t = 0;
 
     function seed(i, k) { var s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); }
 
+    function clear() { while (group.children.length) group.remove(group.children[0]); confetti = []; balloons = []; }
+
     function build() {
-      while (group.children.length) group.remove(group.children[0]);
-      confetti = []; balloons = [];
-      for (var i = 0; i < CONFETTI; i++) {
+      clear();
+      for (var i = 0; i < nConfetti; i++) {
         var m = new THREE.Mesh(paper, mats[i % mats.length]);
-        confetti.push({ mesh: m, a: seed(i, 1) * Math.PI * 2, r: 0.5 + seed(i, 2) * 5.5, ph: seed(i, 3), spin: 2 + seed(i, 4) * 5, sway: 0.3 + seed(i, 5) * 0.6, fall: 1.1 + seed(i, 6) * 0.9 });
+        confetti.push({ mesh: m, a: seed(i, 1) * Math.PI * 2, r: (0.5 + seed(i, 2) * 5.5) * spread, ph: seed(i, 3), spin: 2 + seed(i, 4) * 5, sway: 0.3 + seed(i, 5) * 0.6, fall: 1.1 + seed(i, 6) * 0.9 });
         group.add(m);
       }
-      for (var b = 0; b < BALLOONS; b++) {
-        var ang = (b / BALLOONS) * Math.PI * 2 + 0.3, h = 3.2 + seed(b, 7) * 1.8;
+      for (var b = 0; b < nBalloons; b++) {
+        var ang = (b / nBalloons) * Math.PI * 2 + 0.3, h = 3.2 + seed(b, 7) * 1.8;
         var ball = new THREE.Mesh(balloonGeo, mats[(b + 2) % mats.length]);
         ball.scale.set(1, 1.25, 1);
         var str = new THREE.Mesh(stringGeo, stringMat);
@@ -45,16 +50,16 @@
     }
 
     function update(dt, player) {
-      try { thing.tick(dt || 0); } catch (e) { /* the party never breaks the loop */ }
+      try { if (thing.tick) thing.tick(dt || 0); } catch (e) { /* the party never breaks the loop */ }
       var v = thing.view();
       var k = v ? v.key : null;
-      if (k !== key) { key = k; if (v) build(); }
+      if (k !== key) { key = k; if (v) build(); else clear(); }
       group.visible = !!v;
       if (!v) return group;
       t += dt || 0;
       var tx = v.tree.x, tz = v.tree.z, ty = v.tree.y;
       confetti.forEach(function (c, i) {
-        var life = ((t * c.fall * 0.18 + c.ph) % 1), y = ty + TOP - life * (TOP + 0.2), a = c.a + t * 0.25 + Math.sin(t * c.sway + i) * 0.4;
+        var life = ((t * c.fall * 0.18 * speed + c.ph) % 1), y = ty + top - life * (top + 0.2), a = c.a + t * 0.25 + Math.sin(t * c.sway + i) * 0.4;
         c.mesh.position.set(tx + Math.sin(a) * c.r, y, tz + Math.cos(a) * c.r);
         c.mesh.rotation.set(t * c.spin, t * c.spin * 0.7 + i, t * c.spin * 0.4);
       });

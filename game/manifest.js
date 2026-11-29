@@ -329,6 +329,7 @@ globalThis.SA_MANIFEST = {
     'game/render/mission-trail.js',
     'game/render/mission-friends.js',
     'game/render/friend.js',
+    'game/render/friend-twin.js',
     'game/render/mission-party.js',
     'game/render/sun-shadow.js',
     'game/render/quality-apply.js',

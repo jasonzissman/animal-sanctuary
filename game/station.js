@@ -178,7 +178,11 @@
   // AS-0426: named wall anchors (derived from the layout, nothing hard-coded in world space). Posters, the "Mis amigos" board and the wardrobe
   // corner can be placed on these without touching the geometry again. A wall's free runs are what is left of its inner face after the door,
   // window, boards, bed and the wardrobe (each plus SPOT_GAP) are cut out; each run holds as many POSTER_PITCH-wide spots as fit, spread evenly.
-  var POSTER_W = 1.5, POSTER_H = 1.1, POSTER_Y = 1.4, POSTER_PITCH = 1.9, SPOT_GAP = 0.4, WALL_END_GAP = 0.3, SPOT_BAND = 0.3;
+  // AS-0520: the first BIG_COUNT spots (Mis fotos, Animales vistos) are BIG_W x BIG_H, ~1.6x the usual poster, sized by SA.posterLayout (their sheet
+  // is up to ~2.45 x 2.2 m, so they get a slightly roomier spot); the rest stay POSTER_W x POSTER_H. Every spot's BOTTOM edge is POSTER_BOTTOM above the
+  // floor (as before, so the Use outline/reach is unchanged); a spot's centre y is that bottom plus half its height.
+  var POSTER_W = 1.5, POSTER_H = 1.1, POSTER_BOTTOM = 0.85, POSTER_PITCH = 1.9, SPOT_GAP = 0.4, WALL_END_GAP = 0.3, SPOT_BAND = 0.3;
+  var BIG_COUNT = 2, BIG_W = 2.6, BIG_H = 2.3, BIG_PITCH = 2.9;
   var AMIGOS_W = 1.6, AMIGOS_H = 1.2, ARMARIO_W = 1.6, ARMARIO_D = 0.7, ARMARIO_STAND = 1.0, ARMARIO_H = 2.0;
 
   function rect(x0, x1, z0, z1) { return { x0: x0, x1: x1, z0: z0, z1: z1 }; }
@@ -221,17 +225,25 @@
     return runs;
   }
 
-  /** The free wall anchors at eye height, one per POSTER_PITCH of free wall, wall by wall: [{ id, wall, x, y, z, facing, width, height }]. */
+  /** The free wall anchors, wall by wall: [{ id, wall, x, y, z, facing, width, height }]. A run holds as many spots as fit (the first BIG_COUNT in the
+   * whole list are big, the rest POSTER_PITCH-wide), spread evenly. */
   function wallSlots() {
-    var L = layout(), items = wallItems(), out = [];
+    var L = layout(), items = wallItems(), out = [], off = 0.04;   // off: just proud of the wall so nothing z-fights
     wallFaces().forEach(function (f) {
       freeRuns(f, items).forEach(function (run) {
-        var n = Math.floor((run[1] - run[0]) / POSTER_PITCH);
-        for (var i = 0; i < n; i++) {
-          var u = run[0] + (run[1] - run[0]) * (i + 0.5) / n, off = 0.04;   // just proud of the wall so nothing z-fights
-          out.push({ id: 'poster-' + f.wall + '-' + (out.length + 1), wall: f.wall, x: f.n === 'z' ? u : f.at + f.facing.x * off, y: L.floorY + POSTER_Y,
-            z: f.n === 'z' ? f.at + f.facing.z * off : u, facing: { x: f.facing.x, z: f.facing.z }, width: POSTER_W, height: POSTER_H });
+        var room = run[1] - run[0], sizes = [], used = 0;
+        for (;;) {
+          var big = out.length + sizes.length < BIG_COUNT, p = big ? BIG_PITCH : POSTER_PITCH;
+          if (room - used < p - 1e-9) break;
+          sizes.push(big); used += p;
         }
+        var gap = (room - used) / (sizes.length + 1), at = run[0] + gap;
+        sizes.forEach(function (big) {
+          var p = big ? BIG_PITCH : POSTER_PITCH, u = at + p / 2, h = big ? BIG_H : POSTER_H;
+          at += p + gap;
+          out.push({ id: 'poster-' + f.wall + '-' + (out.length + 1), wall: f.wall, x: f.n === 'z' ? u : f.at + f.facing.x * off, y: L.floorY + POSTER_BOTTOM + h / 2,
+            z: f.n === 'z' ? f.at + f.facing.z * off : u, facing: { x: f.facing.x, z: f.facing.z }, width: big ? BIG_W : POSTER_W, height: h });
+        });
       });
     });
     return out;

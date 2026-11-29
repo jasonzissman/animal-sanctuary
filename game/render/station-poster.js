@@ -4,6 +4,8 @@
  * as plain image textures). With no picture a frame stays a grey blank, never an error. Using it opens the album (game/station-board.js,
  * scene.js): the group carries an invisible, enlarged tap volume (userData.stationBoardPick) like the other station boards.
  * The title follows settings.english (AS-0443): update() swaps just the title group when the setting changes, never rebuilding the poster.
+ * AS-0520: every size and position (the sheet, the title, the camera icon, the three frames) comes from SA.posterLayout.forPoster('fotos', english),
+ * so the parts sit in separate bands and never overlap in either language; the sheet is about 1.6x the old 1.5 x 1.1.
  * update(player) is called every frame: the preview reloads when the kid comes back into the station (SA.photoPoster.watcher), not in real time.
  * Local space: the centre is the origin and the front is -z (so SA.render.blockText reads correctly); the group is turned to the wall's facing.
  */
@@ -12,7 +14,7 @@
   var SA = root.SA;
   SA.render = SA.render || {};
 
-  var W = 1.5, H = 1.1, DEPTH = 0.03, SLOT_W = 0.38, SLOT_H = 0.28, SLOT_X = [-0.46, 0, 0.46], SLOT_Y = -0.32;
+  var DEPTH = 0.03, FRAME = 0.05;   // sizes and positions come from SA.posterLayout.forPoster('fotos', english) (AS-0520)
   var COLORS = { paper: 0xfff4d6, edge: 0x4a90b8, ink: 0x2f4f6f, body: 0x3a3f47, glass: 0x9fd8ea, lens: 0x20242b, flash: 0xffd24a, tape: 0xe9d27a, blank: 0xcfd3d6 };
 
   function box(THREE, mat, w, h, d, x, y, z) {
@@ -31,10 +33,11 @@
     group.name = 'fotosPoster';
     group.add(face);
     var z = -DEPTH / 2;   // the paper's front face; details sit just in front of it (more negative)
+    var LAY = SA.posterLayout.forPoster('fotos', false), W = LAY.W, H = LAY.H, P = LAY.parts;   // the sheet is the same size in both languages
 
     face.add(box(THREE, m.edge, W + 0.08, H + 0.08, DEPTH * 0.6, 0, 0, 0.004));    // a coloured card behind the paper
     face.add(box(THREE, m.paper, W, H, DEPTH, 0, 0, 0));
-    face.add(box(THREE, m.tape, 0.2, 0.07, 0.01, -0.55, H / 2, z - 0.004), box(THREE, m.tape, 0.2, 0.07, 0.01, 0.55, H / 2, z - 0.004));
+    face.add(box(THREE, m.tape, 0.2, 0.07, 0.01, -W * 0.37, H / 2, z - 0.004), box(THREE, m.tape, 0.2, 0.07, 0.01, W * 0.37, H / 2, z - 0.004));
 
     // The title, readable from the front. Spanish by default; it follows settings.english (AS-0443) by swapping only this group in update().
     var word = null, titleEnglish = null;
@@ -43,26 +46,30 @@
       if (word && titleEnglish === english) return;
       if (word) { face.remove(word.group); word.group.traverse(function (o) { if (o.geometry && o.geometry.dispose) o.geometry.dispose(); }); }
       titleEnglish = english;
-      word = SA.render.blockText(THREE, m.ink, SA.photoPoster ? SA.photoPoster.titleFor(english) : 'Mis fotos', 0.036);
-      word.group.position.set(0, 0.42, z - 0.012);
+      var lay = SA.posterLayout.forPoster('fotos', english);
+      word = SA.render.blockText(THREE, m.ink, SA.photoPoster ? SA.photoPoster.titleFor(english) : (english ? 'My photos' : 'Mis fotos'), SA.posterLayout.specs.fotos.px);
+      word.group.position.set(lay.parts.anchor.x, lay.parts.anchor.y, z - 0.012);
       face.add(word.group);
     }
     setTitle(SA.photoPoster ? SA.photoPoster.english() : false);
 
-    // The big camera: body, top bump, flash, and a lens made of two cylinders turned to face the viewer.
-    var cy = 0.12;
-    face.add(box(THREE, m.body, 0.5, 0.28, 0.05, 0, cy, z - 0.03), box(THREE, m.body, 0.16, 0.07, 0.05, -0.12, cy + 0.17, z - 0.03),
-      box(THREE, m.flash, 0.07, 0.05, 0.02, 0.17, cy + 0.12, z - 0.06));
+    // The big camera: body, top bump, flash, and a lens made of two cylinders turned to face the viewer. Drawn about 0.5 x 0.35, centred, scaled into the icon box.
+    var cam = new THREE.Group(), ib = P.icon, k = Math.min(ib.w / 0.5, ib.h / 0.35), cy = -0.0325;
+    cam.add(box(THREE, m.body, 0.5, 0.28, 0.05, 0, cy, -0.03), box(THREE, m.body, 0.16, 0.07, 0.05, -0.12, cy + 0.17, -0.03),
+      box(THREE, m.flash, 0.07, 0.05, 0.02, 0.17, cy + 0.12, -0.06));
     var ring = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 10), m.glass), lens = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.04, 10), m.lens);
-    [ring, lens].forEach(function (c, i) { c.rotation.x = Math.PI / 2; c.position.set(0, cy, z - 0.06 - i * 0.01); face.add(c); });
+    [ring, lens].forEach(function (c, i) { c.rotation.x = Math.PI / 2; c.position.set(0, cy, -0.06 - i * 0.01); cam.add(c); });
+    cam.position.set(ib.x, ib.y, z);
+    cam.scale.set(k, k, 1);
+    face.add(cam);
 
-    // Three frames for the newest pictures: a white edge and a picture plane (grey while empty).
-    var slots = SLOT_X.map(function (x) {
-      face.add(box(THREE, m.paper, SLOT_W + 0.05, SLOT_H + 0.05, 0.012, x, SLOT_Y, z - 0.008));
+    // Three frames for the newest pictures: a white edge and a picture plane (grey while empty). The cell box includes the edge.
+    var slots = P.previews.map(function (c) {
+      face.add(box(THREE, m.paper, c.w, c.h, 0.012, c.x, c.y, z - 0.008));
       var mat = new THREE.MeshBasicMaterial({ color: COLORS.blank });
-      var plane = new THREE.Mesh(new THREE.PlaneGeometry(SLOT_W, SLOT_H), mat);
+      var plane = new THREE.Mesh(new THREE.PlaneGeometry(c.w - 2 * FRAME, c.h - 2 * FRAME), mat);
       plane.rotation.y = Math.PI;   // a plane faces +z; the poster's front is -z
-      plane.position.set(x, SLOT_Y, z - 0.016);
+      plane.position.set(c.x, c.y, z - 0.016);
       face.add(plane);
       return { mat: mat, tex: null };
     });
@@ -73,9 +80,10 @@
     pick.userData = { stationBoardPick: true, pick: true };
     face.add(pick);
 
-    // Turn the front (-z) toward the wall's facing, and hang it on the spot (world coordinates, like the rest of the station).
+    // Turn the front (-z) toward the wall's facing, and hang it on the spot (world coordinates, like the rest of the station). The sheet's bottom
+    // edge sits on the spot's bottom edge, so it is as easy to reach with Use from the floor as before.
     if (spot) {
-      group.position.set(spot.x, spot.y, spot.z);
+      group.position.set(spot.x, spot.y - spot.height / 2 + H / 2 + 0.04, spot.z);
       group.rotation.y = Math.atan2(-spot.facing.x, -spot.facing.z);
     }
 

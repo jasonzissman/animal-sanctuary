@@ -36,7 +36,7 @@
     chip.style.cssText = CHIP;
     chip.setAttribute('aria-live', 'polite');
     doc.body.appendChild(chip);
-    var shown = null, hidden = false, buttons = [], chipId = SA.inventory ? SA.inventory.equipped() : null;
+    var chipText = '', shown = null, hidden = false, buttons = [], chipId = SA.inventory ? SA.inventory.equipped() : null;
     var barRect = null, slot = 72;
     function relayout() { if (SA.hudPlace) SA.hudPlace.refresh(); }
     function sizeSlots() {
@@ -46,7 +46,10 @@
     }
     if (SA.hudPlace) {
       SA.hudPlace.register('hotbar', bar, { reserve: true, onPlace: function (r) { barRect = r; sizeSlots(); } });
-      SA.hudPlace.register('hotbarChip', chip, { onPlace: function (r) { chip.style.fontSize = Math.round(r.height * 0.5) + 'px'; } });
+      SA.hudPlace.register('hotbarChip', chip, { onPlace: function (r) {
+        if (chipText && SA.textFit) SA.textFit.place(chip, r, { text: chipText, maxFont: r.height * 0.5, padEm: 0.8, borderEm: 0.1, gapEm: 0.4 });   // AS-0401
+        else chip.style.fontSize = Math.round(r.height * 0.5) + 'px';
+      } });
     }
 
     // AS-0121: the chip is a ~1.5 s confirmation after an equip (never for the item restored from the save) and it never covers a
@@ -81,6 +84,7 @@
       chipId = id;
       var c = SA.hotbar.nameChip(id);
       if (!c) { equippedAt = null; return; }
+      chipText = c.icon + ' ' + c.text;
       if (SA.icons) SA.icons.set(chip, c.icon + ' ' + c.text); else chip.textContent = c.icon + ' ' + c.text;   // AS-0461: the pinzas icon is drawn
       equippedAt = now();
       if (SA.audio && SA.audio.say) SA.audio.say(c.key);

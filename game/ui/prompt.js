@@ -232,13 +232,20 @@
     var stepView = SA.stepPillView && SA.missionStepStage ? SA.stepPillView.create({ bar: bar, root: root, rects: function () { return rects; }, fit: fitStep }) : null;
     function setKeyHint(h) { var on = typeof h === 'string' && h !== ''; keyEl.textContent = on ? h : ''; keyEl.style.display = on ? '' : 'none'; }
     function endStep() { setKeyHint(null); if (stepView && stepView.active()) { stepView.end(); fitPrompt(); } }
+    // AS-0401: the toast's text adapts to its rect (smaller font or two lines) so a phrase never spills out of the white box.
+    function fitToast() {
+      if (!rects) return;
+      if (toastMsg && SA.textFit) SA.textFit.place(toastEl, rects.toast, { text: toastMsg, maxFont: rects.toast.height * 0.62, padEm: 0.4, borderEm: 0, gapEm: 0.4 });
+      else toastEl.style.fontSize = px(rects.toast.height * 0.62);
+    }
+    var toastMsg = '';
     function reflow() {
       if (!SA.hud) return;
       rects = SA.hud.layout(viewport());
       var r = rects;
       if (stepView && stepView.active()) stepView.reflow(); else fitPrompt();
       place(starsEl, r.stars); place(toastEl, r.toast); place(snapEl, r.snapshot); place(trayEl, r.feedTray);
-      starsEl.style.fontSize = px(r.stars.height * 0.6); toastEl.style.fontSize = px(r.toast.height * 0.62);
+      starsEl.style.fontSize = px(r.stars.height * 0.6); fitToast();
       snapEl.style.fontSize = px(r.snapshot.height * 0.11);
       var dots = Math.round(r.feedTray.height * 0.21);
       dotsEl.style.fontSize = px(dots);
@@ -408,7 +415,9 @@
       // Proximity (AS-0225, SA.taskGate): a small task's pill shows only near its animal. Hiding keeps its content for when you return.
       setPill: function (on) { pillOn = !!on; applyPill(); },
       toast: function (msg) {
+        toastMsg = String(msg);
         if (SA.icons) SA.icons.set(toastEl, msg); else toastEl.textContent = msg;
+        fitToast();
         toastEl.style.display = 'flex';
         if (toastTimer !== null) root.clearTimeout(toastTimer);
         toastTimer = root.setTimeout(function () { toastEl.style.display = 'none'; toastTimer = null; }, 1400);

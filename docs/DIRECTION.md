@@ -215,6 +215,10 @@ current; when your change sets or changes something future tickets must follow, 
   `game/ui/hud-place.js` (`SA.hudPlace.register(id, el, {reserve, onPlace})`, `refresh()` after a show/hide, re-run on resize):
   there is NO 🎒 menu, ⚙️ settings drawer or 🔊 mute button (AS-0438, slice 1/3 of AS-0379): the top-right column holds only the snapshot card;
   the `menu`, `audioUi`, `settings`, `sandbox` and `album` HUD ids are gone. The M key still toggles mute silently (`SA.audioUI`, no icon).
+  **Text never overflows its white box (AS-0401).** The transient boxes (`reachCue`, `pickingChip`, `pickupsToast`, `hotbarChip`, `toast`) keep
+  their `SA.hud` rect; the TEXT adapts: `SA.textFit.place(el, rect, spec)` (pure maths in `game/text-fit.js`, generous width estimate) picks the
+  largest font at which the icon + phrase (+ English line) fit on one line, else wraps to two. A new short-text box must call it from its
+  `onPlace`, and `test/text-fit.test.js` must list it with its longest vocab phrase at phone, tablet and 1920x1080 sizes.
   Settings state (`SA.settings`: english, difficulty, quality, muted) stays as pure logic with safe defaults; the album opens from code
   (`SA.albumView.open()` opens the one the game created); habitat building is hotbar items. Useful bits return as station posters.
   **"Mis fotos 📷" poster (AS-0439, slice 2 of AS-0379):** hangs on `SA.station.fotosSpot()` (the first free poster spot); `SA.station.fotosTarget()`

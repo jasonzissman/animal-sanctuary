@@ -18,7 +18,7 @@
  *   - position     [x,y,z] in animal space (+z is forward, +y up; the animal's left is +x)
  *   - rotation     [rx,ry,rz] radians (Euler XYZ)
  *   - extra        true for pieces from an entry's `also` list (neck segments, knees, feet); false for the part itself
- *   - foot         'paw' | 'hoof' | 'claw' | undefined (AS-0406): set on the generated foot at the end of each leg when animal.feet is one
+ *   - foot         'paw' | 'hoof' | 'claw' | 'webbed' | undefined (AS-0406): set on the generated foot at the end of each leg when animal.feet is one
  *                  of those (builder is then the same name; see SA.render.buildAnimals). Feet are extra pieces tagged 'patas'.
  *   - gradient     true for body / head / neck pieces that stand upright: the renderer gives them a darker-back, lighter-belly
  *                  vertex-colour gradient (AS-0407). Coat markings are planned separately by SA.animalMarkings (game/animal-markings.js).
@@ -134,12 +134,13 @@
   // AS-0406: the foot an animal's `feet` data value puts at the end of every `patas` leg. A foot is an extra piece of the leg
   // (tagged 'patas', extra: true, so it rides with the leg swing). Sizes derive from the leg's width/height; the foot's bottom
   // sits exactly at the leg's bottom, so ground contact is unchanged. Builders: 'paw' = rounded (flattened sphere), 'hoof' =
-  // dark flat cylinder, 'claw' = a small pad (the renderer adds the claw cones). `forward` shifts the foot toward the toes.
+  // dark flat cylinder, 'claw' = a small pad (the renderer adds the claw cones), 'webbed' = a flat triangle. `forward` shifts the foot toward the toes.
   var HOOF_COLOR = '#2e2622';
   var FEET = {
     paw:  { width: 1.3, depth: 1.7, height: 0.6, cap: 0.4, forward: 0.25, color: null },
     hoof: { width: 1.1, depth: 1.1, height: 0.5, cap: 0.25, forward: 0, color: HOOF_COLOR },
-    claw: { width: 1.2, depth: 1.5, height: 0.4, cap: 0.3, forward: 0.2, color: null }
+    claw: { width: 1.2, depth: 1.5, height: 0.4, cap: 0.3, forward: 0.2, color: null },
+    webbed: { width: 2.4, depth: 2.6, height: 0.25, cap: 0.18, forward: 0.55, color: null }   // AS-0411: a flat fan (the renderer draws a triangle), wide at the toes
   };
 
   function footSpec(leg, kind) {
@@ -155,7 +156,7 @@
     };
   }
 
-  /** One foot per leg (the non-extra specs of a `patas` entry, from out[from]) when the animal's `feet` is paw | hoof | claw. */
+  /** One foot per leg (the non-extra specs of a `patas` entry, from out[from]) when the animal's `feet` is paw | hoof | claw | webbed. */
   function addFeet(animal, from, out) {
     if (!FEET[animal.feet]) return;
     out.slice(from).filter(function (s) { return !s.extra; }).forEach(function (leg) { out.push(footSpec(leg, animal.feet)); });

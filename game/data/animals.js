@@ -13,8 +13,8 @@
  *             e.g. count 2 -> x = -offset.x and +offset.x; count 4 -> a 2x2 grid; offset y/z are shared.
  *   perch     optional; "tree" = lives in tree canopies (SA.perch: sits on branches and hops between trees, out of
  *             reach from the ground). Omit for ground animals.
- *   feet      optional 'paw' | 'hoof' | 'claw' | 'none' (AS-0406): the foot drawn at the end of each `patas` leg by SA.animalPlan
- *             (a rounded paw, a dark flat hoof, a toed claw foot). Omitted or 'none' = no foot (the camel has its own `also` feet).
+ *   feet      optional 'paw' | 'hoof' | 'claw' | 'webbed' | 'none' (AS-0406): the foot drawn at the end of each `patas` leg by SA.animalPlan
+ *             (a rounded paw, a dark flat hoof, a toed claw foot, a flat triangular webbed foot). Omitted or 'none' = no foot (the camel has its own `also` feet).
  *   markings  optional { type: 'spots' | 'bands', color: '#rrggbb', count: 1..24 } (AS-0407): that many flat discs or thin bands on the body,
  *             drawn as one instanced mesh per animal (SA.animalMarkings plans them, SA.render.animalShade draws them). Decor only: never pickable.
  *   story     optional boolean: true = a story animal (la cerda, el cerdito). It is NOT in the normal world population, clue
@@ -57,7 +57,7 @@
   var MOVEMENTS = ['salta', 'nada', 'vuela', 'trepa', 'camina lento', 'corre', 'repta'];
   var DIETS = ['herbívoro', 'carnívoro', 'omnívoro', 'insectívoro'];
   var PERCHES = ['tree'];
-  var FEET = ['paw', 'hoof', 'claw', 'none'];
+  var FEET = ['paw', 'hoof', 'claw', 'webbed', 'none'];
   var MARKING_TYPES = ['spots', 'bands'];
   var MAX_MARKINGS = 24;
   var HEX = /^#[0-9a-fA-F]{6}$/;
@@ -347,7 +347,7 @@
     { id: 'conejo', feet: 'paw', name: { es: 'conejo', en: 'rabbit', gender: 'm' }, icon: '🐰', biome: 'bosque', herd: 5,
       traits: { size: 'pequeño', color: 'gris', movement: 'salta', diet: 'herbívoro', legs: 4 },
       parts: rabbitParts(), easterEgg: false },
-    { id: 'pato', feet: 'claw', name: { es: 'pato', en: 'duck', gender: 'm' }, icon: '🦆', biome: 'bosque', herd: 4,
+    { id: 'pato', feet: 'webbed', name: { es: 'pato', en: 'duck', gender: 'm' }, icon: '🦆', biome: 'bosque', herd: 4,
       traits: { size: 'mediano', color: 'amarillo', movement: 'nada', diet: 'omnívoro', legs: 2 },
       parts: duckParts(), easterEgg: false },
     { id: 'tortuga', feet: 'claw', name: { es: 'tortuga', en: 'turtle', gender: 'f' }, icon: '🐢', biome: 'bosque', herd: 3,
@@ -433,7 +433,7 @@
       baby: PIGLET, traits: { size: 'pequeño', color: 'rosa', movement: 'corre', diet: 'omnívoro', legs: 4 },
       parts: babyParts(pigParts(), PIGLET), easterEgg: false },
     // The duckling (AS-0315, mission 2): hatches next to mamá pato; a story animal, so it never joins the normal population.
-    { id: 'patito', feet: 'claw', name: { es: 'patito', en: 'duckling', gender: 'm' }, icon: '🐥', biome: 'bosque', story: true, voice: 'phrase:pio',
+    { id: 'patito', feet: 'webbed', name: { es: 'patito', en: 'duckling', gender: 'm' }, icon: '🐥', biome: 'bosque', story: true, voice: 'phrase:pio',
       baby: DUCKLING, traits: { size: 'pequeño', color: 'amarillo', movement: 'nada', diet: 'omnívoro', legs: 2 },
       parts: babyParts(duckParts(), DUCKLING), easterEgg: false },
     // The puppy (AS-0318, mission 3: stranded on a river rock): a story animal, so it is not in the world until a mission places it.

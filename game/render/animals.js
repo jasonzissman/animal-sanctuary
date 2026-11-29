@@ -44,6 +44,11 @@
   function unitGeometry(THREE, builder, shape) {
     if (builder === 'cylinder' && (shape === 'tapered' || shape === 'capsule')) return limbGeometry(THREE, shape);
     if (builder === 'paw' || builder === 'claw') return new THREE.SphereGeometry(0.5, 10, 7);   // AS-0406: rounded paw / claw pad, flattened by the part scale
+    if (builder === 'webbed') {   // AS-0411: a flat triangular prism; its apex (the ankle) points back, the wide edge (the toes) forward
+      var web = new THREE.CylinderGeometry(0.5, 0.5, 1, 3);
+      web.rotateY(Math.PI);
+      return web;
+    }
     if (builder === 'hoof') return new THREE.CylinderGeometry(0.5, 0.5, 1, 8);                   // a dark flat disc
     if (builder === 'box') return new THREE.BoxGeometry(1, 1, 1);
     if (builder === 'sphere') return new THREE.SphereGeometry(0.5, 12, 9);

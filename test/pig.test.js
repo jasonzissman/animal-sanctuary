@@ -18,7 +18,9 @@ test('la cerda and el cerdito are registered, pink, with snout, curly tail and e
     assert.equal(a.story, true);
     const parts = new Set(a.parts.map((p) => p.part));
     for (const k of ['cuerpo', 'cabeza', 'hocico', 'orejas', 'cola', 'ojos', 'patas']) assert.ok(parts.has(k), `${a.id} has ${k}`);
-    assert.ok(plan(a).filter((s) => s.part === 'cola').length >= 3, 'the tail is a curl of several pieces');
+    const tails = plan(a).filter((s) => s.part === 'cola');
+    assert.equal(tails.length, 1, 'the tail is one piece');
+    assert.equal(tails[0].builder, 'curl', 'a curly pig tail');
     assert.ok(plan(a).filter((s) => s.part === 'orejas').length === 2);
   }
   assert.deepEqual([sow.name.es, sow.name.gender, piglet.name.es, piglet.name.gender], ['cerda', 'f', 'cerdito', 'm']);
@@ -28,7 +30,7 @@ test('la cerda and el cerdito are registered, pink, with snout, curly tail and e
   assert.equal(SA.vocab.adjKey('rosa', 'f', 'pl'), 'adj:rosas');
 });
 
-test('every part mesh spec carries the animal id and part key, and tail curls answer as la cola', () => {
+test('every part mesh spec carries the animal id and part key, and the tail curl answers as la cola', () => {
   for (const a of [sow, piglet]) {
     for (const s of plan(a)) {
       assert.equal(s.animalId, a.id);

@@ -271,7 +271,7 @@
           frame = C.easeFrame(frame, ftarget, dt, C.frameRate ? C.frameRate(frame, ftarget, !!player.climb) : 6);   // AS-0402: slow in, no snapping
         }
         var want = C.chasePosition(framed(), player), full = Math.hypot(want.x - player.x, want.z - player.z);
-        var kept = full > 1e-6 ? C.clearPath(player, want, player.climb ? [] : obs) / full : 1;   // up a tree: nothing in the way
+        var kept = full > 1e-6 ? C.clearPath(player, want, player.climb ? [] : obs, null, player.climb || !SA.station ? [] : SA.station.layout().walls) / full : 1;   // up a tree: nothing in the way
         clearK = C.easeClearance(clearK, kept, dt);
         apply();
       },

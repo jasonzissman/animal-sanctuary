@@ -18,7 +18,7 @@
     chaseDist: 13.4, chasePitch: 14, lookAhead: 7, lookY: 1.4, minBack: 2.4, followRate: 10, turnRate: 6, offsetDecay: 1.5,
     // AS-0399: every "closest the camera can get" value (minDist, minBack, minClear) is 20% larger than before (4 / 2 / 1.5).
     // Collision: the camera stays camMargin outside obstacle circles but never comes closer than minClear to the player.
-    camMargin: 0.6, minClear: 1.8, clearInRate: 14, clearOutRate: 2.5,
+    camMargin: 0.6, wallMargin: 0.25, minClear: 1.8, clearInRate: 14, clearOutRate: 2.5,
   };
   var RAD = Math.PI / 180;
 
@@ -153,8 +153,10 @@
    * obstacle. playerPos/desiredCamPos are { x, z }; obstacles are [[x, z, r], ...] (the SA.blocking shape); no ids are read.
    * Returns the full distance when the line is clear, else the distance to just outside the nearest blocking circle
    * (radius + camMargin), never below minClear (nor above the full distance). An obstacle the player stands inside
-   * (or hugs) is skipped, so a player next to a tree still gets a camera: only the margin is dropped for it. */
-  function clearPath(playerPos, desiredCamPos, obstacles, o) {
+   * (or hugs) is skipped, so a player next to a tree still gets a camera: only the margin is dropped for it.
+   * Optional `walls` (AS-0429): solid boxes { x0, x1, z0, z1 } (the station's walls); the result never goes through one, even
+   * below minClear (see wallClear). */
+  function clearPath(playerPos, desiredCamPos, obstacles, o, walls) {
     o = o || DEFAULTS;
     var px = finite(playerPos && playerPos.x, 0), pz = finite(playerPos && playerPos.z, 0);
     var dx = finite(desiredCamPos && desiredCamPos.x, px) - px, dz = finite(desiredCamPos && desiredCamPos.z, pz) - pz;
@@ -174,7 +176,28 @@
       var t = b - Math.sqrt(disc);
       if (t < best) best = t;
     }
-    return Math.min(full, Math.max(best, Math.min(o.minClear, full)));
+    var kept = Math.min(full, Math.max(best, Math.min(o.minClear, full)));
+    return Math.min(kept, wallClear(px, pz, ux, uz, full, walls, o));
+  }
+
+  /** AS-0429: how far along the ray (px, pz) + t*(ux, uz) the camera may go before it would be through a solid wall box
+   * ({ x0, x1, z0, z1 } list), wallMargin short of the face. Unlike circles this has NO minClear floor: a camera swung at a wall
+   * from close in is pulled toward the player instead of ending up outside the building. A player already inside a box is skipped. */
+  function wallClear(px, pz, ux, uz, full, walls, o) {
+    var best = full, list = Array.isArray(walls) ? walls : [];
+    for (var i = 0; i < list.length; i++) {
+      var w = list[i], x0 = finite(w && w.x0, NaN), x1 = finite(w && w.x1, NaN), z0 = finite(w && w.z0, NaN), z1 = finite(w && w.z1, NaN);
+      if (x0 !== x0 || x1 !== x1 || z0 !== z0 || z1 !== z1) continue;
+      if (px >= x0 && px <= x1 && pz >= z0 && pz <= z1) continue;
+      var lo = 0, hi = full, ok = true;
+      [[px, ux, x0, x1], [pz, uz, z0, z1]].forEach(function (a) {   // slab test per axis
+        if (Math.abs(a[1]) < 1e-9) { if (a[0] < a[2] || a[0] > a[3]) ok = false; return; }
+        var ta = (a[2] - a[0]) / a[1], tb = (a[3] - a[0]) / a[1];
+        lo = Math.max(lo, Math.min(ta, tb)); hi = Math.min(hi, Math.max(ta, tb));
+      });
+      if (ok && lo <= hi && lo > 0) best = Math.min(best, Math.max(0, lo - finite(o.wallMargin, 0.25)));
+    }
+    return best;
   }
 
   /** Smooth the kept fraction (0..1) of the camera's reach: it pulls in fast (so it does not clip) and relaxes out slowly

@@ -54,10 +54,11 @@
     function othersOf(id) {
       return function () {
         var pts = [];
-        Object.keys(rigs).forEach(function (k) {
-          var o = rigs[k];
-          if (k !== id && !o.perched) pts.push([o.wx, o.wz, o.r]);
-        });
+        if (!rigList) return pts;      // called while the rigs are still being built
+        for (var i = 0; i < rigList.length; i++) {
+          var o = rigList[i];
+          if (rigKeys[i] !== id && !o.perched) pts.push([o.wx, o.wz, o.r]);
+        }
         return pts;
       };
     }
@@ -118,6 +119,9 @@
       };
       if (a.perch === 'tree' && SA.perch) g.userData.perched = true;   // up in a canopy: never blocks the walking player
     });
+    // AS-0286: the rigs as arrays, built here once (rigs are only created from the group's children above, so they change only
+    // when instances do), so per-frame loops (update, othersOf) allocate nothing: no Object.keys(...).forEach every frame.
+    var rigKeys = Object.keys(rigs), rigList = rigKeys.map(function (k) { return rigs[k]; });
 
     // Flyers flap their alas (a gentle flutter while hovering, wide while travelling); walkers swing their patas from
     // the top while travelling and ease back to rest when stopped. Pick volumes are separate meshes and never move.
@@ -144,8 +148,8 @@
 
     function update(dt) {
       t += Math.min(dt, 0.1);
-      Object.keys(rigs).forEach(function (id) {
-        var r = rigs[id], g = r.g;
+      for (var ri = 0; ri < rigList.length; ri++) {
+        var r = rigList[ri], id = rigKeys[ri], g = r.g;
         bedtime(id, r, dt);
         var p = r.w.update(dt), idle = SA.wander.idle(t, r.phase), z = r.sleepAmt;
         var spin = 0, loopLift = 0, moving = p.moving;
@@ -187,7 +191,7 @@
         animateLimbs(r, !r.sleeping && (r.cue === 'limp' || (moving &&!(r.cue === 'tangled' && !r.loop))), dt);
         // Rosy cheeks sparkle: a quick shimmering pulse (phase-shifted per cheek).
         r.cheeks.forEach(function (e, k) { e.m.scale.y = e.sy * (1 + 0.3 * Math.abs(Math.sin(t * 5 + r.phase + k * 1.3))); });
-      });
+      }
     }
 
     // Every control takes an instanceId ('conejo#2') or a species id (AS-0255: the tapped / nearest instance, SA.render.instances.get).
@@ -215,7 +219,7 @@
     // The pick hook runs after the renderer noted the tapped instance (instances.tapped), so the species id resolves to that one.
     if (SA.picking && SA.picking.onPick) SA.picking.onPick(function (pick) { if (pick && pick.animalId) hold(pick.animalId, PART_HOLD); });
 
-    function setAvoid(points) { Object.keys(rigs).forEach(function (id) { rigs[id].w.setAvoid(points); }); }
+    function setAvoid(points) { rigList.forEach(function (r) { r.w.setAvoid(points); }); }
 
     return { update: update, hold: hold, release: release, pin: pin, unpin: unpin, setCue: setCue, setTangled: setTangled, flyLoop: flyLoop, setAvoid: setAvoid, rigs: rigs };
   };

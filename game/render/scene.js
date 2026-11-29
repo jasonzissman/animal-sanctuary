@@ -211,6 +211,11 @@
         getPlayer: rig.getPlayer, target: SA.station.vistosTarget(), act: openSeen,
         hitsAnimal: function (x, y) { return !!picking.pickAt(x, y) || !!(scientistTap && scientistTap.hits(x, y)); } });
     }
+    // A tap on a photo-board page arrow turns the page (AS-0278).
+    if (station && station.userData.photoBoard && SA.render.createPhotoBoardTap && SA.station && SA.photoBoard) {
+      SA.render.createPhotoBoardTap(THREE, { canvas: renderer.domElement, camera: camera, node: station.userData.photoBoard.group,
+        getPlayer: rig.getPlayer, hitsAnimal: function (x, y) { return !!picking.pickAt(x, y) || !!(scientistTap && scientistTap.hits(x, y)); } });
+    }
     // A tap on the "Mis amigos" board opens the friends board (AS-0468).
     if (station && station.userData.amigosBoard && SA.render.createStationBoardTap && SA.station && SA.station.amigosTarget && SA.station.amigosTarget()) {
       SA.render.createStationBoardTap(THREE, { canvas: renderer.domElement, camera: camera, node: station.userData.amigosBoard.group,

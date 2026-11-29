@@ -146,3 +146,43 @@ test('block letters: the whole alphabet, digits and accents are drawn (the photo
   const accented = SA.render.blockText(ctx.THREE, new ctx.THREE.MeshBasicMaterial(), 'ñandú', 0.1);
   assert.equal(accented.group.children[0].children.length, plainWord.group.children[0].children.length + 2, 'one tick per accent');
 });
+
+test('paging arrows (AS-0278): only with more than 8 proofs; turn() pages through all of them, clamped; a new proof snaps to the newest', () => {
+  const SA = loadGame(DATA), P = SA.photoBoard;
+  const all = Array.from({ length: 20 }, (_, i) => proof(i));
+  assert.equal(P.hasArrows(8), false);
+  assert.equal(P.hasArrows(9), true);
+  assert.equal(P.view(all), 2, 'starts on the newest page');
+  assert.equal(P.turn(1, all), false, 'no newer page');
+  assert.equal(P.turn(-1, all), true);
+  assert.equal(P.view(all), 1);
+  assert.deepEqual(plain(P.cards(all).map((c) => c.id)), all.slice(8, 16).map((p) => p.id));
+  const sigMid = P.signature(all);
+  assert.equal(P.turn(-1, all), true);
+  assert.equal(P.turn(-1, all), false, 'no older page');
+  assert.equal(P.view(all), 0);
+  assert.notEqual(P.signature(all), sigMid, 'the render rebuilds when the page changes');
+  const seen = [];
+  while (P.turn(1, all)) seen.push(...P.cards(all).map((c) => c.id));
+  assert.equal(seen.length + 8, 20, 'paging forward reaches every proof');
+  P.turn(-1, all);
+  assert.equal(P.view(all.concat(proof(99))), 2, 'a new proof snaps back to the newest page');
+  const [l, r] = P.arrows();
+  assert.ok(l.dir === -1 && r.dir === 1 && l.x < 0 && r.x > 0 && l.size >= 0.3);
+});
+
+test('paging arrows render only when more than 8 proofs exist, and a tap volume carries the direction', () => {
+  const ctx = bootRender(), SA = ctx.SA;
+  const pb = SA.render.createPhotoBoard(ctx.THREE);
+  const arrows = () => { const out = []; pb.group.traverse((o) => { if (o.userData && o.userData.photoArrow) out.push(o.userData.photoArrow); }); return out; };
+  for (let i = 0; i < 8; i++) SA.proofs.record({ kind: 'rescue', animalId: 'conejo', key: 'rescue:conejo:k' + i });
+  pb.update();
+  assert.deepEqual(arrows(), [], 'no arrows for 8 proofs');
+  SA.proofs.record({ kind: 'rescue', animalId: 'conejo', key: 'rescue:conejo:k8' });
+  pb.update();
+  assert.deepEqual(arrows().sort(), [-1, 1]);
+  assert.equal(pb.cardCount(), 1);
+  assert.equal(SA.photoBoard.turn(-1), true);
+  pb.update();
+  assert.equal(pb.cardCount(), 8, 'the older page shows 8 cards');
+});

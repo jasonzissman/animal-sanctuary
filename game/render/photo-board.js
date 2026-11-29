@@ -69,6 +69,23 @@
       return g;
     }
 
+    /** One big icon-only page arrow (AS-0278), in the title strip: a gold tile with a chevron, dimmed grey at the end of the pages, plus an
+     *  invisible enlarged pick volume (userData.photoArrow = dir). Board-local: the reader's right is local -x. */
+    function buildArrow(a, enabled) {
+      var g = new THREE.Group(), z = fz - 0.04, s = a.size, d = a.dir, m = mat(enabled ? COLORS.gold : 0xc9c2b2), ink = mat(enabled ? COLORS.ink : 0x9a9488);
+      g.position.set(-a.x, a.y, 0);
+      g.add(box(s, s, 0.03, mat(COLORS.cardFrame), 0, 0, z));
+      g.add(box(s - 0.06, s - 0.06, 0.02, m, 0, 0, z - 0.02));
+      var up = box(s * 0.5, s * 0.14, 0.02, ink, d * s * 0.06, s * 0.12, z - 0.045), dn = box(s * 0.5, s * 0.14, 0.02, ink, d * s * 0.06, -s * 0.12, z - 0.045);
+      up.rotation.z = d * Math.PI / 4; dn.rotation.z = -d * Math.PI / 4;
+      g.add(up, dn);
+      var pick = box(s * 1.5, s * 1.5, 0.6, mat(COLORS.gold), 0, 0, z - 0.3);
+      pick.visible = false;
+      pick.userData = { photoArrow: d, pick: true };
+      g.add(pick);
+      return g;
+    }
+
     function clear() {
       if (!cards) return;
       group.remove(cards);
@@ -80,6 +97,10 @@
       cards = new THREE.Group();
       var list = SA.photoBoard.cards();
       list.forEach(function (c) { cards.add(buildCard(c)); });
+      if (SA.photoBoard.hasArrows && SA.photoBoard.hasArrows()) {       // only when more than one page of proofs exists
+        var n = SA.proofs.list().length, cur = SA.photoBoard.view();
+        SA.photoBoard.arrows().forEach(function (a) { cards.add(buildArrow(a, a.dir < 0 ? cur > 0 : cur < SA.photoBoard.lastPage(n))); });
+      }
       shown = list.length;
       group.add(cards);
     }
@@ -92,5 +113,31 @@
     }
     update();
     return { group: group, update: update, cardCount: function () { return shown; } };
+  };
+
+  /** SA.render.createPhotoBoardTap(THREE, { canvas, camera, node, getPlayer, hitsAnimal }) -> { tapAt(x, y) }: a tap on a page arrow turns the
+   *  board's page (SA.photoBoard.turn, AS-0278). Only the arrows' invisible pick volumes are raycast; ignored while taps are paused, when an
+   *  animal is in front, or when the player is too far from the board. */
+  SA.render.createPhotoBoardTap = function (THREE, opts) {
+    var canvas = opts.canvas, camera = opts.camera, node = opts.node, B = SA.station.layout().photoBoard;
+    var raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2(), tracker = SA.picking.createTapTracker();
+    function tapAt(x, y) {
+      if (SA.picking.isPaused() || !SA.photoBoard.hasArrows()) return false;
+      if (opts.hitsAnimal && opts.hitsAnimal(x, y)) return false;
+      var r = canvas.getBoundingClientRect();
+      if (!r.width || !r.height) return false;
+      ndc.set(((x - r.left) / r.width) * 2 - 1, -(((y - r.top) / r.height) * 2 - 1));
+      raycaster.setFromCamera(ndc, camera);
+      var hits = raycaster.intersectObject(node, true), i, dir = 0;
+      for (i = 0; i < hits.length && !dir; i++) if (hits[i].object.userData && hits[i].object.userData.photoArrow) dir = hits[i].object.userData.photoArrow;
+      if (!dir || !SA.station.canTapBoard(opts.getPlayer ? opts.getPlayer() : null, { x: B.x, z: B.z })) return false;
+      SA.photoBoard.turn(dir);
+      return true;
+    }
+    canvas.addEventListener('pointerdown', function (e) { tracker.down(e.pointerId, e.clientX, e.clientY); });
+    canvas.addEventListener('pointermove', function (e) { tracker.move(e.pointerId, e.clientX, e.clientY); });
+    canvas.addEventListener('pointercancel', function () { tracker.cancel(); });
+    canvas.addEventListener('pointerup', function (e) { var t = tracker.up(e.pointerId, e.clientX, e.clientY); if (t) tapAt(t.x, t.y); });
+    return { tapAt: tapAt };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

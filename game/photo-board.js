@@ -11,7 +11,11 @@
  *   SA.photoBoard.card(proof)                   -> { id, kind, label, color: '#rrggbb', icon, animalId?, missionId? }
  *                                                  rescue: the animal's Spanish name on its body colour; mission: 'Misión N' on gold
  *   SA.photoBoard.cards(proofs?, pageIndex?)    -> cards for a page (defaults: SA.proofs.list(), the newest page), each with its slot
- *   SA.photoBoard.signature(proofs?)            -> a short string that changes whenever the shown proofs change (the render polls it)
+ *   SA.photoBoard.signature(proofs?)            -> a short string that changes whenever the shown proofs or the viewed page change (the render polls it)
+ *   SA.photoBoard.hasArrows(n?)                 -> true only when more than PAGE proofs exist (AS-0278: the board then shows icon-only page arrows)
+ *   SA.photoBoard.view(proofs?)                 -> the page being viewed: the newest until the player pages; a new proof snaps back to the newest
+ *   SA.photoBoard.turn(dir, proofs?)            -> page by dir (-1 older, +1 newer), clamped; returns true when the page changed
+ *   SA.photoBoard.arrows(w?, h?)                -> [{ dir, x, y, size }] the two arrow spots in the title strip (reader's left = -1)
  */
 (function (root) {
   'use strict';
@@ -72,9 +76,29 @@
 
   function currentList() { try { return SA.proofs ? SA.proofs.list() : []; } catch (e) { return []; } }
 
+  // Which page is on the board (AS-0278). null follows the newest page; a count change resets it so a new photo is always visible.
+  var viewed = null, viewedCount = -1;
+  function hasArrows(n) { return (n === undefined ? currentList().length : n) > PAGE; }
+  function view(proofs) {
+    var all = Array.isArray(proofs) ? proofs : currentList(), last = lastPage(all.length);
+    if (all.length !== viewedCount) { viewedCount = all.length; viewed = null; }
+    return viewed === null ? last : Math.max(0, Math.min(last, viewed));
+  }
+  function turn(dir, proofs) {
+    var all = Array.isArray(proofs) ? proofs : currentList(), cur = view(all), next = Math.max(0, Math.min(lastPage(all.length), cur + (dir < 0 ? -1 : 1)));
+    if (next === cur) return false;
+    viewed = next;
+    return true;
+  }
+  function arrows(w, h) {
+    w = w || 3.6; h = h || 2.2;
+    var size = TITLE_H * 0.8, x = w / 2 - PAD - size / 2 - 0.05, y = h / 2 - TITLE_H / 2 - 0.05;
+    return [{ dir: -1, x: -x, y: y, size: size }, { dir: 1, x: x, y: y, size: size }];
+  }
+
   function cards(proofs, pageIndex) {
     var all = Array.isArray(proofs) ? proofs : currentList();
-    var shown = page(all, pageIndex === undefined ? lastPage(all.length) : pageIndex), sl = slots(), out = [];
+    var shown = page(all, pageIndex === undefined ? view(all) : pageIndex), sl = slots(), out = [];
     shown.forEach(function (p, i) {
       var c = card(p);
       if (c) { c.slot = sl[i]; out.push(c); }
@@ -84,9 +108,10 @@
 
   function signature(proofs) {
     var all = Array.isArray(proofs) ? proofs : currentList();
-    return all.length + ':' + page(all, lastPage(all.length)).map(function (p) { return p && p.id; }).join(',');
+    return all.length + ':' + view(all) + ':' + page(all, view(all)).map(function (p) { return p && p.id; }).join(',');
   }
 
   SA.photoBoard = { COLS: COLS, ROWS: ROWS, PAGE: PAGE, TITLE_H: TITLE_H, slots: slots, pageCount: pageCount, lastPage: lastPage,
-    page: page, card: card, cards: cards, signature: signature };
+    page: page, card: card, cards: cards, signature: signature,
+    hasArrows: hasArrows, view: view, turn: turn, arrows: arrows };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -4,6 +4,7 @@
  * the drawing buffer is still valid, so the renderer does not need preserveDrawingBuffer. Any failure returns null (the photo still counts).
  *   o = { renderer, scene, camera, animals (Group; children are named by animal id), doc?, width? (240), quality? (0.6),
  *         groups? () => [Group] the mission render groups to search BEFORE the stage animals (AS-0349),
+ *         extras? () => [Object3D] visible things whose box is added to the animal's before cropping (AS-0363: the race medal),
  *         special? { id: () => dataURL | null } pictures that are not animals (AS-0371: 'cielo', the night-sky view's frame) }
  */
 (function (root) {
@@ -48,6 +49,9 @@
         var cw = src.width, ch = src.height;
         if (!cw || !ch) return null;
         box.setFromObject(g);
+        // AS-0363: pieces of the moment that belong in the picture too (Mission 10's medal over the player): the crop covers them as well.
+        var extra = typeof o.extras === 'function' ? o.extras() : [];
+        for (var k = 0; extra && k < extra.length; k++) if (extra[k] && extra[k].visible !== false) box.expandByObject(extra[k]);
         var b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }, front = 0;
         for (var i = 0; i < 8; i++) {   // the 8 corners of the animal's box, in canvas pixels
           v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(o.camera);

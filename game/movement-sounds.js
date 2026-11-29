@@ -11,6 +11,10 @@
  *   Splash: ONE 'splash' when the avatar goes from dry ground into water (edge, not every frame), at most once per SPLASH_GAP (1 s).
  *   Rustle: while climbing, a soft 'rustle' on its first frame and then every RUSTLE_GAP (0.35 s); it stops the frame the climb ends.
  *   Leaf pop: one 'leafPop' on the frame a climb up ends in the canopy (not after climbing down).
+ *   SA.movesound.climbEvents(before, after)   -> [{ sfx, volume, rate }] (AS-0257), from the player state either side of SA.climb.step:
+ *     'leap' (a soft whoosh + boing) on the first frame of a landing-assist hop between tops (after.climb.assist, before.climb not);
+ *     'land' (the soft thump) on the one frame SA.climb.landed(after) reports: after a walk-off fall to the ground or a hop onto a top.
+ *     Never a fail sound: falling is harmless. The rig plays them through SA.audio.sfx and tracks climb.land.
  * Constants: SPLASH_GAP, RUSTLE_GAP, SPLASH_VOLUME, RATES.
  */
 (function (root) {
@@ -52,5 +56,13 @@
     return { state: { wasWater: water, sinceSplash: since, wasClimbing: !!i.climbing, rustleT: rustleT, n: n }, events: events };
   }
 
-  SA.movesound = { create: create, step: step, SPLASH_GAP: SPLASH_GAP, RUSTLE_GAP: RUSTLE_GAP, SPLASH_VOLUME: SPLASH_VOLUME, RATES: RATES };
+  function climbEvents(before, after) {
+    var events = [], a = after && after.climb, b = before && before.climb;
+    if (a && a.assist && a.mode === 'down' && !(b && b.assist && b.mode === 'down')) events.push({ sfx: 'leap', volume: 1, rate: 1 });
+    var land = after && (SA.climb && SA.climb.landed ? SA.climb.landed(after) : after.land);
+    if (land) events.push({ sfx: 'land', volume: 1, rate: 1 });
+    return events;
+  }
+
+  SA.movesound = { create: create, step: step, climbEvents: climbEvents, SPLASH_GAP: SPLASH_GAP, RUSTLE_GAP: RUSTLE_GAP, SPLASH_VOLUME: SPLASH_VOLUME, RATES: RATES };
 })(typeof window !== 'undefined' ? window : globalThis);

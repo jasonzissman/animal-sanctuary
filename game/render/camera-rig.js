@@ -213,6 +213,9 @@
         if (SA.surfaces && SA.surfaces.confine) player = SA.surfaces.confine(before, player);   // never beside the rope bridge (AS-0159)
         var lan = SA.climb.landed(player);   // the one frame a walk-off fall touches down (AS-0192): tell telemetry (stays local)
         if (lan && root.SAT && root.SAT.track) root.SAT.track('climb.land', { kind: lan.kind, y: Math.round(lan.y * 10) / 10 });
+        if (SA.movesound && SA.movesound.climbEvents && SA.audio && SA.audio.sfx) {   // takeoff whoosh of the assist hop, landing thump after a fall or hop (AS-0257)
+          SA.movesound.climbEvents(before, player).forEach(function (ev) { SA.audio.sfx(ev.sfx, ev.volume, ev.rate); });
+        }
         if (SA.climb.autoStep) {   // pushing forward into a trunk for 0.6 s starts the same climb as C / E
           autoTimer = SA.climb.autoStep(autoTimer, before, player, walk, trees(), dt * 1000);
           if (autoTimer.climb) { player = SA.climb.start(player, autoTimer.tree); autoTimer = null; }

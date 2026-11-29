@@ -227,6 +227,8 @@ current; when your change sets or changes something future tickets must follow, 
   Water and climbing are done (AS-0120): pure `SA.movesound.step(state, {water, air, climbing, canopy}, dt)` -> `{state, events}`
   (`game/movement-sounds.js`): one `splash` (volume 0.5) on the dry-to-water edge, at most once per 1 s (a hop landing in water is
   `SA.footsteps.landSound`'s, so no double); `rustle` every 0.35 s while the climb up/down animation runs; one `leafPop` on arriving in the canopy.
+  Fall and hop sounds (AS-0257): `SA.movesound.climbEvents(before, after)` -> a `leap` (whoosh + boing) on the first frame of the
+  assist hop between tops, and a `land` thump on the `SA.climb.landed` frame (fall to the ground or hop onto a top); the rig plays them and tracks `climb.land`.
 - **Uncluttered screen, nothing overlaps (AS-0147 to AS-0149).** All HUD positions come from one pure layout (SA.hud),
   tested for overlaps at phone to desktop sizes. The mission is a small pill (tap = replay), not a banner: audio carries
   instructions. Few icons: pill, stars and hotbar; touch controls only on touch. When in doubt, remove an icon.

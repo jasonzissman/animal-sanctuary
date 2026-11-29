@@ -77,6 +77,8 @@
     var target = opts.root || root;
     if (typeof target.addEventListener === 'function') target.addEventListener('keydown', onKey);
 
-    return { update: update, use: use, setHabitat: function (h) { habitat = h || null; }, target: function () { return current; } };
+    return { update: update, use: use, setHabitat: function (h) { habitat = h || null; },
+      canBuild: function () { return building(current) && !!input.player && !input.player.climb; },   // AS-0452: the touch Use button shows then too
+      target: function () { return current; } };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

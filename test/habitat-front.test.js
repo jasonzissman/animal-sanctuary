@@ -168,6 +168,14 @@ test('spaceUse: with a habitat item armed E / Enter builds ahead; unarmed it is 
   assert.equal(key('e', { ctrlKey: true }), false, 'modified keys are never use keys');
   player = { ...player, climb: { y: 2 } };
   assert.equal(use.use(), false, 'up a tree it does not build');
+  assert.equal(use.canBuild(), false, 'AS-0452: up a tree the touch Use button has nothing to build');
+  player = { ...player, climb: null };
+  use.update();
+  assert.equal(use.canBuild(), true, 'AS-0452: armed on the ground the touch Use button can build');
+  hand.id = null;
+  assert.equal(use.canBuild(), false, 'AS-0452: disarmed, it cannot');
+  hand.id = 'arbol';
+  player = { ...player, climb: { y: 2 } };
   const near = { x: 5, z: 5, heading: 0 };
   player = near;
   const withBoard = SA.spaceUse.create({ getPlayer: () => player, boards: () => [{ x: 5, z: 6 }], root: {}, openBoard: (b) => { opened.push(b); return true; } });

@@ -102,6 +102,42 @@ test('AS-0261: the equipped tool icon shows for a part, 🤚 for a tree or picku
   assert.equal(s.el.textContent, '🤚');
 });
 
+test('AS-0452: canAct is true for a target or an armed habitat item, false for neither', () => {
+  const SA = loadGame(LOGIC);
+  assert.equal(SA.useButton.canAct(null, false), false);
+  assert.equal(SA.useButton.canAct({ kind: 'tree' }, false), true);
+  assert.equal(SA.useButton.canAct(null, true), true);
+});
+
+test('AS-0452: with a habitat item armed the button shows with no target, presses use(), and hides when disarmed', () => {
+  const SA = loadGame(LOGIC);
+  SA.inventory = { equipped: () => 'pinzas' };
+  let armed = false;
+  const used = [];
+  const spaceUse = { target: () => null, canBuild: () => armed, use: () => used.push('use') };
+  const { el, doc } = fakeDoc();
+  const win = { matchMedia: () => ({ matches: true }), addEventListener() {} };
+  const btn = SA.useButton.create(doc, { target: () => null, useTarget() {} }, win, spaceUse);
+  btn.update();
+  assert.equal(el.style.display, 'none');
+  armed = true; btn.update();
+  assert.equal(el.style.display, 'block');
+  assert.ok(el.innerHTML.startsWith('<svg'), 'shows the armed item icon, not the empty hand');
+  el.listeners.pointerdown({ preventDefault() {}, stopPropagation() {} });
+  assert.deepEqual(used, ['use']);
+  armed = false; btn.update();
+  assert.equal(el.style.display, 'none');
+});
+
+test('AS-0452: mouse players never see it even with an item armed', () => {
+  const SA = loadGame(LOGIC);
+  const { el, doc } = fakeDoc();
+  const win = { matchMedia: () => ({ matches: false }), addEventListener() {} };
+  const btn = SA.useButton.create(doc, { target: () => null, useTarget() {} }, win, { target: () => null, canBuild: () => true, use() {} });
+  btn.update();
+  assert.equal(el.style.display, 'none');
+});
+
 test('without a DOM or a picking object it is a harmless no-op', () => {
   const SA = loadGame(LOGIC);
   assert.equal(SA.useButton.create(null, {}, null).element, null);

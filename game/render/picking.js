@@ -43,7 +43,7 @@
     var hovered = null;               // visible mesh currently under the mouse
     var tapped = [];                  // { mesh, left }
     var playing = [];                 // { mesh, reaction, t, base }
-    var chip = null, chipLeft = 0, chipHit = null;   // chipHit = the picked part the bubble names
+    var chip = null, chipLeft = 0, chipHit = null, chipLabel = null;   // chipHit = the picked part the bubble names
 
     function volumes() {
       var out = [];
@@ -182,13 +182,19 @@
           'box-shadow:0 .15em .6em rgba(0,0,0,.3);font:700 2.4rem system-ui,sans-serif;';
         container.appendChild(chip);
         // Rect from SA.hud 'pickingChip' (transient zone, so it never covers the hotbar, joystick or buttons).
-        if (SA.hudPlace) SA.hudPlace.register('pickingChip', chip, { onPlace: function (r) { chip.style.fontSize = Math.round(r.height * 0.55) + 'px'; } });
+        // AS-0401: font/wrap come from SA.textFit so the Spanish (and the optional English) always sit inside the white box.
+        if (SA.hudPlace) SA.hudPlace.register('pickingChip', chip, { onPlace: function (r) {
+          if (chipLabel && SA.textFit) SA.textFit.place(chip, r, { text: chipLabel.es, icon: chipLabel.icon, en: chipLabel.en, maxFont: r.height * 0.55, padEm: 0.9, borderEm: 0.12, gapEm: 0.6 });
+          else chip.style.fontSize = Math.round(r.height * 0.55) + 'px';
+        } });
       }
+      chipLabel = label;
       chip.innerHTML = '';
       var icon = root.document.createElement('span');
       icon.textContent = label.icon;
       var es = root.document.createElement('span');
       es.textContent = label.es;
+      es.style.cssText = 'min-width:0;text-align:center;';
       chip.appendChild(icon);
       chip.appendChild(es);
       if (label.en) {

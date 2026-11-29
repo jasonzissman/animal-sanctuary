@@ -16,7 +16,10 @@
       'white-space:nowrap;overflow:hidden;padding:0 .4em;background:#fff;color:#24543a;border-radius:1em;' +
       'font:700 2.2rem system-ui,sans-serif;box-shadow:0 .15em .6em rgba(0,0,0,.3);pointer-events:none;';
     doc.body.appendChild(toastEl);
-    if (SA.hudPlace) SA.hudPlace.register('toast', toastEl, { reserve: true, onPlace: function (r) { toastEl.style.fontSize = Math.max(10, Math.round(r.height * 0.62)) + 'px'; } });
+    if (SA.hudPlace) SA.hudPlace.register('toast', toastEl, { reserve: true, onPlace: function (r) {
+      if (toastEl.textContent && SA.textFit) SA.textFit.place(toastEl, r, { text: toastEl.textContent, maxFont: r.height * 0.62, padEm: 0.4, borderEm: 0, gapEm: 0.4 });   // AS-0401
+      else toastEl.style.fontSize = Math.max(10, Math.round(r.height * 0.62)) + 'px';
+    } });
 
     var timer = null;
     return {
@@ -24,6 +27,7 @@
       toast: function (msg) {
         toastEl.textContent = msg;
         toastEl.style.display = 'flex';
+        if (SA.hudPlace) SA.hudPlace.refresh();
         if (typeof root.setTimeout !== 'function') return;
         if (timer !== null) root.clearTimeout(timer);
         timer = root.setTimeout(function () { toastEl.style.display = 'none'; timer = null; }, 1400);

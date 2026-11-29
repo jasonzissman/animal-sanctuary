@@ -137,6 +137,7 @@ globalThis.SA_MANIFEST = {
     'game/render/round-fx.js',
     'game/render/biome-glow.js',
     'game/hud.js',
+    'game/text-fit.js',
     'game/ui/hud-place.js',
     'game/mission-step-stage.js',
     'game/ui/step-pill-view.js',

@@ -11,7 +11,7 @@
   var SECONDS = 1.8;
 
   SA.render.createReachCue = function (THREE, opts) {
-    var el = null, left = 0;
+    var el = null, left = 0, cur = null;
 
     function build() {
       el = root.document.createElement('div');
@@ -23,7 +23,11 @@
         'font:700 1.8rem system-ui,sans-serif;white-space:nowrap;';
       opts.container.appendChild(el);
       // Rect from SA.hud 'reachCue' (transient zone). It is a HUD bubble now, not anchored above the avatar's head.
-      if (SA.hudPlace) SA.hudPlace.register('reachCue', el, { onPlace: function (r) { el.style.fontSize = Math.round(r.height * 0.55) + 'px'; } });
+      // AS-0401: the text adapts to the rect (smaller font, or two lines) so a longer phrase never spills out of the white box.
+      if (SA.hudPlace) SA.hudPlace.register('reachCue', el, { onPlace: function (r) {
+        if (cur && SA.textFit) SA.textFit.place(el, r, { text: cur.es, icon: cur.icon, maxFont: r.height * 0.55, padEm: 0.8, borderEm: 0.1, gapEm: 0.4 });
+        else el.style.fontSize = Math.round(r.height * 0.55) + 'px';
+      } });
     }
 
     function refresh() { if (SA.hudPlace) SA.hudPlace.refresh(); }
@@ -33,10 +37,12 @@
       show: function (custom) {
         var cue = custom || SA.reach.cue();
         if (!el) build();
+        cur = cue;
         el.textContent = '';
         var icon = root.document.createElement('span'), es = root.document.createElement('span');
         icon.textContent = cue.icon;
         es.textContent = cue.es;
+        es.style.cssText = 'min-width:0;text-align:center;';
         el.appendChild(icon);
         el.appendChild(es);
         el.style.display = 'flex';

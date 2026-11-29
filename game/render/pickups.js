@@ -49,7 +49,10 @@
           'box-shadow:0 .15em .6em rgba(0,0,0,.3);font:700 2rem system-ui,sans-serif;white-space:nowrap;';
         (opts.container || doc.body).appendChild(toast);
         // Rect from SA.hud 'pickupsToast' (transient zone: under the star badge, shown only while it has a message).
-        if (SA.hudPlace) SA.hudPlace.register('pickupsToast', toast, { onPlace: function (r) { toast.style.fontSize = Math.round(r.height * 0.55) + 'px'; } });
+        if (SA.hudPlace) SA.hudPlace.register('pickupsToast', toast, { onPlace: function (r) {
+          if (toast.textContent && SA.textFit) SA.textFit.place(toast, r, { text: toast.textContent, maxFont: r.height * 0.55, padEm: 0.9, borderEm: 0.1, gapEm: 0.4 });   // AS-0401
+          else toast.style.fontSize = Math.round(r.height * 0.55) + 'px';
+        } });
       }
       toast.textContent = def.icon + ' ' + (v ? v.es : def.name.es);
       toast.style.display = 'flex';

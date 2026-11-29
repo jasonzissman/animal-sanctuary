@@ -186,3 +186,69 @@ test('paging arrows render only when more than 8 proofs exist, and a tap volume 
   pb.update();
   assert.equal(pb.cardCount(), 8, 'the older page shows 8 cards');
 });
+
+test('cardBands: the photo band and the label band are separate, inside the card, in every slot, Spanish and English layouts', () => {
+  const SA = loadGame([...DATA, 'game/poster-layout.js']), P = SA.photoBoard;
+  const e = (b) => ({ x0: b.x - b.w / 2, x1: b.x + b.w / 2, y0: b.y - b.h / 2, y1: b.y + b.h / 2 });
+  for (const english of [false, true]) {
+    const lay = SA.posterLayout.forPoster('fotosBoard', english);
+    for (const slot of lay.parts.previews) {
+      const bands = P.cardBands(slot.w, slot.h), a = e(bands.pic), b = e(bands.label), c = e({ x: 0, y: 0, w: slot.w, h: slot.h });
+      assert.ok(a.y0 >= b.y1, 'the picture sits above the label band, no overlap');
+      for (const r of [a, b]) assert.ok(r.x0 >= c.x0 && r.x1 <= c.x1 && r.y0 >= c.y0 && r.y1 <= c.y1, 'inside the card');
+      assert.ok(bands.pic.h > bands.label.h, 'the picture gets the bigger band');
+    }
+  }
+  assert.equal(P.card({ id: 'a', kind: 'rescue', animalId: 'conejo', picId: 'conejo-1' }).picId, 'conejo-1');
+  assert.equal(P.card({ id: 'a', kind: 'rescue', animalId: 'conejo' }).picId, undefined);
+  assert.notEqual(P.signature([proof(1)]), P.signature([proof(1, { picId: 'x' })]), 'a picture arriving rebuilds the cards');
+});
+
+function fakeDoc() {
+  const imgs = [];
+  return { imgs, createElement: () => { const img = { set src(v) { this._src = v; } }; imgs.push(img); return img; } };
+}
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const photoPlanes = (pb) => { const out = []; pb.group.traverse((o) => { if (o.userData && o.userData.photo) out.push(o); }); return out; };
+
+test('a card whose proof has a stored picture shows it as a texture; one without keeps the drawn card; failures never throw', async () => {
+  const ctx = bootRender(), SA = ctx.SA, doc = fakeDoc();
+  SA.proofs.record({ kind: 'rescue', animalId: 'conejo', key: 'rescue:conejo:a' });
+  SA.proofs.record({ kind: 'rescue', animalId: 'tortuga', key: 'rescue:tortuga:b' });
+  SA.proofs.record({ kind: 'rescue', animalId: 'pato', key: 'rescue:pato:c' });
+  const ids = ['good', 'missing', 'boom'];
+  SA.save.update({ proofs: SA.proofs.list().map((p, i) => ({ ...p, picId: ids[i] })) });
+  const store = { get: (id) => id === 'good' ? Promise.resolve('data:image/jpeg;base64,AAAA') : id === 'missing' ? Promise.resolve(null) : Promise.reject(new Error('idb down')) };
+  const pb = SA.render.createPhotoBoard(ctx.THREE, { doc, store });
+  assert.equal(pb.cardCount(), 3);
+  await tick(); await tick();
+  assert.equal(doc.imgs.length, 1, 'only the stored picture creates an image');
+  assert.equal(photoPlanes(pb).length, 0, 'the drawn card stays until the image has loaded');
+  doc.imgs[0].onload();
+  const planes = photoPlanes(pb);
+  assert.equal(planes.length, 1);
+  assert.ok(planes[0].material.map && planes[0].material.map.isTexture, 'a plain image texture');
+  assert.equal(planes[0].parent.children.find((o) => o.isGroup && o.children.length && !o.children[0].userData.photo && o.children[0].geometry && o.children[0].geometry.type === 'SphereGeometry' || false).visible, false, 'that card hides its drawn art');
+  const disposed = [];
+  planes[0].material.map.addEventListener('dispose', () => disposed.push(1));
+  SA.proofs.record({ kind: 'rescue', animalId: 'oso', key: 'rescue:oso:d' });
+  pb.update();
+  assert.equal(disposed.length, 1, 'the texture is disposed when the cards are rebuilt');
+  assert.equal(photoPlanes(pb).length, 0);
+});
+
+test('no store, no document or an image error keeps the drawn card with no throw; a late load after a rebuild is ignored', async () => {
+  const ctx = bootRender(), SA = ctx.SA;
+  SA.proofs.record({ kind: 'mission', missionId: SA.missions.list()[0].id });
+  SA.save.update({ proofs: SA.proofs.list().map((p) => ({ ...p, picId: 'p1' })) });
+  assert.doesNotThrow(() => SA.render.createPhotoBoard(ctx.THREE, { doc: null, store: { get: () => Promise.resolve('data:x') } }));
+  assert.doesNotThrow(() => SA.render.createPhotoBoard(ctx.THREE, { doc: fakeDoc(), store: { get: () => { throw new Error('sync'); } } }));
+  const doc = fakeDoc(), pb = SA.render.createPhotoBoard(ctx.THREE, { doc, store: { get: () => Promise.resolve('data:image/jpeg;base64,AAAA') } });
+  await tick(); await tick();
+  doc.imgs[0].onerror();
+  assert.equal(photoPlanes(pb).length, 0, 'an image error keeps the drawn card');
+  SA.proofs.record({ kind: 'rescue', animalId: 'conejo', key: 'rescue:conejo:z' });
+  pb.update();
+  doc.imgs[0].onload();
+  assert.equal(photoPlanes(pb).length, 0, 'a load from before the rebuild is ignored');
+});

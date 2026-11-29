@@ -1,7 +1,11 @@
 /* SA.render.createPhotoBoard(THREE) -> { group, update(), cardCount() }: the photo board on the inside of the station's west wall (AS-0207),
  * from SA.station.layout().photoBoard. A framed slab with a "Fotos" title and one small framed card per proof in SA.proofs: a cream
  * photo with a little low-poly animal (body, head, ears in the animal's own colour; a gold star for a finished mission) and its Spanish
- * name (or "Misión N") in block letters. Pure primitives and flat materials, no textures.
+ * name (or "Misión N") in block letters. Pure primitives and flat materials; the only textures are the real photos (AS-0563).
+ * AS-0563: a card whose proof has a picId reads that picture from SA.photoStore (a JPEG data URL) and shows it as a plain image texture on a
+ * plane in the card's photo band (SA.photoBoard.cardBands), the same way render/station-poster.js does; the label keeps its own band under it.
+ * Until the picture loads, with no picId, or when the load fails or the store is missing, the drawn card (animal or gold star) stays. Textures
+ * are disposed whenever the cards are rebuilt (page change, new proof). createPhotoBoard(THREE, { doc?, store? }) lets tests inject both.
  * Which cards go where is decided by the pure SA.photoBoard (game/photo-board.js). update() is called every frame by the scene: it
  * compares SA.photoBoard.signature() with the last one and rebuilds only the cards when it changed, so the board loads from the save on boot
  * and a new proof appears without a reload. Needs SA.render.blockText (render/block-text.js).
@@ -13,7 +17,9 @@
 
   var COLORS = { frame: 0x8a6a4a, panel: 0xf3e6c4, ink: 0x2f4f6f, photo: 0xfff8e6, eye: 0x2f2f3a, cardFrame: 0x6b5848, gold: 0xffd24a };
 
-  SA.render.createPhotoBoard = function (THREE) {
+  SA.render.createPhotoBoard = function (THREE, opts) {
+    opts = opts || {};
+    var gen = 0, pics = [];      // gen: a load that finishes after a rebuild is ignored; pics: the textures/materials/geometries of the current cards, for dispose
     var B = SA.station.layout().photoBoard, group = new THREE.Group(), cards = null, lastSig = null, shown = 0, mats = {};
     function mat(color) {
       var k = String(color);
@@ -52,24 +58,51 @@
       g.add(box(s.w, s.h, 0.04, mat(COLORS.cardFrame), 0, 0, z));
       var pw = s.w - 0.08, ph = s.h - 0.08;
       g.add(box(pw, ph, 0.02, mat(COLORS.photo), 0, 0, z - 0.025));
-      var pz = z - 0.05, body = mat(hex(c.color)), py = s.h * 0.1;
+      var pz = z - 0.05, body = mat(hex(c.color)), py = s.h * 0.1, art = new THREE.Group(), bands = SA.photoBoard.cardBands(s.w, s.h);
+      g.add(art);                                  // the drawn card; hidden once the real picture has loaded
       if (c.kind === 'mission') {
         var star = box(0.2, 0.2, 0.03, mat(COLORS.gold), 0, py, pz);
         var star2 = box(0.2, 0.2, 0.03, mat(COLORS.gold), 0, py, pz); star2.rotation.z = Math.PI / 4;
-        g.add(star, star2);
+        art.add(star, star2);
       } else {
-        g.add(ball(0.15, body, -0.05, py - 0.04, pz, 1.2, 0.85, 0.5));                       // body
-        g.add(ball(0.095, body, 0.13, py + 0.06, pz - 0.02, 1, 1, 0.6));                      // head
-        g.add(ball(0.035, body, 0.1, py + 0.16, pz - 0.02, 0.7, 1.4, 0.5), ball(0.035, body, 0.17, py + 0.16, pz - 0.02, 0.7, 1.4, 0.5));   // ears
-        g.add(ball(0.018, mat(COLORS.eye), 0.16, py + 0.08, pz - 0.07, 1, 1, 0.5));
+        art.add(ball(0.15, body, -0.05, py - 0.04, pz, 1.2, 0.85, 0.5));                       // body
+        art.add(ball(0.095, body, 0.13, py + 0.06, pz - 0.02, 1, 1, 0.6));                      // head
+        art.add(ball(0.035, body, 0.1, py + 0.16, pz - 0.02, 0.7, 1.4, 0.5), ball(0.035, body, 0.17, py + 0.16, pz - 0.02, 0.7, 1.4, 0.5));   // ears
+        art.add(ball(0.018, mat(COLORS.eye), 0.16, py + 0.08, pz - 0.07, 1, 1, 0.5));
       }
       if (c.label) {
-        var blocks = SA.render.blockTextBlocks ? SA.render.blockTextBlocks(c.label) : c.label.length * 4, px = Math.min(0.03, (pw * 0.92) / Math.max(1, blocks));
+        var blocks = SA.render.blockTextBlocks ? SA.render.blockTextBlocks(c.label) : c.label.length * 4, px = Math.min(0.026, (pw * 0.92) / Math.max(1, blocks));
         var word = SA.render.blockText(THREE, mat(COLORS.ink), c.label, px);
-        word.group.position.set(0, -s.h / 2 + 0.13, pz);
+        word.group.position.set(0, bands.label.y, pz);     // block text is centred on its origin: the label sits in the middle of its own band
         g.add(word.group);
       }
+      if (c.picId) loadPicture(c.picId, g, art, bands.pic, z - 0.05);
       return g;
+    }
+
+    /** Read the picture from the store and, once the image has loaded, show it on a plane in the photo band and hide the drawn art. Any failure
+     *  (no store, no picture, no document, a throwing store, an image error) leaves the drawn card. Never throws. */
+    function loadPicture(picId, g, art, band, pz) {
+      var mine = gen, st = opts.store || SA.photoStore, doc = opts.doc || (typeof root.document !== 'undefined' ? root.document : null);
+      if (!st || typeof st.get !== 'function' || !doc) return;
+      function show(src) {
+        if (mine !== gen || typeof src !== 'string' || !src) return;
+        try {
+          var img = doc.createElement('img'), tex = new THREE.Texture(img), m = new THREE.MeshBasicMaterial({ map: tex }), geo = new THREE.PlaneGeometry(band.w, band.h);
+          var plane = new THREE.Mesh(geo, m);
+          pics.push({ tex: tex, mat: m, geo: geo });
+          plane.rotation.y = Math.PI;                 // a plane faces +z; the board's front is -z
+          plane.position.set(band.x, band.y, pz);
+          plane.userData.photo = picId;
+          img.onload = function () {
+            if (mine !== gen) return;
+            tex.needsUpdate = true; g.add(plane); art.visible = false;
+          };
+          img.onerror = function () { /* keep the drawn card */ };
+          img.src = src;
+        } catch (e) { /* keep the drawn card */ }
+      }
+      try { Promise.resolve(st.get(picId)).then(show).catch(function () { /* keep the drawn card */ }); } catch (e) { /* keep the drawn card */ }
     }
 
     /** One big icon-only page arrow (AS-0278), in the title strip: a gold tile with a chevron, dimmed grey at the end of the pages, plus an
@@ -93,6 +126,9 @@
       if (!cards) return;
       group.remove(cards);
       cards.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
+      gen++;
+      pics.forEach(function (r) { try { r.tex.dispose(); r.mat.dispose(); r.geo.dispose(); } catch (e) { /* ignore */ } });
+      pics = [];
       cards = null;
     }
     function rebuild() {

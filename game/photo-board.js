@@ -15,7 +15,9 @@
  *   SA.photoBoard.hasArrows(n?)                 -> true only when more than PAGE proofs exist (AS-0278: the board then shows icon-only page arrows)
  *   SA.photoBoard.view(proofs?)                 -> the page being viewed: the newest until the player pages; a new proof snaps back to the newest
  *   SA.photoBoard.turn(dir, proofs?)            -> page by dir (-1 older, +1 newer), clamped; returns true when the page changed
- *   SA.photoBoard.arrows(w?, h?)                -> [{ dir, x, y, size }] the two arrow spots in the title strip (reader's left = -1)
+ *   SA.photoBoard.cardBands(w, h)               -> { pic, label } (AS-0563): inside a card of w x h (card-local units, centre origin, y up) the real photo's
+ *                                                  band and the "Misión N" / animal-name band under it: separate boxes { x, y, w, h }, inside the card, never overlapping
+ *   SA.photoBoard.arrows(w?, h?)               -> [{ dir, x, y, size }] the two arrow spots in the title strip (reader's left = -1)
  */
 (function (root) {
   'use strict';
@@ -64,11 +66,19 @@
     return null;
   }
 
+  // AS-0563: a card's photo and its label sit in separate bands: the label strip at the bottom, the picture above it, both inside the card's cream mat.
+  var MAT = 0.04, LABEL_H = 0.2, BAND_GAP = 0.02;
+  function cardBands(w, h) {
+    var iw = Math.max(0.01, w - 2 * MAT), ih = Math.max(0.02, h - 2 * MAT), lh = Math.min(LABEL_H, ih * 0.4), ph = Math.max(0.01, ih - lh - BAND_GAP);
+    return { pic: { x: 0, y: h / 2 - MAT - ph / 2, w: iw, h: ph }, label: { x: 0, y: -h / 2 + MAT + lh / 2, w: iw, h: lh } };
+  }
+
   function card(p) {
     if (!p || typeof p !== 'object') return null;
     var c = { id: String(p.id), kind: p.kind, label: '', color: GREY, icon: '📷' };
     if (p.animalId) c.animalId = p.animalId;
     if (p.missionId) c.missionId = p.missionId;
+    if (typeof p.picId === 'string' && p.picId) c.picId = p.picId;
     if (p.kind === 'mission') {
       var m = missionOf(p.missionId);
       c.color = GOLD; c.icon = (m && m.icon) || '⭐';
@@ -116,10 +126,10 @@
 
   function signature(proofs) {
     var all = Array.isArray(proofs) ? proofs : currentList();
-    return all.length + ':' + view(all) + ':' + page(all, view(all)).map(function (p) { return p && p.id; }).join(',');
+    return all.length + ':' + view(all) + ':' + page(all, view(all)).map(function (p) { return p && (p.id + (p.picId ? '+' : '')); }).join(',');
   }
 
-  SA.photoBoard = { COLS: COLS, ROWS: ROWS, PAGE: PAGE, TITLE_H: TITLE_H, slots: slots, pageCount: pageCount, lastPage: lastPage,
+  SA.photoBoard = { COLS: COLS, ROWS: ROWS, PAGE: PAGE, TITLE_H: TITLE_H, slots: slots, cardBands: cardBands, pageCount: pageCount, lastPage: lastPage,
     page: page, card: card, cards: cards, signature: signature,
     hasArrows: hasArrows, view: view, turn: turn, arrows: arrows };
 })(typeof window !== 'undefined' ? window : globalThis);

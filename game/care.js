@@ -38,7 +38,10 @@
  *       and `say` (vocab key spoken instead of "¡Muy bien!"). Thorn (kind 'espina', cue 'limp', only animals with patas): the
  *       animal limps; 2 tugs on a paw with las pinzas (item 'pinzas', AS-0460) finish it and say "¡Ya camina bien!"; the thorn is not kept
  *       (no `gives`). Empty hands on the thorny paw are a 'tool' miss; SA.careFlow turns it into the "Usa las pinzas" hint.
- *   care.active() -> boolean     care.current() -> task | null
+ *   care.peek(animalId, kind?) -> { taskId, kind, animalId, part, text, words } | null   AS-0477: the line of the task a forced
+ *       maybeStart(animalId, true, kind) will start next (Replay in the gap between help tasks speaks it). It starts nothing and leaves
+ *       the care state alone; the drawn task is kept so that start returns exactly it (the random roll is not consumed twice).
+ *   care.active() -> boolean    care.current() -> task | null
  *   care.nudge() -> task | null   AS-0513: counts one stuck-nudge hint on the task (task.hints, reported by round.complete)
  */
 (function (root) {
@@ -49,7 +52,7 @@
     opts = opts || {};
     var rng = opts.rng || SA.clues.makeRng(Date.now());
     var now = opts.now || function () { return Date.now(); };
-    var seq = 0, task = null, startedAt = 0;
+    var seq = 0, task = null, startedAt = 0, pending = null;
 
     function levelNow() {
       var l = typeof opts.level === 'function' ? opts.level()
@@ -144,8 +147,9 @@
         spots: def.rubs * def.spotsPerRub, spotsPerRub: def.spotsPerRub, misses: 0, done: false };
     }
 
-    // kind (optional) restricts the pick to one task kind ('cepillar' | 'alimentar' ...).
-    function maybeStart(animalId, force, kind) {
+    // Draws the next task for an animal (the random picks happen here) without starting it. kind (optional) restricts the pick to one
+    // task kind ('cepillar' | 'alimentar' ...).
+    function draw(animalId, force, kind) {
       var animal = SA.data.get('animals', animalId);
       if (!animal || (animal.easterEgg && SA.save.get().unlockedAnimals.indexOf(animalId) < 0)) return null;   // hidden eggs have no care
       var has = animal.parts.map(function (p) { return p.part; });
@@ -159,11 +163,28 @@
       if (!defs.length) return null;
       var def = pick(defs);
       if (!force && rng() >= def.chance) return null;
-      var t = def.kind === 'alimentar' ? startFeed(animal, def) : startPart(animal, def);
+      return def.kind === 'alimentar' ? startFeed(animal, def) : startPart(animal, def);
+    }
+
+    function maybeStart(animalId, force, kind) {
+      var held = pending;       // AS-0477: a forced start takes the task peek() previewed, so the preview is what really starts
+      pending = null;
+      var t = force && held && held.animalId === animalId && held.kind === (kind || null) ? held.task : draw(animalId, force, kind);
       if (!t) return null;
       task = t;
       startedAt = now();
       return task;
+    }
+
+    // AS-0477: the line of the task a forced maybeStart(animalId, true, kind) will start next, without starting it. The task is drawn once
+    // and kept, so the later start uses the very same task (same random roll). Returns { taskId, kind, animalId, part, text, words } or null.
+    function peek(animalId, kind) {
+      if (!pending || pending.animalId !== animalId || pending.kind !== (kind || null)) {
+        var t = draw(animalId, true, kind);
+        pending = t ? { animalId: animalId, kind: kind || null, task: t } : null;
+      }
+      var p = pending && pending.task;
+      return p ? { taskId: p.taskId, kind: p.kind, animalId: p.animalId, part: p.part, text: p.text, words: p.words ? p.words.slice() : null } : null;
     }
 
     function complete() {
@@ -231,10 +252,10 @@
     }
 
     return {
-      maybeStart: maybeStart, tap: tap, feed: feed, current: function () { return task; },
+      maybeStart: maybeStart, peek: peek, tap: tap, feed: feed, current: function () { return task; },
       // AS-0513: a gentle stuck nudge was shown for the task on screen: counts one hint in round.complete (never a penalty).
       nudge: function () { if (!task || task.done) return null; task.hints = (task.hints || 0) + 1; return task; },
-      cancel: function () { task = null; },      // drops the task quietly: no star, no round, no miss (AS-0222)
+      cancel: function () { task = null; pending = null; },      // drops the task quietly: no star, no round, no miss (AS-0222)
       active: function () { return !!task && !task.done; },
     };
   }

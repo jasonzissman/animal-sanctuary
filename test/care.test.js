@@ -20,6 +20,39 @@ function setup(opts = {}) {
   return { SA, care, events, advance: (ms) => { t += ms; } };
 }
 
+test('AS-0477: peek() previews the next forced task without starting it, and that very task then starts', () => {
+  for (const seed of [1, 2, 3, 7, 11]) {
+    const { SA, care } = setup({ rng: SA_rng(seed) });
+    const animal = SA.data.all('animals').find((a) => !a.easterEgg && a.parts.some((p) => p.part === 'patas'));
+    const p = care.peek(animal.id);
+    assert.ok(p && p.text && p.taskId && p.kind, 'a line to speak');
+    assert.equal(care.active(), false, 'nothing started');
+    assert.equal(care.current(), null);
+    assert.deepEqual(care.peek(animal.id), p, 'peeking again is stable (no new roll)');
+    assert.equal(SA.save.get().stars, 0, 'save untouched');
+    const t = care.maybeStart(animal.id, true);
+    assert.equal(t.text, p.text);
+    assert.equal(t.taskId, p.taskId);
+    assert.equal(t.kind, p.kind);
+    assert.equal(t.part, p.part);
+  }
+});
+
+test('AS-0477: peek() respects the kind, ignores a preview of another animal, and cancel() drops it', () => {
+  const { SA, care } = setup();
+  const ids = SA.data.all('animals').filter((a) => !a.easterEgg && a.parts.some((p) => p.part === 'patas')).map((a) => a.id);
+  const p = care.peek(ids[0], 'espina');
+  assert.equal(p.kind, 'espina');
+  assert.equal(care.maybeStart(ids[1], true, 'espina').animalId, ids[1], 'a preview for another animal is not reused');
+  care.cancel();
+  care.peek(ids[0]);
+  care.cancel();
+  assert.equal(care.active(), false);
+  assert.equal(care.peek('nope'), null);
+});
+
+function SA_rng(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
+
 test('care task data validates and only names parts that exist', () => {
   const { SA } = setup();
   const defs = SA.data.all('careTasks');

@@ -424,6 +424,42 @@ test('AS-0267: Replay in the gap after the last help task says the photo card, n
   assert.equal(t.said.length, 1);
 });
 
+test('AS-0477: Replay in the gap between two help tasks says the next task line from care.peek', () => {
+  const care = stubCare();
+  const peeked = [];
+  care.peek = (id, kind) => { peeked.push([id, kind]); return { text: 'Cepilla el pelo', kind }; };
+  const t = setup({ level: 2, care });
+  const m = find(t);
+  assert.equal(m.tasks.length, 2);
+  t.said.length = 0;
+  t.flow.onCareFinish({ taskId: m.tasks[0].id });
+  care.activeTask = null;
+  t.flow.replay();
+  assert.deepEqual(t.said, ['Cepilla el pelo'], 'the upcoming task line is spoken via SA.audio');
+  assert.deepEqual(peeked, [[m.animalId, m.tasks[1].kind]]);
+  t.flow.onCareDone({ taskId: m.tasks[0].id });
+  assert.deepEqual(care.offers.at(-1), [m.animalId, true, m.tasks[1].kind], 'the previewed kind is the one started');
+});
+
+test('AS-0477: with the real SA.care, the task that starts after the gap is the one Replay previewed', () => {
+  let real = null;
+  const started = [];
+  const care = { active: () => !!real.current() && real.active(), replay() {}, peek: (id, kind) => real.peek(id, kind),
+    offer: (id, force, kind) => { const k = real.maybeStart(id, force, kind); if (k) started.push(k); return !!k; } };
+  const t = setup({ level: 2, care });
+  real = t.SA.care.create({ rng: t.SA.clues.makeRng(9), level: 2 });
+  const m = find(t);
+  started.length = 0;
+  real.cancel();
+  t.said.length = 0;
+  t.flow.onCareFinish({ taskId: m.tasks[0].id });
+  t.flow.replay();
+  assert.equal(t.said.length, 1);
+  assert.equal(real.active(), false, 'peeking started nothing');
+  t.flow.onCareDone({ taskId: m.tasks[0].id });
+  assert.equal(started.at(-1).text, t.said[0]);
+});
+
 test('the card shows find, then each help task with its icon, then the photo card with the camera badge; Replay follows the step', () => {
   const SA = loadGame(FILES);
   SA.save.reset();

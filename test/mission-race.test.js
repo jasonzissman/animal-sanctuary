@@ -10,7 +10,7 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/data/vocab.js', 'game/data/props.js', 'game/data/foods.js', 'game/data/items.js', 'game/data/hand-models.js', 'game/save.js', 'game/mountain-trail.js', 'game/map.js', 'game/peaks.js',
   'game/station.js', 'game/player.js', 'game/npc.js', 'game/inventory.js', 'game/photo.js', 'game/data/step-kinds.js', 'game/mission-run.js',
   'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js', 'game/data/badges.js', 'game/album.js', 'game/badges.js',
-  'game/rescue-log.js', 'game/mission-race-pace.js', 'game/mission-race.js', 'game/mission-runtime.js', 'game/photo-frame.js', 'game/photo-missions.js'];
+  'game/rescue-log.js', 'game/mission-race-pace.js', 'game/mission-race-react.js', 'game/mission-race.js', 'game/mission-runtime.js', 'game/photo-frame.js', 'game/photo-missions.js'];
 
 function setup() {
   const SA = loadGame(FILES);
@@ -344,23 +344,55 @@ test('when the rabbit wins it says "¡Otra vez!" and the race is back at the cou
   startRace(ctx);
   frame(ctx, { x: c.flags[0].x, z: c.flags[0].z, y: 0 });
   assert.deepEqual(Array.from(race.view().passed), [0]);
-  const near = { x: s.x + 6, z: s.z, y: 0 };       // dawdling by the start line while the rabbit runs
+  const far = { x: (s.x + g.x) / 2, z: (s.z + g.z) / 2, y: 0 };       // dawdling halfway (far from the line) while the rabbit runs
   let guard = 0;
-  while (race.view().race.losses === 0 && guard++ < 400) wait(ctx, near, 0.5);
+  while (race.view().race.losses === 0 && guard++ < 400) wait(ctx, far, 0.5);
   assert.equal(race.view().race.losses, 1);
-  assert.equal(said.filter((k) => k === 'phrase:otravez').length, 1, '¡Otra vez! is spoken once');
+  assert.equal(said.filter((k) => k === 'phrase:otravez').length, 1, '¡Otra vez! is spoken once (the bubble appears)');
   assert.ok(said.includes('phrase:rapido'), 'rápido when it dashes off after the carrot');
-  const v = race.view();
-  assert.equal(v.race.state, 'countdown', 'back at the countdown immediately');
+  let v = race.view();
+  assert.equal(v.race.state, 'lost', 'AS-0362: the rabbit cheers at the tree and waits for the retry');
+  assert.equal(v.retry, true, 'the ¡Otra vez! bubble shows');
+  assert.equal(v.reaction.kind, 'celebrate');
+  assert.ok(Math.hypot(v.reaction.x - g.x, v.reaction.z - g.z) < g.r, 'the rabbit cheers beside the tree');
+  assert.equal(race.locate('arbol-grande'), null);
+  assert.equal(race.retry().status, 'retry', 'a tap on the bubble is the retry');
+  assert.equal(race.retry().status, 'none', 'only once');
+  assert.equal(ctx.tracked.filter(([n]) => n === 'race.retry').length, 1);
+  v = race.view();
+  assert.equal(v.race.state, 'countdown', 'back at the countdown');
+  assert.equal(v.retry, false);
+  assert.equal(v.reaction, null);
   assert.deepEqual(Array.from(v.passed), [], 'the flags are fresh again');
   assert.ok(Math.hypot(v.race.x - c.rabbit.x, v.race.z - c.rabbit.z) < 1e-9, 'the rabbit is back at the start');
   assert.equal(step(ctx).kind, 'goTo');
   assert.equal(missions.active().id, 'carrera', 'the mission goes on: no lives, no failure screen');
-  assert.equal(said.filter((k) => k === 'number:3').length, 2, 'the player is still by the line, so "tres" is spoken again right away');
-  wait(ctx, at, 3);
+  assert.equal(said.filter((k) => k === 'number:3').length, 1, 'the player is far from the line, so the countdown waits');
+  wait(ctx, at, 4);
   assert.equal(race.view().race.state, 'running');
   frame(ctx, { x: g.x, z: g.z, y: g.y });
   assert.equal(step(ctx).kind, 'photo', 'the second try can be won');
+  assert.equal(race.view().reaction.kind, 'sad', 'AS-0362: the rabbit you beat droops (and stays so through the photo step)');
+  assert.equal(race.view().retry, false);
+  assert.ok(said.includes('sfx:boing'));
+});
+
+test('AS-0362: walking back to the start line is a retry too (no tap needed), and the bubble is gone', () => {
+  const ctx = startCarrera(setup());
+  const { race } = ctx, c = race.current(), s = c.start, g = c.goal;
+  race.talk({ x: c.rabbit.x, z: c.rabbit.z });
+  startRace(ctx);
+  const mid = { x: (s.x + g.x) / 2, z: (s.z + g.z) / 2, y: 0 };
+  let guard = 0;
+  while (race.view().race.losses === 0 && guard++ < 400) wait(ctx, mid, 0.5);
+  assert.equal(race.view().retry, true);
+  assert.ok(ctx.said.includes('sfx:chime'));
+  assert.deepEqual(json(ctx.rt.target()), { x: s.x, z: s.z, role: 'place', id: 'arbol-grande' }, 'the compass points back to the line');
+  wait(ctx, { x: s.x + 2, z: s.z, y: 0 }, 0.3);
+  assert.equal(race.view().retry, false);
+  assert.equal(ctx.tracked.filter(([n, f]) => n === 'race.retry' && f.how === 'line').length, 1);
+  wait(ctx, { x: s.x + 2, z: s.z, y: 0 }, 4);
+  assert.equal(race.view().race.state, 'running', 'the next try is on');
 });
 
 test('after the rabbit wins, standing at the tree wins nothing: the countdown waits for the player at the start line (the compass points there)', () => {
@@ -372,8 +404,7 @@ test('after the rabbit wins, standing at the tree wins nothing: the countdown wa
   const mid = { x: (s.x + g.x) / 2, z: (s.z + g.z) / 2, y: 0 };
   while (race.view().race.losses === 0 && guard++ < 400) wait(ctx, mid, 0.5);       // the player dawdles halfway; the rabbit wins
   wait(ctx, atTree, 12);       // ...then the player wanders to the tree: no win, the countdown does not even start
-  assert.equal(race.view().race.state, 'countdown');
-  assert.equal(race.view().race.waiting, true);
+  assert.equal(race.view().race.state, 'lost', 'AS-0362: it waits for the retry (bubble or the start line)');
   assert.equal(step(ctx).kind, 'goTo');
   assert.deepEqual(json(ctx.rt.target()), { x: s.x, z: s.z, role: 'place', id: 'arbol-grande' });
   assert.equal(race.locate('arbol-grande'), null, 'the tree is not a finish while the race is not won');

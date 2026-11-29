@@ -21,6 +21,8 @@
  *       .pose()          -> poseAt(...) now (at the start while counting down)       .eating() -> 0..1 how much of the carrot stop has passed (0 when not eating)
  *       .ate()           -> true once the carrot has been eaten (it is back after a reset)
  *       .reset()         back to the countdown (what a lost race does)
+ *       AS-0362: create({ hold: true }) keeps a lost race in state 'lost' (the rabbit cheers beside the tree; losses counted, event 'lost' once) until .retry()
+ *                (the '¡Otra vez!' bubble; true when it was lost) or the player is back at the line (atStart); then it is the countdown again. Without hold a loss resets at once.
  *       .shown()         AS-0360: the beat the big on-screen numeral shows right now: 'number:3' | 'number:2' | 'number:1' | 'phrase:ya' | null. It follows the spoken
  *                        beats exactly, '¡Ya!' stays for YA_HOLD seconds of the running race, and it is null while waiting, after a win and after a reset.
  *   SA.racePace.numeral(key) -> '3' | '2' | '1' | '¡Ya!' | null   the glyph for a beat key (the only text the countdown HUD shows)
@@ -31,9 +33,11 @@
   var DEF = { speed: 8, stopAt: 0.5, stopFor: 12, beat: 0.9, wait: 8 };
   var BEATS = ['number:3', 'number:2', 'number:1', 'phrase:ya'];
   var GLYPHS = { 'number:3': '3', 'number:2': '2', 'number:1': '1', 'phrase:ya': '¡Ya!' };
-  var YA_HOLD = 0.8;      // seconds "¡Ya!" stays up after the race starts
+  var STAND_OFF = 2.2;    // metres short of the tree's middle where the winning rabbit stands to cheer
+  var YA_HOLD = 0.8;     // seconds "¡Ya!" stays up after the race starts
 
   function numeral(key) { return Object.prototype.hasOwnProperty.call(GLYPHS, key) ? GLYPHS[key] : null; }
+
 
   function num(v, lo, hi, d) { return typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; }
 
@@ -80,17 +84,21 @@
 
   function create(opts) {
     opts = opts || {};
-    var pace = normalize(opts.pace), path = measure(opts.points), m = { state: 'countdown', t: 0, waiting: true, losses: 0, pace: pace, path: path };
+    var pace = normalize(opts.pace), path = measure(opts.points), hold = !!opts.hold, m = { state: 'countdown', t: 0, waiting: true, losses: 0, pace: pace, path: path };
     var cd = 0, began = false, tEat = pace.stopAt * path.length / pace.speed, flags = { eat: false, dash: false }, shownKey = null;
 
     function reset() { m.state = 'countdown'; m.t = 0; m.waiting = true; cd = 0; began = false; shownKey = null; flags = { eat: false, dash: false }; }
 
     m.reset = reset;
     m.shown = function () {
-      if (m.state === 'won' || (m.state === 'running' && m.t >= YA_HOLD)) return null;
+      if (m.state === 'won' || m.state === 'lost' || (m.state === 'running' && m.t >= YA_HOLD)) return null;
       return shownKey;
     };
-    m.pose = function () { return poseAt(path, pace, m.state === 'countdown' ? 0 : m.t); };
+    m.pose = function () {
+      if (m.state === 'lost') { var q = pointAt(path, path.length - STAND_OFF); return { x: q.x, z: q.z, rotY: q.rotY, mode: 'done', dist: path.length }; }    // it cheers beside the tree, not inside it
+      return poseAt(path, pace, m.state === 'countdown' ? 0 : m.t);
+    };
+    m.retry = function () { if (m.state !== 'lost') return false; reset(); return true; };       // AS-0362: the '¡Otra vez!' bubble
     m.eating = function () {
       return m.state !== 'countdown' && pace.stopFor > 0 && m.t > tEat && m.t < tEat + pace.stopFor ? (m.t - tEat) / pace.stopFor : 0;
     };
@@ -114,12 +122,16 @@
         }
         return ev;
       }
+      if (m.state === 'lost') { if (ctx.atStart) reset(); return ev; }       // AS-0362: the player is back at the line: the next try is on
       if (m.state !== 'running') return ev;
       m.t += dt;
       if (ctx.atGoal) { m.state = 'won'; ev.push({ type: 'won' }); return ev; }       // the player wins a tie: only a running race can be won
       if (!flags.eat && pace.stopFor > 0 && m.t > tEat) { flags.eat = true; ev.push({ type: 'eat' }); }
       if (!flags.dash && m.t >= tEat + pace.stopFor) { flags.dash = true; if (pace.stopFor > 0) ev.push({ type: 'dash' }); }
-      if (m.t >= finishTime(path, pace)) { m.losses++; ev.push({ type: 'lost' }); reset(); }
+      if (m.t >= finishTime(path, pace)) {
+        m.losses++; ev.push({ type: 'lost' });
+        if (hold) m.state = 'lost'; else reset();       // hold (AS-0362): the rabbit cheers at the tree until retry() / the player is back at the line
+      }
       return ev;
     };
     return m;

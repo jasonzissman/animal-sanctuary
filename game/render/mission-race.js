@@ -7,6 +7,8 @@
  * AS-0356: once the race is won (view().medal) a low-poly gold medal on a ribbon pops in above the player and turns until the mission ends (the finish photo shows it).
  * AS-0355: during the race (view().race) the rabbit runs the flag path with long hops, puts its head down at its carrot (an orange cone that shrinks while it
  * is eaten) and waits at the line before "ya"; flags go back to white when the race restarts. Only the course's own meshes are raycast, never the whole scene. Nothing is drawn unless the mission runs.
+ * AS-0362: when the race ends the rabbit reacts (view().reaction; SA.raceReact): it hops and twirls if it won, wobbles and droops if you did. When it won, a small
+ * '¡Otra vez!' bubble (an arrow loop icon + the two words) hangs at the big tree; a tap on it calls thing.retry() (the countdown then waits at the start line).
  *   update(dt)   once per frame; returns the group it manages
  *   tapAt(x, y)  client coordinates -> true when the rabbit / tree was hit and the tap counted
  */
@@ -95,6 +97,36 @@
     return g;
   }
 
+  // The '¡Otra vez!' bubble (AS-0362): a soft white ball with a little looping arrow (a torus with an arrowhead cone) so the icon reads without any text, plus the short
+  // words "¡Otra vez!" on a canvas label when a canvas exists. Group-local, centred on its own origin; a tap anywhere on the ball counts (generous: the ball is big).
+  function buildRetryBubble(THREE, doc) {
+    var g = new THREE.Group();
+    var ball = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, emissive: 0x666666 }));
+    g.add(ball);
+    var loop = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.11, 6, 14, Math.PI * 1.5), lam(THREE, 0x2f8f4e));
+    loop.position.z = 0.9;
+    var head = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.5, 4), lam(THREE, 0x2f8f4e));
+    head.position.set(0.5, 0.0, 0.9);
+    head.rotation.z = Math.PI;
+    g.add(loop); g.add(head);
+    var label = null;
+    try {
+      var cv = doc && doc.createElement && doc.createElement('canvas'), cx = cv && cv.getContext && cv.getContext('2d');
+      if (cx) {
+        cv.width = 256; cv.height = 96;
+        cx.fillStyle = 'rgba(255,255,255,0.92)'; cx.fillRect(0, 0, 256, 96);
+        cx.font = '900 54px sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillStyle = '#24543a';
+        cx.fillText('¡Otra vez!', 128, 50);
+        label = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, fog: false }));
+        label.raycast = function () {};
+        label.scale.set(2.6, 0.98, 1);
+        label.position.y = 1.7;
+        g.add(label);
+      }
+    } catch (e) { label = null; }
+    return { group: g, ball: ball };
+  }
+
   SA.render.createMissionRace = function (THREE, opts) {
     var thing = opts.thing || SA.missionRace;
     var build = SA.render.animalBuilder(THREE);
@@ -102,10 +134,11 @@
     group.name = 'missionRace';
     opts.scene.add(group);
     var key = null, flags = [], ring = null, bigTree = null, rabbit = null, carrot = null, medal = null, medalAt = 0, t = 0, shown = {}, popAt = {};
+    var bubble = null, reactKind = null, reactAt = 0;      // AS-0362: the retry bubble and the rabbit's reaction clock
 
     function rebuild(cur) {
       while (group.children.length) group.remove(group.children[0]);
-      flags = []; ring = null; bigTree = null; rabbit = null; carrot = null; medal = null; shown = {}; popAt = {};
+      flags = []; ring = null; bigTree = null; rabbit = null; carrot = null; medal = null; shown = {}; popAt = {}; bubble = null; reactKind = null;
       if (!cur) return;
       var st = buildStart(THREE, cur.start.r);
       st.position.set(cur.start.x, cur.start.y, cur.start.z);
@@ -166,6 +199,31 @@
       } else if (rabbit) {
         rabbit.position.y = rabbit.userData.baseY + (v && v.talk ? Math.abs(Math.sin(t * 5)) * 0.18 : 0);     // it hops while it waits to be talked to
       }
+      // AS-0362: the race is over: the winning rabbit celebrates, the one you beat droops funnily (the pose numbers come from the pure SA.raceReact).
+      var re = v && v.reaction;
+      if (rabbit && re && SA.raceReact) {
+        if (re.kind !== reactKind) { reactKind = re.kind; reactAt = t; }
+        var rp = SA.raceReact.pose(re.kind, t - reactAt);
+        rabbit.position.set(re.x, re.y + rp.dy, re.z);
+        rabbit.rotation.set(rp.rotX, re.rotY + rp.spin, rp.rotZ);
+        rabbit.scale.y = rabbit.scale.x * rp.sy;
+      } else if (rabbit) {
+        if (reactKind) { rabbit.rotation.x = 0; rabbit.rotation.z = 0; rabbit.rotation.y = cur ? cur.rabbit.rotY : 0; reactKind = null; }       // the retry: stand up straight again
+        rabbit.scale.y = rabbit.scale.x;
+      }
+      // The '¡Otra vez!' bubble hangs by the big tree, on the side facing the start, for as long as the rabbit's win waits for a retry.
+      var showBubble = !!(v && v.retry && cur);
+      if (showBubble && !bubble) { bubble = buildRetryBubble(THREE, root.document); group.add(bubble.group); }
+      if (bubble) {
+        bubble.group.visible = showBubble;
+        if (showBubble) {
+          var dx = cur.start.x - cur.goal.x, dz = cur.start.z - cur.goal.z, dl = Math.hypot(dx, dz) || 1;
+          bubble.group.position.set(cur.goal.x + dx / dl * 3.2, cur.goal.y + 2.6 + Math.sin(t * 3) * 0.2, cur.goal.z + dz / dl * 3.2);
+          var bs = 0.8 * (1 + Math.sin(t * 5) * 0.06);
+          bubble.group.scale.set(bs, bs, bs);
+          bubble.group.rotation.y = Math.atan2(dx, dz);
+        }
+      }
       if (carrot) {
         carrot.visible = !(rc && rc.ate);
         var cs = 1.4 * (rc && rc.eat ? Math.max(0.25, 1 - rc.eat * 0.75) : 1);
@@ -197,6 +255,11 @@
     function tapAt(x, y) {
       if (!opts.canvas || !opts.camera || (SA.picking && SA.picking.isPaused && SA.picking.isPaused())) return false;
       var v = thing.view ? thing.view() : null;
+      if (v && v.retry && bubble && bubble.group.visible && thing.retry) {         // AS-0362: the '¡Otra vez!' bubble: a tap starts the next try
+        var rr = rayAt(x, y);
+        group.updateMatrixWorld(true);
+        if (rr && rr.intersectObject(bubble.ball, false).length) { var rt = thing.retry(); return !!rt && rt.status === 'retry'; }
+      }
       if (!v || !(v.talk || v.photo)) return false;
       var node = v.talk ? rabbit : bigTree;
       if (!node) return false;

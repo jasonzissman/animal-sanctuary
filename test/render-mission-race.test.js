@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FILES = ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
-  'game/data/vocab.js', 'game/animal-plan.js', 'game/gait.js', 'game/render/animals.js', 'game/render/mission-race.js'];
+  'game/data/vocab.js', 'game/animal-plan.js', 'game/gait.js', 'game/render/animals.js', 'game/mission-race-react.js', 'game/render/mission-race.js'];
 
 function world() {
   const ctx = vm.createContext({ console });
@@ -135,4 +135,45 @@ test('AS-0356: once the race is won a gold medal pops in over the player, follow
   view = null;
   r.update(0.1);
   assert.equal(r.group.children.length, 0, 'gone with the course');
+});
+
+test('AS-0362: the rabbit celebrates when it wins (hops, twirls), droops when you win; a "¡Otra vez!" bubble hangs by the tree and a tap on it retries', () => {
+  const { SA, THREE } = world();
+  const cur = state();
+  const calls = [];
+  let view = { talk: false, photo: false, passed: [], reaction: null, retry: false };
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 500);
+  const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }) };
+  const thing = { current: () => cur, view: () => view, retry: () => { calls.push('retry'); return { status: 'retry' }; } };
+  const r = SA.render.createMissionRace(THREE, { scene: new THREE.Scene(), thing, canvas, camera });
+  r.update(0.1);
+  const n = r.group.children.length;
+  const rabbit = r.group.children[6];
+  view = { ...view, retry: true, reaction: { kind: 'celebrate', x: 0, y: 1, z: 47.8, rotY: 0 } };
+  let high = 0, turned = 0;
+  for (let i = 0; i < 30; i++) { r.update(0.05); high = Math.max(high, rabbit.position.y - 1); turned = Math.max(turned, rabbit.rotation.y); }
+  assert.equal(rabbit.position.z, 47.8, 'it cheers beside the tree');
+  assert.ok(high > 0.5 && turned > 1, 'hops and twirls: ' + high + ' ' + turned);
+  assert.equal(r.group.children.length, n + 1, 'the ¡Otra vez! bubble is added');
+  const bubble = r.group.children[n];
+  assert.equal(bubble.visible, true);
+  assert.ok(Math.abs(bubble.position.z - 46.8) < 1e-6 && bubble.position.y > 3, 'by the big tree, on the side facing the start');
+  const look = (x, y, z, lx, ly, lz) => { camera.position.set(x, y, z); camera.lookAt(lx, ly, lz); camera.updateMatrixWorld(true); };
+  look(0, 3.8, 38, 0, 3.8, 46.8);
+  assert.equal(r.tapAt(100, 100), true, 'a tap on the bubble');
+  assert.deepEqual(calls, ['retry']);
+  look(0, 12, 38, 0, 12, 20);
+  assert.equal(r.tapAt(100, 100), false, 'a tap elsewhere does nothing');
+  assert.equal(calls.length, 1);
+  view = { ...view, retry: false, reaction: null };
+  r.update(0.1);
+  assert.equal(bubble.visible, false, 'the bubble goes once the retry starts');
+  assert.equal(rabbit.rotation.z, 0);
+  view = { ...view, reaction: { kind: 'sad', x: 0, y: 1, z: 30, rotY: 0 } };
+  let wobble = 0;
+  for (let i = 0; i < 10; i++) { r.update(0.05); wobble = Math.max(wobble, Math.abs(rabbit.rotation.z)); }
+  assert.ok(wobble > 0.05, 'wobbles');
+  for (let i = 0; i < 100; i++) r.update(0.1);
+  assert.ok(rabbit.rotation.x > 0.3 && rabbit.scale.y < rabbit.scale.x && Math.abs(rabbit.rotation.z) < 1e-6, 'then settles into a droop');
+  assert.equal(rabbit.position.y, 1, 'it stays on the ground');
 });

@@ -2,7 +2,9 @@
  *
  *   SA.terrain.groundColor(x, z, height, seed[, out]) -> { r, g, b }   channels 0..1, deterministic for the same inputs.
  *       Pass `out` (any { r, g, b }) to reuse it and allocate nothing. The biome comes from SA.map.STRIPS (data order, west to east).
- *   SA.terrain.BLEND_HALF   half the width (metres) of the soft blend across every biome border (the blend is 2 x this wide)
+ *   SA.terrain.wetBank(dist) -> 0..1 wet-bank strength from the distance to a forest stream centre line (AS-0304; groundColor darkens by it
+ *       using SA.forestStreams.distance); SA.terrain.applyWet(o, s) darkens { r, g, b } in place.
+ *   SA.terrain.BLEND_HALF  half the width (metres) of the soft blend across every biome border (the blend is 2 x this wide)
  *
  * Looks: bosque = grass in three greens with dry and flowery patches; selva = dark rich soil with moss; desierto = sand with
  * ripple stripes and lighter crests; montana = grey scree with snow patches that grow with height (solid white on the high peaks).
@@ -91,6 +93,26 @@
   // Mountain trail (AS-0309): sandy gravel in two tones, lighter than the scree, still darker than the snow so it shows all the way up.
   var TRAIL_HI = -50, TRAIL_A = hex('#d9c9a0'), TRAIL_B = hex('#c9b88d');
 
+  // Wet bank (AS-0304): the ground beside a forest stream is darker and a little browner. Full strength inside WET_FULL metres of the
+  // stream's centre line (the water is at most ~0.95 wide), fading smoothly to nothing at WET_REACH.
+  var WET_FULL = 1.0, WET_REACH = 3.2, WET_DARKEN = 0.4, WET_BROWN = hex('#3d3626'), WET_MIX = 0.2;
+
+  /** Wet-bank strength 0..1 for a distance (metres) from a stream centre line: 1 at the water, a smooth falloff, 0 when far (or Infinity). */
+  function wetBank(dist) {
+    if (!(dist < WET_REACH)) return 0;
+    return smooth((WET_REACH - dist) / (WET_REACH - WET_FULL));
+  }
+
+  /** Darken `o` (any { r, g, b }) by a wet-bank strength 0..1, in place. Pure; allocates nothing. */
+  function applyWet(o, s) {
+    if (!(s > 0)) return o;
+    var k = 1 - WET_DARKEN * s, m = WET_MIX * s;
+    o.r = o.r * k + (WET_BROWN[0] - o.r * k) * m;
+    o.g = o.g * k + (WET_BROWN[1] - o.g * k) * m;
+    o.b = o.b * k + (WET_BROWN[2] - o.b * k) * m;
+    return o;
+  }
+
   var STYLES ={ bosque: forest, selva: jungle, desierto: desert, montana: mountain };
   var scratch = { r: 0, g: 0, b: 0 };
 
@@ -125,6 +147,7 @@
         o.b += (DIRT_A[2] + (DIRT_B[2] - DIRT_A[2]) * dn - o.b) * k;
       }
     }
+    if (SA.forestStreams && x < FOREST_HI + 3 && x > FOREST_LO - 3) applyWet(o, wetBank(SA.forestStreams.distance(x, z)));   // AS-0304: darker wet banks
     if (SA.mountainTrail && x < TRAIL_HI) {   // AS-0309: the switchback trail is lighter, warmer ground than the grey scree and the snow beside it
       var trail = SA.mountainTrail.strength(x, z);
       if (trail > 0) {
@@ -139,5 +162,5 @@
     return o;
   }
 
-  SA.terrain = { groundColor: groundColor, BLEND_HALF: BLEND_HALF, noise: noise };
+  SA.terrain = { groundColor: groundColor, BLEND_HALF: BLEND_HALF, noise: noise, wetBank: wetBank, applyWet: applyWet, WET_REACH: WET_REACH };
 })(typeof window !== 'undefined' ? window : globalThis);

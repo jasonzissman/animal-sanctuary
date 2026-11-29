@@ -184,7 +184,7 @@
       var v = h.object.userData.pickVolume;
       if (v === undefined) return;
       var d = near ? near(h) : 0;   // AS-0400: px from the pointer to the part's centre; without it the smallest volume wins
-      if (!(d >= 0)) d = Infinity;
+      if (d !== d) d = Infinity;   // NaN; a negative score (inside the part's drawn disc, AS-0490) is fine: lower = nearer
       var bv = best && best.object.userData.pickVolume;
       if (!best || d < bd || (d === bd && (v < bv || (v === bv && h.distance < best.distance)))) { best = h; bd = d; }
     });

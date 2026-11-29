@@ -65,3 +65,32 @@ test('choosePick with a nearness function: overlapping zones pick the part neare
   assert.equal(part([hit('a', 1, 5, NaN), hit('b', 2, 5, 3)], near), 'b', 'unknown distance loses');
   assert.equal(part([hit('cuerpo', 2, 5, 1), hit('patas', 0.01, 6, 0)], near), 'cuerpo', 'hits far behind the nearest surface are ignored');
 });
+
+test('drawnRadiusPx: the mean half-extent in pixels; 0 when unknown (AS-0490)', () => {
+  const o = { depth: 8, fov: 50, viewH: 600 };
+  assert.ok(Math.abs(Z.drawnRadiusPx([0.3, 0.6, 0.9], o) - pxOf(0.3)) < 1e-9, 'mean 0.6 m -> 0.3 m radius');
+  assert.ok(Math.abs(Z.drawnRadiusPx([1, 1, 1], { ...o, scale: 2 }) - pxOf(1)) < 1e-9, 'the group scale counts');
+  assert.equal(Z.drawnRadiusPx(null, o), 0);
+  assert.equal(Z.drawnRadiusPx([1, 1, 1], { ...o, depth: 0 }), 0);
+});
+
+test('nearScore: distance as a fraction of the part\'s own tap radius (floor = half the minimum zone)', () => {
+  assert.equal(Z.nearScore(0, 100), 0);
+  assert.equal(Z.nearScore(50, 100), 0.5);
+  assert.equal(Z.nearScore(22, 3), 1, 'a tiny part uses MIN_PX / 2 = 22 px');
+  assert.equal(Z.nearScore(32, 3, true), 1, 'and TOUCH_PX / 2 = 32 px for a finger');
+  assert.equal(Z.nearScore(10, undefined), 10 / 22);
+  assert.equal(Z.nearScore(NaN, 5), Infinity);
+  // The point of it: a tap 30 px off a 120 px-wide head's centre is the head's, but one 4 px off a small eye's centre is the eye's.
+  assert.ok(Z.nearScore(30, 60) < Z.nearScore(40, 3), 'cheek -> head');
+  assert.ok(Z.nearScore(4, 3) < Z.nearScore(26, 60), 'on the eye -> eye');
+});
+
+test('choosePick: a fractional score is ranked like any other; NaN never wins', () => {
+  const hit = (part, volume, s) => ({ distance: 5, s, object: { userData: { part, pickVolume: volume } } });
+  const part = (hits) => SA.animalPlan.choosePick(hits, (h) => h.s).object.userData.part;
+  assert.equal(part([hit('cabeza', 1, 0.5), hit('ojos', 0.01, 0.9)]), 'cabeza');
+  assert.equal(part([hit('cabeza', 1, 0.5), hit('ojos', 0.01, 0.2)]), 'ojos');
+  assert.equal(part([hit('cabeza', 1, 0.5), hit('ojos', 0.01, NaN)]), 'cabeza');
+  assert.equal(part([hit('cabeza', 1, -3), hit('ojos', 0.01, 0.1)]), 'cabeza', 'a negative score is just nearer');
+});

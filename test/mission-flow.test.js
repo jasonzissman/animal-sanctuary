@@ -305,7 +305,7 @@ test('care-flow.offer(force, kind) starts that kind with no random chance and on
   assert.equal(flow.offer('tortuga', true, 'espina'), true);
   const task = care.current();
   assert.equal(task.kind, 'espina');
-  for (let i = 0; i < task.rubs; i++) flow.onPick({ animalId: 'tortuga', part: task.part });
+  for (let i = 0; i < task.rubs; i++) flow.onPick({ animalId: 'tortuga', part: task.part, item: 'pinzas' });
   assert.equal(care.active(), false);
   timers.forEach((fn) => fn());
   assert.equal(done.taskId, 'quitarespina');

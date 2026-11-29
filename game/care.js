@@ -33,7 +33,8 @@
  *       Tangled wing (kind 'desenredar', cue 'tangled'): the leaf is stuck (the render makes the bird hop, not fly); 3 right
  *       tugs (empty hands on the wing) finish it and the 'done' result carries `gives` (item id the flow adds to the inventory)
  *       and `say` (vocab key spoken instead of "¡Muy bien!"). Thorn (kind 'espina', cue 'limp', only animals with patas): the
- *       animal limps; 2 tugs on a paw finish it, gives the 'espina' and says "¡Ya camina bien!".
+ *       animal limps; 2 tugs on a paw with las pinzas (item 'pinzas', AS-0460) finish it and say "¡Ya camina bien!"; the thorn is not kept
+ *       (no `gives`). Empty hands on the thorny paw are a 'tool' miss; SA.careFlow turns it into the "Usa las pinzas" hint.
  *   care.active() -> boolean     care.current() -> task | null
  */
 (function (root) {

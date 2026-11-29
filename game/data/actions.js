@@ -76,9 +76,10 @@
     // A leaf or twig stuck on a bird's wing: tug it off with empty hands (Space on the wing) and it can fly again.
     { id: 'desenredar', item: 'hands', parts: ['alas'], verb: { es: 'quitar', imperative: 'Quita' }, reaction: 'flap', sfx: 'pop',
       cue: 'tangled', say: 'phrase:yapuedevolar' },
-    // A thorn in a paw: the animal limps and shows a thorn bit on one paw; two tugs with empty hands pull it out and it is yours.
-    { id: 'quitarespina', item: 'hands', parts: ['patas'], verb: { es: 'quitar', imperative: 'Quita' }, reaction: 'nod', sfx: 'pop',
-      cue: 'limp', gives: 'espina', say: 'phrase:yacaminabien' },
+    // A thorn in a paw: the animal limps and shows a thorn bit on one paw; two tugs with las pinzas pull it out (the thorn is not kept).
+    // Empty hands only get the gentle "Usa las pinzas" hint (SA.toolHint) and never remove it (AS-0460).
+    { id: 'quitarespina', item: 'pinzas', parts: ['patas'], verb: { es: 'quitar', imperative: 'Quita' }, reaction: 'nod', sfx: 'pop',
+      cue: 'limp', say: 'phrase:yacaminabien' },
     { id: 'alimentar', item: 'food', parts: [], verb: { es: 'dar de comer', imperative: 'Dale' }, reaction: 'boing', sfx: 'pop' }
   ]);
 })(typeof window !== 'undefined' ? window : globalThis);

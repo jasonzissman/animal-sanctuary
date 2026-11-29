@@ -814,7 +814,7 @@ current; when your change sets or changes something future tickets must follow, 
   Built (AS-0108): `render/target-outline.js` draws a warm yellow, gently pulsing back-face shell (one shared material, no
   per-frame allocation) on `spaceUse.target()` only; it is also the climbable-tree cue, so never add a second highlight.
   Mouse hover glow is separate.
-- **Care is physical and silly.** Brush fur (brushing is how an animal gets clean; AS-0455 removed washing; AS-0459 removed the bandage and the scraped-part task, and thorns still come out with hands until the tweezers slices), rub *la barriga*, feed by hand, tug a leaf
+- **Care is physical and silly.** Brush fur (brushing is how an animal gets clean; AS-0455 removed washing; AS-0459 removed the bandage and the scraped-part task, and AS-0460: thorns come out only with *las pinzas*, two tugs; empty hands on the thorny paw get a gentle "Usa las pinzas" hint, `SA.toolHint` lights the pinzas hotbar slot; the pulled thorn is not kept: the `espina` item is gone and `SA.save` drops it from old inventories), rub *la barriga*, feed by hand, tug a leaf
   off a tangled wing so the bird can fly. The wrong tool or part gets a funny reaction plus the Spanish words, never
   a penalty.
   Built (AS-0082): tool actions are data in `game/data/actions.js` (`{ id, item: itemId | "hands" | "food", parts, verb {es,
@@ -831,7 +831,7 @@ current; when your change sets or changes something future tickets must follow, 
   and speaks "¡Ya puede volar!". Optional action fields `cue`/`gives`/`say` are the pattern for other "stuck" care needs.
   Built (AS-0241): the visible cue is data. Action field `cue` (one of `SA.actions.CUES`: `'tangled'`, `'limp'`; `tangled: true` stays an
   alias of `cue: 'tangled'`) rides on the care task and the done result (`cue`, `tangled`); `ambient.setCue` and `care-fx` pick the
-  animation by the cue value, never by animal id. Action `quitarespina` (empty hands on *las patas*, cue `limp`, gives `espina`, says
+  animation by the cue value, never by animal id. Action `quitarespina` (item `pinzas` on *las patas*, cue `limp`, gives nothing, says
   "¡Ya camina bien!") + care task kind `espina` "Quita la espina de las patas" (2 tugs, only animals with patas): the animal steps in
   place with an uneven limp (`SA.gait.limp`, the first paw hardly swings) and a thorn bit shows on one paw; done: `fx.free(id, cue)`.
   A new need is a data row plus a cue (add a cue = add it to `CUES` and give ambient/care-fx a look for it).

@@ -46,7 +46,6 @@
     item('charca', '💧', 'la charca', 'pond', 'f', 'habitat', false),
     item('puente', '🌉', 'el puente', 'bridge', 'm', 'habitat', false),
     item('fresa', '🍓', 'la fresa', 'strawberry', 'f', 'food', true),
-    item('espina', '🌵', 'la espina', 'thorn', 'f', 'find', true),      // pulled out of a paw (action quitarespina)
     item('pluma', '🪶', 'la pluma', 'feather', 'f', 'find', false),     // AS-0336: the feather Mission 6 finds near the mountain trail
     item('bellota', '🌰', 'la bellota', 'acorn', 'f', 'find', false),   // AS-0348: the shiny acorn the mouse family gives back in Mission 8
     // AS-0351: what Mission 9 gathers near the build spot before building the rabbit home (mission-only pickups, kept in the bag)

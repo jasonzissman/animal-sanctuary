@@ -390,7 +390,7 @@ test('flow (feed): shows the tray, counts aloud, bounces wrong food with a giggl
   assert.equal(f.timers.length, 1);
 });
 
-test('flow (thorn): a tug on the paw shows the hand icon, sets a rub target and draws no bandage', () => {
+test('flow (thorn): a tug on the paw with las pinzas shows the pinzas icon, sets a rub target and draws no bandage', () => {
   const f = flowSetup();
   const only = { ...f.care, maybeStart: (id) => f.care.maybeStart(id, true, 'espina') };
   const flow = f.SA.careFlow.create({ care: only, view: { showCare: (r) => f.calls.push(['showCare', r]), celebrate() {}, confetti() {}, toast() {} },
@@ -398,10 +398,10 @@ test('flow (thorn): a tug on the paw shows the hand icon, sets a rub target and 
     audio: { say() {}, sfx() {} }, later: (fn, ms) => f.timers.push([fn, ms]) });
   assert.equal(flow.offer('conejo'), true);
   const task = f.care.current();
-  assert.equal(f.calls.find((c) => c[0] === 'showCare')[1].icon, '✋');
+  assert.equal(f.calls.find((c) => c[0] === 'showCare')[1].icon, f.SA.data.get('items', 'pinzas').icon);
   assert.equal(f.SA.picking.hasRubTarget(), true);
   let res = null;
-  for (let i = 0; i < task.rubs; i++) res = flow.onPick({ animalId: 'conejo', part: task.part });
+  for (let i = 0; i < task.rubs; i++) res = flow.onPick({ animalId: 'conejo', part: task.part, item: 'pinzas' });
   assert.equal(res.status, 'done');
   assert.ok(!f.calls.some((c) => c[0] === 'bandage'));
 });

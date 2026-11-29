@@ -170,3 +170,58 @@ test('camera floor follows the deck under the camera while the player is on it (
   assert.equal(M.cameraFloor(M.POND.x, M.POND.z, 3), pondFloor);
   assert.equal(M.cameraHeight(0, M.POND.x, M.POND.z, 0.6, 1), pondFloor + 0.6);
 });
+
+// AS-0312: confine covers every railed deck, not just rope decks.
+test('confine: river bridge rails can never be slipped through, at any angle, seam or run', () => {
+  const at = (d, u, v) => [d.x + d.dx * u - d.dz * v, d.z + d.dz * u + d.dx * v];
+  const loc = (d, s) => ({ u: (s.x - d.x) * d.dx + (s.z - d.z) * d.dz, v: -(s.x - d.x) * d.dz + (s.z - d.z) * d.dx });
+  for (const d of S.bridges()) {
+    const span = d.halfLen - d.ramp, lim = d.halfWid - d.railR;
+    for (const u of [-span + 0.3, -3.1, -0.2, 0, 0.2, 2.7, span - 0.3]) {
+      for (const side of [-1, 1]) {
+        for (const ang of [-70, -45, -20, 0, 20, 45, 70]) {   // heading relative to straight at the rail
+          for (const run of [false, true]) {
+            const rad = ang * Math.PI / 180, hx = Math.sin(rad), hv = Math.cos(rad) * side;   // (along, across) of the walking direction
+            const dirx = d.dx * hx - d.dz * hv, dirz = d.dz * hx + d.dx * hv;
+            const [x0, z0] = at(d, u, 0);
+            let s = { x: x0, z: z0, heading: Math.atan2(dirx, dirz), y: P.heightAt(x0, z0), climb: null };
+            let gone = false;   // sliding along a rail to its end and stepping off onto the open ramp is by design; only a sideways exit mid-span is a slip
+            for (let t = 0; t < 4 && !gone; t += DT) {
+              const prev = s;
+              s = S.confine(prev, SA.climb.step(prev, { forward: 1, run }, DT, S.solids()));   // what the camera rig does each frame
+              const l = loc(d, s);
+              if (Math.abs(l.u) > span) gone = true;
+              else assert.ok(Math.abs(l.v) <= lim + 1e-9, `${d.id} slipped out at u=${u} side ${side} ang ${ang} run ${run}: v=${l.v}`);
+            }
+          }
+        }
+      }
+    }
+  }
+});
+
+test('confine: a long step through a seam is clamped inside; ramps, banks and other places stay free', () => {
+  const d = S.bridges()[0], span = d.halfLen - d.ramp, lim = d.halfWid - d.railR;
+  const at = (u, v) => [d.x + d.dx * u - d.dz * v, d.z + d.dz * u + d.dx * v];
+  const loc = (s) => ({ u: (s.x - d.x) * d.dx + (s.z - d.z) * d.dz, v: -(s.x - d.x) * d.dz + (s.z - d.z) * d.dx });
+  const prev = { x: at(0, 0)[0], z: at(0, 0)[1], y: 3, heading: 0, climb: null };
+  const out = S.confine(prev, { x: at(1.3, 4)[0], z: at(1.3, 4)[1], y: 3, heading: 0, climb: null, extra: 9 });
+  assert.ok(Math.abs(loc(out).v) < lim && Math.abs(loc(out).u - 1.3) < 1e-9 && out.extra === 9, 'back between the rails, same place along the deck');
+  const side = { ...prev, x: at(0, 3)[0], z: at(0, 3)[1] };
+  assert.equal(S.confine(side, side), side, 'a step that stays inside is untouched');
+  const ramp = { ...prev, x: at(span + 1, 4)[0], z: at(span + 1, 4)[1] };
+  assert.equal(S.confine(prev, ramp), ramp, 'the rails stop where the ramps begin');
+  const onRamp = { ...prev, x: at(span + 1, 0)[0], z: at(span + 1, 0)[1] };
+  assert.equal(S.confine(onRamp, { ...onRamp, x: at(span + 1, 4)[0], z: at(span + 1, 4)[1] }).x, at(span + 1, 4)[0], 'stepping off a ramp sideways is free');
+  const bank = { ...prev, x: at(0, 6)[0], z: at(0, 6)[1] };
+  assert.equal(S.confine(bank, { ...bank, x: bank.x + 1 }).x, bank.x + 1, 'someone outside the rails is not confined');
+  const climbing = { ...prev, x: at(0, 4)[0], z: at(0, 4)[1], climb: { mode: 'up' } };
+  assert.equal(S.confine(prev, climbing), climbing);
+  S.setPlaced([{ prop: 'puente', x: 0, z: 0 }]);
+  try {
+    const pd = S.decks().find((x) => x.railR === 0.1), pp = { x: pd.x, z: pd.z, y: 1, heading: 0, climb: null };
+    const po = S.confine(pp, { ...pp, z: pd.z + 4 });
+    assert.ok(Math.abs(po.z - pd.z) < pd.halfWid - pd.railR, 'a placed puente is confined the same way');
+    assert.equal(S.confine(pp, { ...pp, x: pd.x + pd.halfLen + 1 }).x, pd.x + pd.halfLen + 1, 'its open ends are free');
+  } finally { S.setPlaced([]); }
+});

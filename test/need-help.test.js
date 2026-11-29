@@ -107,20 +107,22 @@ test('hands tasks are decided from the need\'s care data; a held tool pulses the
   assert.deepEqual([...hands], ['hoja', 'susto'], 'the belly rub and the leaf on a wing want empty hands (decided by rule, not by id)');
   assert.equal(SA.needHelp.lines('susto').hands, true);
   assert.equal(SA.needHelp.lines('espina').hands, false);
-  const slots = [{ slot: 1, id: 'camara' }, { slot: 2, id: 'pinzas' }, { slot: 3, id: 'botella' }];
+  const slots = [{ slot: 0, id: 'mano' }, { slot: 1, id: 'camara' }, { slot: 2, id: 'pinzas' }, { slot: 3, id: 'botella' }];
   const hint = (id, equipped) => JSON.parse(JSON.stringify(SA.needHelp.handsHint(id, { equipped, slots })));
-  assert.deepEqual(hint('susto', 'pinzas'), { hands: true, holding: true, pulseIcon: true, highlightSlot: 2 });
+  // AS-0549: the hint lights the ✋ slot (0: tap it to switch to the hand), not the held tool's slot
+  assert.deepEqual(hint('susto', 'pinzas'), { hands: true, holding: true, pulseIcon: true, highlightSlot: 0 });
   assert.deepEqual(hint('susto', null), { hands: true, holding: false, pulseIcon: false, highlightSlot: null });
   assert.deepEqual(hint('espina', 'pinzas'), { hands: false, holding: false, pulseIcon: false, highlightSlot: null });
   // the hotbar's source: the focused need while faced, or ~2 s after a tool was tried
   assert.equal(SA.needHelp.handsSlot({ equipped: 'pinzas', slots }), null);
   SA.needHelp.setFocus('susto');
-  assert.equal(SA.needHelp.handsSlot({ equipped: 'botella', slots }), 3);
+  assert.equal(SA.needHelp.handsSlot({ equipped: 'botella', slots }), 0);
+  assert.equal(SA.needHelp.handsSlot({ equipped: null, slots }), null, 'with the hand already selected there is nothing to light');
   SA.needHelp.setFocus('espina');
   assert.equal(SA.needHelp.handsSlot({ equipped: 'botella', slots }), null, 'a tool task never lights the hands slot');
   assert.equal(SA.needHelp.pulseHands('espina'), false);
   assert.equal(SA.needHelp.pulseHands('susto', { now: () => 1000 }), true);
-  assert.equal(SA.needHelp.handsSlot({ equipped: 'pinzas', slots, now: () => 1500 }), 2);
+  assert.equal(SA.needHelp.handsSlot({ equipped: 'pinzas', slots, now: () => 1500 }), 0);
   assert.equal(SA.needHelp.handsSlot({ equipped: 'pinzas', slots, now: () => 3500 }), null, 'the pulse ends');
 });
 
@@ -138,8 +140,8 @@ test('a tool tried on the scared animal pulses the held slot; no "wrong" text is
   flow.offer(id);
   flow.onPick({ animalId: id, part: 'barriga', item: 'cepillo' });
   assert.deepEqual(toasts, ['✋ Acaríciale la barriga']);
-  const slots = [{ slot: 4, id: 'cepillo' }];
-  assert.equal(SA.needHelp.handsSlot({ equipped: 'cepillo', slots }), 4);
+  const slots = [{ slot: 0, id: 'mano' }, { slot: 4, id: 'cepillo' }];
+  assert.equal(SA.needHelp.handsSlot({ equipped: 'cepillo', slots }), 0, 'AS-0549: the ✋ slot pulses');
 });
 
 test('render: the ✋ pulses (a bigger icon texture alternates) only while a tool is in hand near a hands task', () => {

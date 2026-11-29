@@ -59,7 +59,7 @@ test('Mission 6: la pluma shows in the mission slot only while a step needs it, 
   SA.inventory.add('pluma');                                       // a leftover on the photo step: nothing needs it, so it is not on the bar
   go(SA, 4);
   assert.deepEqual(finds(SA), []);
-  assert.equal(SA.hotbar.slots().length, 9);
+  assert.equal(SA.hotbar.slots().length, 10, '✋ + nine');
 });
 
 test('a find held with no mission running never shows on the bar', () => {
@@ -79,7 +79,7 @@ test('Mission 9: three stackable finds are held but only ONE rides in the slot, 
   assert.deepEqual(finds(SA), ['hoja']);
   go(SA, 6);
   assert.deepEqual(finds(SA), ['hierba']);
-  assert.equal(SA.hotbar.slots().length, SA.hotbar.MAX_SLOTS);
+  assert.equal(SA.hotbar.slots().length, SA.hotbar.MAX_SLOTS + 1, 'the ✋ slot is extra');
   go(SA, 7);                                                       // the photo: nothing is needed any more
   assert.deepEqual(finds(SA), []);
 });

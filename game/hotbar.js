@@ -1,5 +1,9 @@
 /* SA.hotbar: pure slot/key mapping over SA.inventory (no THREE, no DOM). Load after game/inventory.js.
  *
+ * AS-0549: slot 0 is ALWAYS ✋ la mano (id 'mano', first on the bar, key 0, not counted in MAX_SLOTS) and exactly one slot is equipped: the hand
+ * is equipped whenever nothing else is held (inventory.equipped() === null, so care/petting/missions treat it as empty hands, unchanged).
+ * Tapping the held tool's slot, pressing 0 or tapping ✋ returns to the hand; tapping ✋ while it is selected keeps it (result 'none').
+ *
  * Slots (up to MAX_SLOTS = 10) are Jason's fixed set (AS-0486) plus held finds, in items.js order; keys 1-9 equip the first nine, a tap
  * reaches the 10th; anything past it is not on the bar (the 10th is the one mission 'find' slot).
  * - slots() -> [{ slot, id, count, icon, equipped, kind, cost }] (only filled slots; empty slots do not exist). Order = items.js order:
@@ -22,6 +26,7 @@
 (function (root) {
   'use strict';
   var SA = root.SA;
+  var HAND = 'mano';   // AS-0549: the hand slot's item id (items.js kind 'hand'); "in hand" = SA.inventory.equipped() === null
   var MAX_SLOTS = 10;   // AS-0486: the fixed set (cámara, pinzas, botella, cepillo, fresa + 4 habitat items = 9) + 1 mission 'find' slot
 
   // AS-0448: a habitat item (arbol, flores, charca, puente) is a prop id; its star cost comes from game/data/props.js. null for other items.
@@ -54,11 +59,15 @@
     }
     var defs = SA.data.all('items').filter(function (def) { return def.kind !== 'find' && (def.kind === 'habitat' || def.always || held[def.id] > 0); }).concat(finds);
     var stars = starCount();
-    return defs.slice(0, MAX_SLOTS).map(function (def, i) {
+    var out = defs.slice(0, MAX_SLOTS).map(function (def, i) {
       var cost = costOf(def);
       return { slot: i + 1, id: def.id, count: held[def.id] || (def.kind === 'habitat' ? 1 : 0), icon: def.icon, equipped: def.id === eq, kind: def.kind, cost: cost,
         affordable: affordable(cost, stars) };
     });
+    // AS-0549: ✋ la mano is always the FIRST slot (slot 0, key 0, not counted in MAX_SLOTS) and is equipped whenever nothing else is held.
+    var hand = SA.data.get('items', HAND);
+    if (hand) out.unshift({ slot: 0, id: HAND, count: 1, icon: hand.icon, equipped: !eq, kind: hand.kind, cost: null, affordable: true });
+    return out;
   }
 
   // The prop to place while a habitat item is armed (the item id is the prop id), or null (nothing armed / another kind of item).
@@ -68,27 +77,31 @@
   }
 
   function slotItem(n) {
-    if (typeof n !== 'number' || n !== Math.floor(n) || n < 1 || n > MAX_SLOTS) return null;
-    var s = slots()[n - 1];
+    if (typeof n !== 'number' || n !== Math.floor(n) || n < 0 || n > MAX_SLOTS) return null;
+    var s = slots().filter(function (x) { return x.slot === n; })[0];
     return s ? s.id : null;
   }
 
   function none() { return { action: 'none', id: null }; }
 
+  // AS-0549: back to the hand. Already in the hand: nothing changes, it stays selected.
+  function handsFree() {
+    var had = SA.inventory.equipped();
+    if (!had) return none();
+    SA.inventory.unequip();
+    return { action: 'unequip', id: had };
+  }
+
   function equipSlot(n, toggle) {
     var id = slotItem(n);
     if (!id) return none();
+    if (id === HAND) return handsFree();
     if (toggle && SA.inventory.equipped() === id) { SA.inventory.unequip(); return { action: 'unequip', id: id }; }
     return SA.inventory.equip(id) ? { action: 'equip', id: id } : none();
   }
 
   function pressKey(key) {
-    if (key === '0') {
-      var had = SA.inventory.equipped();
-      if (!had) return none();
-      SA.inventory.unequip();
-      return { action: 'unequip', id: had };
-    }
+    if (key === '0') return handsFree();
     if (typeof key !== 'string' || !/^[1-9]$/.test(key)) return none();
     return equipSlot(Number(key), false);
   }

@@ -16,7 +16,7 @@
   var SA = root.SA;
   var fail = SA.data.fail;
 
-  var KINDS = ['tool', 'habitat', 'food', 'find'];
+  var KINDS = ['tool', 'habitat', 'food', 'find', 'hand'];   // 'hand' (AS-0549): la mano, first on the bar, selected when nothing else is held
 
   function validateItem(it) {
     if (!/^[a-z]+$/.test(it.id)) fail('id', 'must be lowercase ASCII letters');
@@ -40,6 +40,8 @@
 
   var items = [
     // AS-0486: hotbar order = Jason's set: cámara, pinzas, botella, cepillo, fresa, then the 4 building items, then finds.
+    // AS-0549: ✋ la mano is the hotbar's first slot (never held or saved: "in hand" = nothing equipped); the name chip speaks item:mano
+    item('mano', '✋', 'la mano', 'hand', 'f', 'hand', false),
     item('camara', '📷', 'la cámara', 'camera', 'f', 'tool', false),
     // AS-0459: las pinzas (f, plural) replace la venda. AS-0461: there is no tweezers emoji, so the icon is the drawn token (game/icons.js); never 🌵 or 🪡.
     item('pinzas', 'icon:pinzas', 'las pinzas', 'tweezers', 'f', 'tool', false),

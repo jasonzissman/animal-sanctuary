@@ -61,7 +61,7 @@
 
   // For a hands task: is something held that must be put away? -> { hands, holding, pulseIcon, highlightSlot }
   //   pulseIcon     the bubble's ✋ pulses (a tool is in hand)
-  //   highlightSlot the hotbar slot of the held tool (tap it again = empty hands), or null
+  //   highlightSlot the ✋ mano slot (0; AS-0549: tap it to switch to the hand) while a tool is held, or null when the hands are free
   // o = { equipped?, slots? } (defaults read live). Never a message: only the short help line is shown.
   var PULSE_MS = 2000, focus = null, forced = null, forcedUntil = 0;
   function clock(o) { return o && typeof o.now === 'function' ? o.now() : Date.now(); }
@@ -77,7 +77,10 @@
     out.hands = true;
     out.holding = !!equipped;
     out.pulseIcon = out.holding;
-    if (out.holding) for (var i = 0; i < slots.length; i++) if (slots[i] && slots[i].id === equipped) { out.highlightSlot = slots[i].slot; break; }
+    if (out.holding) {   // AS-0549: light the ✋ slot (slot 0), not the held tool's: tap it to go back to the hand
+      out.highlightSlot = 0;
+      for (var i = 0; i < slots.length; i++) if (slots[i] && slots[i].id === 'mano') { out.highlightSlot = slots[i].slot; break; }
+    }
     return out;
   }
 

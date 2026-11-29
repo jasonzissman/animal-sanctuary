@@ -442,6 +442,10 @@ current; when your change sets or changes something future tickets must follow, 
   reloads; a story animal keeps its species id); `save.names = { id: { animalId, name, adj? } }` (optional, no version bump). `render/name-labels.js` floats the
   name over a named animal within ~9 units; a plain Use (no part, no camera) says '¡Hola, Luna la rápida!'; the album shows '💛 Mis amigos' chips. New name/adjective
   words are data rows, never code. Story missions' own photos do not offer the card yet (only the rescue loop does); they can call `SA.names.rescued(animalId)`.
+- **Friend name + one-time pointer (AS-0386).** The friend's name ('Luna la rápida') floats over the friend itself (`render/name-labels.js` reads
+  `SA.friend.current().text` / `view()` and `render/friend.js` `group.userData.top`; the herd twin gets no second label; an unnamed friend has none).
+  Right after the 3rd rescue `SA.rescueLog.record` calls `SA.friend.offerOnce()`: the scientist SAYS `phrase:eligeamigo` once (~1.2 s later), only
+  pointing at the Mis amigos board (no choice, no button). The save flag `friendOffered: true` (optional, no version bump) makes it once ever.
 - **Animal friend (AS-0175).** After 3 rescues (`SA.rescueLog` rows, or 3 named animals) the scientist's talk/greeting adds one short line
   '¡Elige un amigo en el tablero!' (`SA.scientistTalk` role `amigos`, key `phrase:eligeamigo`, only while `SA.friend.pending()`; AS-0469: she has no
   choice role and her card never shows option buttons). `ui/friend-card.js` is now only the rename glue (`SA.friendCard.rename()` calls

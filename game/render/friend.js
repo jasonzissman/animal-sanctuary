@@ -43,6 +43,7 @@
       group.add(node);
       var box = new THREE.Box3().setFromObject(node);
       top = isFinite(box.max.y) ? Math.max(0.6, box.max.y) : 1.2;
+      group.userData.top = top;   // the name label (render/name-labels.js, AS-0386) floats just above this
       makeZs();
     }
 

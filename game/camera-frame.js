@@ -3,6 +3,9 @@
  * nothing to use on the ground), the chase camera eases back, drops a little, raises its look-at point only enough to keep the
  * player's feet AND the animal on screen, and widens the view slightly. Up a canopy it frames the branches around you.
  * On open ground every offset is 0 and the normal chase view returns.
+ * AS-0402 (seeing ahead wins over seeing treetops): while the player moves or turns on the ground the framing adds NOTHING; a perched
+ * animal ahead frames only after ~1.2 s standing still, softly and capped (<= 2.5 deg pitch, 1.5 m back, 1.5 m look-at), eased in slowly
+ * (SA.camera.frameRate). Up a canopy / climbing the full framing stays. ctx.moving = the player moves or turns now.
  *
  *   SA.camera.frameAbove(player, points, o?, ctx?) -> { weight, addDist, addPitch, addLookY, addFov }
  *       player { x, z, y?, heading?, climb? }  points [{ x, y, z }] (perched animals, canopy pickups: world positions)
@@ -25,9 +28,10 @@
     fullRange: 6,     // weight is 1 inside this, fading to 0 at `range`
     minAbove: 1.5,    // an animal this much higher than the player counts as "above" (on the ground)
     canopyBelow: 3,   // up a tree: branches down to this far below still count
-    addDist: 4, addPitch: -6, addFov: 8, canopyLook: 1.5, lookPerUnit: 0.5, maxLook: 4,
+    addDist: 4, addPitch: -6, addFov: 8, canopyLook: 1.5, lookPerUnit: 0.5, maxLook: 4,   // up a canopy / climbing (AS-0116)
+    groundDist: 1.5, groundPitch: -2.5, groundFov: 3, groundLook: 1.5,   // AS-0402: the soft, capped look-up on the ground (a fraction of the canopy's)
     coneDeg: 50,      // a perched animal counts only within this angle either side of the player's heading
-    holdSec: 0.6,     // stand (nearly) still this long before the camera tilts up to a perched animal
+    holdSec: 1.2,     // stand (nearly) still this long before the camera tilts up to a perched animal (AS-0402: seeing ahead wins)
     stillSpeed: 0.3,  // units/s: slower than this counts as standing still
     animalTop: 0.6,   // the animal's centre is its perch y + this (so its body, not just its feet, is framed)
     margin: 0.85,     // keep both the feet and the animal inside this fraction of the half-fov
@@ -56,6 +60,7 @@
 
   function frameAbove(player, points, o, ctx) {
     o = o || F; ctx = ctx || {};
+    if (!(player && player.climb) && ctx.moving) return { weight: 0, addDist: 0, addPitch: 0, addLookY: 0, addFov: 0 };   // running past trees adds nothing (AS-0402)
     var px = num(player && player.x, 0), pz = num(player && player.z, 0), py = num(player && player.y, 0);
     var heading = player && typeof player.heading === 'number' && isFinite(player.heading) ? player.heading : null;
     var inCanopy = !!(player && player.climb);
@@ -75,8 +80,13 @@
     }
     if (inCanopy) bestW = 1;   // up a tree you always see the canopy around you
     if (!(bestW > 0)) return { weight: 0, addDist: 0, addPitch: 0, addLookY: 0, addFov: 0 };
-    var look = inCanopy ? Math.max(o.canopyLook, Math.min(o.maxLook, bestUp * o.lookPerUnit)) : lookFor(bestUp, bestD, o, ctx);
-    return { weight: bestW, addDist: o.addDist * bestW, addPitch: o.addPitch * bestW, addLookY: look * bestW, addFov: o.addFov * bestW };
+    if (inCanopy) {
+      var look = Math.max(o.canopyLook, Math.min(o.maxLook, bestUp * o.lookPerUnit));
+      return { weight: bestW, addDist: o.addDist * bestW, addPitch: o.addPitch * bestW, addLookY: look * bestW, addFov: o.addFov * bestW };
+    }
+    // On the ground: the same framing at a capped strength (a few degrees of pitch at most).
+    var g = { addDist: o.groundDist, addPitch: o.groundPitch, addFov: o.groundFov, maxLook: o.groundLook, margin: o.margin, animalTop: o.animalTop };
+    return { weight: bestW, addDist: g.addDist * bestW, addPitch: g.addPitch * bestW, addLookY: lookFor(bestUp, bestD, g, ctx) * bestW, addFov: g.addFov * bestW };
   }
 
   function easeFrame(cur, target, dt, rate) {
@@ -85,6 +95,13 @@
     return r;
   }
 
+  /** Ease rate for the rig: slow in (a little quicker up a canopy), moderate out (a walk-off clears the tilt in under a second). */
+  function frameRate(cur, target, climbing) {
+    var c = num(cur && cur.weight, 0), t = num(target && target.weight, 0);
+    return t > c ? (climbing ? 3 : 1.5) : 4;
+  }
+
+  C.frameRate = frameRate;
   C.frameAbove = frameAbove;
   C.frameHold = frameHold;
   C.easeFrame = easeFrame;

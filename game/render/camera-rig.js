@@ -260,10 +260,11 @@
           var dragging = !!(ayaw || apitch) || ids().some(function (k) { return pointers[k].moved && pointers[k].mode === 'orbit'; });
           var above = hooks && hooks.chase && hooks.chase.above ? hooks.chase.above() : [];
           // AS-0216: walking resets the wait at once; a usable ground target (hooks.chase.ground()) cancels the look-up.
-          still = C.frameHold(still, dt > 0 ? Math.hypot(player.x - before.x, player.z - before.z) / dt : 0, dt);
+          still = moving ? 0 : C.frameHold(still, dt > 0 ? Math.hypot(player.x - before.x, player.z - before.z) / dt : 0, dt);   // AS-0402: turning counts as moving
           var ground = !!(hooks && hooks.chase && hooks.chase.ground && hooks.chase.ground());
-          frame = C.easeFrame(frame, dragging ? C.NO_FRAME : C.frameAbove(player, above, null,
-            { ground: ground, still: still, dist: state.dist, pitch: state.pitch, fov: baseFov }), dt, 6);
+          var ftarget = dragging ? C.NO_FRAME : C.frameAbove(player, above, null,
+            { ground: ground, still: still, moving: moving, dist: state.dist, pitch: state.pitch, fov: baseFov });
+          frame = C.easeFrame(frame, ftarget, dt, C.frameRate ? C.frameRate(frame, ftarget, !!player.climb) : 6);   // AS-0402: slow in, no snapping
         }
         var want = C.chasePosition(framed(), player), full = Math.hypot(want.x - player.x, want.z - player.z);
         var kept = full > 1e-6 ? C.clearPath(player, want, player.climb ? [] : obs) / full : 1;   // up a tree: nothing in the way

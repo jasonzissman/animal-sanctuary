@@ -72,12 +72,14 @@
     var t = 0, sparkT = -1, sparkR = 1, sparkH = 1;
     var doneId = null;       // the animal whose task finished: nothing shows for it until its task changes
 
+    function taskKey(task) { return typeof task.instanceId === 'string' ? task.instanceId : task.animalId; }   // AS-0287: one herd instance
+
     function layout(g) {
       group.position.set(g.position.x, g.position.y, g.position.z);
     }
 
     function show(g, task) {
-      target = g; id = task.animalId; t = 0;
+      target = g; id = taskKey(task); t = 0;
       size = measure(g);
       var c = colors[task.kind] !== undefined ? colors[task.kind] : colors.clue;
       mat.color.set(c);
@@ -130,14 +132,15 @@
       dt = dt > 0 ? dt : 0;
       if (sparkT >= 0) animateSparks(dt);
       if (!task || typeof task.animalId !== 'string') { doneId = null; if (id) hide(); return; }
+      var key = taskKey(task);
       if (task.done) {
-        if (id === task.animalId && doneId !== id) { doneId = id; layout(target); sparkle(); }
-        if (id === task.animalId || doneId === task.animalId) hide();
+        if (id === key && doneId !== id) { doneId = id; layout(target); sparkle(); }
+        if (id === key || doneId === key) hide();
         return;
       }
       doneId = null;
-      if (id !== task.animalId) {
-        var g = opts.animals ? SA.render.instances.get(opts.animals, task.animalId) : null;   // AS-0255: the nearest instance of the species
+      if (id !== key) {
+        var g = opts.animals ? SA.render.instances.get(opts.animals, key) : null;   // AS-0255: an instanceId, or the nearest instance of a species id
         if (!g || g.visible === false) { if (id) hide(); return; }
         show(g, task);
       } else if (target.visible === false) { hide(); return; }

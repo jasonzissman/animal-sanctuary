@@ -30,8 +30,8 @@
       } catch (e) { /* telemetry never breaks play */ }
     }
     function round1(n) { return Math.round(n * 10) / 10; }
-    function distTo(list, player, id) {
-      var a = list.filter(function (x) { return x && x.id === id; })[0];
+    function distTo(list, player, key) {
+      var a = list.filter(function (x) { return x && (x.instanceId || x.id) === key; })[0];
       return a ? Math.hypot(a.x - player.x, a.z - player.z) : Infinity;
     }
     function clearCard() { try { if (o.flow && o.flow.begin) o.flow.begin(); } catch (e) { /* the card never breaks play */ } }
@@ -45,30 +45,31 @@
       var player = o.player(), list = o.animals() || [];
       if (!player) return null;
       var enc = o.encounters || null;
-      if (enc) { try { enc.update(list); } catch (e) { /* encounters never break play */ } }
+      if (enc) { try { enc.update(list, player); } catch (e) { /* encounters never break play */ } }
       var input = function () { return { player: player, animals: list, tasks: tasksFor() }; };
       var r = nearby.update(input());
       var started = false;
       if (enc && r && r.kind === 'encounter' && !enc.active()) {
         clearCard();               // anything left on the card is put away quietly (gated: just clears it)
-        if (enc.start(r.animalId)) started = true;
-        else { enc.dismiss(r.animalId); nearby.reset(); }       // no care task can be shown for it: drop the need
+        var key = r.instanceId || r.animalId;      // AS-0287: the need belongs to that one herd instance
+        if (enc.start(key)) started = true;
+        else { enc.dismiss(key); nearby.reset(); }       // no care task can be shown for it: drop the need
         r = nearby.update(input());
       } else if (enc && !r && enc.active() && enc.release()) {   // walked away mid-help: the need stays, the card clears
         clearCard();
       }
 
-      var next = r ? { kind: r.kind, animalId: r.animalId, dist: round1(r.dist) } : null;
-      var changed = (shown ? 1 : 0) !== (next ? 1 : 0) || (shown && next && (shown.kind !== next.kind || shown.animalId !== next.animalId));
+      var next = r ? { kind: r.kind, animalId: r.animalId, instanceId: r.instanceId || r.animalId, dist: round1(r.dist) } : null;
+      var changed = (shown ? 1 : 0) !== (next ? 1 : 0) || (shown && next && (shown.kind !== next.kind || shown.instanceId !== next.instanceId));
       if (changed) {
         if (shown) {
-          var d = distTo(list, player, shown.animalId);
+          var d = distTo(list, player, shown.instanceId);
           track('task.hidden', { kind: shown.kind, animalId: shown.animalId, dist: isFinite(d) ? round1(d) : shown.dist });
         }
         if (next) track('task.shown', next);
         setPill(!!next);
         if (next && !started) {      // back near it: say the encounter's call and hint again
-          try { if (next.kind === 'encounter' && enc) enc.announce(next.animalId); } catch (e) { /* silent */ }
+          try { if (next.kind === 'encounter' && enc) enc.announce(next.instanceId); } catch (e) { /* silent */ }
         }
       }
       shown = next;

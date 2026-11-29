@@ -67,13 +67,35 @@
       })();
     }
 
-    function announce(animalId) {
-      if (!active || active.animalId !== animalId) return false;
-      var mine = active;
+    // AS-0287: care effects resolve a species id to one instance; pin it to the needy one while it is helped (render-side, optional).
+    function pin(a) {
+      try {
+        var I = SA.render && SA.render.instances;
+        if (o.pin) o.pin(a.animalId, a.instanceId);
+        else if (I && I.pin) I.pin(a.animalId, a.instanceId);
+      } catch (e) { /* silent */ }
+    }
+    function unpin(a) {
+      try {
+        var I = SA.render && SA.render.instances;
+        if (o.unpin) o.unpin(a.animalId, a.instanceId);
+        else if (I && I.unpin) I.unpin(a.animalId, a.instanceId);
+      } catch (e) { /* silent */ }
+    }
+    // A key is an instance key ('conejo#2') or a species id; the needy instance's { animalId (species), instanceId } or null.
+    function resolveKey(key) {
+      var k = enc.keyFor ? enc.keyFor(key) || key : key;
+      var t = enc.tasks().filter(function (x) { return (x.instanceId || x.animalId) === k; })[0];
+      return { animalId: t ? t.animalId : String(k).split('#')[0], instanceId: k };
+    }
+
+    function announce(key) {
+      if (!active || (active.instanceId !== key && active.animalId !== key)) return false;
+      var mine = active, animalId = active.animalId, ikey = active.instanceId;
       var steps = [];
-      if (enc.shouldCall(animalId)) {
+      if (enc.shouldCall(ikey)) {
         steps.push(callStep(animalOf(animalId)));
-        var h = enc.hint(animalId);
+        var h = enc.hint(ikey);
         if (h) h.keys.forEach(function (k) { steps.push(function (next) { say(k, next); }); });
         track('encounter.called', { animalId: animalId, need: active.need.id });
       }
@@ -82,26 +104,30 @@
       return true;
     }
 
-    function start(animalId) {
+    function start(key) {
       if (active) return false;
-      var need = enc.need(animalId), def = need && SA.data.get('careTasks', need.care);
-      if (!def || !care.offer(animalId, true, def.kind, true)) return false;
-      active = { animalId: animalId, need: need };
+      var who = resolveKey(key), animalId = who.animalId;
+      var need = enc.need(who.instanceId), def = need && SA.data.get('careTasks', need.care);
+      if (!def) return false;
+      pin(who);                                   // the care task's fx and part picks must land on this instance
+      if (!care.offer(animalId, true, def.kind, true)) { unpin(who); return false; }
+      active = { animalId: animalId, instanceId: who.instanceId, need: need };
       track('encounter.started', { animalId: animalId, need: need.id });
-      announce(animalId);
+      announce(who.instanceId);
       return true;
     }
 
     function onCareDone(task) {
       if (!active || !task || task.animalId !== active.animalId) return false;
       var mine = active, animal = animalOf(mine.animalId);
+      unpin(mine);
       active = null;
       var res = null;
       try {
         res = (o.log || SA.rescueLog).record({ kind: 'encounter', animalId: mine.animalId, need: mine.need.word || mine.need.id,
           biome: animal && animal.biome, night: !!(SA.daynight && SA.daynight.isNight()) });
       } catch (e) { /* the log never breaks play */ }
-      enc.resolve(mine.animalId);
+      enc.resolve(mine.instanceId);
       track('encounter.helped', { animalId: mine.animalId, need: mine.need.id });
       if (res && res.earned && res.earned.length && o.onEarned) { try { o.onEarned(res.earned); } catch (e) { /* silent */ } }
       return true;
@@ -111,25 +137,27 @@
     function release() {
       if (!active || !care.active()) return false;
       try { care.cancel(); } catch (e) { /* silent */ }
+      unpin(active);
       active = null;
       return true;
     }
     function cancel() { return release(); }
 
-    function dismiss(animalId) { enc.resolve(animalId); }
+    function dismiss(key) { enc.resolve(key); }
 
     function tasks() {
       var list = enc.tasks();
-      return active ? list.filter(function (t) { return t.animalId === active.animalId; }) : list;
+      return active ? list.filter(function (t) { return (t.instanceId || t.animalId) === active.instanceId; }) : list;
     }
 
-    function update(animals) {
-      enc.sync({ animals: (animals || []).map(function (a) { return a.id; }) });
+    // animals = [{ id (species), instanceId?, x, z }] in play; player = { x, z } lets the scheduler know who is near (AS-0287).
+    function update(animals, player) {
+      enc.sync({ animals: (animals || []).map(function (a) { return { id: a.id, instanceId: a.instanceId, x: a.x, z: a.z }; }), near: player || null });
     }
 
     function needs() {
       try { if (SA.focus && !SA.focus.allowsSmall()) return []; } catch (e) { /* free play */ }      // paused during a story mission
-      return enc.tasks().map(function (t) { return { animalId: t.animalId, icon: t.need.icon }; });
+      return enc.tasks().map(function (t) { return { animalId: t.animalId, instanceId: t.instanceId || t.animalId, icon: t.need.icon }; });
     }
 
     return { update: update, tasks: tasks, needs: needs, start: start, announce: announce, active: function () { return active ? active.animalId : null; },

@@ -195,3 +195,67 @@ test('encounters.js has no THREE/DOM and the page and manifest load it after nea
   assert.ok(at('nearby-task.js') < at('data/needs.js') && at('data/needs.js') < at('encounters.js'));
   assert.ok(at('data/actions.js') < at('data/needs.js') && at('data/care.js') < at('data/needs.js'));
 });
+
+// AS-0287: a herd species is several instances; a need belongs to ONE of them.
+const herd = (id, n) => Array.from({ length: n }, (_, i) => ({ id, instanceId: `${id}#${i}`, x: i * 60, z: 0 }));
+
+test('AS-0287: a need is keyed by instanceId, so the rest of the herd is unaffected', () => {
+  const { enc, animals } = setup(7);
+  const species = animals.find((a) => !a.easterEgg);
+  enc.sync({ animals: herd(species.id, 4), excludeIds: [] });
+  const tasks = enc.tasks();
+  assert.equal(tasks.length, 1, 'about one animal in four');
+  const t = tasks[0];
+  assert.equal(t.animalId, species.id);
+  assert.match(t.instanceId, new RegExp(`^${species.id}#\\d$`));
+  assert.ok(enc.need(t.instanceId));
+  const others = herd(species.id, 4).map((h) => h.instanceId).filter((k) => k !== t.instanceId);
+  for (const k of others) assert.equal(enc.need(k), null, k + ' has no need');
+  assert.equal(enc.hint(others[0]), null);
+  assert.equal(enc.shouldCall(others[0]), false);
+  assert.equal(enc.resolve(others[0]), false, 'resolving a herd-mate does nothing');
+  assert.equal(enc.tasks().length, 1);
+  assert.equal(enc.resolve(t.instanceId), true);
+  assert.equal(enc.tasks().length, 0);
+});
+
+test('AS-0287: a species id resolves to the needy instance nearest the player; a left or excluded instance drops its need', () => {
+  const { animals } = setup(7);
+  const species = animals.find((a) => !a.easterEgg);
+  let found = null;
+  for (let seed = 1; seed < 30 && !found; seed++) {
+    const s = setup(seed);
+    s.enc.sync({ animals: herd(species.id, 8), excludeIds: [] });
+    if (s.enc.tasks().length >= 2) found = s;
+  }
+  assert.ok(found, 'a herd of 8 gets two needs');
+  const e = found.enc, keys = e.tasks().map((t) => t.instanceId);
+  const places = herd(species.id, 8);
+  const at = (k) => places.find((p) => p.instanceId === k);
+  e.sync({ animals: places, excludeIds: [], near: { x: at(keys[1]).x + 1, z: 0 } });
+  assert.equal(e.keyFor(species.id), keys[1], 'the needy instance closest to the player');
+  e.sync({ animals: places, excludeIds: [], near: { x: at(keys[0]).x - 1, z: 0 } });
+  assert.equal(e.keyFor(species.id), keys[0]);
+  assert.equal(e.keyFor(keys[1]), keys[1], 'an instance key passes through');
+  assert.equal(e.keyFor('nobody'), null);
+  e.sync({ animals: places.filter((p) => p.instanceId !== keys[0]), excludeIds: [] });
+  assert.equal(e.need(keys[0]), null, 'the instance left play: its need is dropped');
+  e.sync({ animals: places, excludeIds: [species.id] });
+  assert.equal(e.tasks().length, 0, 'an excluded species has no needs on any instance');
+});
+
+test('AS-0287: with far and near instances, the gate shows the need only beside its own instance', () => {
+  const { SA, enc, animals } = setup(7);
+  const species = animals.find((a) => !a.easterEgg);
+  const list = herd(species.id, 4);
+  enc.sync({ animals: list, excludeIds: [] });
+  const t = enc.tasks()[0];
+  const mine = list.find((p) => p.instanceId === t.instanceId);
+  const nt = SA.nearbyTask.create({ focus: { allowsSmall: () => true } });
+  const walk = (x) => nt.update({ player: { x, z: 0, heading: 0 }, animals: list, tasks: enc.tasks() });
+  const other = list.find((p) => p.instanceId !== t.instanceId);
+  assert.equal(walk(other.x), null, 'standing by a herd-mate that has no need shows nothing');
+  const r = walk(mine.x + 2);
+  assert.equal(r.instanceId, t.instanceId);
+  assert.equal(r.animalId, species.id);
+});

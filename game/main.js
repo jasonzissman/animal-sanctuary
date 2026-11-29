@@ -57,7 +57,7 @@
         // AS-0255: every herd instance is listed under its species id; SA.render.instances.get resolves that id to the nearest one,
         // so the glow ring, need icon and care task land on the instance the player is walking up to.
         nearby: { player: function () { var p = stage.rig.getPlayer(); if (p && SA.render.instances) SA.render.instances.setNear(p.x, p.z); return p; }, animals: function () {
-          return stage.animals.children.filter(function (g) { return g.visible; }).map(function (g) { return { id: g.userData.animalId, x: g.position.x, z: g.position.z }; });
+          return stage.animals.children.filter(function (g) { return g.visible; }).map(function (g) { return { id: g.userData.animalId, instanceId: g.name, x: g.position.x, z: g.position.z }; });
         } } });
       if (ctl.taskShown) stage.getTask = ctl.taskShown;      // the glow ring round the current small-task animal (AS-0226)
       if (ctl.encounterNeeds) stage.getNeeds = ctl.encounterNeeds;      // floating need icons over animals that ask for help (AS-0245)

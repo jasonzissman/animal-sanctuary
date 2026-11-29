@@ -24,8 +24,23 @@ test('no fitting animal within NEAR: null; within NEAR: that task and animal', (
   assert.equal(run(nt, player(0, -20)), null);
   assert.equal(run(nt, player(0, -3.1)), null, 'just past NEAR (8 m)');
   const r = run(nt, player(0, 0));
-  assert.deepEqual({ ...r, dist: Math.round(r.dist) }, { kind: 'clue', taskId: 'c1', animalId: 'fox', dist: 5 });
+  assert.deepEqual({ ...r, dist: Math.round(r.dist) }, { kind: 'clue', taskId: 'c1', animalId: 'fox', instanceId: 'fox', dist: 5 });
   assert.equal(run(nt, player(0, 0), [fox], []), null, 'no tasks, nothing shown');
+});
+
+test('AS-0287: an encounter with an instanceId anchors to that herd instance only', () => {
+  const { NT } = setup();
+  const nt = NT.create();
+  const herd = [{ id: 'conejo', instanceId: 'conejo#0', x: 0, z: 40 }, { id: 'conejo', instanceId: 'conejo#1', x: 0, z: 5 }];
+  const far = { kind: 'encounter', id: 'e1', animalId: 'conejo', instanceId: 'conejo#0' };
+  const near = { kind: 'encounter', id: 'e2', animalId: 'conejo', instanceId: 'conejo#1' };
+  assert.equal(run(nt, player(0, 0), herd, [far]), null, 'the needy instance is far: the near herd-mate does not show it');
+  const r = run(nt, player(0, 0), herd, [near]);
+  assert.equal(r.instanceId, 'conejo#1');
+  assert.equal(r.animalId, 'conejo');
+  nt.reset();
+  const legacy = run(nt, player(0, 0), herd, [{ kind: 'encounter', id: 'e3', animalId: 'conejo' }]);
+  assert.equal(legacy.instanceId, 'conejo#1', 'no instanceId on the task: the nearest of the species');
 });
 
 test('between NEAR and NEAR + slack the shown task stays; past it hides without failing; it can come back', () => {

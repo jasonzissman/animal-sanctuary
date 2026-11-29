@@ -3,16 +3,22 @@
  * each reuses a care task/action and carries a floating icon and a spoken hint. Nothing here knows an animal id.
  *
  *   var enc = SA.encounters.create({ rng?, now?, focus? });   rng() in [0,1) (default Math.random); now() in ms (default Date.now)
- *   enc.sync({ animals, excludeIds })    call each frame (cheap) or when the animals in play change. `animals` are animal data
- *                                        objects (or ids). Drops needs on animals that left play or are now excluded (the active
- *                                        mission's animals), then tops up toward ~1 in 4 animals (never above MAX), one animal at a
- *                                        time, only once the cooldown after the last fix has passed. Does nothing while paused.
- *   enc.tasks()                          -> [{ kind: 'encounter', id, animalId, need }] for SA.nearbyTask.update
- *   enc.need(animalId)                   -> the need { id, care, icon, hint } or null
- *   enc.hint(animalId)                   -> { icon, keys: ['animal:pato', 'phrase:tienehambre'], text: '¡El pato tiene hambre!' } or null
- *   enc.shouldCall(animalId, nowMs?)     -> true at most once per CALL_GAP_MS per needy animal (the near call plus spoken hint);
+ *   enc.sync({ animals, excludeIds, near? })  call each frame (cheap) or when the animals in play change. `animals` are animal data
+ *                                        objects, ids, or { id, instanceId, x?, z? } (AS-0287: one entry per herd instance; `id` is the
+ *                                        species, `instanceId` e.g. 'conejo#2'). A need belongs to ONE instance (its key = instanceId ||
+ *                                        id), so the other animals of the species are unaffected. Drops needs on instances that left
+ *                                        play or are now excluded (excludeIds: instance keys or species ids, the active mission's
+ *                                        animals), then tops up toward ~1 in 4 animals (never above MAX), one animal at a time, only
+ *                                        once the cooldown after the last fix has passed. Does nothing while paused.
+ *                                        `near` { x, z } (the player) lets keyFor pick the nearest needy instance of a species.
+ *   enc.tasks()                          -> [{ kind: 'encounter', id, animalId (species), instanceId (key), need }] for SA.nearbyTask.update
+ *   enc.need(key)                        -> the need { id, care, icon, hint } or null      (key: an instance key or a species id)
+ *   enc.hint(key)                        -> { icon, keys: ['animal:pato', 'phrase:tienehambre'], text: '¡El pato tiene hambre!' } or null
+ *   enc.shouldCall(key, nowMs?)          -> true at most once per CALL_GAP_MS per needy animal (the near call plus spoken hint);
  *                                           false when it has no need or focus disallows small tasks
- *   enc.resolve(animalId)                -> true when a need was removed (starts the cooldown); a new need goes to another animal
+ *   enc.resolve(key)                     -> true when a need was removed (starts the cooldown); a new need goes to another animal
+ *   enc.keyFor(key)                      -> the instance key that holds the need: `key` itself, or for a species id the needy instance
+ *                                           nearest `near` (else the first); null when none
  *   enc.reset()                          forget everything (a new session)
  * Paused (SA.focus.allowsSmall() false: a story mission runs): no new needs and no calls. Existing needs wait and come back.
  */
@@ -28,9 +34,11 @@
     opts = opts || {};
     var rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
     var clock = typeof opts.now === 'function' ? opts.now : Date.now;
-    var needs = {};             // animalId -> { id, animalId, need }
-    var order = [];             // animal ids in the order they got a need
-    var lastCall = {};          // animalId -> ms of the last shouldCall true
+    var needs = {};             // instance key -> { id, animalId, need, biome }
+    var order = [];             // instance keys in the order they got a need
+    var lastCall = {};          // instance key -> ms of the last shouldCall true
+    var places = {};            // instance key -> { x, z } from the last sync
+    var nearPlayer = null;      // { x, z } from the last sync
     var nextAddAt = 0, lastFixed = null, serial = 0;
 
     function allows() {
@@ -57,19 +65,20 @@
 
     function drop(id) { delete needs[id]; delete lastCall[id]; order = order.filter(function (x) { return x !== id; }); }
 
+    // candidates: [{ key, animal }]
     function addOne(candidates) {
-      var pool = candidates.filter(function (a) { return a.id !== lastFixed; });
+      var pool = candidates.filter(function (c) { return c.key !== lastFixed; });
       if (!pool.length) pool = candidates;                 // only the last-fixed animal is left: better than no need
       while (pool.length) {
-        var animal = pick(pool);
+        var c = pick(pool), animal = c.animal;
         var options = SA.data.all('needs').filter(function (n) { return fits(n, animal); });
         if (options.length) {
           var need = pick(options);
-          needs[animal.id] = { id: 'enc' + (++serial), animalId: animal.id, need: need, biome: animal.biome };
-          order.push(animal.id);
+          needs[c.key] = { id: 'enc' + (++serial), animalId: animal.id, need: need, biome: animal.biome };
+          order.push(c.key);
           return true;
         }
-        pool = pool.filter(function (a) { return a !== animal; });
+        pool = pool.filter(function (x) { return x !== c; });
       }
       return false;
     }
@@ -78,37 +87,61 @@
     function leastServed(free) {
       var count = {}, best = Infinity;
       Object.keys(needs).forEach(function (id) { var b = needs[id].biome; count[b] = (count[b] || 0) + 1; });
-      free.forEach(function (a) { best = Math.min(best, count[a.biome] || 0); });
-      return free.filter(function (a) { return (count[a.biome] || 0) === best; });
+      free.forEach(function (c) { best = Math.min(best, count[c.animal.biome] || 0); });
+      return free.filter(function (c) { return (count[c.animal.biome] || 0) === best; });
     }
 
     function sync(input) {
       input = input || {};
-      var list = (input.animals || []).map(function (a) { return typeof a === 'string' ? SA.data.get('animals', a) : a; })
-        .filter(function (a) { return a && typeof a.id === 'string'; });
-      if (SA.sleep) list = SA.sleep.awake(list);   // AS-0171: a sleeping animal has no needs (a need on it is dropped below, like one that left play)
+      var seen = {}, list = [];
+      places = {};
+      nearPlayer = input.near && typeof input.near.x === 'number' ? { x: input.near.x, z: input.near.z } : null;
+      (input.animals || []).forEach(function (a) {
+        if (!a) return;
+        var animal = typeof a === 'string' ? SA.data.get('animals', a) : (a.parts ? a : SA.data.get('animals', a.id) || a);
+        if (!animal || typeof animal.id !== 'string') return;
+        var key = typeof a.instanceId === 'string' ? a.instanceId : animal.id;      // AS-0287: a herd instance is its own animal
+        if (typeof a.x === 'number' && typeof a.z === 'number') places[key] = { x: a.x, z: a.z };
+        if (seen[key]) return;
+        seen[key] = true;
+        list.push({ key: key, animal: animal });
+      });
+      // AS-0171: a sleeping animal has no needs (a need on it is dropped below, like one that left play)
+      if (SA.sleep) list = list.filter(function (c) { return SA.sleep.awake([c.animal]).length > 0; });
       var skip = {};
       (input.excludeIds || []).forEach(function (id) { skip[id] = true; });
+      var skipped = function (c) { return !!(skip[c.key] || skip[c.animal.id]); };
       var inPlay = {};
-      list.forEach(function (a) { inPlay[a.id] = true; });
-      Object.keys(needs).forEach(function (id) { if (!inPlay[id] || skip[id]) drop(id); });
+      list.forEach(function (c) { inPlay[c.key] = c; });
+      Object.keys(needs).forEach(function (key) { if (!inPlay[key] || skipped(inPlay[key])) drop(key); });
       if (!allows() || clock() < nextAddAt) return;
       var target = Math.min(MAX, Math.round(list.length / PER_ANIMALS));
       while (order.length < target) {
-        var free = list.filter(function (a) { return !skip[a.id] && !needs[a.id]; });
+        var free = list.filter(function (c) { return !skipped(c) && !needs[c.key]; });
         // Spread over the whole map (AS-0283): prefer the biomes with the fewest needs so every biome gets one before any gets two.
         if (!addOne(leastServed(free)) && !addOne(free)) break;
       }
     }
 
     function tasks() {
-      return order.map(function (id) { return { kind: 'encounter', id: needs[id].id, animalId: id, need: needs[id].need }; });
+      return order.map(function (k) { var r = needs[k]; return { kind: 'encounter', id: r.id, animalId: r.animalId, instanceId: k, need: r.need }; });
     }
 
-    function need(animalId) { return needs[animalId] ? needs[animalId].need : null; }
+    function keyFor(key) {
+      if (needs[key]) return key;
+      var best = null, bd = Infinity;
+      order.forEach(function (k) {
+        if (needs[k].animalId !== key) return;
+        var p = places[k], d = p && nearPlayer ? Math.hypot(p.x - nearPlayer.x, p.z - nearPlayer.z) : 0;
+        if (best === null || d < bd) { best = k; bd = d; }
+      });
+      return best;
+    }
 
-    function hint(animalId) {
-      var n = need(animalId), animal = n && SA.data.get('animals', animalId);
+    function need(key) { var k = keyFor(key); return k ? needs[k].need : null; }
+
+    function hint(key) {
+      var k = keyFor(key), n = k && needs[k].need, animalId = k && needs[k].animalId, animal = n && SA.data.get('animals', animalId);
       if (!n || !animal) return null;
       var key = n.hint[animal.name.gender === 'f' ? 'f' : 'm'];
       var who = SA.vocab.get('animal:' + animalId), what = SA.vocab.get(key);
@@ -117,25 +150,27 @@
       return { icon: n.icon, keys: [who.key, key], text: '¡' + text + '!' };
     }
 
-    function shouldCall(animalId, nowMs) {
-      if (!needs[animalId] || !allows()) return false;
+    function shouldCall(key, nowMs) {
+      var k = keyFor(key);
+      if (!k || !allows()) return false;
       var t = typeof nowMs === 'number' ? nowMs : clock();
-      if (lastCall[animalId] !== undefined && t - lastCall[animalId] < CALL_GAP_MS) return false;
-      lastCall[animalId] = t;
+      if (lastCall[k] !== undefined && t - lastCall[k] < CALL_GAP_MS) return false;
+      lastCall[k] = t;
       return true;
     }
 
-    function resolve(animalId) {
-      if (!needs[animalId]) return false;
-      drop(animalId);
-      lastFixed = animalId;
+    function resolve(key) {
+      var k = keyFor(key);
+      if (!k) return false;
+      drop(k);
+      lastFixed = k;
       nextAddAt = clock() + COOLDOWN_MS;
       return true;
     }
 
-    function reset() { needs = {}; order = []; lastCall = {}; nextAddAt = 0; lastFixed = null; }
+    function reset() { needs = {}; order = []; lastCall = {}; places = {}; nearPlayer = null; nextAddAt = 0; lastFixed = null; }
 
-    return { sync: sync, tasks: tasks, need: need, hint: hint, shouldCall: shouldCall, resolve: resolve, reset: reset };
+    return { sync: sync, tasks: tasks, keyFor: keyFor, need: need, hint: hint, shouldCall: shouldCall, resolve: resolve, reset: reset };
   }
 
   SA.encounters = { MAX: MAX, PER_ANIMALS: PER_ANIMALS, CALL_GAP_MS: CALL_GAP_MS, COOLDOWN_MS: COOLDOWN_MS, create: create };

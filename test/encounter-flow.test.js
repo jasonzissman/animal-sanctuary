@@ -197,3 +197,28 @@ test('gate: a need whose care task cannot be shown is dropped, not retried every
   assert.equal(g.enc.need(g.needy.animalId), null);
   assert.equal(g.ef.active(), null);
 });
+
+test('AS-0287: the flow helps the needy herd instance: care by species, pinned to that instance, resolved by instance', () => {
+  const t = setup();
+  const species = t.SA.data.all('animals').filter((a) => !a.easterEgg)[0];
+  const herd = [0, 1, 2, 3].map((i) => ({ id: species.id, instanceId: species.id + '#' + i, x: i * 50, z: 0 }));
+  const pins = [], unpins = [];
+  const offers = [];
+  const ef = t.SA.encounterFlow.create({ encounters: t.enc,
+    care: { offer: (...a) => { offers.push(a); return true; }, active: () => true, cancel() {}, replay() {} },
+    audio: { say: (k, d) => d && d(), sfx() {} }, track() {}, pin: (a, i) => pins.push([a, i]), unpin: (a, i) => unpins.push([a, i]) });
+  t.enc.reset();
+  ef.update(herd, { x: 0, z: 0 });
+  const task = ef.tasks()[0];
+  assert.ok(task && task.instanceId.startsWith(species.id + '#'));
+  assert.deepEqual(Array.from(ef.needs(), (n) => n.instanceId), [task.instanceId], 'one floating icon, on that instance');
+  const others = herd.map((h) => h.instanceId).filter((k) => k !== task.instanceId);
+  assert.equal(t.enc.need(others[0]), null);
+  assert.equal(ef.start(task.instanceId), true);
+  assert.equal(offers[0][0], species.id, 'the care task is keyed by species');
+  assert.deepEqual(pins, [[species.id, task.instanceId]]);
+  assert.equal(ef.active(), species.id);
+  assert.equal(ef.onCareDone({ animalId: species.id }), true);
+  assert.deepEqual(unpins, [[species.id, task.instanceId]]);
+  assert.equal(t.enc.need(task.instanceId), null, 'only that instance was resolved');
+});

@@ -22,6 +22,7 @@
  *   is pinned (stops wandering) from the find until the photo is taken, or until the mission is replaced (begin / reroll).
  *   flow.onCareDone(task)   the care-flow onDone hook (task.taskId says which help task ended)
  *   flow.onCareFinish(task) the care-flow onFinish hook (a task just ended, ~2 s before onDone): Replay then says the upcoming card (AS-0267)
+ *   flow.photoStep()  true while the clue round is on its photo step; SA.missionFlow.photoStepActive() asks the latest flow (AS-0476)
  *   flow.replay()     says the current step again; flow.hint() the silhouette; flow.canReroll()/reroll() only in the find step
  *   flow.game         the round-like adapter (current, hint, biomeHint, pointerHint, hasBiomePool) for SA.hintFlow and SA.reroll
  */
@@ -314,11 +315,19 @@
       return true;
     }
 
-    return { begin: begin, pause: pause, onPick: onPick, replay: replay, hint: hint, canReroll: canReroll, reroll: reroll, equipCamera: equipCamera,
+    // AS-0476: true while this flow's clue round is on its photo step (SA.photoHint keeps the camera slot glowing until la cámara is in hand).
+    function photoStep() { var m = cur(); return !!m && !m.done && m.step === 'photo'; }
+
+    var api = { begin: begin, pause: pause, photoStep: photoStep, onPick: onPick, replay: replay, hint: hint, canReroll: canReroll, reroll: reroll, equipCamera: equipCamera,
       onCareDone: onCareDone, onCareFinish: onCareFinish,
       game: { current: mission.current, hint: function () { hint(); return cur(); }, biomeHint: biomeHint, pointerHint: pointerHint, nudge: nudge,
         hasBiomePool: mission.hasBiomePool } };
+    live = api;
+    return api;
   }
 
-  SA.missionFlow = { NEXT_MS: NEXT_MS, HELP_WAIT_MS: HELP_WAIT_MS, AUTO_HINT_MS: AUTO_HINT_MS, PHOTO_KEY: PHOTO_KEY, PROOF_KEY: PROOF_KEY, create: create };
+  var live = null;      // the most recently created flow (the game has one)
+  function photoStepActive() { try { return !!live && live.photoStep(); } catch (e) { return false; } }
+
+  SA.missionFlow = { NEXT_MS: NEXT_MS, HELP_WAIT_MS: HELP_WAIT_MS, AUTO_HINT_MS: AUTO_HINT_MS, PHOTO_KEY: PHOTO_KEY, PROOF_KEY: PROOF_KEY, create: create, photoStepActive: photoStepActive };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -62,6 +62,14 @@ current; when your change sets or changes something future tickets must follow, 
   reveal) with a ~300 ms eased, shortest-angle turn (`SA.turn`, pure); walking input cancels it. Care tasks do not touch the camera at all. The camera does not clip through trees, rocks or big animals:
   `SA.camera.clearPath(player, wantedCamPos, obstacles)` (same `[[x, z, r], ...]` list the player collides with) returns
   how far out the camera may sit (never below `minClear`), smoothed by `easeClearance` (pulls in fast, relaxes slowly).
+- **The default chase view is level and looks ahead (AS-0393).** Over the shoulder: look point `lookAhead` 7 m in front at `lookY` 1.4, orbit
+  `chaseDist` 13.4 (measured from the look point, so the camera sits ~6 m behind the player and ~3.2 m up) at `chasePitch` 14, so the view axis
+  dips only ~8° (`SA.camera.viewPitch`), the horizon is in the upper third, the ground 15-20 m ahead is visible and the avatar's feet stay on
+  screen. (The old 7 m / 3 m-ahead view had the same ~8° axis; no code path ever steepened it. It felt steep because the camera sat 3.7 m back and
+  the screen centre was only ~10 m ahead.) Every boot starts here; the camera never reads or writes storage, and a kid's R/F or drag tilt lasts
+  only for the session. `SA.camera.chasePosition` keeps the camera at least `minBack` (2 m) behind the player at every zoom and tilt (the orbit
+  centre is ahead of the player, so without it a close zoom or steep tilt would put the camera in front of the avatar). When collision pulls the
+  camera in, `SA.camera.pulledHeight` shrinks its height too so the angle never steepens.
 - **The chase camera shows what is above you (AS-0116).** Near tree animals or up in a canopy it eases back and tilts
   up on its own so birds and monkeys are on screen; on open ground it eases back to normal. Still one camera, no
   button to learn (`SA.camera.frameAbove` in `game/camera-frame.js`: extra distance, lower pitch, higher look-at, small fov

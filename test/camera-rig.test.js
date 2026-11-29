@@ -94,7 +94,7 @@ test('opens with the camera a few metres behind the avatar, near ground level, l
   const behind = -((placed.pos.x - p.x) * fwd.x + (placed.pos.z - p.z) * fwd.z);
   assert.ok(behind > 2 && behind < 8, 'behind by ' + behind);
   assert.ok(placed.pos.y > 1 && placed.pos.y < 4, 'height ' + placed.pos.y);
-  assert.ok(placed.look.y > 0.5 && placed.look.y < 2, 'looks at ' + placed.look.y);
+  assert.ok(placed.look.y > 0.5 && placed.look.y < 2.5, 'looks at ' + placed.look.y);
   assert.equal(p.moving, false);
 });
 
@@ -304,7 +304,7 @@ test('getState carries lookY (animal height) so the hint arrow aims where the ca
 });
 
 test('an easter-egg reveal / care task turns the player toward the creature; the camera stays behind the player', () => {
-  const { rig, placed } = chaseRig();
+  const { rig, placed, SA } = chaseRig();
   frames(rig, 30);
   const p0 = rig.getPlayer();
   rig.glideTo(p0.x + 12, p0.z - 12);   // what SA.unlockFlow does
@@ -313,7 +313,7 @@ test('an easter-egg reveal / care task turns the player toward the creature; the
   assert.deepEqual([p.x, p.z], [p0.x, p0.z], 'the avatar stayed put');
   assert.ok(Math.abs(p.heading - Math.atan2(12, -12)) < 1e-9, 'turned toward the creature');
   const s = rig.getState();
-  assert.ok(Math.hypot(s.x - p.x, s.z - p.z) < 4, 'chase camera still at the player');
+  assert.ok(Math.hypot(s.x - p.x, s.z - p.z) <= SA.camera.DEFAULTS.lookAhead + 1, 'chase camera still at the player (look point is lookAhead in front)');
   const fwd = { x: Math.sin(p.heading), z: Math.cos(p.heading) };
   assert.ok(-((placed.pos.x - p.x) * fwd.x + (placed.pos.z - p.z) * fwd.z) > 2, 'camera is behind the player, facing the creature');
   assert.ok(placed.pos.y < 5, 'never lifted overhead: y ' + placed.pos.y);

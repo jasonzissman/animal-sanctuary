@@ -46,11 +46,12 @@
   function lookFor(up, d, o, ctx) {
     var D = C.DEFAULTS;
     var dist = num(ctx.dist, D.chaseDist) + o.addDist, pitch = Math.max(D.minPitch, num(ctx.pitch, D.chasePitch) + o.addPitch);
-    var cy = dist * Math.sin(pitch * RAD), h = dist * Math.cos(pitch * RAD);   // camera height above the feet, horizontal distance to the player
+    var cy = dist * Math.sin(pitch * RAD), hl = dist * Math.cos(pitch * RAD);   // camera height above the feet, horizontal distance to the look point
+    var h = Math.max(D.minBack, hl - D.lookAhead);                                // ... and to the player (the look point is lookAhead in front of them)
     var vm = (num(ctx.fov, D.fovDeg) + o.addFov) / 2 * RAD * o.margin;
     var feet = -Math.atan2(cy, h), top = Math.atan2(up + o.animalTop - cy, h + d);   // angles above the horizon, seen from the camera
     var l = Math.max(top - vm, Math.min(feet + vm, (top + feet) / 2));             // view-axis angle that fits both whenever possible
-    return Math.max(0, Math.min(o.maxLook, cy + h * Math.tan(l) - D.lookY));
+    return Math.max(0, Math.min(o.maxLook, cy + hl * Math.tan(l) - D.lookY));
   }
 
   function frameAbove(player, points, o, ctx) {

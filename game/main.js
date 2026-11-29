@@ -169,8 +169,9 @@
     try { if (SA.bedHint) bedHint = SA.bedHint.create(root.document, stage.spaceUse); } catch (e) { report('bedHint.start', e); }
     // The camera's shutter (AS-0416): with la cámara equipped, Enter / E / Space, a tap in the 3D view and the big 📷 button all take a photo
     // of what is in view (flash, sound, album, the mission); E / Enter then never open the use chooser. The capture phase runs first.
-    var shutterBtn = null;
+    var shutterBtn = null, viewfinder = null;
     try {
+      if (SA.viewfinder) viewfinder = SA.viewfinder.create(root.document);
       if (SA.photoShutter && SA.photo && SA.photo.subjects) {
         var T = root.THREE, camPos = new T.Vector3(), camDir = new T.Vector3(), animalPos = new T.Vector3();
         var listed = function (out, group, onlyIds) {
@@ -199,7 +200,11 @@
             var a = s && SA.data.get('animals', s.id);
             if (ctl && ctl.snapshot) ctl.snapshot({ icon: a && a.icon ? a.icon : '📷', text: a && a.name ? a.name.es : '' });
           },
-          cue: function () { if (stage.reachCue && stage.reachCue.show) stage.reachCue.show(); }
+          // AS-0418: a too-far subject gets the viewfinder's "¡Más cerca!" icon cue (the reach bubble is the fallback).
+          cue: function () {
+            if (viewfinder && viewfinder.element) viewfinder.cue('far');
+            else if (stage.reachCue && stage.reachCue.show) stage.reachCue.show();
+          }
         });
         // Capture phase: runs before SA.spaceUse (E / Enter) and the camera rig's Space jump, and stops them while the camera is in hand.
         root.addEventListener('keydown', function (e) {
@@ -337,6 +342,7 @@
       if (hotbar) { try { hotbar.update(); } catch (e) { hotbar = null; report('hotbar.update', e); } }
       if (habitatBox) { try { habitatBox.sync(); } catch (e) { habitatBox = null; report('sandbox.sync', e); } }
       if (shutterBtn) { try { shutterBtn.update(); } catch (e) { shutterBtn = null; report('shutterButton.update', e); } }
+      if (viewfinder) { try { viewfinder.update(dt); } catch (e) { viewfinder = null; report('viewfinder.update', e); } }
       if (useBtn) { try { useBtn.update(); } catch (e) { useBtn = null; report('useButton.update', e); } }
       if (bedHint) { try { bedHint.update(); } catch (e) { bedHint = null; report('bedHint.update', e); } }
       if (greeting && greeting.isOpen()) { try { greeting.update(stage.rig.getPlayer()); } catch (e) { greeting = null; report('greeting.update', e); } }

@@ -242,6 +242,7 @@
   add('phrase', 'familia', 'la familia', 'the family');
   add('phrase', 'familiajunta', '¡La familia está junta!', 'The family is together!');
   add('phrase', 'acercate', '¡Acércate!', 'Come closer!');   // the reach cue (SA.reach.speakCue)
+  add('phrase', 'mascerca', '¡Más cerca!', 'Closer!');   // AS-0418: the camera's too-far cue (SA.viewfinder)
 
   SA.data.register('vocab', items);
   SA.vocab = {

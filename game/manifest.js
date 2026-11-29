@@ -230,6 +230,7 @@ globalThis.SA_MANIFEST = {
     'game/ui/hotbar-view.js',
     'game/ui/use-button.js',
     'game/ui/shutter-button.js',
+    'game/ui/viewfinder.js',
     'game/data/props.js',
     'game/habitat.js',
     'game/prop-avoid.js',

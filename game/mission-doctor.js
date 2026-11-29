@@ -15,6 +15,9 @@
  *                                  A reload resumes with the bucket in hand on the 'fill' / 'deliver' steps (the hand is not saved).
  *   SA.missionDoctor.touch(player, part?) a tap on the sick animal's pick volume (render/mission-doctor.js): on the 'touch' step and close
  *                                  enough it reports { type: 'touched', animal, part } and says `say.touch` -> { ok, reason? }
+ *   SA.missionDoctor.useTargets()  -> [{ id, kind: 'npc', source: 'doctor', x, z, reach }] (AS-0334) the sick animal as an E / Enter target for
+ *                                  SA.spaceTarget (its npcs list) while the 'touch' step is current and it is unchecked; else []. Stable objects.
+ *   SA.missionDoctor.use(player?)  E / Enter on it: the same action as a tap on its forehead (touch) -> true when the step moved on
  *   SA.missionDoctor.view()        -> { sick, checked, phase, med, shade, rested, umbrella } what the renderer shows (droopy pose, thermometer,
  *                                  water in the bucket, the medicine / umbrella on the station bench, the camel resting under the umbrella)
  *   AS-0332 (slice 2): after the water the same steps go on in strict order (game/data/missions.js): carry the medicine from the station
@@ -33,6 +36,7 @@
   'use strict';
   var SA = root.SA;
   var SNAP_REACH = 14, PICK_REACH = 2.0, FILL_REACH = 2.0, TOUCH_REACH = 4.2, GIVE_REACH = 3.4, ANIMAL_RING_MIN = 11, ANIMAL_RING_MAX = 17, EDGE = 4, TRIES = 500;
+  var USE_REACH = 3.6, NONE = [];                              // E / Enter reach on the sick animal (under TOUCH_REACH); the empty target list
   var BENCH_TOP = 0.55, SHADE_SIDE = 1.5, LINGER_MS = 9000;    // the bench top height, umbrella offset, how long the resting camel stays after the mission ends
 
   function oasisOf() {
@@ -250,6 +254,27 @@
       return { ok: true };
     }
 
+    // AS-0334: the sick animal as an E / Enter target (SA.spaceTarget's npcs list), only while a tap on its forehead would count: the 'touch'
+    // step is current for it and it has not been checked yet. One stable object per placement (`reach` keeps "near" under TOUCH_REACH).
+    var useT = null, useFor = null;
+    function useTargets() {
+      var s = stepOf();
+      if (!cur || !s || s.kind !== 'touch' || s.animal !== cur.animal.id || cur.checked) return NONE;
+      if (useFor !== cur) {
+        useFor = cur;
+        useT = [{ id: 'sick-' + cur.animal.id, kind: 'npc', source: 'doctor', x: cur.animal.x, z: cur.animal.z, reach: USE_REACH }];
+      }
+      return useT;
+    }
+
+    // The same action as a tap on the forehead (render/mission-doctor.js tapAt). True when the step moved on.
+    function use(player) {
+      sync();
+      var s = stepOf();
+      if (!cur || !s || s.kind !== 'touch') return false;
+      return !!touch(player, s.part).ok;
+    }
+
     // med / shade: 'shelf' (on the station bench) | 'held' | 'given' (the umbrella then stands at `umbrella`), '' when the mission has none
     function view() {
       if (!cur) return { sick: false, healthy: false, checked: false, phase: 'none', med: '', shade: '', rested: false, umbrella: null };
@@ -311,10 +336,10 @@
       return null;
     }
 
-    var api = { sync: sync, update: update, touch: touch, snap: snap, photoSubjects: photoSubjects, view: view, locate: locate, target: target, onSticker: null, current: function () { return cur; },
+    var api = { sync: sync, update: update, touch: touch, use: use, useTargets: useTargets, snap: snap, photoSubjects: photoSubjects, view: view, locate: locate, target: target, onSticker: null, current: function () { return cur; },
       setSolids: function (s) { solidsSrc = s; },
       onChange: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
-      create: create, PICK_REACH: PICK_REACH, TOUCH_REACH: TOUCH_REACH };
+      create: create, PICK_REACH: PICK_REACH, TOUCH_REACH: TOUCH_REACH, USE_REACH: USE_REACH };
     return api;
   }
 

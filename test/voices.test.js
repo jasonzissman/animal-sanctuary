@@ -290,3 +290,17 @@ test('every census vocab key (AS-0340) is in the generator manifest, core and pl
   assert.equal(found.length, CENSUS_KEYS.length);
   for (const k of found) assert.ok(CENSUS_KEYS.includes(k), k + ' is a census key');
 });
+
+test('Mission 10 race phrases (AS-0361) are in the generator manifest, core and planned (full and --core)', () => {
+  const wanted = ['phrase:ya', 'phrase:rapido', 'phrase:lento', 'phrase:ganaste'];
+  const keys = loadManifest(ROOT).map((e) => e.key);
+  const exec = () => { throw new Error('must not run'); };
+  const full = generate({ root: ROOT, exec, listOnly: true });
+  const core = generate({ root: ROOT, exec, listOnly: true, core: true });
+  for (const k of wanted) {
+    assert.ok(keys.includes(k), k + ' is in the manifest');
+    assert.ok(isCoreKey(k), k + ' is a core key');
+    assert.equal(full.clips[k], 'assets/voice/' + clipName(k) + '.m4a');
+    assert.ok(core.clips[k], k + ' is planned in --core');
+  }
+});

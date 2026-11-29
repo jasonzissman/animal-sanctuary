@@ -14,6 +14,7 @@
  *   SA.names.session(individualId, rng?) the two-card flow: { step: 'name'|'adj'|'done', options(), choose(i), skip(), text(), result }
  *       choose(i) on 'name' moves to 'adj'; on 'adj' it saves and finishes. skip() ends at once; a name already chosen is kept alone.
  *   SA.names.rescued(animalId)           tells the listeners that a rescue photo was just taken (mission-flow); onRescued(fn) subscribes
+ *   SA.names.rescuedOnce(animalId)       the story missions' (3 to 6) photo step: rescued() at most once per animal id per session (AS-0369)
  *   SA.names.animalOf(individualId)      the species id ('conejo#2' -> 'conejo')
  * Telemetry: names.given { animalId, name, adj } and names.skipped { animalId }.
  */
@@ -124,6 +125,15 @@
     listeners.slice().forEach(function (fn) { try { fn(animalId); } catch (e) { /* the offer never breaks play */ } });
   }
 
+  // Story missions (AS-0369): their photo step offers the name card once per animal id per session (a skipped card is not asked again).
+  var offered = {};
+  function rescuedOnce(animalId) {
+    if (typeof animalId !== 'string' || !animalId || offered[animalId]) return false;
+    offered[animalId] = true;
+    rescued(animalId);
+    return true;
+  }
+
   SA.names = { article: article, compose: compose, offerNames: offerNames, offerAdjectives: offerAdjectives, give: give, get: get, has: has,
-    text: text, greeting: greeting, friends: friends, session: session, rescued: rescued, onRescued: onRescued, animalOf: animalOf };
+    text: text, greeting: greeting, friends: friends, session: session, rescued: rescued, rescuedOnce: rescuedOnce, onRescued: onRescued, animalOf: animalOf };
 })(typeof window !== 'undefined' ? window : globalThis);

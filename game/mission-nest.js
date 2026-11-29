@@ -264,6 +264,7 @@
       try { (opts.photo || SA.photo).record(cur.spec.chick); } catch (e) { /* the album never blocks play */ }
       var rec = { earned: [] };
       try { rec = (opts.rescueLog || SA.rescueLog).record({ kind: 'nest', mission: a ? a.id : '', animal: cur.spec.chick, key: a ? a.id : '' }) || rec; } catch (e) { /* the log never blocks play */ }
+      try { if (SA.names) SA.names.rescuedOnce(cur.spec.chick); } catch (e) { /* naming never breaks play */ }
       if (api.onSticker) { try { api.onSticker({ mission: a ? a.id : '', badges: rec.earned || [] }); } catch (e) { /* the view never breaks play */ } }
       return r;
     }

@@ -13,6 +13,8 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/mission-pill.js', 'game/carry.js', 'game/flight.js', 'game/data/badges.js', 'game/album.js', 'game/badges.js', 'game/rescue-log.js',
   'game/mission-nest.js', 'game/mission-runtime.js', 'game/photo-frame.js', 'game/photo-missions.js', 'game/space-target.js'];
 
+FILES.push('game/data/names.js', 'game/names.js');   // AS-0369: the photo step offers the name card
+
 function setup(now) {
   const SA = loadGame(FILES);
   SA.save.reset();
@@ -349,7 +351,11 @@ test('shutter: the chick and mamá framed in range complete the eagle photo', ()
   assert.deepEqual(Array.from(pm.ids()).sort(), [spec.chick, spec.mama].sort());
   assert.equal(shutterShot(SA, pm, { back: 40 }).result.status, 'far');
   assert.equal(missions.active().id, 'aguila', 'too far loses nothing');
+  const offers = [];
+  SA.names.onRescued((id) => offers.push(id));
   assert.equal(shutterShot(SA, pm, { back: 7 }).result.status, 'hit');
+  assert.deepEqual(offers, [spec.chick], 'AS-0369: the chick is offered the name card, once');
+  assert.equal(SA.names.rescuedOnce(spec.chick), false);
   assert.equal(missions.active(), null, 'the mission is complete');
   assert.equal(ctx.sticker.badges[ctx.sticker.badges.length - 1].id, 'aguilucho-volador');
   assert.equal(ctx.log.count('nest'), 1);

@@ -10,6 +10,8 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/album.js', 'game/badges.js', 'game/badges-board.js', 'game/rescue-log.js', 'game/data/step-kinds.js', 'game/mission-run.js', 'game/data/missions.js',
   'game/missions.js', 'game/focus.js', 'game/mission-pill.js', 'game/party-melody.js', 'game/mission-party.js', 'game/mission-runtime.js', 'game/photo-frame.js', 'game/photo-missions.js'];
 
+FILES.push('game/data/names.js', 'game/names.js');   // AS-0369: the photo step offers the name card
+
 const TREE = { id: 'arbol-mono', x: 40, z: 10, y: 1, monkey: 'mono' };
 const near = { x: 38, z: 9 };
 
@@ -132,8 +134,12 @@ test('photo: completes the mission once, puts the picture in the album, awards t
   const ctx = atTree(setup());
   play(ctx, 15);
   equipCamera(ctx.SA);
+  const offers = [];
+  ctx.SA.names.onRescued((id) => offers.push(id));
   const r = ctx.party.snap(near);
   assert.equal(r.status, 'complete');
+  assert.deepEqual(offers, ['mono'], 'AS-0369: the monkey is offered the name card, once');
+  assert.equal(ctx.SA.names.rescuedOnce('mono'), false);
   assert.equal(r.id, 'fiesta');
   assert.equal(r.firstTime, true);
   assert.deepEqual(ctx.photos, ['mono']);

@@ -312,6 +312,7 @@
       var rec = { earned: [] };
       try { rec = (opts.rescueLog || SA.rescueLog).record({ kind: 'doctor', mission: a ? a.id : '', animal: cur.animal.id, key: a ? a.id : '' }) || rec; } catch (e) { /* the log never blocks play */ }
       say(sayOf('healthy'));
+      try { if (SA.names) SA.names.rescuedOnce(cur.animal.id); } catch (e) { /* naming never breaks play */ }
       if (api.onSticker) { try { api.onSticker({ mission: a ? a.id : '', badges: rec.earned || [] }); } catch (e) { /* the view never breaks play */ } }
       return r;
     }

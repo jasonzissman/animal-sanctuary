@@ -12,6 +12,8 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/desert-plan.js', 'game/data/step-kinds.js', 'game/mission-run.js', 'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js',
   'game/carry.js', 'game/mission-doctor.js', 'game/mission-runtime.js', 'game/scientist-talk.js', 'game/photo-frame.js', 'game/photo-missions.js'];
 
+FILES.push('game/data/names.js', 'game/names.js');   // AS-0369: the photo step offers the name card
+
 // One "session": its own missions / doctor / runtime instances over the shared save (a reload keeps the save and gets a new session id).
 function boot(SA, session, ctx) {
   const said = ctx ? ctx.said : [], tracked = ctx ? ctx.tracked : [], photos = ctx ? ctx.photos : [], cheers = ctx ? ctx.cheers : [];
@@ -147,8 +149,12 @@ test('photo: only a healthy camel with la cámara in hand and close; completes t
   assert.equal(step(next), 'photo');
   assert.equal(next.doctor.target(next.missions.active().stepData).role, 'animal', 'the compass points at the camel');
   const stars = SA.save.get().stars || 0;
+  const offers = [];
+  SA.names.onRescued((id) => offers.push(id));
   const r = next.doctor.snap(at(cur.animal));
   assert.equal(r.status, 'complete');
+  assert.deepEqual(offers, ['camello'], 'AS-0369: the camel is offered the name card, once');
+  assert.equal(SA.names.rescuedOnce('camello'), false);
   assert.equal(r.id, 'doctor');
   assert.equal(r.firstTime, true);
   assert.deepEqual(next.photos, ['camello']);

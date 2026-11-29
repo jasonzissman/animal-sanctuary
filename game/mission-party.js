@@ -106,6 +106,7 @@
       var rec = { earned: [] };
       try { rec = (opts.rescueLog || SA.rescueLog).record({ kind: 'party', mission: a.id, animal: s.target, key: a.id }) || rec; } catch (e) { /* the log never blocks play */ }
       say(spec.say);
+      try { if (SA.names) SA.names.rescuedOnce(s.target); } catch (e) { /* naming never breaks play */ }
       if (api.onSticker) { try { api.onSticker({ mission: a.id, badges: rec.earned || [] }); } catch (e) { /* the view never breaks play */ } }
       return r;
     }

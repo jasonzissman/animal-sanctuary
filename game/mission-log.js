@@ -294,6 +294,7 @@
       var rec = { earned: [] };
       try { rec = (opts.rescueLog || SA.rescueLog).record({ kind: 'river', mission: a.id, animal: cur.spec.animal, key: a.id }) || rec; } catch (e) { /* the log never blocks play */ }
       say('phrase:guau');
+      try { if (SA.names) SA.names.rescuedOnce(cur.spec.animal); } catch (e) { /* naming never breaks play */ }
       if (api.onSticker) { try { api.onSticker({ mission: a.id, badges: rec.earned || [] }); } catch (e) { /* the view never breaks play */ } }
       return r;
     }

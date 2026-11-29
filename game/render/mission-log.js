@@ -117,7 +117,8 @@
       node.traverse(function (o) {
         if (!o.material || !o.material.color || o.material.type === 'MeshBasicMaterial') return;   // eyes etc. stay as they are
         o.material = o.material.clone();
-        out.push({ mat: o.material, base: o.material.color.clone() });
+        var m = o.material;
+        out.push({ mat: m, base: m.color.clone(), emissive: m.emissive ? m.emissive.clone() : null, specular: m.specular ? m.specular.clone() : null, shininess: m.shininess });
       });
       return out;
     }
@@ -127,9 +128,20 @@
       tints.forEach(function (x) { x.mat.color.copy(x.base).lerp(wet, 0.55 * frac); });
     }
 
+    // AS-0457: once dry (brushed) the puppy gets the brushed-fur look of AS-0396 (SA.render.applyShineLook, SA.shine.LOOK): brighter, cleaner,
+    // a soft sheen. It is a permanent part of the story state (pupState.wet), not the timed SA.shine. Wet again = the originals back exactly.
+    function setBrushed(on) {
+      tints.forEach(function (x) {
+        if (on && SA.render.applyShineLook && SA.shine) { SA.render.applyShineLook(x.mat, x.base, 1); return; }
+        if (x.emissive) x.mat.emissive.copy(x.emissive);
+        if (x.specular) x.mat.specular.copy(x.specular);
+        if (x.shininess !== undefined) x.mat.shininess = x.shininess;
+      });
+    }
+
     function rebuild(cur) {
       while (group.children.length) group.remove(group.children[0]);
-      rock = trunk = cue = pup = tear = towel = drips = null; tints = []; hop = 0; wasLocked = false; wetLook.last = -1;
+      rock = trunk = cue = pup = tear = towel = drips = null; tints = []; hop = 0; wasLocked = false; wetLook.last = -1; wetLook.brushed = false;
       if (!cur) return;
       rock = makeRock(cur);
       trunk = makeTrunk(cur);
@@ -158,9 +170,14 @@
           d.scale.setScalar(1 - f * 0.5);
         });
       }
-      if (tints.length && frac !== wetLook.last) { wetLook.last = frac; setWet(frac); }
+      var brushed = !ps.wet;
+      if (tints.length && (frac !== wetLook.last || brushed !== wetLook.brushed)) {
+        wetLook.last = frac; wetLook.brushed = brushed;
+        setWet(frac);
+        setBrushed(brushed);
+      }
     }
-    wetLook.last = -1;
+    wetLook.last = -1; wetLook.brushed = false;
 
     function update(dt) {
       dt = dt || 0;

@@ -981,7 +981,7 @@ current; when your change sets or changes something future tickets must follow, 
   not saved, 180 s of PLAY time ticked by the render loop, easing out over the last 20 s) and the done result says `phrase:quebonito` /
   `phrase:quebonita` by the animal's gender. `SA.render.createShineFx` (`game/render/shine-fx.js`) swaps that animal's part meshes to cloned,
   lighter, more saturated materials with a soft emissive + specular sheen and restores the shared originals exactly at the end (it keeps
-  `userData.baseMaterial` in step so the pick glow stays correct). Tune the look in `SA.shine.LOOK`. Mission 3's brushed puppy gets it too.
+  `userData.baseMaterial` in step so the pick glow stays correct). Tune the look in `SA.shine.LOOK`. Mission 3's brushed puppy gets it too (AS-0457): `render/mission-log.js` calls the shared `SA.render.applyShineLook(material, baseColor, k)` (exported by `shine-fx.js`, same `SA.shine.LOOK`) at full strength on the puppy's own materials while `pupState.wet` is false (permanent story state, not the timed shine), and restores the plain emissive/specular if it is wet again.
   **Shiny sparkles (AS-0464, slice 2 of AS-0396):** `SA.shine.start` emits a `'start'` event and `SA.shine.sparkle(key)` a `'sparkle'` one
   (`SA.shine.on(fn)`); `SA.render.createShineSparkles` (`game/render/shine-sparkles.js`) draws a 12-star burst for `'start'` and a 4-star one for
   `'sparkle'`, plus 3 twinkling glints circling each shiny animal that fade with `SA.shine.intensity` and vanish when the shine ends. One shared

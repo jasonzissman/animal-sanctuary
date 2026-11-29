@@ -25,12 +25,12 @@
   SA.render.createGrotto = function (THREE, opts) {
     opts = opts || {};
     var GP = SA.grottoPlan, views = [], dripEl = null, dripLeft = 0;
-    if (!GP) return { update: function () {}, stats: function () { return { grottos: 0 }; } };
+    if (!GP || !SA.grottoShell) return { update: function () {}, stats: function () { return { grottos: 0 }; } };
 
     function ground(site, lx, lz) { var w = GP.toWorld(site, lx, lz); return SA.map.groundHeight(w.x, w.z); }
 
     function dome(THREE_, site, radius, material, side, y) {
-      var open = site.chamber.open, gapHalf = 0.95, g = Math.PI - open;   // sphere phi 0 points to local -x; the gap faces the tunnel
+      var open = site.chamber.open, gapHalf = SA.grottoShell.get(site).gapHalf, g = Math.PI - open;   // sphere phi 0 points to local -x; the slot is only as wide as the tunnel (AS-0573)
       var geo = new THREE_.SphereGeometry(radius, 14, 7, g + gapHalf, Math.PI * 2 - 2 * gapHalf, 0, Math.PI / 2);
       var m = new THREE_.Mesh(geo, material);
       material.side = side;
@@ -60,13 +60,25 @@
       group.name = 'grotto-' + site.id;
       group.position.set(site.origin.x, 0, site.origin.z);
       group.rotation.y = site.yaw;
-      for (i = 0; i < 12; i++) { var a = i / 12 * Math.PI * 2; floor = Math.min(floor, ground(site, site.chamber.lx + Math.cos(a) * site.chamber.r, site.chamber.lz + Math.sin(a) * site.chamber.r)); }
-      floor = Math.min(floor, ground(site, site.chamber.lx, site.chamber.lz)) - 0.3;
+      var S = SA.grottoShell.get(site);
+      floor = S.floor;
       var R = site.chamber.r, moss = site.id === 'selva';
       var inner = dome(THREE, site, R, mat(THREE, '#5b4f66'), THREE.BackSide, floor);
-      var outer = dome(THREE, site, R + 0.18, mat(THREE, moss ? '#667a5c' : '#8d9096'), THREE.FrontSide, floor);
+      var rock = mat(THREE, moss ? '#667a5c' : '#8d9096');
+      var outer = dome(THREE, site, R + 0.18, rock, THREE.FrontSide, floor);
       inner.name = 'grotto-inner'; outer.name = 'grotto-outer';
       group.add(inner); group.add(outer);
+      // The tunnel between the cliff's back face and the cave (AS-0573): rock columns down both sides and a roof, so the only way to see in is through the curtain.
+      var tunnel = [];
+      S.pillars.forEach(function (p) {
+        var m = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r * 1.08, p.y1 - p.y0, 7), rock);
+        m.position.set(p.x, (p.y0 + p.y1) / 2, p.z); tunnel.push(m);
+      });
+      S.slabs.forEach(function (b) {
+        var m = new THREE.Mesh(new THREE.BoxGeometry(b.hx * 2, b.y1 - b.y0, b.hz * 2), rock);
+        m.position.set(b.x, (b.y0 + b.y1) / 2, b.z); m.rotation.y = -b.yaw; tunnel.push(m);
+      });
+      tunnel.forEach(function (m, n) { m.name = 'grotto-tunnel-' + n; group.add(m); });
 
       var crystalGeo = new THREE.ConeGeometry(0.17, 0.85, 5), crystals = [];
       for (i = 0; i < CRYSTALS; i++) {   // round the back wall, away from the way in (deterministic spread)
@@ -91,7 +103,7 @@
       }
       opts.scene.add(group);
       var fall = opts.falls && opts.falls[site.id];
-      var v = { site: site, group: group, outer: outer, crystals: crystals, chest: chest, glow: glow, beam: beam, sparks: sparks, chestY: chestY, fall: fall,
+      var v = { site: site, group: group, outer: outer, tunnel: tunnel, crystals: crystals, chest: chest, glow: glow, beam: beam, sparks: sparks, chestY: chestY, fall: fall,
         open: SA.treasure ? SA.treasure.isOpen(site.id) : false, t: -1, saved: false, said: false, rewardShown: false, hidden: false, lastLx: 99 };
       if (v.open) setLid(v, 1);
       views.push(v);
@@ -102,6 +114,7 @@
       if (v.hidden === hide) return;
       v.hidden = hide;
       v.outer.visible = !hide;
+      for (var k = 0; k < v.tunnel.length; k++) v.tunnel[k].visible = !hide;   // the tunnel's rock hides with the shell, so the camera sees in
       if (v.fall && v.fall.cliffMeshes) for (var i = 0; i < v.fall.cliffMeshes.length; i++) v.fall.cliffMeshes[i].visible = !hide;
     }
 

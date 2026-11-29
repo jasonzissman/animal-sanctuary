@@ -165,5 +165,5 @@
 
   SA.grottoPlan = { sites: sites, get: get, solids: solids, near: near, zone: zone, nearChest: nearChest, toLocal: toLocal,
     toWorld: function (site, lx, lz) { return toWorld(site.origin, site.yaw, lx, lz); },
-    TUNNEL_LEN: TUNNEL_LEN, TUNNEL_H: TUNNEL_H, HALF_W: HALF_W, RING_R: RING_R, CH_R: CH_R };
+    TUNNEL_LEN: TUNNEL_LEN, TUNNEL_H: TUNNEL_H, HALF_W: HALF_W, RING_R: RING_R, CH_R: CH_R, WALL_OFF: WALL_OFF, WALL_R: WALL_R };
 })(typeof window !== 'undefined' ? window : globalThis);

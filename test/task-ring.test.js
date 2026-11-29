@@ -130,6 +130,36 @@ test('done task: the ring vanishes with a small sparkle that plays out and ends'
   assert.equal(ring.sparkle.visible, false);
 });
 
+test('done sparkle plays one chime through SA.audio (once, never for a quiet vanish); a throwing or missing audio is fine', () => {
+  const { SA, ring } = setup();
+  const played = [];
+  SA.audio = { sfx: (n) => { played.push(n); return true; } };
+  ring.update(0.016, { animalId: 'vaca', kind: 'clue' });
+  ring.update(0.016, null);
+  ring.update(0.016, { animalId: 'vaca', kind: 'clue' });
+  assert.deepEqual(played, [], 'no chime for a quiet vanish');
+  ring.update(0.016, { animalId: 'vaca', kind: 'clue', done: true });
+  for (let i = 0; i < 5; i++) ring.update(0.016, { animalId: 'vaca', kind: 'clue', done: true });
+  assert.deepEqual(played, ['chime'], 'one chime with the sparkle');
+  ring.update(0.016, { animalId: 'cerdo', kind: 'clue', done: true });
+  assert.deepEqual(played, ['chime'], 'no ring showing, no sparkle, no chime');
+
+  SA.audio = { sfx: () => { throw new Error('boom'); } };
+  ring.update(0.016, { animalId: 'cerdo', kind: 'clue' });
+  ring.update(0.016, { animalId: 'cerdo', kind: 'clue', done: true });
+  assert.equal(ring.sparkle.visible, true, 'sparkle still plays when sound throws');
+  delete SA.audio;
+  ring.update(2, null);
+  ring.update(0.016, { animalId: 'vaca', kind: 'clue' });
+  ring.update(0.016, { animalId: 'vaca', kind: 'clue', done: true });
+  assert.equal(ring.sparkle.visible, true, 'works without audio');
+});
+
+test('the real SA.audio has a chime recipe and stays silent before unlock (mute is checked in SA.audio.sfx, covered by audio tests)', () => {
+  const SA = loadGame(['game/sa.js', 'game/audio.js']);
+  assert.equal(SA.audio.sfx('chime'), false, 'locked / no context: silent and never throws');
+});
+
 test('allocates nothing per frame (show, follow, sparkle, hide)', () => {
   const { ring, made, cow } = setup();
   ring.update(0.016, { animalId: 'vaca', kind: 'clue' });

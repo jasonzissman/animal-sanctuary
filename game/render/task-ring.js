@@ -7,6 +7,7 @@
  *       another animal's task moves it there
  *     - task null, the animal hidden or gone: it vanishes quietly (no sparkle, nothing is lost: it comes back with the task)
  *     - task.done: it vanishes with a small sparkle burst at the animal, once (the burst keeps playing after the ring is gone)
+ *       and SA.audio.sfx('chime') plays with it once (silent when muted: SA.audio does the check)
  *   Colour follows the task kind (colors, default clue gold / encounter sky blue).
  *
  * Cheap and safe: one shared material for the cylinder and every ring, all meshes made once and reused, nothing allocated per frame
@@ -97,6 +98,8 @@
       sparkT = 0;
       sparks.visible = true;
       for (var i = 0; i < SPARKS; i++) bits[i].visible = true;
+      // AS-0275: a short chime with the sparkle. SA.audio.sfx plays nothing when muted or still locked.
+      if (SA.audio && SA.audio.sfx) { try { SA.audio.sfx('chime'); } catch (e) { /* sound is best effort */ } }
     }
 
     function animateRings() {

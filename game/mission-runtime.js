@@ -105,7 +105,7 @@
         // A story mission that ends on its photo is a proof sent to the station (AS-0206): the scientist cheers once when the kid
         // walks near her and points at the mission it opened. Nothing asks the kid to go back.
         if (event && event.type === 'photo') {
-          try { var pr = opts.proofs || SA.proofs; if (pr) pr.record({ kind: 'mission', missionId: res.id }); } catch (e) { /* a proof never breaks play */ }
+          try { var pr = opts.proofs || SA.proofs; if (pr) pr.record({ kind: 'mission', missionId: res.id, pic: event.target }); } catch (e) { /* a proof never breaks play */ }
         }
         cheer(res);
         return { status: 'complete', id: res.id, firstTime: res.firstTime, reward: res.reward };

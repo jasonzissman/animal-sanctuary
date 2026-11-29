@@ -15,7 +15,11 @@
  *   SA.albumPics.list(animalId)         the saved [{ id, date }] of a species (oldest first)
  *   SA.albumPics.load(animalId, store?) Promise<[{ id, date, src }]>: those pictures read from the store (src = JPEG data URL); missing
  *                                       ones are skipped, [] when the store is unavailable. Never rejects (AS-0237, the album view).
- *   SA.albumPics.sweep(store?)          Promise<number>: startup clean-up (AS-0277), deletes stored pictures that save.album does not reference.
+ *   SA.albumPics.snap(animalId)         Promise<pictureId | null> (AS-0562): captures NOW (same capture as shot) and stores it under an id
+ *                                       'proof-<animalId>-...' WITHOUT touching save.album. SA.proofs keeps that id as proof.picId.
+ *                                       Never rejects; null when there is no capture, no store or the store fails.
+ *   SA.albumPics.sweep(store?)          Promise<number>: startup clean-up (AS-0277), deletes stored pictures that neither save.album nor a
+ *                                       proof (save.proofs[].picId, AS-0562) references.
  */
 (function (root) {
   'use strict';
@@ -76,6 +80,20 @@
     }
   }
 
+  // AS-0562: a picture for a proof (the final photo of a rescue or mission). Captured synchronously, stored in the background.
+  function snap(animalId) {
+    try {
+      var st = store || SA.photoStore;
+      if (!capture || !st || typeof animalId !== 'string' || !animalId) return Promise.resolve(null);
+      var data = capture(animalId);
+      if (typeof data !== 'string' || data.indexOf('data:image/') !== 0) return Promise.resolve(null);
+      var id = 'proof-' + animalId + '-' + Date.now().toString(36) + (seq++).toString(36);
+      return Promise.resolve(st.put(id, data)).then(function (ok) { return ok ? id : null; }, function () { return null; });
+    } catch (e) {
+      return Promise.resolve(null);
+    }
+  }
+
   // The saved pictures of a species with their image data, oldest first. Entries whose picture is missing from the store (or a store
   // that is unavailable) are skipped, so the album view falls back to the icon card. Never rejects.
   function load(animalId, st) {
@@ -106,6 +124,8 @@
         var pics = album[k] && album[k].pics;
         if (Array.isArray(pics)) pics.forEach(function (p) { if (p && typeof p.id === 'string') used[p.id] = true; });
       });
+      var proofs = SA.save.get().proofs;    // AS-0562: pictures kept by proofs are in use too
+      if (Array.isArray(proofs)) proofs.forEach(function (p) { if (p && typeof p.picId === 'string') used[p.picId] = true; });
       return Promise.resolve(st.keys()).then(function (keys) {
         if (!Array.isArray(keys)) return 0;
         var stray = keys.filter(function (k) { return typeof k === 'string' && !Object.prototype.hasOwnProperty.call(used, k); });
@@ -119,7 +139,7 @@
   }
 
   SA.albumPics = {
-    NEWEST: NEWEST, keep: keep, cropRect: cropRect, list: list, shot: shot, load: load, sweep: sweep,
+    NEWEST: NEWEST, keep: keep, cropRect: cropRect, list: list, shot: shot, snap: snap, load: load, sweep: sweep,
     setCapture: function (fn) { capture = typeof fn === 'function' ? fn : null; },
     setStore: function (s) { store = s || null; }
   };

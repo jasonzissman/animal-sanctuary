@@ -2,8 +2,10 @@
  * (no THREE, no DOM; unit-tested in node:vm). Nothing here asks the kid to go back: the next mission starts right after the photo, and
  * the cheer simply happens the next time they walk near the scientist (game/ui/scientist-cheer.js asks for it).
  *
- *   SA.proofs.record({ kind: 'rescue' | 'mission', animalId?, missionId?, key? })
- *        -> { added, proof }   stores { id, kind, animalId?, missionId?, date, celebrated: false } in save.proofs (newest last, cap 100).
+ *   SA.proofs.record({ kind: 'rescue' | 'mission', animalId?, missionId?, key?, pic? })
+ *        -> { added, proof, pic }   AS-0562: the final picture is captured NOW (SA.albumPics.snap(pic || animalId)), stored in SA.photoStore
+ *        and only its id is saved as proof.picId once stored; `pic` in the result is that Promise<id | null> (never rejects). No picture
+ *        (no IndexedDB, capture failed): the proof is kept without picId. Stores { id, kind, animalId?, missionId?, date, celebrated: false } in save.proofs (newest last, cap 100).
  *        A rescue proof is the final photo of a small rescue (SA.missionFlow); a mission proof is the photo step that finished a story
  *        mission (SA.missionRuntime). key (optional) makes it idempotent: a known id is ignored ({ added: false }).
  *   SA.proofs.list() / pending()   all proofs / the ones not cheered yet, oldest first
@@ -65,7 +67,27 @@
       store().update({ proofs: before.concat([row]).slice(-100) });     // arrays are replaced wholesale by update()
       track('station.proof_sent', fieldsOf(row));
       listeners.forEach(function (fn) { try { fn(row); } catch (err) { /* a listener never breaks play */ } });
-      return { added: true, proof: row };
+      return { added: true, proof: row, pic: keepPicture(row, typeof e.pic === 'string' && e.pic ? e.pic : animalId) };
+    }
+
+    // AS-0562: capture synchronously, then attach the stored picture's id to the proof (never rejects, never throws).
+    function keepPicture(row, subject) {
+      try {
+        var snap = opts.snap || (SA.albumPics && SA.albumPics.snap);
+        if (!snap || !subject) return Promise.resolve(null);
+        return Promise.resolve(snap(subject)).then(function (picId) {
+          if (typeof picId !== 'string' || !picId) return null;
+          var all = list(), hit = false;
+          all.forEach(function (p) { if (p.id === row.id) { p.picId = picId; hit = true; } });
+          if (!hit) { dropPicture(picId); return null; }   // the proof was pushed out of the cap meanwhile
+          store().update({ proofs: all });
+          row.picId = picId;
+          return picId;
+        }).catch(function () { return null; });
+      } catch (err) { return Promise.resolve(null); }
+    }
+    function dropPicture(id) {
+      try { var st = opts.photoStore || SA.photoStore; if (st && st.del) Promise.resolve(st.del(id)).catch(function () {}); } catch (err) { /* ignore */ }
     }
 
     // The mission that opened on the board because this one was finished (null when none is open or it is a rescue proof).

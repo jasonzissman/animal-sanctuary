@@ -33,12 +33,12 @@ function rig({ visible = true, ndc = { x: 0, y: 0, z: 0.5 }, ctx = true, throwAt
   return { capture, calls, canvas };
 }
 
-test('capture renders a frame, crops round the animal to ~240 px wide and returns a JPEG data URL', () => {
+test('capture renders a frame, crops round the animal to 960 px wide and returns a JPEG data URL', () => {
   const { capture, calls, canvas } = rig();
   assert.equal(capture('conejo'), 'data:image/jpeg;base64,QQ');
   assert.deepEqual(calls[0], ['render']);
-  assert.equal(canvas.width, 240);
-  assert.equal(canvas.height, 180);
+  assert.equal(canvas.width, 960);
+  assert.equal(canvas.height, 720);
   assert.equal(calls.find((c) => c[0] === 'url')[1], 'image/jpeg');
   assert.ok(calls.find((c) => c[0] === 'url')[2] < 1, 'modest quality');
   assert.equal(calls.find((c) => c[0] === 'draw').length, 10);

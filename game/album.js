@@ -15,6 +15,10 @@
  *                                 (the view draws the silhouette). An easter-egg creature stays hidden until you photograph it.
  *   SA.album.progress()           { found, total } over the real (non easter-egg) animals
  *   SA.album.speakKey(entry)      vocab key to say when a card is tapped (null for a silhouette: it stays a surprise)
+ *   SA.album.bigSize(viewW, viewH, aspect?, o?)  AS-0553: the size { w, h } (whole numbers, border-box) of the enlarged picture: the biggest
+ *                                 aspect (default 4:3) picture that fits the viewport with 8 px margins and room under it for the ✕/🔊 bar
+ *                                 (o.bar 88 px + o.gap 12 px). Landscape screens get >= 50% of the viewport area; a portrait screen
+ *                                 is limited by its width (a 4:3 picture at full width is < 50% of a tall phone), so it spans the width.
  */
 (function (root) {
   'use strict';
@@ -95,5 +99,12 @@
 
   function speakKey(entry) { return entry && entry.seen ? entry.key : null; }
 
-  SA.album = { add: add, addSky: addSky, has: has, entries: entries, progress: progress, speakKey: speakKey };
+  function bigSize(viewW, viewH, aspect, o) {
+    var a = aspect > 0 ? aspect : 4 / 3, bar = o && o.bar >= 0 ? o.bar : 88, gap = o && o.gap >= 0 ? o.gap : 12, m = 8;
+    var availW = Math.max(40, (viewW > 0 ? viewW : 0) - 2 * m), availH = Math.max(30, (viewH > 0 ? viewH : 0) - 2 * m - bar - gap);
+    var w = Math.min(availW, availH * a);
+    return { w: Math.floor(w), h: Math.floor(w / a) };
+  }
+
+  SA.album = { bigSize: bigSize, add: add, addSky: addSky, has: has, entries: entries, progress: progress, speakKey: speakKey };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -84,7 +84,7 @@
     // Enlarged picture: a simple overlay inside the page with a big ✕ and a 🔊 for the animal's name.
     var big = el('div', 'position:fixed;inset:0;z-index:11;display:none;flex-direction:column;align-items:center;justify-content:center;' +
       'gap:12px;background:rgba(0,0,0,.85);padding:12px;box-sizing:border-box;');
-    var bigImg = el('img', 'max-width:92%;max-height:68%;border:.2em solid #fff8d6;border-radius:.6em;background:#fff;');
+    var bigImg = el('img', 'box-sizing:border-box;object-fit:contain;border:.2em solid #fff8d6;border-radius:.6em;background:#fff;');
     var bigBar = el('div', 'display:flex;align-items:center;gap:16px;');
     var bigClose = el('button', BTN + 'width:88px;height:88px;font-size:2.6rem;', '✕');
     bigClose.type = 'button';
@@ -93,7 +93,16 @@
     bigBar.appendChild(bigClose);
     big.appendChild(bigImg); big.appendChild(bigBar);
     page.appendChild(big);
+    // AS-0553: an explicit width/height from SA.album.bigSize (as large as fits above the ✕/🔊 bar); old 240 px pictures are scaled up.
+    function fitBig() {
+      var z = SA.album.bigSize(root.innerWidth || (doc.documentElement && doc.documentElement.clientWidth) || 800,
+        root.innerHeight || (doc.documentElement && doc.documentElement.clientHeight) || 600, 4 / 3);
+      bigImg.style.width = z.w + 'px';
+      bigImg.style.height = z.h + 'px';
+    }
+    if (root.addEventListener) root.addEventListener('resize', function () { if (big.style.display !== 'none') fitBig(); });
     function showBig(e, pic) {
+      fitBig();
       bigImg.src = pic.src;
       bigImg.setAttribute('alt', e.es);
       if (bigSay) bigBar.removeChild(bigSay);

@@ -1,8 +1,8 @@
 /* SA.render.createPhotoCapture(THREE, o) -> capture(animalId) -> 'data:image/jpeg;base64,...' | null  (AS-0236)
  * Thin render glue for the photobook: when a photo of an animal is taken (SA.photo.record -> SA.albumPics.shot), this renders one frame
- * and copies the part of the canvas around that animal into a small (~240 px wide) JPEG. Rendering right before reading the canvas means
+ * and copies the part of the canvas around that animal into a 960 px wide JPEG (AS-0553). Rendering right before reading the canvas means
  * the drawing buffer is still valid, so the renderer does not need preserveDrawingBuffer. Any failure returns null (the photo still counts).
- *   o = { renderer, scene, camera, animals (Group; children are named by animal id), doc?, width? (240), quality? (0.6),
+ *   o = { renderer, scene, camera, animals (Group; children are named by animal id), doc?, width? (960), quality? (0.75),
  *         groups? () => [Group] the mission render groups to search BEFORE the stage animals (AS-0349),
  *         extras? () => [Object3D] visible things whose box is added to the animal's before cropping (AS-0363: the race medal),
  *         special? { id: () => dataURL | null } pictures that are not animals (AS-0371: 'cielo', the night-sky view's frame) }
@@ -13,7 +13,7 @@
   SA.render = SA.render || {};
 
   SA.render.createPhotoCapture = function (THREE, o) {
-    var WIDTH = o.width || 240, ASPECT = 4 / 3, QUALITY = o.quality || 0.6;
+    var WIDTH = o.width || 960, ASPECT = 4 / 3, QUALITY = o.quality || 0.75;   // AS-0553: sharp when opened big (old 240 px pictures still open, scaled up)
     var doc = o.doc || root.document;
     var box = new THREE.Box3();
     var v = new THREE.Vector3();

@@ -266,6 +266,7 @@ globalThis.SA_MANIFEST = {
     'game/names.js',
     'game/ui/name-card.js',
     'game/friend.js',
+    'game/friends-board.js',
     'game/ui/friend-card.js',
     'game/ui/greeting-view.js',
     'game/ui/sky-view-ui.js',

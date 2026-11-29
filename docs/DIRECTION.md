@@ -406,6 +406,11 @@ current; when your change sets or changes something future tickets must follow, 
   (default log) fires, and a hint (`SA.mission.hint`, wrapped in main.js) calls `SA.friend.hint({x, z})`: it runs up to 6 units toward the nearest
   answer animal, calls (species sound + '¡Por aquí!') and returns. The station card shows a 'Mi amigo' row with 🔄 swap and ✏️ rename
   (`ui/friend-card.js`, source other than 'badges'); when posters on the walls replace the menu (AS-0379), move that row to a poster, same API.
+  **"Mis amigos" model (AS-0467, slice 1 of AS-0398):** `SA.friendsBoard` (`game/friends-board.js`, pure) gives `cards()` (one per rescued animal
+  + a final 'Ninguno' card `{ id: 'none', none: true }`; `current: true` marks the choice) and `choose(cardId)`. 'Nobody' is saved as
+  `save.friend = { none: true }` (no version bump; `SA.friend.chooseNone()` / `isNone()`; `current()` is null, `pending()` false, so the
+  scientist stops offering). `SA.save.update` deep-merges, so choose/clear/chooseNone blank the other fields explicitly. The board view and
+  removing the scientist's offer are later slices.
   Story-mission hints (`SA.missionRuntime.target()`) do not lead yet.
 - **Small inventory (AS-0154, AS-0155).** Tools (cámara, cepillo, botella, pinzas; AS-0459: las pinzas (f, plural; AS-0461: no tweezers emoji exists and 🪡 is a needle, so the icon is the drawn token `icon:pinzas` from `game/icons.js`: `SA.icons.set(el, str)` renders it as inline SVG in the hotbar, chip, prompt, toasts and badge views, `SA.icons.draw(ctx, …)` paints it on the need-icon sprite; data keeps `icon` a string, and 🌵 stays only for real cacti and the desert badge) replaced la venda, `SA.save` carries an old `venda` over to `pinzas`, and the scraped-part `curar` task, action and bandage drawing are gone; AS-0455: 🫗 la botella de agua replaced la esponja, it gives water only, and there is no washing), la fresa as the only food, and rocks.
   No flor or hoja collectibles. Add items only when a mission needs them; fewer is better.

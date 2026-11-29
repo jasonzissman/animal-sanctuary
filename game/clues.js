@@ -40,10 +40,16 @@
     return adjective.forms[gender][number];
   }
 
-  // Length of an animal part entry: its largest scale value.
+  // Length of one mesh piece: its largest scale value.
+  function pieceLength(s) { return Array.isArray(s) ? Math.max.apply(null, s) : s; }
+
+  // Length of an animal part entry: the main piece plus its `also` pieces (a camel's tail tuft, a lizard's tail tip), so
+  // compound parts are judged by everything the child sees tapped as that part.
   function lengthOf(entry) {
-    var s = entry.scale;
-    return Array.isArray(s) ? Math.max.apply(null, s) : s;
+    var len = pieceLength(entry.scale);
+    var extra = Array.isArray(entry.also) ? entry.also : [];
+    for (var i = 0; i < extra.length; i++) len += pieceLength(extra[i].scale);
+    return len;
   }
 
   function partEntry(animal, partKey) {
@@ -183,5 +189,5 @@
   }
 
   SA.clues = { RECENT_LIMIT: RECENT_LIMIT, makeRng: makeRng, inflect: inflect, candidates: candidates,
-    pickClue: pickClue, matches: matches, remember: remember, partEntry: partEntry, matchesLength: matchesLength, bareNoun: bareNoun };
+    pickClue: pickClue, matches: matches, remember: remember, partEntry: partEntry, matchesLength: matchesLength, lengthOf: lengthOf, bareNoun: bareNoun };
 })(typeof window !== 'undefined' ? window : globalThis);

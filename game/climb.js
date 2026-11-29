@@ -35,7 +35,8 @@
  *   SA.climb.autoStep(timer, before, after, input, targets, dtMs) -> { ms, tree, progress, climb }: the AS-0157 push timer
  *   SA.climb.active(state) -> true while up, on or coming down a target
  * Coming down (button or fall) always ends on dry, in-bounds ground outside the base, never damage: the landing is the point
- * just beyond the edge, or the spot you started climbing from when that is water / out of bounds.
+ * just beyond the edge, or the `safe` spot when that is water / out of bounds. `safe` is where you started climbing; after an assist
+ * hop (AS-0258) it is recomputed to a dry ground point just outside the NEW target.
  */
 (function (root) {
   'use strict';
@@ -179,10 +180,29 @@
   function landing(state, c) {
     var n = c.target, dx = state.x - n.x, dz = state.z - n.z, d = Math.hypot(dx, dz);
     if (d < 1e-6) { dx = c.safe.x - n.x; dz = c.safe.z - n.z; d = Math.hypot(dx, dz) || 1; }
-    var ux = dx / d, uz = dz / d, r = Math.max(extent(n.top, ux, uz), extent(n.foot, ux, uz)) + LAND_PAD;
-    var p = { x: n.x + ux * r, z: n.z + uz * r };
-    var B = SA.map.BOUNDS, ok = p.x > B.minX + 1 && p.x < B.maxX - 1 && p.z > B.minZ + 1 && p.z < B.maxZ - 1;
-    return ok && !SA.map.isWater(p.x, p.z) ? p : { x: c.safe.x, z: c.safe.z };
+    var p = ringPoint(n, dx / d, dz / d);
+    return dryInBounds(p) ? p : { x: c.safe.x, z: c.safe.z };
+  }
+
+  /** The point just beyond the target's edge along the unit direction (ux, uz). */
+  function ringPoint(n, ux, uz) {
+    var r = Math.max(extent(n.top, ux, uz), extent(n.foot, ux, uz)) + LAND_PAD;
+    return { x: n.x + ux * r, z: n.z + uz * r };
+  }
+  function dryInBounds(p) {
+    var B = SA.map.BOUNDS;
+    return p.x > B.minX + 1 && p.x < B.maxX - 1 && p.z > B.minZ + 1 && p.z < B.maxZ - 1 && !SA.map.isWater(p.x, p.z);
+  }
+
+  /** AS-0258: after a hop to another top the safe spot is a walkable ground point just outside the NEW target: the side facing the old
+   *  safe spot first, then turning round it in 45 degree steps; the old spot only when every side is water / out of bounds. */
+  function safeNear(n, old) {
+    var dx = old.x - n.x, dz = old.z - n.z, a0 = Math.hypot(dx, dz) > 1e-6 ? Math.atan2(dz, dx) : 0;
+    for (var i = 0; i < 8; i++) {
+      var a = a0 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * Math.PI / 4, p = ringPoint(n, Math.cos(a), Math.sin(a));
+      if (dryInBounds(p)) return p;
+    }
+    return { x: old.x, z: old.z };
   }
 
   function down(state, c, fall) {
@@ -215,7 +235,7 @@
     if (!nn) return down(walked, c, true);
     var from = { x: walked.x, z: walked.z, y: walked.y + Math.max(0, num(input && input.lift, 0)) };   // the avatar's drawn height: no pop
     return copy(walked, { y: from.y, climb: { mode: 'down', t: 0, dur: a.dur, fall: true, assist: true, tree: a.target, target: nn,
-      from: from, to: a.to, safe: c.safe } });
+      from: from, to: a.to, safe: safeNear(nn, c.safe) } });
   }
 
   function step(state, input, dt, obstacles, targets) {

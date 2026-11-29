@@ -15,7 +15,7 @@
  *          there again; optional, absent until placed, no version bump.
  *          rescues = [{ kind, mission, animal?, key?, animalId?, need?, biome?, night?, date? }] one row per finished rescue (AS-0235, AS-0167;
  *          SA.rescueLog), badges = [id] earned badge ids (SA.badges). Both optional: absent until the first rescue / badge.
- *          proofs = [{ id, kind: 'rescue'|'mission', animalId?, missionId?, date?, celebrated }] (v6, AS-0206, SA.proofs): proof photos sent to
+ *          proofs = [{ id, kind: 'rescue'|'mission', animalId?, missionId?, date?, picId?, celebrated }] (v6, AS-0206, SA.proofs): proof photos sent to
  *          the station and whether the scientist already cheered each. Optional: absent until the first proof.
  *          names = { '<individualId>': { animalId, name, adj? } } (AS-0169, SA.names): pet names of rescued animals, keyed by herd instance id
  *          ('conejo#2'); name / adj are data ids ('luna', 'rapido'). Optional: absent until the first naming; no version bump.
@@ -312,6 +312,7 @@
       if (typeof e.animalId === 'string' && ok.test(e.animalId)) row.animalId = e.animalId;
       if (typeof e.missionId === 'string' && ok.test(e.missionId)) row.missionId = e.missionId;
       if (typeof e.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.date)) row.date = e.date;
+      if (typeof e.picId === 'string' && /^[a-z0-9_-]{1,80}$/.test(e.picId)) row.picId = e.picId;   // AS-0562: final photo id in SA.photoStore
       out.push(row);
     });
     return out.slice(-100);

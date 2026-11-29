@@ -4,7 +4,7 @@ import { loadGame } from './helpers/vm.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/save.js', 'game/album.js', 'game/photo-store.js', 'game/album-pics.js', 'game/photo.js',
-  'game/data/badges.js', 'game/badges.js'];
+  'game/data/badges.js', 'game/badges.js', 'game/proofs.js'];
 const plain = (o) => JSON.parse(JSON.stringify(o));
 const JPEG = 'data:image/jpeg;base64,AAAA';
 
@@ -227,4 +227,74 @@ test('Álbum completo is still earned when every real species is photographed (w
   // AS-0276: the last photo already ran badges.check, so the badge is saved and a later check returns nothing new
   assert.ok(plain(badges.earnedIds()).includes('album-completo'));
   assert.deepEqual(plain(badges.check([])), []);
+});
+
+// --- proof pictures (AS-0562) ---
+function memStorage() {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } };
+}
+
+test('proofs: a rescue proof and a mission proof store a picture and keep only proof.picId, also after a save and reload', async () => {
+  const localStorage = memStorage();
+  const SA = setup({ localStorage });
+  const idb = fakeIdb();
+  SA.albumPics.setStore(SA.photoStore.create(idb));
+  SA.albumPics.setCapture((id) => (id === 'conejo' || id === 'cerdo' ? JPEG : null));
+  const a = SA.proofs.record({ kind: 'rescue', animalId: 'conejo' });
+  const b = SA.proofs.record({ kind: 'mission', missionId: 'a', pic: 'cerdo' });
+  const ida = await a.pic, idb2 = await b.pic;
+  assert.match(ida, /^proof-conejo-/);
+  assert.match(idb2, /^proof-cerdo-/);
+  assert.deepEqual([...idb.data.keys()].sort(), [ida, idb2].sort());
+  assert.deepEqual(plain(SA.proofs.list().map((p) => p.picId)), [ida, idb2]);
+  assert.ok(!JSON.stringify(SA.save.get()).includes('base64'), 'no image data in the save');
+  assert.equal(SA.save.get().album, undefined, 'the album is untouched');
+  SA.save.flush();
+  const again = loadGame(FILES, { localStorage });   // a fresh page over the same storage (setup() would reset it)
+  again.save.load();
+  assert.deepEqual(plain(again.proofs.list().map((p) => p.picId)), [ida, idb2]);
+});
+
+test('sweep(): keeps pictures referenced by proofs and still deletes pictures nothing references', async () => {
+  const SA = setup();
+  const idb = fakeIdb();
+  const st = SA.photoStore.create(idb);
+  SA.album.add('conejo');
+  SA.save.update({ album: { conejo: { pics: [e(1)] } } });
+  SA.save.update({ proofs: [{ id: 'rescue:conejo:1', kind: 'rescue', animalId: 'conejo', celebrated: false, picId: 'proof-conejo-x' },
+    { id: 'rescue:cerdo:2', kind: 'rescue', animalId: 'cerdo', celebrated: false }] });
+  for (const k of ['p1', 'proof-conejo-x', 'stray-1']) await st.put(k, JPEG);
+  assert.equal(await SA.albumPics.sweep(st), 1);
+  assert.deepEqual([...idb.data.keys()].sort(), ['p1', 'proof-conejo-x']);
+});
+
+test('proofs: no store, a failing capture or a failing store leaves the proof without picId and never throws', async () => {
+  const cases = [[undefined, () => JPEG], [fakeIdb(), () => null], [fakeIdb(), () => { throw new Error('gl'); }],
+    [fakeIdb({ failTx: true }), () => JPEG], [fakeIdb(), () => 'not-an-image']];
+  for (const [idbx, cap] of cases) {
+    const SA = setup();
+    SA.albumPics.setStore(SA.photoStore.create(idbx));
+    SA.albumPics.setCapture(cap);
+    const r = SA.proofs.record({ kind: 'rescue', animalId: 'conejo' });
+    assert.equal(r.added, true);
+    assert.equal(await r.pic, null);
+    assert.equal('picId' in SA.proofs.list()[0], false);
+  }
+  const SA = setup();   // no capture or store set at all
+  const r = SA.proofs.record({ kind: 'mission', missionId: 'a' });
+  assert.equal(r.added, true);
+  assert.equal(await r.pic, null);
+  const x = SA.proofs.create({ snap() { throw new Error('boom'); } }).record({ kind: 'rescue', animalId: 'cerdo' });
+  assert.equal(await x.pic, null);
+});
+
+test('proofs: a picture whose proof was pushed out meanwhile is deleted again', async () => {
+  const SA = setup();
+  const dels = [];
+  const proofs = SA.proofs.create({ snap: async () => 'proof-late', photoStore: { del: (id) => { dels.push(id); return Promise.resolve(true); } } });
+  const r = proofs.record({ kind: 'rescue', animalId: 'conejo' });
+  SA.save.update({ proofs: [] });
+  assert.equal(await r.pic, null);
+  assert.deepEqual(dels, ['proof-late']);
 });

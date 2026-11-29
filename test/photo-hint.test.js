@@ -78,19 +78,19 @@ test('hotbar view: the camera slot glows (pulsing) until equipped; static under 
   const SA = setup();
   SA.missions.start('mama'); SA.missions.advance(); SA.missions.advance();
   const v = SA.hotbarView.create(fakeDoc());
-  const [cam, brush] = v.element.children;
+  const [, cam, brush] = v.element.children;   // AS-0549: ✋ is the first slot
   assert.equal(cam.attrs['data-sa-highlight'], '1');
   assert.match(cam.style.cssText, /#2e9e5b/);
   assert.equal(cam.animated, 1);
   assert.equal(brush.attrs['data-sa-highlight'], undefined);
   cam.on.pointerdown({ preventDefault() {}, stopPropagation() {} });   // equip the camera
-  assert.equal(v.element.children[0].attrs['data-sa-highlight'], undefined);
-  assert.doesNotMatch(v.element.children[0].style.cssText, /#2e9e5b/);
-  assert.match(v.element.children[0].style.cssText, /#ff9f1c/);
+  assert.equal(v.element.children[1].attrs['data-sa-highlight'], undefined);
+  assert.doesNotMatch(v.element.children[1].style.cssText, /#2e9e5b/);
+  assert.match(v.element.children[1].style.cssText, /#ff9f1c/);
   // reduced motion: highlight stays, no animation
   const reduced = loadGame(FILES, { localStorage: fakeStorage(), matchMedia: () => ({ matches: true }) });
   reduced.save.load(); reduced.missions.start('mama'); reduced.missions.advance(); reduced.missions.advance();
   const rv = reduced.hotbarView.create(fakeDoc());
-  assert.equal(rv.element.children[0].attrs['data-sa-highlight'], '1');
-  assert.equal(rv.element.children[0].animated, 0);
+  assert.equal(rv.element.children[1].attrs['data-sa-highlight'], '1');
+  assert.equal(rv.element.children[1].animated, 0);
 });

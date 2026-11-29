@@ -32,13 +32,13 @@
     regular: {
       prompt: [0, 0], stepTop: [0, 0], stepCentre: [0, 0], stars: [110, 52],
       snapshot: [130, 130], toast: [360, 56], pickupsToast: [300, 52], hotbarChip: [260, 44], pickingChip: [380, 64],
-      reachCue: [300, 52], bedHint: [300, 52], hotbar: [712, 72], feedTray: [535, 152], joystick: [136, 136], orbitPad: [120, 120],
+      reachCue: [300, 52], bedHint: [300, 52], hotbar: [792, 72], feedTray: [535, 152], joystick: [136, 136], orbitPad: [120, 120],
       use: [84, 84], jump: [84, 84], climb: [72, 72], hintArrow: [72, 72], clickFx: [64, 64],
     },
     compact: {
       prompt: [0, 0], stepTop: [0, 0], stepCentre: [0, 0], stars: [90, 40],
       snapshot: [84, 100], toast: [360, 36], pickupsToast: [300, 32], hotbarChip: [260, 28], pickingChip: [380, 36],
-      reachCue: [300, 32], bedHint: [300, 32], hotbar: [712, 48], feedTray: [535, 100], joystick: [88, 88], orbitPad: [96, 96],
+      reachCue: [300, 32], bedHint: [300, 32], hotbar: [792, 48], feedTray: [535, 100], joystick: [88, 88], orbitPad: [96, 96],
       use: [52, 52], jump: [52, 52], climb: [44, 44], hintArrow: [48, 48], clickFx: [44, 44],
     },
   };
@@ -46,7 +46,7 @@
   // PILL.width of its width (the width is also capped in px on big screens). Its SIZES entry is only a placeholder.
   var PILL = { height: 0.06, width: 0.45, maxWidth: 480 };
   function pill(W, H) { return [Math.min(Math.floor(W * PILL.width), PILL.maxWidth), Math.floor(H * PILL.height)]; }
-  var HOTBAR_SLOTS = 9, HOTBAR_MIN = 44, HOTBAR_GAP = 8;   // the hotbar's most slots, smallest tap target (px) and its gap (px)
+  var HOTBAR_SLOTS = 10, HOTBAR_MIN = 44, HOTBAR_GAP = 8;   // the hotbar's most slots, smallest tap target (px) and its gap (px)
   var STRIP_MIN = 180;   // narrowest a transient text box may be squeezed beside the touch buttons (AS-0475)
   var GAP = { regular: 8, compact: 6 };
   var MARGIN = 12;

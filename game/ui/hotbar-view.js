@@ -1,6 +1,7 @@
 /* SA.hotbarView.create(doc) -> { update(), setHidden(bool), element }: icon-only hotbar fixed at the bottom centre.
  * One big (72px) button per SA.hotbar slot: the item icon, a count badge for stacks (> 1) and a bright ring on the
- * equipped slot. Tapping a slot calls SA.hotbar.tapSlot (tap the equipped one again to empty your hands).
+ * equipped slot. Tapping a slot calls SA.hotbar.tapSlot (tap the equipped one again to go back to ✋ la mano:
+ * AS-0549 it is always the first slot and selected whenever nothing else is held).
  * update() is cheap (compares SA.hotbar.signature()) and rebuilds only when the inventory changed; call it every frame.
  * A chip in the HUD's transient strip flashes the equipped item's icon and Spanish name ("el cepillo") for ~1.5 s after an
  * equip (SA.hotbar.chipVisible), never on load with the restored item and never while a [data-sa-message] element (toast, part
@@ -36,7 +37,7 @@
     chip.style.cssText = CHIP;
     chip.setAttribute('aria-live', 'polite');
     doc.body.appendChild(chip);
-    var chipText = '', shown = null, hidden = false, buttons = [], chipId = SA.inventory ? SA.inventory.equipped() : null;
+    var chipText = '', shown = null, hidden = false, buttons = [], chipId = SA.inventory ? (SA.inventory.equipped() || 'mano') : null;
     var barRect = null, slot = 72;
     function relayout() { if (SA.hudPlace) SA.hudPlace.refresh(); }
     function sizeSlots() {
@@ -85,7 +86,7 @@
 
     // Start the chip when the equipped item changes; speak it on equip (not for the item restored from the save).
     function syncChip() {
-      var id = SA.inventory ? SA.inventory.equipped() : null;
+      var id = SA.inventory ? (SA.inventory.equipped() || 'mano') : null;   // AS-0549: no tool in hand = ✋ la mano
       if (id === chipId) return;
       chipId = id;
       var c = SA.hotbar.nameChip(id);
@@ -101,8 +102,9 @@
         var photo = SA.photoHint ? SA.photoHint.current().highlightSlot : null;
         if (photo) return photo;
         var tool = SA.toolHint ? SA.toolHint.current().highlightSlot : null;     // AS-0460: "Usa las pinzas" lights the tool's slot
-        if (!tool && SA.needHelp && SA.needHelp.handsSlot) tool = SA.needHelp.handsSlot();   // AS-0541: a tool in hand near a hands task: the held slot ("tap to empty hands")
-        return tool || (SA.toolHint ? SA.toolHint.pulseSlot() : null);           // AS-0251: ~2 s pulse on the needed tool after a wrong tool
+        if (!tool && SA.needHelp && SA.needHelp.handsSlot) tool = SA.needHelp.handsSlot();   // AS-0541/0549: a tool in hand near a hands task: the ✋ slot (0)
+        if (tool || tool === 0) return tool;
+        return SA.toolHint ? SA.toolHint.pulseSlot() : null;                     // AS-0251: ~2 s pulse on the needed tool after a wrong tool
       } catch (e) { return null; }
     }
     function reduced() {

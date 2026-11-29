@@ -28,6 +28,10 @@ current; when your change sets or changes something future tickets must follow, 
 - **Third-person exploration game.** You play a kid character in a free-roam world, with the camera behind and a
   little above them. You walk up to animals to do things. The old top-down/orbit view is no longer the main view;
   the orbit keys and buttons now swing the camera around the player.
+- **Something is always in hand: ✋ la mano (AS-0549).** `SA.hotbar.slots()[0]` is always the `mano` item (`kind: 'hand'`, slot 0, key 0, not
+  counted in `MAX_SLOTS`) and is selected whenever nothing else is held. Internally the hand is still `SA.inventory.equipped() === null`, so
+  petting, hands care tasks and missions that mean "empty hands" are unchanged. Tapping the held tool again, pressing 0 or tapping ✋ returns to
+  the hand; tapping ✋ while selected keeps it. The hands-task hint (AS-0541) lights the ✋ slot (slot 0) while a tool is held. Keys 1-9 are unchanged.
 - **Habitat building is hotbar items (AS-0448, slice 1 of AS-0382).** `game/data/items.js` has four `kind: 'habitat'` items whose ids are
   prop ids: 🌳 `arbol`, 🌼 `flores`, 💧 `charca`, 🌉 `puente` (AS-0486 bar order: 📷 cámara, pinzas, botella (drawn `icon:botella`, AS-0525), 🪮 cepillo, 🍓 fresa, these four, then one mission 'find' slot; MAX_SLOTS = 10, keys 1-9 reach
   the first nine; la fresa carries `always: true` in items.js so it stays on the bar dimmed with "0" when empty, and equipping it at 0 does nothing). They are always held (`SA.inventory` never saves them; one in hand is in memory only, so a reload starts empty-handed) and each

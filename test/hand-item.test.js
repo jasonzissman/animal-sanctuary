@@ -21,7 +21,7 @@ const SA = loadGame(['game/sa.js', 'game/data-registry.js', 'game/data/parts.js'
   'game/data/hand-models.js', 'game/render/hand-item.js']);
 
 test('every item has a valid hand-model spec, and every spec is for a real item', () => {
-  const items = SA.data.all('items').map((i) => i.id);
+  const items = SA.data.all('items').filter((i) => i.kind !== 'hand').map((i) => i.id);   // AS-0549: la mano is bare hands: nothing to build
   const models = SA.data.all('handmodels').map((m) => m.id);
   assert.deepEqual([...models].sort(), [...items].sort());
   for (const m of SA.data.all('handmodels')) assert.ok(m.parts.length >= 1 && m.parts.length <= 8, m.id);

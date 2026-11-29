@@ -262,3 +262,27 @@ test('wiring: scripts are in the page and the manifest, and the stage builds the
   assert.ok(html.indexOf('game/render/waterfall.js') < html.indexOf('game/render/grotto.js'));
   assert.ok(/createGrotto/.test(scene) && /grottoPlan\.solids\(\)/.test(scene) && /grotto\.update\(dt, rig\.getPlayer\(\)\)/.test(scene));
 });
+
+// AS-0557: the curtain over the doorway is a real, visible sheet on BOTH falls (the selva's used its world z as a local z and floated far from the cliff).
+test('render: the water sheet hangs in front of the cliff face, covers the tunnel, spans lip to pool and sits at the cliff (both falls)', () => {
+  const t = stage();
+  try {
+    for (const id of ['montana', 'selva']) {
+      const fall = t.falls[id], site = GP.get(id), W = (id === 'montana' ? SA.mountainPlan : SA.junglePlan).get().waterfall, b = fall.sheetBox;
+      const cliff = fall.group.getObjectByName('waterfall-cliff-1'), sheet = fall.group.getObjectByName('waterfall-sheet');
+      const face = cliff.position.x + cliff.geometry.parameters.width / 2;
+      assert.ok(b.x > face && b.x - face < 0.5, `${id}: in front of the middle block's face, toward the pool`);
+      assert.ok(b.w >= site.tunnel.halfW * 2, `${id}: as wide as the tunnel`);
+      assert.ok(b.y1 >= cliff.position.y + cliff.geometry.parameters.height / 2 - 1e-6, `${id}: reaches the lip`);
+      assert.ok(b.y0 <= W.poolY + 0.1 && b.y1 > site.tunnel.top + 0.2, `${id}: from the pool up past the doorway`);
+      assert.ok(sheet.position.x === b.x && Math.abs(sheet.position.z) < 1e-9, `${id}: the mesh is where the data says, centred on the doorway`);
+      fall.group.updateMatrixWorld(true);
+      const wc = new THREE.Box3().setFromObject(cliff).getCenter(new THREE.Vector3()), ws = new THREE.Box3().setFromObject(sheet).getCenter(new THREE.Vector3());
+      assert.ok(Math.hypot(wc.x - ws.x, wc.z - ws.z) < 1.5, `${id}: the sheet is at the cliff in the world, not far away`);
+      for (const n of ['waterfall-lip', 'waterfall-foam', 'waterfall-spray']) assert.ok(fall.group.getObjectByName(n), `${id}: ${n}`);
+      const lip = fall.lipBox;
+      assert.ok(lip.x0 < face && lip.x1 >= face && lip.y0 > lip.y1 && Math.abs(lip.y1 - b.y1) < 1e-9, `${id}: a short sloped lip over the notch, joined to the sheet`);
+      assert.ok(!fall.cliffMeshes.includes(sheet), `${id}: the sheet stays visible inside the cave`);
+    }
+  } finally { t.restore(); }
+});

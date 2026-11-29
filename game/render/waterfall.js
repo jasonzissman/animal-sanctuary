@@ -9,6 +9,10 @@
  *     through pre-allocated scratch objects and typed arrays, so nothing is allocated per frame.
  *   opts.grotto (SA.grottoPlan site, AS-0174): the middle block becomes a lintel over the tunnel behind the curtain; fall.cliffMeshes lists the cliff
  *   meshes (render/grotto.js hides them while you stand inside the cave so the camera sees in).
+ *   The curtain (AS-0557): SA.render.waterfallSheetBox(site, grotto) is the pure placement of the sheet and its lip (group-local, node:vm tested): the sheet hangs a
+ *   hair IN FRONT of the middle block's face, wider than the tunnel, from the lip to the pool; a short sloped lip piece (scrolling too) carries the water over the
+ *   notch; a pulsing white foam ring and the spray blobs mark the foot. fall.sheetBox / fall.lipBox expose the numbers. (Bug fixed: the selva's sheet, spray and
+ *   pool used the site's WORLD z as their local z, so they floated far from the cliff.)
  * Built once; null when the layout found no site. Only code here touches THREE.
  *
  *   fall.group  THREE.Group (already added to the scene)   fall.update(dt)  advances the animation, allocates nothing
@@ -21,8 +25,19 @@
 
   var SPRAY = 14, LIFE = 1.1, SCROLL_SPEED = 1.5;
 
+  var FACE_GAP = 0.14, LIP_BACK = 1.0;   // the sheet hangs this far in front of the middle block's face; the lip runs this far back over the notch
+
+  /** Pure placement (group-local, +x toward the pool) of the falling sheet and the lip piece over the notch (AS-0557). `face` is the middle block's front,
+   *  `x` the sheet plane, `y0`/`y1` pool to lip, `w` across (wider than the tunnel so no gap shows at its edges); lip: back/front points of the sloped piece. */
+  SA.render.waterfallSheetBox = function (W, G) {
+    var ox = W.local ? 0 : W.x, mid = W.cliff[1], face = mid.x - ox + mid.d / 2, lipY = mid.y + mid.h;
+    var tunnelW = G && G.tunnel ? G.tunnel.halfW * 2 : 1.6, y0 = W.poolY + 0.05, x = face + FACE_GAP;
+    return { face: face, x: x, z: 0, y0: y0, y1: lipY, h: lipY - y0, w: Math.max(W.sheetW, tunnelW + 0.3),
+      lip: { x0: face - LIP_BACK, y0: lipY + 0.12, x1: x, y1: lipY, len: 0 } };
+  };
+
   function sheetMaterial(THREE, uScroll) {
-    var mat = new THREE.MeshBasicMaterial({ color: '#9fdcf0', transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+    var mat = new THREE.MeshBasicMaterial({ color: '#b4e8fa', transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false });
     mat.onBeforeCompile = function (shader) {
       shader.uniforms.uScroll = uScroll;
       shader.vertexShader = shader.vertexShader
@@ -33,7 +48,7 @@
         .replace('#include <color_fragment>', '#include <color_fragment>\n' +
           'float s = fract(vP.y * 0.8 + uScroll + sin(vP.x * 7.0) * 0.18);\n' +
           'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), smoothstep(0.5, 0.9, s) * 0.75);\n' +
-          'diffuseColor.a *= 0.6 + 0.35 * s;');
+          'diffuseColor.a *= 0.72 + 0.28 * s;');
     };
     mat.customProgramCacheKey = function () { return 'waterfall-sheet'; };
     return mat;
@@ -43,7 +58,7 @@
     var W = (opts && opts.site) || (SA.mountainPlan && SA.mountainPlan.get().waterfall);
     if (!W) return null;
     var group = new THREE.Group(), stone = new THREE.MeshPhongMaterial({ color: W.moss ? '#76806a' : '#8d9096', flatShading: true, specular: 0x000000 });
-    var ox = W.local ? 0 : W.x, oz = W.local ? 0 : W.z, fxl = W.fx - ox, zl = W.z - oz;   // everything below is local to the group, which sits at (W.x, W.z)
+    var ox = W.local ? 0 : W.x, oz = W.local ? 0 : W.z, fxl = W.fx - ox, zl = 0;   // everything below is local to the group, which sits at (W.x, W.z); the sheet, pool and spray are at its z = 0 (AS-0557: the selva's used its WORLD z, far off the cliff)
     group.name = W.moss ? 'waterfall-selva' : 'waterfall';
     group.position.set(W.x, 0, W.z);
     group.rotation.y = W.yaw || 0;
@@ -62,10 +77,10 @@
     if (W.moss) {   // mossy caps on each block and a green patch low on the face of the side blocks (flat boxes, a hair proud of the stone)
       var moss = new THREE.MeshPhongMaterial({ color: '#3f8a3c', flatShading: true, specular: 0x000000 });
       W.cliff.forEach(function (c, i) {
+        if (i === 1) return;   // the notch has no cap: the water runs over its lip (AS-0557)
         var cap = add(new THREE.Mesh(new THREE.BoxGeometry(c.d + 0.25, 0.4, c.w + 0.25), moss), 'waterfall-moss-cap-' + i);
         cliffMeshes.push(cap);
         cap.position.set(c.x - ox, c.y + c.h + 0.05, c.z - oz);
-        if (i === 1) return;   // the notch stays bare: the water runs over it
         var patch = add(new THREE.Mesh(new THREE.BoxGeometry(0.12, c.h * 0.35, c.w * 0.8), moss), 'waterfall-moss-patch-' + i);
         patch.position.set(c.x - ox + c.d / 2 + 0.02, c.y + c.h * 0.45, c.z - oz);
       });
@@ -84,12 +99,25 @@
       water.renderOrder = 1;
     }
 
-    // The sheet: from just under the notch's lip down to the pool, a hair in front of the cliff face.
-    var lip = W.topY - 0.5, sheetH = lip - W.poolY - 0.05, uScroll = { value: 0 };
-    var sheet = add(new THREE.Mesh(new THREE.PlaneGeometry(W.sheetW, sheetH, 1, 6), sheetMaterial(THREE, uScroll)), 'waterfall-sheet');
+    // The curtain (AS-0557): the sheet in front of the middle block's face, from the lip to the pool, plus a sloped lip piece carrying the water over the notch.
+    var box = SA.render.waterfallSheetBox(W, G), uScroll = { value: 0 }, sheetMat = sheetMaterial(THREE, uScroll);
+    var sheet = add(new THREE.Mesh(new THREE.PlaneGeometry(box.w, box.h, 1, 6), sheetMat), 'waterfall-sheet');
     sheet.rotation.y = Math.PI / 2;   // faces +x, downhill
-    sheet.position.set(fxl + 0.06, W.poolY + 0.05 + sheetH / 2, zl);
-    sheet.renderOrder = 2;
+    sheet.position.set(box.x, box.y0 + box.h / 2, zl);
+    sheet.renderOrder = 4;
+    var L = box.lip, ldx = L.x1 - L.x0, ldy = L.y0 - L.y1, slope = Math.atan2(ldy, ldx);
+    L.len = Math.hypot(ldx, ldy);
+    var lip = add(new THREE.Mesh(new THREE.PlaneGeometry(box.w - 0.2, L.len, 1, 2), sheetMat), 'waterfall-lip');
+    lip.rotation.order = 'ZYX';   // yaw to face +x, then tilt about the across axis so local +y runs back up the slope (the stripes scroll down it)
+    lip.rotation.y = Math.PI / 2;
+    lip.rotation.z = Math.PI / 2 - slope;
+    lip.position.set((L.x0 + L.x1) / 2, (L.y0 + L.y1) / 2 + 0.02, zl);
+    lip.renderOrder = 4;
+    // Foam where the sheet meets the water: a white ring on the surface that pulses.
+    var foam = add(new THREE.Mesh(new THREE.RingGeometry(0.35, 0.8, 16), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide })), 'waterfall-foam');
+    foam.rotation.x = -Math.PI / 2;
+    foam.position.set(box.x + 0.3, W.poolY + (W.poolR ? 0.14 : 0.1), zl);
+    foam.renderOrder = 3;
 
     // Spray: one InstancedMesh; each particle i loops with its own phase and a fixed launch velocity (all from typed arrays).
     var blob = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 5, 4), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false }), SPRAY);
@@ -101,12 +129,12 @@
       vz[i] = (((i * 5) % 7) - 3) * 0.28;
       sx[i] = (((i * 11) % 9) - 4) * 0.13;
     }
-    var o = new THREE.Object3D(), clock = 0, baseX = fxl + 0.25, baseY = W.poolY + 0.15;
+    var o = new THREE.Object3D(), clock = 0, baseX = box.x + 0.2, baseY = W.poolY + 0.15;
     function placeSpray() {
       for (var k = 0; k < SPRAY; k++) {
         var u = (clock / LIFE + phase[k]) % 1, t = u * LIFE, fade = Math.sin(u * Math.PI);
         o.position.set(baseX + vx[k] * t, baseY + vy[k] * t - 4.9 * t * t * 0.6, zl + sx[k] + vz[k] * t);
-        o.scale.setScalar(0.35 + fade * 0.9);
+        o.scale.setScalar(0.5 + fade * 1.0);
         o.updateMatrix();
         blob.setMatrixAt(k, o.matrix);
       }
@@ -114,14 +142,15 @@
     }
     blob.name = 'waterfall-spray';
     blob.frustumCulled = false;
+    blob.renderOrder = 5;
     group.add(blob);
     drawCalls++;
     placeSpray();
 
     if (opts && opts.scene) opts.scene.add(group);
     return {
-      group: group, uScroll: uScroll, cliffMeshes: cliffMeshes,
-      update: function (dt) { dt = dt || 0; uScroll.value += dt * SCROLL_SPEED; clock += dt; placeSpray(); },
+      group: group, uScroll: uScroll, cliffMeshes: cliffMeshes, sheetBox: box, lipBox: box.lip,
+      update: function (dt) { dt = dt || 0; uScroll.value += dt * SCROLL_SPEED; clock += dt; var k = 1 + 0.18 * Math.sin(clock * 5); foam.scale.set(k, k, k); placeSpray(); },
       stats: function () { return { cliffBlocks: W.cliff.length, sprayParticles: SPRAY, drawCalls: drawCalls }; },
     };
   };

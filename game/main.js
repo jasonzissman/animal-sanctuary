@@ -226,6 +226,10 @@
     try {
       if (SA.seenView) SA.seenView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); } });
     } catch (e) { report('seen.start', e); }
+    // "Mis amigos" board (AS-0468): opened by the station's friends board (E / Enter / tap): pick who follows you, or nobody; ✏️ renames. Pauses picking while open.
+    try {
+      if (SA.friendsBoardView) SA.friendsBoardView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); } });
+    } catch (e) { report('friendsBoard.start', e); }
     // Station menu hook (AS-0146): the door opens SA.station.open(); this is the placeholder card until the customizer (AS-0144).
     try {
       var stationMenu = SA.stationMenuView ? SA.stationMenuView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); } }) : null;

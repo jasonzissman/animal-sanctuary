@@ -140,6 +140,12 @@
       try { if (root.SAT && root.SAT.track) root.SAT.track('station.open', { source: 'vistos' }); } catch (e) { /* telemetry never blocks */ }
       return SA.seenView.open();
     }
+    // The "Mis amigos" board's Use (AS-0468): open the friends board, once.
+    function openAmigos() {
+      if (!SA.friendsBoardView || !SA.friendsBoardView.current || !SA.friendsBoardView.current() || SA.friendsBoardView.current().isOpen()) return false;
+      try { if (root.SAT && root.SAT.track) root.SAT.track('station.open', { source: 'amigos' }); } catch (e) { /* telemetry never blocks */ }
+      return SA.friendsBoardView.open();
+    }
     // The one Space key: acts on the single chosen target (aim part > tree/pickup in reach), see game/space-use.js.
     var spaceUse = SA.spaceUse ? SA.spaceUse.create({ getPlayer: rig.getPlayer, trees: function () { return climbables; }, picking: picking, rig: rig,
       pickups: pickups ? pickups.world : null, collect: pickups ? pickups.collectSpot : function () { return null; },
@@ -155,6 +161,7 @@
         if (board && board.source === 'bed') { if (SA.sleepView) SA.sleepView.use(); return true; }   // the bed sleeps until morning (AS-0170): no card
         if (board && board.source === 'armario') return !!SA.wardrobe && SA.wardrobe.open();   // the wardrobe overlay (AS-0431): no station card
         if (board && board.source === 'fotos') return openAlbum();   // the "Mis fotos" poster (AS-0439) opens the photo album
+        if (board && board.source === 'amigos') return openAmigos();   // the "Mis amigos" board (AS-0468) opens the friends board
         if (board && board.source === 'vistos') return openSeen();   // the "Animales vistos" poster (AS-0440) opens the seen list
         if (!SA.station || !SA.station.toggle) return false;
         SA.station.toggle(board && board.source ? board.source : 'board');   // the Insignias board opens with source 'badges' (AS-0239)
@@ -196,6 +203,12 @@
         getPlayer: rig.getPlayer, target: SA.station.vistosTarget(), act: openSeen,
         hitsAnimal: function (x, y) { return !!picking.pickAt(x, y) || !!(scientistTap && scientistTap.hits(x, y)); } });
     }
+    // A tap on the "Mis amigos" board opens the friends board (AS-0468).
+    if (station && station.userData.amigosBoard && SA.render.createStationBoardTap && SA.station && SA.station.amigosTarget && SA.station.amigosTarget()) {
+      SA.render.createStationBoardTap(THREE, { canvas: renderer.domElement, camera: camera, node: station.userData.amigosBoard.group,
+        getPlayer: rig.getPlayer, target: SA.station.amigosTarget(), act: openAmigos,
+        hitsAnimal: function (x, y) { return !!picking.pickAt(x, y) || !!(scientistTap && scientistTap.hits(x, y)); } });
+    }
     // The roof telescope (Mission 12, AS-0371): a tap opens the night-sky view, drawn in place of the world while it is open.
     var skyView = null;
     try {
@@ -225,6 +238,7 @@
       if (kind === 'board' && ref && ref.id === 'station-bed') return station && station.userData && station.userData.night ? station.userData.night.group : null;
       if (kind === 'board' && ref && ref.id === 'station-armario') return station && station.userData && station.userData.armario ? station.userData.armario.group : null;
       if (kind === 'board' && ref && ref.id === 'station-fotos') return station && station.userData && station.userData.fotosPoster ? station.userData.fotosPoster.group : null;
+      if (kind === 'board' && ref && ref.id === 'station-amigos') return station && station.userData && station.userData.amigosBoard ? station.userData.amigosBoard.group : null;
       if (kind === 'board' && ref && ref.id === 'station-vistos') return station && station.userData && station.userData.vistosPoster ? station.userData.vistosPoster.group : null;
       if (kind === 'board' && ref && ref.id === 'station-badges') return station && station.userData && station.userData.badgesBoard ? station.userData.badgesBoard.group : null;
       if (kind === 'board') return station && station.userData && station.userData.board ? station.userData.board.group : null;

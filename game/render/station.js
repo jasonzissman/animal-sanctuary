@@ -133,6 +133,13 @@
       g.userData.vistosPoster = vistos;
     }
 
+    // The "Mis amigos 🐾" board on the station's 'amigos' wall spot (AS-0468): a paw and hearts; Use opens the friends board.
+    if (SA.render.createStationAmigos && SA.station.amigosSpot && SA.station.amigosSpot() && SA.friendsBoard) {
+      var amigos = SA.render.createStationAmigos(THREE);
+      g.add(amigos.group);
+      g.userData.amigosBoard = amigos;
+    }
+
     // The photo board on the west wall: one card per proof photo (AS-0207).
     if (SA.render.createPhotoBoard && L.photoBoard && SA.photoBoard) {
       var photos = SA.render.createPhotoBoard(THREE);

@@ -128,6 +128,33 @@ test('jumping away from every tree still falls to the ground safely', () => {
   assert.ok(!SA.map.isWater(last.x, last.z));
 });
 
+// AS-0258: after the hop the safe spot belongs to the NEW tree.
+function hopToB() {
+  let s = { ...onA(), heading: 0 };
+  for (let t = 0; t < 4; t += DT) { s = K.step(s, { forward: 1 }, DT, [], [A, B]); if (s.climb && s.climb.assist) break; }
+  for (let i = 0; i < 60 && !(s.climb && s.climb.mode === 'canopy'); i++) s = K.step(s, {}, DT, [], [A, B]);
+  return s;
+}
+
+test('after an assist hop the safe spot is dry ground just outside the new tree, not at the first climb spot', () => {
+  const s = hopToB();
+  assert.equal(s.climb.mode, 'canopy');
+  assert.equal(s.climb.target.x, B.x);
+  const safe = s.climb.safe, dB = Math.hypot(safe.x - B.x, safe.z - B.z);
+  assert.ok(dry(safe.x, safe.z));
+  assert.ok(dB > 1 && dB <= K.edgeRadius(B) + 1.5, 'just outside the new tree: ' + dB);
+  assert.notDeepEqual(safe, { x: A.x, z: A.z + 2.5 });
+});
+
+test('falling from the new tree centre lands at the new safe spot, not by the first tree', () => {
+  const s = hopToB();
+  const down = K.stop({ ...s, x: B.x, z: B.z });   // dead centre: the landing falls back to the safe spot's side
+  const to = down.climb.to;
+  assert.ok(Math.hypot(to.x - s.climb.safe.x, to.z - s.climb.safe.z) < 0.01);
+  assert.ok(Math.hypot(to.x - B.x, to.z - B.z) < Math.hypot(to.x - A.x, to.z - A.z) + 4);
+  assert.ok(dry(to.x, to.z));
+});
+
 test('without a targets list the old safe fall is unchanged', () => {
   const frames = walkOff(0, undefined);
   assert.ok(!frames.some((s) => s.climb && s.climb.assist));

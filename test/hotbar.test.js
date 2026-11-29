@@ -221,7 +221,7 @@ test('hotbar view: one big icon button per item, count badge, highlighted equipp
   assert.equal(bar.children.length, 9);
   // AS-0461: las pinzas show the drawn tweezers (inline SVG), not an emoji
   assert.ok(bar.children[1].innerHTML.startsWith('<svg') && bar.children[1].innerHTML.includes('M12 2 L8.6 13'), 'the pinzas slot is the drawn tweezers icon');
-  assert.deepEqual(bar.children.map((b) => (b.textContent || '').replace(/\d+$/, '')), ['📷', '', '🫗', '🪮', '🍓', '🌳', '🌼', '💧', '🌉']);
+  assert.deepEqual(bar.children.map((b) => (b.textContent || '').replace(/\d+$/, '')), ['📷', '', '', '🪮', '🍓', '🌳', '🌼', '💧', '🌉']);
   assert.deepEqual(bar.children.slice(5).map((b) => b.children[0].textContent), ['2', '1', '3', '3'], 'star cost shown as a small number');
   // AS-0486: the empty strawberry slot stays, dimmed, with "0"
   assert.equal(bar.children[4].children[0].textContent, '0');

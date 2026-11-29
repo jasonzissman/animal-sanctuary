@@ -34,7 +34,7 @@
     return { step: 'photo', text: phrase ? phrase.es : PHOTO_TEXT, key: PHOTO_KEY, icon: animalIcon(m.animalId), silhouette: true, camera: true };
   }
 
-  /** The tool icon that fits a care task (🪮 🫗), the food icon for feeding, or an open hand. */
+  /** The tool icon that fits a care task (🪮, the drawn botella), the food icon for feeding, or an open hand. */
   function helpIcon(task) {
     var def = null;
     try {

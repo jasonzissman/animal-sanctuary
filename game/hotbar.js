@@ -3,7 +3,7 @@
  * Slots (up to MAX_SLOTS = 10) are Jason's fixed set (AS-0486) plus held finds, in items.js order; keys 1-9 equip the first nine, a tap
  * reaches the 10th; anything past it is not on the bar (the 10th is the one mission 'find' slot).
  * - slots() -> [{ slot, id, count, icon, equipped, kind, cost }] (only filled slots; empty slots do not exist). Order = items.js order:
- *   📷 cámara, pinzas, 🫗 botella, 🪮 cepillo, 🍓 fresa (flagged `always` in items.js: on the bar at count 0, dimmed with "0"; equip is
+ *   📷 cámara, pinzas, botella (drawn icon:botella), 🪮 cepillo, 🍓 fresa (flagged `always` in items.js: on the bar at count 0, dimmed with "0"; equip is
  *   refused at 0, so a tap or key there does nothing), then the 4 habitat items (AS-0448: 🌳 🌼 💧 🌉, each with its star `cost` from
  *   props.js; null for other items), then ONE held mission 'find' item (AS-0487): only while the active mission still needs it
  *   (SA.missionItems.needed(): the current step's item first), so a leftover pluma never shows.

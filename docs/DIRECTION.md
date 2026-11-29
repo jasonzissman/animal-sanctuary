@@ -29,7 +29,7 @@ current; when your change sets or changes something future tickets must follow, 
   little above them. You walk up to animals to do things. The old top-down/orbit view is no longer the main view;
   the orbit keys and buttons now swing the camera around the player.
 - **Habitat building is hotbar items (AS-0448, slice 1 of AS-0382).** `game/data/items.js` has four `kind: 'habitat'` items whose ids are
-  prop ids: 🌳 `arbol`, 🌼 `flores`, 💧 `charca`, 🌉 `puente` (AS-0486 bar order: 📷 cámara, pinzas, 🫗 botella, 🪮 cepillo, 🍓 fresa, these four, then one mission 'find' slot; MAX_SLOTS = 10, keys 1-9 reach
+  prop ids: 🌳 `arbol`, 🌼 `flores`, 💧 `charca`, 🌉 `puente` (AS-0486 bar order: 📷 cámara, pinzas, botella (drawn `icon:botella`, AS-0525), 🪮 cepillo, 🍓 fresa, these four, then one mission 'find' slot; MAX_SLOTS = 10, keys 1-9 reach
   the first nine; la fresa carries `always: true` in items.js so it stays on the bar dimmed with "0" when empty, and equipping it at 0 does nothing). They are always held (`SA.inventory` never saves them; one in hand is in memory only, so a reload starts empty-handed) and each
   slot shows its star cost as a small number. `SA.hotbar.armedProp()` names the armed prop. `SA.sandbox` has no mode or tray: with one armed,
   a ground tap places it through `SA.habitat` (cost/biome/terrain/spacing, toasts "⭐ Necesitas más" / "🙈 Aquí no", speaks `prop:<id>`), a tap
@@ -499,7 +499,7 @@ current; when your change sets or changes something future tickets must follow, 
   green with ✓; a tap calls `SA.friendsBoard.choose`; the current friend's card has ✏️, which closes the board and calls `SA.friendCard.rename()`.
   AS-0469 (slice 3) removed the scientist's offer button and the station row.
   Story-mission hints (`SA.missionRuntime.target()`) do not lead yet.
-- **Small inventory (AS-0154, AS-0155).** Tools (cámara, cepillo, botella, pinzas; AS-0459: las pinzas (f, plural; AS-0461: no tweezers emoji exists and 🪡 is a needle, so the icon is the drawn token `icon:pinzas` from `game/icons.js`: `SA.icons.set(el, str)` renders it as inline SVG in the hotbar, chip, prompt, toasts and badge views, `SA.icons.draw(ctx, …)` paints it on the need-icon sprite; data keeps `icon` a string, and 🌵 stays only for real cacti and the desert badge) replaced la venda, `SA.save` carries an old `venda` over to `pinzas`, and the scraped-part `curar` task, action and bandage drawing are gone; AS-0455: 🫗 la botella de agua replaced la esponja, it gives water only, and there is no washing), la fresa as the only food, and rocks.
+- **Small inventory (AS-0154, AS-0155).** Tools (cámara, cepillo, botella, pinzas; AS-0459: las pinzas (f, plural; AS-0461: no tweezers emoji exists and 🪡 is a needle, so the icon is the drawn token `icon:pinzas` from `game/icons.js`: `SA.icons.set(el, str)` renders it as inline SVG in the hotbar, chip, prompt, toasts and badge views, `SA.icons.draw(ctx, …)` paints it on the need-icon sprite; data keeps `icon` a string, and 🌵 stays only for real cacti and the desert badge) replaced la venda, `SA.save` carries an old `venda` over to `pinzas`, and the scraped-part `curar` task, action and bandage drawing are gone; AS-0455: la botella de agua (AS-0525: drawn `icon:botella`, no emoji) replaced la esponja, it gives water only, and there is no washing), la fresa as the only food, and rocks.
   No flor or hoja collectibles. Add items only when a mission needs them; fewer is better.
 - **Lots of animals.** Several of each species (3-5) spread around each biome, and >= 5 species per biome. Any instance
   counts for its species.
@@ -964,7 +964,7 @@ current; when your change sets or changes something future tickets must follow, 
   the sunk puddle render and the barro/atascado vocab are gone.
   Built (AS-0456): thirst. Need `sed` 💧 (care task `darbeber`, kind `beber`; word `drink`; hint "tiene sed"; 💧 only ever means thirst) goes
   only to animals of the biomes in the need's `biomes` field (desierto, selva) that have a `cabeza`; the scheduler is unchanged. Action `darbeber`
-  (item 🫗 `botella`, a single tap on *la cabeza*, reaction `nod`, sfx `splash`, says "¡Qué rica el agua!") clears it; stats and telemetry
+  (item `botella`, drawn `icon:botella`, a single tap on *la cabeza*, reaction `nod`, sfx `splash`, says "¡Qué rica el agua!") clears it; stats and telemetry
   count it like any care task. The "Héroe del barro" badge is now "Héroe del agua" 💧 (rule: need `drink`, 5). Save migration: the
   badge id `heroe-del-barro` and rescue rows with `need: 'mud'` are renamed on every load (`RENAMED_BADGES`, `RENAMED_NEEDS` in `game/save.js`).
   Built (AS-0243): cue `tremble`. The existing `acariciar` action/care task (empty hands on *la barriga*, 3 rubs, only animals with a

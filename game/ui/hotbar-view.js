@@ -42,6 +42,12 @@
     function sizeSlots() {
       var rect = barRect || { width: 9999, height: 72 }, gap = 8, n = Math.max(1, buttons.length);
       slot = SA.hud ? SA.hud.slotSize(rect, n, gap) : Math.max(24, Math.min(rect.height, Math.floor((rect.width - gap * (n - 1)) / n)));   // AS-0252
+      // AS-0475: on a narrow phone the slots wrap into two rows; side padding keeps each row at its slot count (5 + 4), centred.
+      var rows = SA.hud && SA.hud.hotbarRows ? SA.hud.hotbarRows(rect, n, gap) : 1, per = Math.ceil(n / rows);
+      var pad = rows > 1 ? Math.max(0, Math.floor((rect.width - per * slot - gap * (per - 1)) / 2)) : 0;
+      bar.style.flexWrap = rows > 1 ? 'wrap' : 'nowrap';
+      bar.style.alignContent = 'flex-end';
+      bar.style.paddingLeft = bar.style.paddingRight = pad + 'px';
       buttons.forEach(function (b) { b.style.width = slot + 'px'; b.style.height = slot + 'px'; b.style.fontSize = Math.round(slot * 0.4) + 'px'; });
     }
     if (SA.hudPlace) {

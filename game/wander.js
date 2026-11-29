@@ -37,6 +37,7 @@
   var AVOID_RADIUS = 1.3;      // default keep-clear distance of an avoid point without its own radius
   var LOG_PAD = 0.6;          // animals keep this far from a fallen log's surface (AS-0302)
   var STREAM_PAD = 0.4;       // wander targets keep this far from a forest stream's water edge (AS-0301)
+  var PEAK_PAD = 0.3;        // wander targets and steps keep this far outside a peak mound's base (AS-0499)
   var EDGE = 1.5;            // keep this far from the biome border and the map edge
   var STYLES = {                // speed = average walking speed; hop = hop height (0: none); float = hover height
     salta: { speed: 0.9, turn: 3.5, pause: [1.2, 3.2], hop: 0.55, hopRate: 1.6, float: 0 },
@@ -82,6 +83,7 @@
       if (SA.fallenLogs && SA.fallenLogs.near(x, z, LOG_PAD)) return false;   // fallen logs (AS-0302) are obstacles
       if (SA.desertPlan && SA.desertPlan.near(x, z, 0.5)) return false;   // so are the desierto's arch and oasis (AS-0308)
       if (SA.mountainPlan && SA.mountainPlan.inField(x, z, 0.3)) return false;   // and the montaña's boulder field (AS-0309)
+      if (SA.animalPlan && SA.animalPlan.onPeak(x, z, PEAK_PAD)) return false;   // and the climbable peak mounds (AS-0499)
       if (SA.surfaces && SA.surfaces.walkable(x, z, 0.9)) return true;   // animals may cross a bridge along its middle (AS-0158)
       return M.groundHeight(x, z) >= M.WATER_LEVEL + 0.45;
     }

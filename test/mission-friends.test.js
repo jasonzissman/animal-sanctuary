@@ -142,7 +142,29 @@ test('two followers: both trail the player at the same time, apart from each oth
   assert.ok(d(v[0], v[1]) >= 0.7, 'the friends do not overlap');
 });
 
-test('followers that fall behind keep their place and follow again when the player returns', () => {
+test('AS-0551: friends swim across a river after the player and expose swim in their view', () => {
+  const ctx = startAtInvites(setup());
+  const [a, b] = ctx.friends.current().friends;
+  ctx.friends.update(at(a)); ctx.friends.update(at(b));
+  const p = { x: a.x, z: a.z, heading: Math.PI / 2, lift: 0 };
+  for (let i = 0; i < 30; i++) ctx.friends.step(DT, p, []);
+  const [fa, fb] = ctx.friends.current().friends.map((f) => f.f);
+  fa.x = p.x - 1.7; fa.z = p.z; fb.x = p.x - 1.7; fb.z = p.z + 1.2; fa.trail = []; fb.trail = [];
+  const dry = ctx.SA.map.isWater;
+  const x0 = p.x;
+  ctx.SA.map.isWater = (x, z) => x > x0 + 3 && x < x0 + 8;     // a river east of them
+  let swam = false;
+  for (let i = 0; i < 400; i++) {
+    p.x += 4 * DT;
+    const v = ctx.friends.step(DT, p, []);
+    swam = swam || v.some((w) => w.swim);
+  }
+  ctx.SA.map.isWater = dry;
+  assert.ok(swam, 'a friend swam');
+  [fa, fb].forEach((f) => assert.ok(d(f, p) < 4, 'they are with you after the river'));
+});
+
+test('followers that fall far behind pop to catch up with the player', () => {
   const ctx = startAtInvites(setup());
   const [a, b] = ctx.friends.current().friends;
   ctx.friends.update(at(a)); ctx.friends.update(at(b));
@@ -150,15 +172,11 @@ test('followers that fall behind keep their place and follow again when the play
   for (let i = 0; i < 30; i++) ctx.friends.step(DT, p, []);
   const [fa, fb] = ctx.friends.current().friends.map((f) => f.f);
   fa.x = p.x - 1.7; fa.z = p.z; fb.x = p.x - 1.7; fb.z = p.z + 1.2; fa.trail = []; fb.trail = [];   // both stand beside the player
-  // the player jumps far away over a river: water between, so they cannot pop; they stay on dry ground
+  // the player is far away (no water): they pop to catch up, then the player returns beside them
   const away = { x: p.x + 60, z: p.z, heading: 0, lift: 0 };
-  const dry = ctx.SA.map.isWater;
-  ctx.SA.map.isWater = (x, z) => x > p.x + 6 && x < p.x + 30;     // an impassable river east of them
   for (let i = 0; i < 600; i++) ctx.friends.step(DT, away, []);
-  [fa, fb].forEach((f) => assert.ok(!ctx.SA.map.isWater(f.x, f.z), 'not in the water'));
-  assert.ok(d(fa, away) > 15 && d(fb, away) > 15, 'waiting back at the water');
-  ctx.SA.map.isWater = dry;
-  const back = { x: fa.x + 2.5, z: fa.z, heading: 0, lift: 0 };   // the player comes back
+  assert.ok(d(fa, away) < 4 && d(fb, away) < 6, 'they caught up');
+  const back = { x: fa.x + 2.5, z: fa.z, heading: 0, lift: 0 };   // the player walks on
   const spot = { x: back.x, z: back.z };
   for (let i = 0; i < 20; i++) ctx.friends.step(DT, back, []);
   assert.ok(d(fa, back) < 3.2 && d(fb, back) < 6, 'both are with you again');

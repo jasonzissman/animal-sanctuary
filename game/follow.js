@@ -6,21 +6,23 @@
  *   SA.follow.stepAll(followers, player, solids, dt)      a line of followers: the first follows the player, each next one
  *                                                         follows the one ahead; they never overlap each other
  *   SA.follow.stepGroup(followers, player, solids, dt)    a group (AS-0327): EVERY follower follows the player on its own trail, so
- *                                                         each waits at the water and follows again when the player returns; they
+ *                                                         each swims after the player on its own; they
  *                                                         treat each other as solids and never overlap
  *     leader   { x, z, heading, lift? }   the player (or the follower ahead); lift > 0 = airborne (SA.jump)
  *     solids   [[x, z, r(, h)], ...]      same shape as SA.blocking.obstacles; a low solid (h <= HOP_HEIGHT) can be hopped
  *     dt       seconds (clamped to 0.1)
  *   Result fields for the renderer: x, z, heading (rotation.y, forward = (sin, cos)), lift (hop height above the ground),
- *   moving (walk anim), and `pop`: null, or { fromX, fromZ, x, z } for the one step it popped (puff of sparkles at both).
+ *   moving (walk anim), swim (true while in water), and `pop`: null, or { fromX, fromZ, x, z } for the one step it popped (puff of sparkles at both).
  *
- * Rules: it records the leader's breadcrumb trail (a crumb every CRUMB units; none while the leader wades or stands in a
- * solid) and walks it, cutting corners only where the straight line is clear. It starts walking when farther than GAP_START
- * (2) from the leader, stops at GAP_STOP (1.75) and turns to face them, and steps back if pushed closer than GAP_MIN (1.5).
- * It walks around solids and never enters water. When the leader jumps a gap (> HOP_GAP of travel in the air) it hops the
- * same gap. Farther than POP_DIST (15) behind, or stuck for STUCK_SECONDS (3) while it wants to move, it pops to a free
- * dry spot just behind the leader, but never across water: then it waits at the edge facing them. When the leader
- * comes back within GAP_START its old footprints are cleared and it follows fresh ones. It always ends on dry ground outside every solid.
+ * Rules: it records the leader's breadcrumb trail (a crumb every CRUMB units, also while the leader wades or swims; none
+ * while the leader stands in a solid) and walks it, cutting corners only where the straight line is clear. It starts walking
+ * when farther than GAP_START (2) from the leader, stops at GAP_STOP (1.75) and turns to face them, and steps back if pushed
+ * closer than GAP_MIN (1.5). It walks around solids. WATER IS WALKABLE (AS-0551): it swims across after the leader at
+ * SWIM_SPEED (0.8) x its speed and `f.swim` is true while it is in water (the renderer lowers it to the surface and bobs it).
+ * There is no wait-at-the-edge state. When the leader jumps a gap (> HOP_GAP of travel in the air) it hops the same gap.
+ * Farther than POP_DIST (15) behind, or stuck for STUCK_SECONDS (3) while it wants to move, it pops to a free spot just
+ * behind the leader (dry preferred). When the leader comes back within GAP_START its old footprints are cleared. It always
+ * ends outside every solid.
  */
 (function (root) {
   'use strict';
@@ -34,6 +36,7 @@
   var MAX_TRAIL = 120, MAX_DT = 0.1, EDGE = 0.5;
   var MIN_SPEED = 3.5, MAX_SPEED = 9, CATCH_UP = 1.2, BACK_SPEED = 2.5, TURN_RATE = 8;
   var HOP_HEIGHT = 1, HOP_GAP = 1.5, AIR_LIFT = 0.05;
+  var SWIM_SPEED = 0.8;       // speed factor while in water
   var STEER = [0, 0.5, 1, 1.6, 2.2];   // radians the walking direction may turn (either side) to get around something
 
   function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
@@ -51,20 +54,21 @@
     return x >= B.minX + EDGE && x <= B.maxX - EDGE && z >= B.minZ + EDGE && z <= B.maxZ - EDGE;
   }
 
-  /** True when a follower may stand at (x, z): on the map, on dry ground, outside every solid. */
-  function free(x, z, solids) {
-    if (!inMap(x, z) || SA.map.isWater(x, z)) return false;
+  /** True when a follower may stand at (x, z), wet or dry: on the map and outside every solid. */
+  function open(x, z, solids) {
+    if (!inMap(x, z)) return false;
     for (var i = 0; i < solids.length; i++) {
       if (Math.hypot(x - solids[i][0], z - solids[i][1]) < solids[i][2] + BODY - 1e-6) return false;
     }
     return true;
   }
+  /** True when a follower may stand at (x, z) on dry ground (spawn spots): open and not water. */
+  function free(x, z, solids) { return inMap(x, z) && !SA.map.isWater(x, z) && open(x, z, solids); }
 
-  /** Walking from f to (x, z) is allowed: dry, on the map, and not deeper into any solid than f already is (so a follower
-   *  that a prop landed on can still walk out). */
+  /** Walking from f to (x, z) is allowed: water included, on the map, and not deeper into any solid than f already is (so a
+   *  follower that a prop landed on can still walk out). */
   function canStep(f, x, z, solids) {
     if (!inMap(x, z)) return false;
-    if (SA.map.isWater(x, z) && !(SA.map.isWater(f.x, f.z) && SA.map.groundHeight(x, z) > SA.map.groundHeight(f.x, f.z))) return false;
     for (var i = 0; i < solids.length; i++) {
       var s = solids[i], lim = s[2] + BODY, d = Math.hypot(x - s[0], z - s[1]);
       if (d < lim - 1e-6 && d < Math.hypot(f.x - s[0], f.z - s[1]) - 1e-6) return false;
@@ -76,7 +80,7 @@
   function lineClear(a, b, solids) {
     var n = Math.max(1, Math.ceil(dist(a, b) / 0.4));
     for (var i = 1; i <= n; i++) {
-      if (!free(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n, solids)) return false;
+      if (!open(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n, solids)) return false;
     }
     return true;
   }
@@ -84,7 +88,7 @@
   function create(o) {
     o = o || {};
     return { x: num(o.x, 0), z: num(o.z, 0), heading: num(o.heading, 0), lift: 0, moving: false, pop: null,
-      trail: [], hop: null, pendingHop: false, stuck: 0, mark: null, side: 1, hold: null };
+      trail: [], hop: null, pendingHop: false, stuck: 0, mark: null, side: 1, swim: false };
   }
 
   function turnTo(f, want, dt) {
@@ -101,37 +105,37 @@
     var last = f.trail.length ? f.trail[f.trail.length - 1] : null;
     var far = !last || dist(last, leader) >= CRUMB;
     if (!far && !f.pendingHop) return;
-    if (!free(leader.x, leader.z, solids)) return;   // wading or inside a solid: leave no crumb (the jump stays pending)
+    if (!open(leader.x, leader.z, solids)) return;   // inside a solid: leave no crumb (the jump stays pending); wading leaves them
     var from = last || f;
     f.trail.push({ x: leader.x, z: leader.z, hop: f.pendingHop && dist(from, leader) > HOP_GAP });
     f.pendingHop = false;
     if (f.trail.length > MAX_TRAIL) f.trail.shift();
   }
 
-  /** Any water on the straight line from a to b (sampled every ~0.4 units). */
-  function waterBetween(a, b) {
-    var n = Math.max(1, Math.ceil(dist(a, b) / 0.4));
-    for (var i = 1; i < n; i++) {
-      if (SA.map.isWater(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n)) return true;
-    }
-    return false;
-  }
+  function inWater(f) { return SA.map.isWater(f.x, f.z); }
 
-  /** Pop to a free dry spot just behind the leader (puff of sparkles: `f.pop` holds where from and to).
-   *  With `dry` it never pops across water: it returns null (nothing changed) so the follower waits at the edge instead. */
-  function popBehind(f, leader, solids, dry) {
+  /** World y for a swimming follower's feet: sunk SWIM_SINK below the water surface with a small bob (t seconds, phase per animal). */
+  var SWIM_SINK = 0.3;
+  function swimY(t, phase) { return SA.map.WATER_LEVEL - SWIM_SINK + Math.sin(num(t, 0) * 3.2 + num(phase, 0)) * 0.05; }
+  function settle(f) { f.swim = inWater(f); return f; }
+
+  /** Pop to a free spot just behind the leader (puff of sparkles: `f.pop` holds where from and to). Dry spots are preferred;
+   *  a leader out swimming gets a follower popped into the water behind them. */
+  function popBehind(f, leader, solids) {
     var from = { x: f.x, z: f.z }, h = num(leader.heading, 0), spot = null;
-    for (var r = GAP_STOP; r <= 4 && !spot; r += 0.75) {
-      for (var k = 0; k < 12 && !spot; k++) {
-        var off = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.55;
-        var x = leader.x - Math.sin(h + off) * r, z = leader.z - Math.cos(h + off) * r;
-        if (free(x, z, solids)) spot = { x: x, z: z };
+    for (var pass = 0; pass < 2 && !spot; pass++) {
+      var ok = pass ? open : free;
+      for (var r = GAP_STOP; r <= 4 && !spot; r += 0.75) {
+        for (var k = 0; k < 12 && !spot; k++) {
+          var off = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.55;
+          var x = leader.x - Math.sin(h + off) * r, z = leader.z - Math.cos(h + off) * r;
+          if (ok(x, z, solids)) spot = { x: x, z: z };
+        }
       }
     }
-    if (!spot && free(leader.x, leader.z, solids)) spot = { x: leader.x, z: leader.z };
-    if (dry && spot && waterBetween(from, spot)) return null;
+    if (!spot && open(leader.x, leader.z, solids)) spot = { x: leader.x, z: leader.z };
     if (spot) { f.x = spot.x; f.z = spot.z; }
-    f.trail = []; f.hop = null; f.pendingHop = false; f.stuck = 0; f.mark = null; f.lift = 0; f.moving = false; f.hold = null;
+    f.trail = []; f.hop = null; f.pendingHop = false; f.stuck = 0; f.mark = null; f.lift = 0; f.moving = false; f.swim = inWater(f);
     f.heading = Math.atan2(leader.x - f.x, leader.z - f.z);
     f.pop = { fromX: from.x, fromZ: from.z, x: f.x, z: f.z };
     return f;
@@ -153,7 +157,7 @@
     if (Math.hypot(h.tx - h.fx, h.tz - h.fz) > 0.01) turnTo(f, Math.atan2(h.tx - h.fx, h.tz - h.fz), dt);
     if (u < 1) return f;
     f.hop = null; f.lift = 0; f.x = h.tx; f.z = h.tz;
-    return free(f.x, f.z, solids) ? f : popBehind(f, leader, solids);   // landing spot got taken: pop instead
+    return open(f.x, f.z, solids) ? settle(f) : popBehind(f, leader, solids);   // landing spot got taken: pop instead
   }
 
   /** Cut corners: drop the first crumb while the straight line to the second is clear (never past a hop crumb). */
@@ -187,13 +191,9 @@
     if (dist(f, leader) <= GAP_START && !f.hop && !f.pendingHop && num(leader.lift, 0) <= AIR_LIFT) f.trail = [];
     record(f, leader, solids);
     var d = dist(f, leader);
-    if (d > POP_DIST && popBehind(f, leader, solids, true)) return f;   // water in the way: keep walking / waiting instead
+    if (d > POP_DIST) return popBehind(f, leader, solids);
     if (f.hop) return advanceHop(f, leader, solids, dt);
-
-    if (f.hold !== null) {                                   // waiting at the water's edge for the leader to come back
-      if (d <= GAP_START || d < f.hold - 1) f.hold = null;   // they are back (or clearly closer): follow again, fresh
-      else { f.stuck = 0; f.lift = 0; f.moving = false; faceLeader(f, leader, dt); return f; }
-    }
+    settle(f);
     var want = d > GAP_START || (f.moving && d > GAP_STOP);
     if (!want) {
       f.stuck = 0; f.lift = 0; f.mark = null;
@@ -202,7 +202,7 @@
         f.moving = r.moved > 0;
       } else f.moving = false;
       faceLeader(f, leader, dt);
-      return f;
+      return settle(f);
     }
 
     while (f.trail.length && !f.trail[0].hop && dist(f, f.trail[0]) < REACH) f.trail.shift();
@@ -210,7 +210,7 @@
     var target = f.trail.length ? f.trail[0] : leader;
     if (target.hop) { f.trail.shift(); startHop(f, target); return advanceHop(f, leader, solids, dt); }
 
-    var speed = clamp(MIN_SPEED + CATCH_UP * (d - GAP_STOP), MIN_SPEED, MAX_SPEED);
+    var speed = clamp(MIN_SPEED + CATCH_UP * (d - GAP_STOP), MIN_SPEED, MAX_SPEED) * (f.swim ? SWIM_SPEED : 1);
     var before = dist(f, target);
     var m = f.mark;
     if (!m || m.target !== target) {                  // a new target (e.g. a crumb was reached) counts as progress
@@ -223,13 +223,8 @@
     if ((f.x - m.x) * m.ux + (f.z - m.z) * m.uz > STUCK_PROGRESS) f.mark = null; else f.stuck += dt;
     if (!f.mark) f.stuck = 0;
     turnTo(f, r2.moved > 0 ? r2.angle : Math.atan2(target.x - f.x, target.z - f.z), dt);
-    if (f.stuck > STUCK_SECONDS) {
-      if (popBehind(f, leader, solids, true)) return f;
-      // water between us: no teleport. Drop the footprints and wait at the edge facing the leader.
-      f.trail = []; f.stuck = 0; f.mark = null; f.moving = false; f.hold = d;
-      faceLeader(f, leader, dt);
-    }
-    return f;
+    if (f.stuck > STUCK_SECONDS) return popBehind(f, leader, solids);
+    return settle(f);
   }
 
   /** A line of followers: followers[0] trails the player, each next one trails the one ahead and avoids the others. */
@@ -242,7 +237,7 @@
     return followers;
   }
 
-  /** A group of followers (AS-0327): each one trails the player itself (own breadcrumbs, own wait at the water) and avoids the others. */
+  /** A group of followers (AS-0327): each one trails the player itself (own breadcrumbs, swims after the player) and avoids the others. */
   function stepGroup(followers, player, solids, dt) {
     for (var i = 0; i < followers.length; i++) {
       var s = (solids || []).slice();
@@ -253,5 +248,5 @@
   }
 
   SA.follow = { GAP_MIN: GAP_MIN, GAP_STOP: GAP_STOP, GAP_START: GAP_START, POP_DIST: POP_DIST, STUCK_SECONDS: STUCK_SECONDS,
-    BODY: BODY, HOP_HEIGHT: HOP_HEIGHT, create: create, step: step, stepAll: stepAll, stepGroup: stepGroup, free: free };
+    BODY: BODY, SWIM_SPEED: SWIM_SPEED, swimY: swimY, HOP_HEIGHT: HOP_HEIGHT, create: create, step: step, stepAll: stepAll, stepGroup: stepGroup, free: free };
 })(typeof window !== 'undefined' ? window : globalThis);

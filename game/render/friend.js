@@ -91,7 +91,8 @@
       else if (m === 'chase') bob = Math.abs(Math.sin(t * 10)) * HOP * 1.5;
       else if (m === 'sleep') sy = 0.55 + Math.sin(t * 1.6) * 0.02;
       else if (m === 'celebrate') spin = Math.sin(t * 7) * 0.9;
-      node.position.set(v.x, y + bob + (v.lift || 0), v.z);
+      if (v.swim && SA.follow && SA.follow.swimY) { y = SA.follow.swimY(t, 0); bob = 0; }   // AS-0551: swims low in the water with a small bob
+      node.position.set(v.x, y + bob + (v.swim ? 0 : v.lift || 0), v.z);
       node.rotation.y = v.heading + spin;
       node.scale.set(m === 'sleep' ? 1.06 : 1, sy, m === 'sleep' ? 1.06 : 1);
       if (v.pop && SA.audio) { try { SA.audio.sfx('sparkle'); } catch (e) { /* sound is best effort */ } }

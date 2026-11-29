@@ -91,35 +91,63 @@ function withChannel(fn) {
   try { fn(); } finally { m.groundHeight = saved.g; m.isWater = saved.w; }
 }
 
-test('it never walks or pops across water: the leader crosses the channel and the follower waits at the edge facing them', () => {
+test('AS-0551: the leader wades across the channel and walks on: every follower swims across and ends within 3 units', () => {
   withChannel(() => {
-    const p = { x: 2, z: 10, heading: -Math.PI / 2, lift: 0 };   // heads west across the water
-    const f = F.create({ x: 4, z: 10 });
-    walk(p, f, [], 5, 4, () => {
-      assert.ok(!SA.map.isWater(f.x, f.z), `follower in water at ${f.x},${f.z}`);
-      assert.equal(f.pop, null, 'it must not pop across the water');    });
-    assert.ok(p.x < -10, 'the leader is on the far bank');
-    assert.ok(f.x > -2 && f.x < 4, `waits on its own bank (${f.x})`);
-    const want = Math.atan2(p.x - f.x, p.z - f.z);
-    assert.ok(Math.abs(Math.atan2(Math.sin(f.heading - want), Math.cos(f.heading - want))) < 0.1, 'faces the leader');
-    assert.equal(f.moving, false);
+    const p = { x: 3, z: 10, heading: -Math.PI / 2, lift: 0 };   // heads west across the water
+    const fs = [F.create({ x: 5, z: 10 }), F.create({ x: 5, z: 12 })];
+    const swamAt = [0, 0], cross = [false, false];
+    const group = (secs, speed, each) => {   // stepGroup: every follower trails the player itself (friend, missionFriends)
+      for (let t = 0; t < secs; t += DT) {
+        p.x += Math.sin(p.heading) * speed * DT; p.z += Math.cos(p.heading) * speed * DT;
+        F.stepGroup(fs, p, [], DT);
+        if (each) each();
+      }
+    };
+    group(6, 4, () => fs.forEach((f, i) => {
+      assert.equal(f.pop, null, 'swims across, never pops');
+      assert.equal(f.swim, SA.map.isWater(f.x, f.z), 'swim mirrors being in water');
+      if (f.swim) swamAt[i]++;
+      if (f.x < -4.5) cross[i] = true;
+      assert.equal(f.hold, undefined, 'no hold state');
+    }));
+    assert.ok(p.x < -15, 'the leader is on the far bank');
+    p.heading = 0; p.lift = 0;                          // the leader stops; followers settle within 6 s
+    let t = 0;
+    while (t < 6 && fs.some((f) => d(f, p) > 3)) { group(DT, 0); t += DT; }
+    fs.forEach((f, i) => { assert.ok(cross[i] && swamAt[i] > 0, `follower ${i} swam across`); assert.ok(d(f, p) <= 3, `follower ${i} ${d(f, p)} from the leader`); });
+    group(1, 0);
+    assert.ok(fs.every((f) => !f.swim), 'on the far bank they are out of the water');
   });
 });
 
-test('leader crosses water, returns beside the follower, walks off on dry land: it follows the fresh footprints', () => {
+test('in water the follower moves at about 0.8x speed, and swimY sits below the surface with a small bob', () => {
+  const run = (water) => {
+    const m = SA.map, saved = { g: m.groundHeight, w: m.isWater };
+    if (water) { m.groundHeight = () => -1; m.isWater = () => true; }
+    try {
+      const p = { x: 0, z: 10, heading: 0, lift: 0 }, f = F.create({ x: 0, z: 4 });
+      F.step(f, p, [], DT);
+      f.swim = water;
+      const z0 = f.z;
+      F.step(f, p, [], DT);
+      return f.z - z0;
+    } finally { m.groundHeight = saved.g; m.isWater = saved.w; }
+  };
+  const ratio = run(true) / run(false);
+  assert.ok(Math.abs(ratio - F.SWIM_SPEED) < 0.05, `ratio ${ratio}`);
+  for (let t = 0; t < 3; t += 0.1) { const y = F.swimY(t, 0); assert.ok(y < SA.map.WATER_LEVEL && y > SA.map.WATER_LEVEL - 0.5); }
+  assert.notEqual(F.swimY(0, 0), F.swimY(0.5, 0), 'it bobs');
+  assert.ok(Number.isFinite(F.swimY()));
+});
+
+test('a leader out swimming far away: the follower pops into the water behind them (no waiting at the edge)', () => {
   withChannel(() => {
-    const p = { x: 2, z: 10, heading: -Math.PI / 2, lift: 0 };
-    const f = F.create({ x: 4, z: 10 });
-    walk(p, f, [], 5, 4);                                // across to the far bank; the follower is stuck at the edge
-    const waitAt = { x: f.x, z: f.z };
-    p.heading = Math.PI / 2;                             // back over the water to beside the follower
-    for (let i = 0; i < 400 && d(f, p) > 1.8; i++) walk(p, f, [], DT, 4);
-    assert.ok(d(f, p) <= F.GAP_START, 'leader is beside the follower');
-    assert.ok(f.trail.length <= 1, `old footprints cleared (${f.trail.length})`);
-    assert.ok(d(f, waitAt) < 1.5, 'follower was waiting where it was');
-    walk(p, f, [], 4, 4, () => assert.ok(!SA.map.isWater(f.x, f.z)));   // away on dry land (east)
-    assert.ok(p.x > f.x && d(f, p) <= 2.7, `follower trails the leader (${d(f, p)})`);
-    assert.ok(f.x > waitAt.x + 3, 'it moved on with the leader');
+    const p = { x: -3, z: 10, heading: 0, lift: 0 };    // in the middle of the channel
+    const f = F.create({ x: 14, z: 10 });
+    F.step(f, p, [], DT);
+    assert.ok(f.pop, 'popped');
+    assert.ok(d(f, p) <= 4.1);
+    assert.equal(f.swim, SA.map.isWater(f.x, f.z));
   });
 });
 
@@ -132,16 +160,15 @@ test('trail is cleared whenever the leader comes within GAP_START', () => {
   assert.ok(f.trail.every((c) => c.x < 5), 'stale far crumbs are gone');
 });
 
-test('stuck counts no progress toward the target, and a stuck follower with water between it and the leader never pops', () => {
+test('a follower with water between it and a leader across the channel swims over without popping', () => {
   withChannel(() => {
     const p = { x: -9, z: 10, heading: 0, lift: 0 };
     const f = F.create({ x: 4, z: 10 });
     for (let t = 0; t < 12; t += DT) {
       F.step(f, p, [], DT);
       assert.equal(f.pop, null);
-      assert.ok(!SA.map.isWater(f.x, f.z));
     }
-    assert.ok(f.x > -2, 'still on its own bank');
+    assert.ok(d(f, p) <= F.GAP_START + 0.1, `ended ${d(f, p)} away`);
   });
 });
 

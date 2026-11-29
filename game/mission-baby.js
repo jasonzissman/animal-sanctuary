@@ -145,7 +145,7 @@
         if (squeakIn <= 0) { squeak = true; squeakIn = SQUEAK_NEAR + (SQUEAK_FAR - SQUEAK_NEAR) * (1 - near); }
       } else if (squeakIn < 0) squeakIn = 0;
       if (pendingHop) squeakIn = SQUEAK_FAR;
-      last = { following: true, x: f.x, z: f.z, heading: f.heading, lift: f.lift || 0, moving: !!f.moving, excited: near,
+      last = { following: true, x: f.x, z: f.z, heading: f.heading, lift: f.lift || 0, moving: !!f.moving, swim: !!f.swim, excited: near,
         hop: pendingHop, squeak: squeak, pop: f.pop || null, reunion: reunion };
       pendingHop = false;
       return last;

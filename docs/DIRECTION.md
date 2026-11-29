@@ -490,6 +490,10 @@ current; when your change sets or changes something future tickets must follow, 
 - **Name labels stay small (AS-0569).** `SA.nameLabelFit(camDist, fovDeg, viewH, viewW) -> { scale, visible }` (`game/name-label-fit.js`, pure) sizes every
   pill each frame: at most 4% of the viewport height / 30% of its width, never bigger however close; hidden within 2.5 units of the camera.
   `render/name-labels.js` (given `camera` + `canvas`) also hides a label whose screen rect overlaps the avatar's screen box.
+- **The following friend's pill shows only briefly (AS-0570).** `SA.friendLabelTimer.create({ now })` (`game/friend-label-timer.js`, pure, injectable
+  clock): `sync(id, text)` (appear / rename) and `trigger()` (a pet or use: `SA.picking.onPick` on the friend's id or species) show it for 3 s, fading over
+  the last 0.5 s; `watch(player, friendView)` keeps it shown while the player stands still (0.4 s) within 3 units facing it. Otherwise it is hidden while
+  the friend heels. Only the friend's pill uses it; herd animals' proximity labels are unchanged.
 - **Friend name + one-time pointer (AS-0386).** The friend's name ('Luna la rápida') floats over the friend itself (`render/name-labels.js` reads
   `SA.friend.current().text` / `view()` and `render/friend.js` `group.userData.top`; the herd twin gets no second label; an unnamed friend has none).
   Right after the 3rd rescue `SA.rescueLog.record` calls `SA.friend.offerOnce()`: the scientist SAYS `phrase:eligeamigo` once (~1.2 s later), only

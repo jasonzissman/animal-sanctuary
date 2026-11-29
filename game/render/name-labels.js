@@ -12,6 +12,10 @@
  * ('Luna la rápida', SA.friend.current().text) floating over it while it is drawn near the player. The text is read every frame, so a
  * rename shows at once; the friend's herd twin does not get a second label.
  *
+ * AS-0570: the friend's pill is timed by SA.friendLabelTimer (opts.friendTimer overrides it): shown ~3 s (fading over the last 0.5 s) when the
+ * friend appears, is renamed or is petted/used (SA.picking.onPick), and while you stand still within ~3 units facing it; hidden while it heels.
+ * Herd animals' proximity labels are unchanged.
+ *
  * Each distinct text is drawn once on a small canvas (white pill, dark text; no image files) and reused; sprites are pooled per individual and
  * never raycast, so they cannot block picking. Without a canvas it quietly does nothing.
  */
@@ -38,6 +42,13 @@
     group.name = 'nameLabels';
     opts.scene.add(group);
     var textures = {}, sprites = {}, t = 0, shown = 0;
+    var ftimer = opts.friendTimer || (SA.friendLabelTimer ? SA.friendLabelTimer.create() : null);   // AS-0570: when the friend's pill shows
+    if (ftimer && SA.picking && SA.picking.onPick) {
+      // a pet / use of the friend (its herd twin or species, with ✋ mano or any tool) shows the pill again
+      SA.picking.onPick(function (p) {
+        try { var c = SA.friend && SA.friend.current(); if (c && p && (p.animalId === c.id || p.animalId === c.animalId)) ftimer.trigger(); } catch (e) { /* a label never breaks a pick */ }
+      });
+    }
     var fitView = null;   // this frame's camera maths (AS-0569); null without a camera/canvas: labels then keep their natural size
 
     // AS-0569: per frame, the camera pose + viewport + the player avatar's screen box, used to cap every pill's size and hide it up close.
@@ -124,16 +135,19 @@
       if (player && fv && fv.id === fr.id) {
         var fd = Math.hypot(fv.x - player.x, fv.z - player.z);
         var ud = opts.friend.userData || {}, fh = typeof ud.top === 'number' && isFinite(ud.top) ? ud.top : 1;
-        var frec = fd <= SHOW_RANGE ? spriteFor('friend', fr.text, null, fh) : null;
+        // AS-0570: the pill shows only briefly (on appear / rename / pet, or while you stand still facing the friend), never while it heels
+        if (ftimer) { ftimer.sync(fr.id, fr.text); ftimer.watch(player, fv); }
+        var fop = ftimer ? ftimer.opacity() : 1;
+        var frec = fd <= SHOW_RANGE && fop > 0 ? spriteFor('friend', fr.text, null, fh) : null;
         if (frec) {
           frec.h = fh;
           frec.sprite.visible = true;
-          frec.sprite.material.opacity = fd <= FADE_FROM ? 1 : Math.max(0, (SHOW_RANGE - fd) / (SHOW_RANGE - FADE_FROM));
+          frec.sprite.material.opacity = fop * (fd <= FADE_FROM ? 1 : Math.max(0, (SHOW_RANGE - fd) / (SHOW_RANGE - FADE_FROM)));
           var gy = SA.map && SA.map.groundHeight ? SA.map.groundHeight(fv.x, fv.z) : 0;
           frec.sprite.position.set(fv.x, gy + (fv.lift || 0) + fh + LIFT + Math.sin(t * BOB_SPEED) * BOB, fv.z);
           if (fitSprite(frec.sprite)) { live.friend = true; shown++; }
         }
-      } else fv = null;
+      } else { fv = null; if (ftimer) ftimer.sync(null); }
       if (player && SA.names && opts.animals) {
         SA.names.friends().forEach(function (f) {
           if (fv && f.id === fr.id) return;   // the friend's name floats over the friend itself

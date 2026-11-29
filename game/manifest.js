@@ -176,6 +176,7 @@ globalThis.SA_MANIFEST = {
     'game/render/need-icons.js',
     'game/render/need-help-bubble.js',
     'game/name-label-fit.js',
+    'game/friend-label-timer.js',
     'game/render/name-labels.js',
     'game/hotbar.js',
     'game/photo-hint.js',

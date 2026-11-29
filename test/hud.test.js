@@ -5,7 +5,7 @@ import { loadGame } from './helpers/vm.js';
 
 const SA = loadGame(['game/sa.js', 'game/hud.js']);
 const { hud } = SA;
-const SIZES = [[375, 667], [768, 1024], [1280, 800], [1920, 1080]];
+const SIZES = [[375, 667], [768, 1024], [1024, 768], [1280, 800], [1920, 1080]];
 const TRANSIENT = hud.ZONES.transient.concat(['snapshot', 'feedTray']);
 // The mission step pill (stepTop/stepCentre, AS-0422) replaces the free-roam prompt and shows for a moment: it has its own tests below.
 const STEP = hud.ZONES.step;

@@ -38,8 +38,10 @@
     group.name = 'missionFriends';
     opts.scene.add(group);
     var key = null, nodes = {}, t = 0, monkey = null, monkeyBase = null;
+    var puff = SA.render.createPopPuff ? SA.render.createPopPuff(THREE, { parent: group }) : null;   // AS-0497: sparkles where a friend pops behind you
 
     function rebuild(cur) {
+      if (puff) puff.clear();
       while (group.children.length) group.remove(group.children[0]);
       nodes = {};
       monkey = null;
@@ -65,6 +67,7 @@
       var k = cur ? cur.key : null;
       if (k !== key) { key = k; rebuild(cur); }
       t += dt || 0;
+      if (puff) puff.update(dt || 0);
       if (!cur) return group;
       var views = thing.step(dt || 0, opts.getPlayer && opts.getPlayer(), opts.solids) || [];
       views.forEach(function (v, i) {
@@ -77,7 +80,13 @@
         n.position.set(v.x, y + bob, v.z);
         n.rotation.y = v.dancing ? v.heading + danceSpin(t, i) : v.following ? v.heading : v.heading + Math.sin(t * 1.3 + i * 2) * 0.35;   // a waiting friend looks around for you
         n.scale.y = v.dancing ? 1 + Math.sin(t * 9 + i) * 0.05 : 1;
-        if (v.pop && SA.audio) { try { SA.audio.sfx('sparkle'); } catch (e) { /* sound is best effort */ } }
+        if (v.pop) {
+          if (puff) {   // AS-0497: a sparkle puff at both ends of the pop-behind teleport
+            puff.spawn(v.pop.fromX, (SA.map ? SA.map.groundHeight(v.pop.fromX, v.pop.fromZ) : 0) + 0.6, v.pop.fromZ);
+            puff.spawn(v.pop.x, (SA.map ? SA.map.groundHeight(v.pop.x, v.pop.z) : 0) + 0.6, v.pop.z);
+          }
+          if (SA.audio) { try { SA.audio.sfx('sparkle'); } catch (e) { /* sound is best effort */ } }
+        }
       });
       if (monkey) {                                   // the birthday monkey dances too while the party goes on (AS-0328)
         var dancing = views.length > 0 && views.some(function (v) { return v.dancing; });

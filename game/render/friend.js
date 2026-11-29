@@ -20,6 +20,7 @@
     group.name = 'animalFriend';
     opts.scene.add(group);
     var key = null, node = null, t = 0, zs = [], butterfly = null, top = 1.2, ring = null, ringClock = 0;
+    var puff = SA.render.createPopPuff ? SA.render.createPopPuff(THREE, { parent: group }) : null;   // AS-0497: sparkles where the friend pops behind you
 
     function makeZs() {
       if (zs.length || !SA.render.blockText) return;
@@ -79,6 +80,7 @@
       var cur = thing.current(), k = cur ? cur.id : null;
       if (k !== key) { key = k; rebuild(cur); }
       t += Math.min(dt || 0, 0.1);
+      if (puff) puff.update(dt || 0);
       ringClock += dt || 0;
       if (ringClock >= 0.5) { ringClock = 0; syncRing(); }
       var pl = opts.getPlayer ? opts.getPlayer() : null;
@@ -95,7 +97,13 @@
       node.position.set(v.x, y + bob + (v.swim ? 0 : v.lift || 0), v.z);
       node.rotation.y = v.heading + spin;
       node.scale.set(m === 'sleep' ? 1.06 : 1, sy, m === 'sleep' ? 1.06 : 1);
-      if (v.pop && SA.audio) { try { SA.audio.sfx('sparkle'); } catch (e) { /* sound is best effort */ } }
+      if (v.pop) {
+        if (puff) {   // AS-0497: a sparkle puff at both ends of the pop-behind teleport
+          puff.spawn(v.pop.fromX, (SA.map ? SA.map.groundHeight(v.pop.fromX, v.pop.fromZ) : 0) + 0.6, v.pop.fromZ);
+          puff.spawn(v.pop.x, (SA.map ? SA.map.groundHeight(v.pop.x, v.pop.z) : 0) + 0.6, v.pop.z);
+        }
+        if (SA.audio) { try { SA.audio.sfx('sparkle'); } catch (e) { /* sound is best effort */ } }
+      }
       hideFx();
       if (m === 'sleep' && zs.length && opts.camera) {
         for (var i = 0; i < zs.length; i++) {

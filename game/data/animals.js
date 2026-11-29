@@ -310,9 +310,9 @@
     var BROWN = '#b5835a', DARK = '#7a5232', CREAM = '#f1dfc2';
     return [
       p('cuerpo', BROWN, [0.55, 0.5, 0.95], 1, [0, 0.55, 0]), p('cabeza', BROWN, 0.5, 1, [0, 0.85, 0.55]),
-      { part: 'hocico', color: CREAM, scale: [0.22, 0.18, 0.24], count: 1, offset: [0, 0.78, 0.86], builder: 'box',
+      { part: 'hocico', color: CREAM, scale: [0.22, 0.18, 0.24], count: 1, offset: [0, 0.78, 0.86], builder: 'ellipsoid',
         also: [{ scale: 0.08, count: 1, offset: [0, 0.86, 0.98], builder: 'sphere', color: '#2a1a12' }] },
-      { part: 'orejas', color: DARK, builder: 'box', scale: [0.1, 0.3, 0.2], count: 2, offset: [0.27, 0.9, 0.5], rot: [0, 0, 0.35] },
+      { part: 'orejas', color: DARK, builder: 'ellipsoid', scale: [0.1, 0.3, 0.2], count: 2, offset: [0.27, 0.9, 0.5], rot: [0, 0, 0.35] },
       eyes(0.1, [0.13, 0.92, 0.78]),
       { part: 'patas', color: DARK, builder: 'cylinder', scale: [0.14, 0.4, 0.14], count: 4, offset: [0.17, 0.2, 0], row: 0.32 },
       tail('tube', DARK, [0.12, 0.4, 0.12], [0, 0.82, -0.58], [-0.7, 0, 0]),
@@ -403,7 +403,7 @@
         { part: 'patas', color: '#b8864a', scale: [0.17, 1.85, 0.17], count: 4, offset: [0.32, 0.925, 0], row: 0.7, builder: 'cylinder',
           also: [
             { scale: [0.24, 0.24, 0.3], count: 4, offset: [0.32, 0.8, 0.06], row: 0.7, color: '#a8794a', builder: 'sphere' },   // knees
-            { scale: [0.3, 0.1, 0.44], count: 4, offset: [0.32, 0.05, 0.07], row: 0.7, color: '#8f6a3c', builder: 'box' }       // wide flat feet
+            { scale: [0.3, 0.1, 0.44], count: 4, offset: [0.32, 0.05, 0.07], row: 0.7, color: '#8f6a3c', builder: 'ellipsoid' }  // wide flat rounded feet
           ] },
         eyes(0.1, [0.17, 3.76, 2.28]),
         p('pelo', '#d6ab6a', [0.4, 0.14, 0.5], 1, [0, 2.9, -0.1]),
@@ -466,12 +466,12 @@
     { id: 'raton', feet: 'paw', name: { es: 'ratón chispa', en: 'spark mouse', gender: 'm' }, icon: '🐭', biome: 'bosque',
       traits: { size: 'pequeño', color: 'amarillo', movement: 'corre', diet: 'omnívoro', legs: 4 },
       parts: [
-        { part: 'cuerpo', builder: 'box', color: '#f6d63a', scale: [0.7, 0.6, 0.8], count: 1, offset: [0, 0.55, 0] },
-        { part: 'cabeza', builder: 'box', color: '#f6d63a', scale: 0.55, count: 1, offset: [0, 1.05, 0.4] },
-        { part: 'orejas', builder: 'box', color: '#f6d63a', scale: [0.16, 0.8, 0.12], count: 2, offset: [0.2, 1.62, 0.35] },
+        { part: 'cuerpo', builder: 'ellipsoid', color: '#f6d63a', scale: [0.7, 0.6, 0.8], count: 1, offset: [0, 0.55, 0] },
+        { part: 'cabeza', builder: 'ellipsoid', color: '#f6d63a', scale: 0.55, count: 1, offset: [0, 1.05, 0.4] },
+        { part: 'orejas', builder: 'ellipsoid', color: '#f6d63a', scale: [0.16, 0.8, 0.12], count: 2, offset: [0.2, 1.62, 0.35] },
         { part: 'mejillas', color: '#ff7f98', scale: 0.15, count: 2, offset: [0.22, 0.98, 0.66] },
         eyes(0.1, [0.12, 1.15, 0.67]), p('hocico', '#5a3a2a', 0.09, 1, [0, 1.05, 0.7]),
-        p('patas', '#e0b81c', [0.15, 0.35, 0.15], 4, [0.22, 0.175, 0]),
+        p('patas', '#e0b81c', [0.15, 0.4, 0.15], 4, [0.22, 0.2, 0]),   // AS-0535: a touch taller so the legs still sink into the rounded body
         tail('zigzag', '#e0b81c', [0.5, 1.2, 0.12], [0, 0.95, -0.4])   // AS-0534: the bolt is now round bars and ball corners (game/render/zigzag.js)
       ], easterEgg: true,
       unlock: { type: 'all', of: [

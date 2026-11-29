@@ -13,6 +13,8 @@
  *                                of the tree: takes the picture -> { status: 'none' | 'nocamera' | 'far' | 'complete' | 'step' | ... }.
  *                                It goes into the album (SA.photo.record), completes the mission (stars) and logs one rescue row
  *                                { kind: 'party', key: <mission id> } for the sticker (badge 'fiesta-feliz', once, never again on a replay).
+ *                                AS-0330: when the photo completes the mission, the party scene (confetti, dancing, balloons) lingers for the
+ *                                grace period (SA.missionGrace, ~4 s) via SA.missionFriends.linger(), then clears; a new mission cuts it short.
  *   SA.missionParty.target(step) -> { x, z, role, id } | null   the compass points at the tree for the party and photo steps
  *   SA.missionParty.onSticker({ mission, badges })   hook for main.js
  *   SA.missionParty.create({ missions?, friends?, runtime?, audio?, photo?, rescueLog?, inventory?, melody?, later?, track? })   (tests)
@@ -37,6 +39,7 @@
     }
     function say(k) { try { var a = audio(); if (a && a.say) a.say(k); } catch (e) { /* sound is best effort */ } }
     function active() { try { return missions().active(); } catch (e) { return null; } }
+    function lingering() { try { var f = friends(); return !!(f && f.lingering && f.lingering()); } catch (e) { return false; } }
     function seconds() { return spec && typeof spec.seconds === 'number' ? spec.seconds : melody().duration(); }
 
     function start(a) {
@@ -51,6 +54,7 @@
       var a = active(), cur = null;
       try { cur = friends().current(); } catch (e) { cur = null; }
       var key = a && a.mission && a.mission.party && cur ? a.id + ':' + a.seed : null;
+      if (!key && st.key && st.snapped && cur && lingering()) { fr = cur; return st.phase; }   // AS-0330: the finale lingers after the photo
       if (key !== st.key) {
         st = { key: key, phase: 'none', t: 0, snapped: false };
         spec = key ? a.mission.party : null;
@@ -96,6 +100,7 @@
       var r = runtime().report({ type: 'photo', target: s.target });
       if (!r || (r.status !== 'complete' && r.status !== 'step')) return r || { status: 'none' };
       st.snapped = true;
+      try { var fx = friends(); if (r.status === 'complete' && fx && fx.linger) fx.linger(); } catch (e) { /* the finale is only a view */ }
       track('party.photo', { id: a.id });
       try { (opts.photo || SA.photo).record(s.target); } catch (e) { /* the album never blocks play */ }
       var rec = { earned: [] };

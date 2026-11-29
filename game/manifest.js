@@ -200,6 +200,7 @@ globalThis.SA_MANIFEST = {
     'game/mission-doctor.js',
     'game/flight.js',
     'game/mission-nest.js',
+    'game/mission-grace.js',
     'game/mission-friends.js',
     'game/party-melody.js',
     'game/mission-party.js',

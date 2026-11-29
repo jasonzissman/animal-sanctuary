@@ -340,7 +340,7 @@ test('care fx: a tangled wing shows leaf bits on ONE wing, tells ambient the bir
   assert.equal(fx.spotCount(), 3);
   assert.equal(group.children.length, before + 3);
   const wings = group.children.filter((m) => !m.userData.pick && m.userData.part === 'alas');
-  const leaves = group.children.filter((m) => m.userData.mud);
+  const leaves = group.children.filter((m) => m.userData.spot);
   const nearest = (leaf) => wings.map((w) => w.position.distanceTo(leaf.position)).indexOf(Math.min(...wings.map((w) => w.position.distanceTo(leaf.position))));
   assert.equal(new Set(leaves.map(nearest)).size, 1, 'all the leaf bits are on the same wing');
   assert.deepEqual(calls.filter((c) => c[0] === 'tangled'), [['tangled', id + '#0', true]]);   // ambient is keyed by the instance the task is on (AS-0255)

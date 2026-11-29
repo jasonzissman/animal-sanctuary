@@ -61,7 +61,7 @@
       for (var i = 0; task.part && i < count; i++) {
         var m = cue ? meshes[0] : meshes[i % meshes.length];      // a stuck leaf / thorn is on ONE wing / paw
         var spot = new THREE.Mesh(cue === 'limp' ? thornGeo : geo, palette[i % 2]);
-        // a point on the ellipsoid around the part, biased upward so the mud shows from the tilted camera
+        // a point on the ellipsoid around the part, biased upward so the spot shows from the tilted camera
         var a = rand() * Math.PI * 2, el = rand() * 1.1 - 0.1, h = Math.sqrt(Math.max(0, 1 - el * el));
         spot.position.set(m.position.x + Math.cos(a) * h * m.scale.x * 0.5,
           m.position.y + el * m.scale.y * 0.5, m.position.z + Math.sin(a) * h * m.scale.z * 0.5);
@@ -72,7 +72,7 @@
           spot.scale.setScalar(Math.max(0.08, Math.min(0.16, r * 1.6)));
           spot.rotation.set(0, 0, Math.cos(a) >= 0 ? -1.2 : 1.2);
         } else spot.scale.set(r, r * 0.6, r);
-        spot.userData = { mud: true, index: i, cue: cue, dx: Math.cos(a), dz: Math.sin(a) };
+        spot.userData = { spot: true, index: i, cue: cue, dx: Math.cos(a), dz: Math.sin(a) };
         group.add(spot);
         spots.push(spot);
       }

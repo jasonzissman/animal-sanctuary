@@ -251,8 +251,8 @@ test('care fx: a limp task puts thorn bits on ONE paw and sets the limp cue; fre
   const before = group.children.length;
   assert.equal(fx.show({ animalId: id, part: 'patas', spots: 2, kind: 'espina', cue: 'limp' }), true);
   assert.equal(group.children.length, before + 2);
-  const thorns = group.children.filter((m) => m.userData.mud);
-  assert.ok(thorns.every((m) => m.geometry.type === 'ConeGeometry'), 'thorn-shaped, not mud');
+  const thorns = group.children.filter((m) => m.userData.spot);
+  assert.ok(thorns.every((m) => m.geometry.type === 'ConeGeometry'), 'thorn-shaped, not round blobs');
   const legs = group.children.filter((m) => !m.userData.pick && m.userData.part === 'patas');
   const nearest = (b) => legs.map((w) => w.position.distanceTo(b.position)).indexOf(Math.min(...legs.map((w) => w.position.distanceTo(b.position))));
   assert.equal(new Set(thorns.map(nearest)).size, 1, 'all the thorn bits are on the same paw');

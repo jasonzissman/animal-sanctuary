@@ -185,6 +185,15 @@ test('rows: progress fraction and state flags (earned ✅, progress, locked grey
   assert.equal(odd[0].fraction, 0, 'never NaN');
 });
 
+test('AS-0504: the Camello sano row shows "Cura 1 camello" and its say line uses it', () => {
+  const { SA } = boot();
+  const board = SA.badgesBoard.build({ badges: { progress: () => [{ id: 'camello-sano', have: 0, need: 1, earned: false }] },
+    rows: [{ id: 'camello-sano', es: 'Camello sano', en: 'Healthy camel', icon: '🐫', rule: { kind: 'doctor', count: 1 } }] });
+  const row = board.rows()[0];
+  assert.equal(row.goal, 'Cura 1 camello');
+  assert.equal(row.say, 'Camello sano. Cura 1 camello');
+});
+
 test('goal phrases: short, with gender/number agreement, for every shipped badge', () => {
   const { SA } = boot(['game/data/biomes.js', 'game/data/parts.js', 'game/data/animals.js', 'game/data/badges.js', 'game/badges.js']);
   const g = (rule) => SA.badgesBoard.goal(rule);
@@ -205,6 +214,9 @@ test('goal phrases: short, with gender/number agreement, for every shipped badge
   assert.equal(g({ kind: 'nest' }), 'Salva 1 aguilucho');
   assert.equal(g({ kind: 'nest', count: 3 }), 'Salva 3 aguiluchos');
   assert.ok(g({ kind: 'nest', count: 12 }).split(' ').length <= 6);
+  assert.equal(g({ kind: 'doctor', count: 1 }), 'Cura 1 camello');
+  assert.equal(g({ kind: 'doctor' }), 'Cura 1 camello');
+  assert.equal(g({ kind: 'doctor', count: 3 }), 'Cura 3 camellos');
   assert.equal(g({ kind: 'reunion', count: 1 }), 'Reúne 1 familia');
   assert.equal(g({ kind: 'reunion', count: 3 }), 'Reúne 3 familias');
   assert.equal(g({ need: 'thorn', count: 5 }), 'Quita 5 espinas');

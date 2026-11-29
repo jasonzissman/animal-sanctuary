@@ -73,6 +73,7 @@
         var y = SA.map ? SA.map.groundHeight(v.x, v.z) : 0;
         var bob = v.following ? (v.moving ? Math.abs(Math.sin(t * 12 + i)) * HOP : 0) + (v.lift || 0) : 0;
         if (v.dancing) bob = danceBob(t, i);
+        if (v.swim && SA.follow && SA.follow.swimY) { y = SA.follow.swimY(t, i); bob = 0; }   // AS-0551: swims low in the water, small bob
         n.position.set(v.x, y + bob, v.z);
         n.rotation.y = v.dancing ? v.heading + danceSpin(t, i) : v.following ? v.heading : v.heading + Math.sin(t * 1.3 + i * 2) * 0.35;   // a waiting friend looks around for you
         n.scale.y = v.dancing ? 1 + Math.sin(t * 9 + i) * 0.05 : 1;

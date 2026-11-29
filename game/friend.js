@@ -123,7 +123,7 @@
     }
 
     function view(mode, extra) {
-      var v = { id: fid, animalId: f.animalId, x: f.x, z: f.z, heading: f.heading, lift: f.lift || 0, moving: !!f.moving, mode: mode, pop: f.pop || null };
+      var v = { id: fid, animalId: f.animalId, x: f.x, z: f.z, heading: f.heading, lift: f.lift || 0, moving: !!f.moving, swim: !!f.swim, mode: mode, pop: f.pop || null };
       if (extra) Object.keys(extra).forEach(function (k) { v[k] = extra[k]; });
       return (last = v);
     }

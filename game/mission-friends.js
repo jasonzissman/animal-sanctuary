@@ -2,8 +2,7 @@
  * unit-tested in node:vm). A mission row declares `friends: { animals, tree, monkey?, biome?, friendBiome?, say? }` (game/data/missions.js):
  * the friends stand in `friendBiome` (default 'bosque'), the monkey's tree in `biome` (default 'selva'), ONLY while that mission runs.
  * An 'invite' step { kind: 'invite', animal } is met when the player walks up to that friend (INVITE_REACH). From then on the friend
- * follows the player (SA.follow.stepGroup: every invited friend trails the player at once, waits at the water and follows again when
- * the player returns), for the rest of the mission. The 'goTo' step to the tree only counts when every friend is there too. Nothing here
+ * follows the player (SA.follow.stepGroup: every invited friend trails the player at once, swims after the player across water, AS-0551), for the rest of the mission. The 'goTo' step to the tree only counts when every friend is there too. Nothing here
  * knows a mission or an animal id; "invited" is derived from the saved step index, so a reload resumes with the friends at your side.
  *
  *   SA.missionFriends.place(spec, seed, opts?) -> { friends: [{ id, x, z, y, rotY }], tree: { id, x, z, y, monkey } } | null   PURE and
@@ -160,7 +159,7 @@
       last = cur.friends.map(function (fr) {
         var p = pos(fr);
         return { id: fr.id, x: p.x, z: p.z, heading: fr.f ? fr.f.heading : fr.rotY, lift: fr.f ? fr.f.lift || 0 : 0, moving: !!(fr.f && fr.f.moving),
-          following: !!fr.f && isInvited(a, fr), pop: fr.f && fr.f.pop || null, dancing: party && !!fr.f };
+          swim: !!(fr.f && fr.f.swim), following: !!fr.f && isInvited(a, fr), pop: fr.f && fr.f.pop || null, dancing: party && !!fr.f };
       });
       return last;
     }

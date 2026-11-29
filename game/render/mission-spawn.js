@@ -114,7 +114,8 @@
       if (v.hop) hop = HOP_SECONDS;
       if (hop > 0) { lift += Math.abs(Math.sin(Math.PI * (1 - hop / HOP_SECONDS) * 2)) * 0.7; hop = Math.max(0, hop - (lastDt || 0)); }
       if (v.excited > 0) lift += Math.abs(Math.sin(t * (7 + 5 * v.excited))) * (0.15 + 0.3 * v.excited);   // warmer = bouncier
-      baby.position.set(v.x, (M ? M.groundHeight(v.x, v.z) : cur.baby.y) + lift, v.z);
+      if (v.swim && SA.follow && SA.follow.swimY) baby.position.set(v.x, SA.follow.swimY(t, 1), v.z);   // AS-0551: swims low in the water, small bob
+      else baby.position.set(v.x, (M ? M.groundHeight(v.x, v.z) : cur.baby.y) + lift, v.z);
       baby.rotation.y = v.heading;
       if (v.squeak && SA.audio) {
         var p = opts.getPlayer && opts.getPlayer();

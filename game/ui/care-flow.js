@@ -15,7 +15,6 @@
  *                                     bounces back with a giggle and its name (no penalty); exactly `count` finishes
  *   (desenredar: "Quita la hoja de las alas"; each tug pulls a leaf bit off; the last one calls fx.fly(animalId), gives nothing
  *   (the leaf just falls and fades; an action's optional `gives` item still goes to the inventory) and speaks the action's `say` ("¡Ya puede volar!"))
- *   (curar: "Cura las alas" is one tap on the scraped part; finishing draws a bandage via fx.bandage())
  *   flow.cancel()                   a story mission started (SA.focus): the task on screen is put away quietly (no star, no miss)
  *   flow.replay()                   speaks the prompt again (a feed ask word by word, pulsing each food: view.pulseFood(id))
  */
@@ -41,7 +40,7 @@
     function vcall(name, arg) { if (typeof view[name] === 'function') view[name](arg); }
     function food(id) { return SA.data.get('foods', id); }
 
-    // The icon of the tool that fits the task (🪮 🩹), or an open hand: the prompt shows what to hold.
+    // The icon of the tool that fits the task (🪮 🫗), or an open hand: the prompt shows what to hold.
     function itemDef(id) { try { return id ? SA.data.get('items', id) : null; } catch (e) { return null; } }
     function toolIcon(task) {
       if (SA.missionCard) return SA.missionCard.helpIcon(task);      // the one step -> icon mapping (game/mission-card.js)
@@ -62,8 +61,8 @@
           items: task.items.map(function (it) { return { icon: food(it.food).icon, count: it.count, given: 0 }; }),
           tray: task.tray.map(function (id) { return { id: id, icon: food(id).icon, label: SA.vocab.get('food:' + id).es }; }) });
       } else {
-        // washing, brushing and petting are rubbed; healing is a single tap on the scraped part
-        if (task.kind !== 'curar' && task.kind !== 'beber' && SA.picking && SA.picking.setRubTarget) SA.picking.setRubTarget(task.animalId, task.part);
+        // brushing, petting and tugging are rubbed; a drink is a single tap on the head
+        if (task.kind !== 'beber' && SA.picking && SA.picking.setRubTarget) SA.picking.setRubTarget(task.animalId, task.part);
         view.showCare({ text: task.text, icon: toolIcon(task), stars: stars() });
       }
       if (!quiet) say(task.text);       // quiet: SA.encounterFlow speaks the animal's call and hint first, then replay()
@@ -76,7 +75,6 @@
       if (SA.picking && SA.picking.setActiveTask) SA.picking.setActiveTask(null);
       if (SA.picking && SA.picking.setRubTarget) SA.picking.setRubTarget(null);
       if (fx) fx.scrub(0);
-      if (res.kind === 'curar' && fx && fx.bandage) fx.bandage();
       vcall('hideFeed');
       sfx(res.sfx || 'pop');
       react(res.animalId, res.reaction);

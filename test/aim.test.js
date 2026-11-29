@@ -88,7 +88,7 @@ test('SA.picking.emit passes the equipped item through, and omits it for empty h
   const SA = loadGame(LOGIC);
   const seen = [];
   SA.picking.onPick(p => seen.push({ ...p }));
-  SA.picking.emit({ animalId: 'conejo', part: 'cola', item: 'venda' });
+  SA.picking.emit({ animalId: 'conejo', part: 'cola', item: 'pinzas' });
   SA.picking.emit({ animalId: 'conejo', part: 'cola', item: undefined });
-  assert.deepEqual(seen, [{ animalId: 'conejo', part: 'cola', item: 'venda' }, { animalId: 'conejo', part: 'cola' }]);
+  assert.deepEqual(seen, [{ animalId: 'conejo', part: 'cola', item: 'pinzas' }, { animalId: 'conejo', part: 'cola' }]);
 });

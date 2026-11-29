@@ -1,4 +1,4 @@
-/* SA.care: pure care-task state (no THREE, no DOM; unit-tested in node:vm). Task kinds: heal a scraped part (curar: the same tap logic with a single tap, the bandage is drawn by the flow) and feed with
+/* SA.care: pure care-task state (no THREE, no DOM; unit-tested in node:vm). Task kinds: part tasks (cepillar, acariciar, desenredar, espina; AS-0459: the scraped-part 'curar' task is gone) and feed with
  * counts (alimentar).
  *
  *   var care = SA.care.create({ rng?, now?, level?, track? })      (same option meaning as SA.round.create)
@@ -22,7 +22,7 @@
  *       counts. The caller (SA.careFlow) removes the item from the inventory when it was accepted.
  *   care.tap({ animalId, part, item? }) -> { status: 'ignored' | 'wrong' | 'scrub' | 'done', ... }
  *       `item` is the equipped item id (absent = empty hands). Each task carries its action (game/data/actions.js):
- *       `task.action`, `task.item` (the tool that fits: 'cepillo' | 'venda' | 'hands' | 'food'), `sfx`, `reaction`.
+ *       `task.action`, `task.item` (the tool that fits: 'cepillo' | 'botella' | 'hands' | 'food'), `sfx`, `reaction`.
  *       Emits part.tap {part, correct}. The right tool on the right part counts one rub ('scrub' with `remaining`,
  *       spots left in `spotsLeft`); the last rub finishes the task: +1 star, rounds.completed +1, round.complete
  *       {roundId, seconds, misses, hints, level}. Any other pairing only counts a miss and returns `reason`
@@ -139,7 +139,7 @@
         spots: def.rubs * def.spotsPerRub, spotsPerRub: def.spotsPerRub, misses: 0, done: false };
     }
 
-    // kind (optional) restricts the pick to one task kind ('curar' | 'cepillar' | 'alimentar').
+    // kind (optional) restricts the pick to one task kind ('cepillar' | 'alimentar' ...).
     function maybeStart(animalId, force, kind) {
       var animal = SA.data.get('animals', animalId);
       if (!animal || (animal.easterEgg && SA.save.get().unlockedAnimals.indexOf(animalId) < 0)) return null;   // hidden eggs have no care

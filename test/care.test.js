@@ -24,10 +24,12 @@ test('care task data validates and only names parts that exist', () => {
   const { SA } = setup();
   const defs = SA.data.all('careTasks');
   assert.ok(defs.length >= 1);
-  assert.ok(defs[0].parts.includes('patas') && defs[0].parts.includes('caparazon') && defs[0].parts.includes('cola'));
+  assert.ok(defs.some((d) => d.parts.includes('patas')), 'the thorn task names las patas');
   assert.ok(!defs.some((d) => d.kind === 'limpiar' || d.action === 'lavar'), 'no washing task (AS-0455)');
-  assert.throws(() => SA.data.register('careTasks', [{ id: 'l', kind: 'limpiar', action: 'curar', parts: ['patas'], prompt: 'Cura {part}', rubs: 1, spotsPerRub: 2, chance: 1 }]), /kind/);
-  const ok = { kind: 'curar', action: 'curar', parts: ['patas'], prompt: 'Cura {part}', rubs: 1, spotsPerRub: 2, chance: 1 };
+  assert.ok(!defs.some((d) => d.kind === 'curar' || d.action === 'curar'), 'no curar task (AS-0459)');
+  assert.throws(() => SA.data.register('careTasks', [{ id: 'c', kind: 'curar', action: 'quitarespina', parts: ['patas'], prompt: 'Quita la espina de {part}', rubs: 1, spotsPerRub: 2, chance: 1 }]), /kind/);
+  assert.throws(() => SA.data.register('careTasks', [{ id: 'l', kind: 'limpiar', action: 'quitarespina', parts: ['patas'], prompt: 'Quita la espina de {part}', rubs: 2, spotsPerRub: 1, chance: 1 }]), /kind/);
+  const ok = { kind: 'espina', action: 'quitarespina', parts: ['patas'], prompt: 'Quita la espina de {part}', rubs: 2, spotsPerRub: 1, chance: 1 };
   assert.throws(() => SA.data.register('careTasks', [{ ...ok, id: 'x', parts: ['nope'] }]), /unknown part/);
   assert.throws(() => SA.data.register('careTasks', [{ ...ok, id: 'y', prompt: 'Cura' }]), /\{part\}/);
   assert.throws(() => SA.data.register('careTasks', [{ ...ok, id: 'z', action: 'volar' }]), /unknown action/);

@@ -3,7 +3,7 @@
  *
  *   var m = SA.mission.create({ animals?, rng?, now?, level?, track?, biome? })   (same options as SA.round.create)
  *   SA.mission.supportedTasks(animal) -> [careTask]   the care tasks the animal really supports: a part task needs one of its
- *       parts (curar patas.., cepillar pelo, acariciar barriga, desenredar alas), alimentar needs a diet that eats a food
+ *       parts (quitar espina de patas.., cepillar pelo, acariciar barriga, desenredar alas), alimentar needs a diet that eats a food
  *   m.start({ animalId? }) -> mission | null   (animalId: the clue fits that nearby animal, AS-0225; none: any clue)   { id, clue, answerId, answerIds, level, step: 'find', animalId: null, tasks: [], misses, hints, done }
  *   m.found(animalId) -> { status: 'ignored' | 'wrong' | 'found', ... }
  *       any animal in answerIds is right (the duck or the turtle for "nada"); 'found' sticks the mission to that animal and picks

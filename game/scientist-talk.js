@@ -18,13 +18,13 @@
   'use strict';
   var SA = root.SA;
 
-  var GENERAL = { role: 'general', es: 'Ayuda a los animales: busca, ayuda, foto', icon: '🔍🩹📷', key: 'phrase:recuerdo' };
+  var GENERAL = { role: 'general', es: 'Ayuda a los animales: busca, ayuda, foto', icon: '🔍🥢📷', key: 'phrase:recuerdo' };
   var BOARD = { role: 'board', es: 'Elige una misión en la estación', icon: '📋', key: 'phrase:eligemision' };
   var ALL_DONE = { role: 'board', es: '¡Muy bien! Pronto, más misiones.', icon: '🌟', key: 'phrase:masmisiones' };
   // One short spoken card per mission step kind (the runner's kinds, AS-0178). Unknown kinds just have no step line.
   var STEPS = {
     find: { es: '¡Busca!', icon: '🔍', key: 'phrase:busca' },
-    help: { es: '¡Ayuda!', icon: '🩹', key: 'phrase:pasoayuda' },
+    help: { es: '¡Ayuda!', icon: '🥢', key: 'phrase:pasoayuda' },
     follow: { es: '¡Sigue!', icon: '👣', key: 'phrase:pasosigue' },
     carry: { es: '¡Lleva!', icon: '🎒', key: 'phrase:pasolleva' },
     deliver: { es: '¡Entrega!', icon: '📬', key: 'phrase:pasoentrega' },

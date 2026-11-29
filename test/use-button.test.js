@@ -38,9 +38,9 @@ test('on a touch screen it shows while a part is highlighted, with the equipped 
   s.btn.update();
   assert.equal(s.el.style.display, 'block');
   assert.equal(s.el.textContent, '🤚');
-  s.setEquipped('venda');
+  s.setEquipped('pinzas');
   s.btn.update();
-  assert.equal(s.el.textContent, '🩹');
+  assert.equal(s.el.textContent, '🥢');
   s.el.listeners.pointerdown({ preventDefault() {}, stopPropagation() {} });
   assert.equal(s.used.length, 1);
 });

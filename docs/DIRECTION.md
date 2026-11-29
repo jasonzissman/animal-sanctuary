@@ -407,7 +407,7 @@ current; when your change sets or changes something future tickets must follow, 
   answer animal, calls (species sound + '¡Por aquí!') and returns. The station card shows a 'Mi amigo' row with 🔄 swap and ✏️ rename
   (`ui/friend-card.js`, source other than 'badges'); when posters on the walls replace the menu (AS-0379), move that row to a poster, same API.
   Story-mission hints (`SA.missionRuntime.target()`) do not lead yet.
-- **Small inventory (AS-0154, AS-0155).** Tools (cámara, cepillo, botella, venda; AS-0455: 🫗 la botella de agua replaced la esponja, it gives water only, and there is no washing), la fresa as the only food, and rocks.
+- **Small inventory (AS-0154, AS-0155).** Tools (cámara, cepillo, botella, pinzas; AS-0459: 🥢 las pinzas (f, plural; placeholder icon until the tweezers icon slice) replaced la venda, `SA.save` carries an old `venda` over to `pinzas`, and the scraped-part `curar` task, action and bandage drawing are gone; AS-0455: 🫗 la botella de agua replaced la esponja, it gives water only, and there is no washing), la fresa as the only food, and rocks.
   No flor or hoja collectibles. Add items only when a mission needs them; fewer is better.
 - **Lots of animals.** Several of each species (3-5) spread around each biome, and >= 5 species per biome. Any instance
   counts for its species.
@@ -768,7 +768,7 @@ current; when your change sets or changes something future tickets must follow, 
   silent. Easter-egg creatures only appear once photographed. `SA.album` (game/album.js, pure) reads/writes save `album: { animalId:
   'YYYY-MM-DD' }` (first-photo date, no images; `SA.photo.record` calls `SA.album.add`) and builds the cards from animal/part data
   (parts carry an optional `icon`); `game/ui/album-view.js` is the DOM page and pauses picking while open.
-- **Inventory and tools.** You start with *cámara, cepillo, botella, venda* (AS-0455: `SA.save` carries an old `esponja` over to `botella`) and find more (*fresas*; rocas dropped in AS-0450;
+- **Inventory and tools.** You start with *cámara, cepillo, botella, pinzas* (AS-0459: an old `venda` becomes `pinzas`; AS-0455: `SA.save` carries an old `esponja` over to `botella`) and find more (*fresas*; rocas dropped in AS-0450;
   no flor/hoja items: flowers are walk-through decor only; `SA.save` drops retired `flor`/`hoja`/`platano`/`zanahoria`/`pez` from old saves).
   Food (AS-0155): `fresa` is the only active food in `foods.js` (kind kept for later); strawberries grow on trees and ground bushes
   in every biome; feed tasks ask only for fresas (counts stay) and the tray is just fresas; carnívoro/insectívoro animals get no feed task. Equip an item from the hotbar (tap or 1-9) and use it with **Space, a mouse click or a tap** on
@@ -814,11 +814,11 @@ current; when your change sets or changes something future tickets must follow, 
   Built (AS-0108): `render/target-outline.js` draws a warm yellow, gently pulsing back-face shell (one shared material, no
   per-frame allocation) on `spaceUse.target()` only; it is also the climbable-tree cue, so never add a second highlight.
   Mouse hover glow is separate.
-- **Care is physical and silly.** Brush fur (brushing is how an animal gets clean; AS-0455 removed washing), bandage, rub *la barriga*, feed by hand, tug a leaf
+- **Care is physical and silly.** Brush fur (brushing is how an animal gets clean; AS-0455 removed washing; AS-0459 removed the bandage and the scraped-part task, and thorns still come out with hands until the tweezers slices), rub *la barriga*, feed by hand, tug a leaf
   off a tangled wing so the bird can fly. The wrong tool or part gets a funny reaction plus the Spanish words, never
   a penalty.
   Built (AS-0082): tool actions are data in `game/data/actions.js` (`{ id, item: itemId | "hands" | "food", parts, verb {es,
-  imperative}, reaction, sfx }`: cepillar=cepillo on *el pelo*, curar=venda, acariciar=empty hands on *la barriga*,
+  imperative}, reaction, sfx }`: cepillar=cepillo on *el pelo*, (curar=venda, removed in AS-0459), acariciar=empty hands on *la barriga*,
   alimentar=any food item); each `careTasks` entry names its `action` and its prompt starts with that verb ("Cura las patas",
   "Cepilla el pelo", prompt shows the tool icon). `SA.care.tap({ animalId, part, item })` only progresses on the right tool AND part;
   anything else is `wrong` with `reason` `tool|part` and `careFlow` toasts and speaks `item:<id>` then `part:<key>` (never a

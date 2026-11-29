@@ -27,11 +27,11 @@ function setup(kind) {
 test('the action table is validated: items, parts, verbs, reactions and sounds', () => {
   const { SA } = setup();
   const ids = SA.data.all('actions').map((a) => a.id);
-  assert.deepEqual([...ids], ['cepillar', 'darbeber', 'curar', 'acariciar', 'desenredar', 'quitarespina', 'alimentar'], 'no lavar (AS-0455): the bottle gives drinks, it does not wash');
+  assert.deepEqual([...ids], ['cepillar', 'darbeber', 'acariciar', 'desenredar', 'quitarespina', 'alimentar'], 'no lavar (AS-0455): the bottle gives drinks, it does not wash');
   const tools = Object.fromEntries(SA.data.all('actions').map((a) => [a.id, a.item]));
-  assert.deepEqual({ ...tools }, { cepillar: 'cepillo', darbeber: 'botella', curar: 'venda', acariciar: 'hands', desenredar: 'hands', quitarespina: 'hands', alimentar: 'food' });
+  assert.deepEqual({ ...tools }, { cepillar: 'cepillo', darbeber: 'botella', acariciar: 'hands', desenredar: 'hands', quitarespina: 'hands', alimentar: 'food' });
   for (const a of SA.data.all('actions')) assert.ok(a.item === 'hands' || a.item === 'food' || SA.data.get('items', a.item), a.id);
-  const base = SA.data.get('actions', 'curar');
+  const base = SA.data.get('actions', 'darbeber');
   const bad = (patch, re) => assert.throws(() => SA.data.register('actions', [{ ...base, id: 'prueba', ...patch }]), re);
   bad({ item: 'martillo' }, /unknown item/);
   bad({ parts: ['nope'] }, /unknown part/);
@@ -109,15 +109,15 @@ test('belly rub: "Acaricia la barriga" is done with empty hands, never with a to
   assert.ok(t.calls.some((c) => c[0] === 'sfx' && c[1] === 'giggle'));
 });
 
-test('no washing task exists (AS-0455) and bandaging with the venda needs its own tool', () => {
-  assert.equal(setup().SA.data.all('careTasks').some((t) => t.kind === 'limpiar' || /^Lava/.test(t.prompt)), false);
-  const heal = setup('curar');
-  heal.flow.offer('conejo');
-  const ht = heal.care.current();
-  assert.ok(ht.text.startsWith('Cura '));
-  assert.equal(heal.flow.onPick({ animalId: 'conejo', part: ht.part, item: 'botella' }).reason, 'tool');
-  assert.equal(heal.flow.onPick({ animalId: 'conejo', part: ht.part, item: 'venda' }).status, 'done');
-  assert.ok(heal.calls.some((c) => c[0] === 'sfx' && c[1] === 'pop'));
+test('no washing and no curar task or action exist (AS-0455, AS-0459): there is nothing to bandage', () => {
+  const { SA } = setup();
+  assert.equal(SA.data.all('careTasks').some((t) => t.kind === 'limpiar' || /^Lava/.test(t.prompt)), false);
+  assert.equal(SA.data.all('careTasks').some((t) => t.kind === 'curar' || t.id === 'curar' || /^Cura /.test(t.prompt)), false);
+  assert.equal(SA.data.all('actions').some((x) => x.id === 'curar' || x.item === 'venda'), false);
+  assert.equal(SA.actions.SORE, undefined);
+  const forced = setup('curar');
+  assert.equal(forced.flow.offer('conejo'), false, 'asking for a curar task starts nothing');
+  assert.equal(forced.care.current(), null);
 });
 
 test('hand feeding: the equipped food is given with Space and used up; wrong foods and tools are not consumed', () => {

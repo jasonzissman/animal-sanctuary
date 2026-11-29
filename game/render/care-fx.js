@@ -24,12 +24,10 @@
   SA.render.createCareFx = function (THREE, opts) {
     var animals = opts.animals, ambient = opts.ambient || null, held = null;
     var geo = new THREE.SphereGeometry(1, 7, 5);
-    var scrapeMats = [new THREE.MeshLambertMaterial({ color: 0xd9534f }), new THREE.MeshLambertMaterial({ color: 0xb03a36 })];
     var tangleMats = [new THREE.MeshLambertMaterial({ color: 0xb08a4a }), new THREE.MeshLambertMaterial({ color: 0x8a6a34 })];
     var leafMats = [new THREE.MeshLambertMaterial({ color: 0x4caf50 }), new THREE.MeshLambertMaterial({ color: 0x7a5a2e })];   // leaf, twig
     var thornGeo = new THREE.ConeGeometry(0.4, 1.4, 5);
     var thornMats = [new THREE.MeshLambertMaterial({ color: 0x6d4c2a }), new THREE.MeshLambertMaterial({ color: 0x3f5a2a })];   // brown thorn, green base
-    var bandageMat =new THREE.MeshLambertMaterial({ color: 0xf6e3c4 }), crossMat = new THREE.MeshLambertMaterial({ color: 0xe8706b });
     var group = null, spots = [], bits = [], lastSpot = null;
     var seed = 1;
     function rand() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
@@ -52,8 +50,8 @@
       if (task.part && !meshes.length) return false;      // a feed task has no part: only the zoom below
       // The look follows task.cue ('tangled' leaf bits, 'limp' thorn bits), never the animal: both sit on ONE part mesh.
       var cue = task.cue || (task.tangled ? 'tangled' : null);
-      var palette = task.kind === 'curar' ? scrapeMats : task.kind === 'cepillar' ? tangleMats
-        : cue === 'tangled' ? leafMats : cue === 'limp' ? thornMats : scrapeMats;   // sore / tangled / leaf / thorn (no dirty spots since AS-0455)
+      var palette = task.kind === 'cepillar' ? tangleMats
+        : cue === 'tangled' ? leafMats : thornMats;   // tangled / leaf / thorn (no scrape or dirty spots since AS-0455 / AS-0459)
       var count = task.kind === 'acariciar' || task.kind === 'beber' ? 0 : task.spots;      // petting la barriga / a drink has nothing to clear
       if (cue && ambient && ambient.setCue) ambient.setCue(group.name, cue);   // the bird hops / the animal limps
       else if (cue === 'tangled' && ambient && ambient.setTangled) ambient.setTangled(group.name, true);
@@ -100,20 +98,6 @@
       }
     }
 
-    // Heal: a small beige bandage with a pink cross where the scrape was; it stays until hide().
-    function bandage() {
-      if (!group || !lastSpot) return;
-      var b = new THREE.Mesh(new THREE.BoxGeometry(1, 0.45, 0.8), bandageMat);
-      var c = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.5, 0.9), crossMat);
-      b.add(c);
-      b.position.copy(lastSpot);
-      b.scale.setScalar(0.22);
-      b.rotation.y = 0.6;
-      b.userData = { mud: true, bandage: true };
-      group.add(b);
-      spots.push(b);
-    }
-
     function uncue(animalId) {
       if (ambient.setCue) ambient.setCue(animalId, null);
       else if (ambient.setTangled) ambient.setTangled(animalId, false);
@@ -147,6 +131,6 @@
       });
     }
 
-    return { show: show, scrub: scrub, bandage: bandage, fly: fly, free: free, hide: hide, update: update, spotCount: function () { return spots.length; } };
+    return { show: show, scrub: scrub, fly: fly, free: free, hide: hide, update: update, spotCount: function () { return spots.length; } };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -40,9 +40,11 @@
   var CORRUPT_KEY = 'santuario_save_v1_corrupt';
   var VERSION = 7;
   var QUALITIES = ['auto', 'low', 'medium', 'high'];   // settings.quality (AS-0414): 'auto' = fps-driven SA.quality, else pinned
-  var STARTING_KIT = ['camara', 'cepillo', 'botella', 'venda'];
+  var STARTING_KIT = ['camara', 'cepillo', 'botella', 'pinzas'];
   var DEBOUNCE_MS = 500;
-  var RENAMED_ITEMS = { esponja: 'botella' };   // AS-0455: la esponja became la botella de agua; old inventories (and the equipped item) are carried over on every load
+  // AS-0455: la esponja became la botella de agua; AS-0459: la venda became las pinzas. Old inventories (and the equipped item) are carried over on every load.
+  var RENAMED_ITEMS = { esponja: 'botella', venda: 'pinzas' };
+  var RETIRED_TASKS = { curar: true };   // AS-0459: the scraped-part task is gone; a pending one in an old save is dropped on load
   // AS-0456: the "Héroe del barro" badge became "Héroe del agua" (5 drinks); a save that earned it keeps it under the new id, and the
   // finished rescues of the removed mud need count as drinks, so the new badge's progress is carried over on every load.
   var RENAMED_BADGES = { 'heroe-del-barro': 'heroe-del-agua' };
@@ -92,7 +94,7 @@
       old.version = 2;
       return old;
     },
-    // v3 adds the inventory with the starting kit (camera, brush, water bottle, bandage). Everything else is kept.
+    // v3 adds the inventory with the starting kit (camera, brush, water bottle, tweezers; the bandage became the tweezers in AS-0459). Everything else is kept.
     2: function (old) {
       old.inventory = startingInventory();
       old.version = 3;
@@ -176,6 +178,7 @@
       });
     }
     out.inventory = normalizeInventory(s.inventory);
+    if (s.care !== undefined) out.care = normalizeCare(s.care);                   // AS-0459: optional pending care state; retired tasks are dropped
     if (s.introSeen !== undefined && typeof s.introSeen !== 'boolean') delete out.introSeen;   // retired flag: kept only when it is a boolean
     if (s.album !== undefined) out.album = normalizeAlbum(s.album);   // optional, like photos: absent until the first photo
     if (s.missions !== undefined) out.missions = normalizeMissions(s.missions);   // optional: absent until the first mission starts
@@ -188,6 +191,19 @@
     if (SA.avatar) out.avatar = SA.avatar.normalize(s.avatar);                    // the look (AS-0430, SA.avatar): old or bad data gets the default look
     var fr = normalizeFriend(s.friend);                                           // optional animal friend (AS-0175, SA.friend)
     if (fr) out.friend = fr; else delete out.friend;
+    return out;
+  }
+
+  // Pending care state (AS-0459): { task?, tasks?, pending? } may name a task by `taskId` / `id`. A retired task ('curar', the scraped part)
+  // is dropped (a single `task` becomes null, list entries are removed); every other field is kept untouched. A non-object is dropped.
+  function retiredTask(t) { return isObj(t) && (RETIRED_TASKS[t.taskId] === true || RETIRED_TASKS[t.id] === true); }
+  function normalizeCare(c) {
+    if (!isObj(c)) return {};
+    var out = clone(c);
+    if (retiredTask(out.task)) out.task = null;
+    ['tasks', 'pending'].forEach(function (k) {
+      if (Array.isArray(out[k])) out[k] = out[k].filter(function (t) { return !retiredTask(t); });
+    });
     return out;
   }
 

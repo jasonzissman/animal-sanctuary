@@ -204,7 +204,7 @@ test('without a care flow the tasks are skipped to the photo', () => {
 
 test('onCareDone with no mission starts one', () => {
   const t = setup();
-  t.flow.onCareDone({ taskId: 'curar' });
+  t.flow.onCareDone({ taskId: 'cepillar' });
   assert.ok(t.mission.current());
 });
 
@@ -302,13 +302,13 @@ test('care-flow.offer(force, kind) starts that kind with no random chance and on
   const view = new Proxy({}, { get: () => () => {} });
   const flow = SA.careFlow.create({ care, view, audio: { say() {}, sfx() {} }, later: (fn) => timers.push(fn), onDone: (t) => { done = t; } });
   assert.equal(flow.offer('tortuga'), false, 'a plain offer still rolls the chance');
-  assert.equal(flow.offer('tortuga', true, 'curar'), true);
+  assert.equal(flow.offer('tortuga', true, 'espina'), true);
   const task = care.current();
-  assert.equal(task.kind, 'curar');
-  flow.onPick({ animalId: 'tortuga', part: task.part, item: 'venda' });
+  assert.equal(task.kind, 'espina');
+  for (let i = 0; i < task.rubs; i++) flow.onPick({ animalId: 'tortuga', part: task.part });
   assert.equal(care.active(), false);
   timers.forEach((fn) => fn());
-  assert.equal(done.taskId, 'curar');
+  assert.equal(done.taskId, 'quitarespina');
   assert.equal(done.animalId, 'tortuga');
 });
 

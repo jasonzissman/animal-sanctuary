@@ -4,7 +4,8 @@
 // the generated game/data/voice-clips.js, which SA.vocab.applyClips() turns into entry.clip so SA.audio.say plays
 // the clip (keys without a clip keep falling back to speechSynthesis).
 //   node scripts/voices.js [--force] [--core] [--voice Paulina] [--list]
-//   --force  re-render clips that already exist      --core  only parts, animals, biomes, phrases, foods, items and finds
+//   --force  re-render clips that already exist      --core  only parts, animals, biomes, phrases, foods, items and finds (plus a few
+//            single keys: number:un/una and the census plural verbs and diet adjectives)
 //   --voice  use this voice instead of auto-picking  --list  print the planned clips and exit
 // Voice preference: Paulina (es-MX), then Mónica (es-ES), then any other es_* voice.
 // Clips are written as AAC with `say --data-format=aac`; if that fails, as AIFF converted with `afconvert`.
@@ -21,7 +22,13 @@ export const CLIP_DIR = 'assets/voice';
 export const CLIPS_FILE = 'game/data/voice-clips.js';
 export const CORE_GROUPS = ['part', 'animal', 'biome', 'phrase', 'foodsg', 'foodpl', 'item', 'found'];
 // Single keys of otherwise non-core groups that feed prompts speak ("una zanahoria"); other numbers stay full-run only.
-export const CORE_KEYS = ['number:un', 'number:una'];
+// Census keys (AS-0340/0343): the plural movement verbs and the four agreeing forms of each diet adjective are spoken
+// in the census mission list ("dos que nadan"); phrase:animal/animales/que are already core through the phrase group.
+export const CENSUS_KEYS = [
+  ...['saltan', 'nadan', 'vuelan', 'trepan', 'caminan lento', 'corren', 'reptan'].map((v) => 'movement:' + v),
+  ...['herbívor', 'carnívor', 'omnívor', 'insectívor'].flatMap((s) => ['o', 'os', 'a', 'as'].map((e) => 'adj:' + s + e))
+];
+export const CORE_KEYS = ['number:un', 'number:una', ...CENSUS_KEYS];
 /** True when a vocab key belongs in the core (classroom) clip set. */
 export const isCoreKey = (key) => CORE_GROUPS.includes(key.split(':')[0]) || CORE_KEYS.includes(key);
 export const SIZE_BUDGET = 3 * 1024 * 1024;

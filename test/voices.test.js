@@ -6,7 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { loadGame } from './helpers/vm.js';
 import {
-  clipName, parseVoices, pickVoice, renderClipsJs, loadManifest, generate, CLIPS_FILE, isCoreKey, MANIFEST_FILES
+  clipName, parseVoices, pickVoice, renderClipsJs, loadManifest, generate, CLIPS_FILE, isCoreKey, MANIFEST_FILES, CENSUS_KEYS
 } from '../scripts/voices.js';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -273,4 +273,20 @@ test('a clip that fails to load falls back to speech; blocked autoplay does not'
   SA2.audio.say('animal:rana');
   await new Promise((r) => setImmediate(r));
   assert.deepEqual(spoken, ['la rana']);
+});
+
+test('every census vocab key (AS-0340) is in the generator manifest, core and planned', () => {
+  const keys = loadManifest(ROOT).map((e) => e.key);
+  const wanted = ['phrase:animal', 'phrase:animales', 'phrase:que', ...CENSUS_KEYS];
+  assert.equal(CENSUS_KEYS.length, 7 + 16);
+  const planned = generate({ root: ROOT, exec: () => { throw new Error('must not run'); }, listOnly: true, core: true });
+  for (const k of wanted) {
+    assert.ok(keys.includes(k), k + ' is in the manifest');
+    assert.ok(isCoreKey(k), k + ' is a core key');
+    assert.ok(planned.clips[k], k + ' is planned in --core');
+  }
+  // Nothing census-shaped in vocab.js is missing from the list: plural movement verbs and diet adjective forms.
+  const found = keys.filter((k) => /^movement:(saltan|nadan|vuelan|trepan|caminan lento|corren|reptan)$|^adj:(herb|carn|omn|insect)ívor/.test(k));
+  assert.equal(found.length, CENSUS_KEYS.length);
+  for (const k of found) assert.ok(CENSUS_KEYS.includes(k), k + ' is a census key');
 });

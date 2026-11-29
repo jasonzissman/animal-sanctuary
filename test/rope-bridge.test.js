@@ -222,6 +222,37 @@ test('both ends are reachable on foot from the trail: a walkable route to each p
   assert.ok(S.heightAt(w.x, w.z, w.y) === null || local(w.x, w.z).u < -half, 'and not onto the planks');
 });
 
+test('AS-0311: walking off either deck end re-enters summit top mode (no slide down the cone) and you can walk back onto the planks', () => {
+  const targets = SA.peaks.targets(), [a, b] = RB.ends();
+  for (const [e, dir] of [[b, 1], [a, -1]]) {
+    const tgt = targets.find((t) => t.id === e.peak);
+    let s = { x: at(dir * (half - 1))[0], z: at(dir * (half - 1))[1], heading: Math.atan2(D.dx * dir, D.dz * dir), y: e.y, climb: null };
+    let entered = null;
+    for (let t = 0; t < 6 && !entered; t += DT) {
+      s = SA.climb.step(s, { forward: 1 }, DT, S.ropeSolidsAt(s.x, s.z, s.y) || [], targets);
+      if (s.climb) entered = s;
+    }
+    assert.ok(entered && entered.climb.mode === 'top' && SA.climb.onTop(entered), 'top mode at the ' + e.peak + ' summit');
+    assert.ok(Math.abs(entered.y - tgt.topY) < 1e-9 && Math.hypot(entered.x - tgt.x, entered.z - tgt.z) < SA.peaks.SUMMIT_R, 'standing on its flat top');
+    assert.ok(SA.climb.prompt(entered, targets) === 'down', 'the way down is offered');
+    // turn round and walk back: onto the planks, normal walking again
+    let w = { ...entered, heading: Math.atan2(-D.dx * dir, -D.dz * dir) };
+    for (let t = 0; t < 4 && w.climb; t += DT) w = SA.climb.step(w, { forward: 1 }, DT, [], targets);
+    assert.ok(!w.climb && S.heightAt(w.x, w.z, w.y) !== null && Math.abs(local(w.x, w.z).u) < D.halfLen, 'back on the bridge');
+    // and the button down lands on dry ground, no damage
+    let d = SA.climb.stop(entered);
+    for (let t = 0; t < 3 && d.climb; t += DT) d = SA.climb.step(d, {}, DT, [], targets);
+    assert.ok(!d.climb && Math.abs(d.y - M.groundHeight(d.x, d.z)) < 1e-6);
+  }
+  // pure helper: sideways off the deck, or on the ground beneath it, is not a summit exit
+  const mid = at(0), under = { x: mid[0], z: mid[1], y: M.groundHeight(...mid) };
+  assert.equal(RB.summitAfter({ x: at(half)[0], z: at(half)[1], y: b.y }, { x: at(half, 0.5)[0], z: at(half, 0.5)[1] }), null);
+  assert.equal(RB.summitAfter(under, { x: at(D.halfLen + 0.2)[0], z: at(D.halfLen + 0.2)[1] }), null, 'beneath the planks is ground');
+  assert.equal(RB.summitAfter(null, null), null);
+  const hit = RB.summitAfter({ x: at(D.halfLen - 0.1)[0], z: at(D.halfLen - 0.1)[1], y: b.y }, { x: at(D.halfLen + 0.3)[0], z: at(D.halfLen + 0.3)[1] });
+  assert.equal(hit.peak, b.peak);
+});
+
 test('surfaces: a profile rises linearly and is flat beyond its ends; fixed decks are idempotent', () => {
   const d = { id: 't', x: 0, z: 0, dx: 1, dz: 0, halfLen: 5, halfWid: 1, y: 3, ramp: 0, railR: 0.1, profile: { u0: -4, y0: 2, u1: 4, y1: 6 } };
   assert.equal(S.topAt(d, -4.5), 2); assert.equal(S.topAt(d, 0), 4); assert.equal(S.topAt(d, 5), 6);

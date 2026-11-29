@@ -8,6 +8,7 @@
  *
  *   SA.ropeBridge.get()        -> the deck { id, x, z, dx, dz, halfLen, halfWid, y, profile, ramp: 0, railR, rope: true, peakA, peakB } or null (a peak is missing)
  *   SA.ropeBridge.ends()       -> [{ x, z, y, peak }, { ... }] the two summit centres the deck is anchored on (y = the summit top)
+ *   SA.ropeBridge.summitAfter(prev, next) -> { peak, x, z } when a walking step leaves the deck's end onto a summit (AS-0311), else null
  *   SA.ropeBridge.near(x, z, pad?)   true within pad of the deck's rectangle
  *   SA.ropeBridge.sway(t, weight)    -> { roll, lift } the VISUAL swing only (radians / metres): never feeds the walking surface. weight 0..1 = someone on it
  *   SA.ropeBridge.creak(state, input, dt) -> { state, event: { sfx, volume, rate } | null }   soft creak while walking on the planks (rate-limited, a fixed pitch cycle)
@@ -60,6 +61,21 @@
     return Math.abs(u) <= d.halfLen + p && Math.abs(v) <= d.halfWid + p;
   }
 
+  /** AS-0311: the player walked off the deck's END onto a summit. prev/next are walking states { x, z, y }; prev stood ON the planks (at its height, not on
+   *  the ground beneath) and next is past an end -> { peak, x, z } with the peak's id and a spot clamped onto its flat top (SA.climb re-enters 'top' mode
+   *  there, so the dismount is clean instead of a slide down the cone). Null otherwise (sideways, on the ground under it, still on the planks). */
+  function summitAfter(prev, next) {
+    var d = get();
+    if (!d || !prev || !next || !isFinite(next.x) || !isFinite(next.z)) return null;
+    var pu = (prev.x - d.x) * d.dx + (prev.z - d.z) * d.dz, nu = (next.x - d.x) * d.dx + (next.z - d.z) * d.dz;
+    var nv = -(next.x - d.x) * d.dz + (next.z - d.z) * d.dx;
+    if (Math.abs(pu) > d.halfLen || Math.abs(nu) <= d.halfLen || Math.abs(nv) > d.halfWid + 0.5) return null;
+    if (!SA.surfaces || SA.surfaces.heightAt(prev.x, prev.z, prev.y) === null) return null;   // prev was on the ground beneath
+    var e = ends()[nu < 0 ? 0 : 1], r = SA.peaks && SA.peaks.SUMMIT_R ? SA.peaks.SUMMIT_R - 0.2 : 1.2;
+    var dx = next.x - e.x, dz = next.z - e.z, len = Math.hypot(dx, dz), k = len > r ? r / len : 1;
+    return { peak: e.peak, x: e.x + dx * k, z: e.z + dz * k };
+  }
+
   function sway(t, weight) {
     var w = weight > 0 ? (weight > 1 ? 1 : weight) : 0, amp = 1 + SWAY_WEIGHT / SWAY_ROLL * w;
     return { roll: SWAY_ROLL * amp * Math.sin(t * 1.4) + 0.004 * Math.sin(t * 2.9), lift: SWAY_LIFT * (1 + w) * Math.sin(t * 1.9 + 1) };
@@ -75,6 +91,6 @@
     return { state: { gap: 0, n: n + 1 }, event: { sfx: 'creak', volume: CREAK_VOLUME, rate: RATES[n % RATES.length] } };
   }
 
-  SA.ropeBridge = { PEAKS: PEAKS, HALF_WID: HALF_WID, CREAK_GAP: CREAK_GAP, get: get, ends: ends, near: near, sway: sway, create: create, creak: creak };
+  SA.ropeBridge = { PEAKS: PEAKS, HALF_WID: HALF_WID, CREAK_GAP: CREAK_GAP, get: get, ends: ends, near: near, summitAfter: summitAfter, sway: sway, create: create, creak: creak };
   get();   // register the deck now so SA.surfaces.heightAt / near see it from the first frame
 })(typeof window !== 'undefined' ? window : globalThis);

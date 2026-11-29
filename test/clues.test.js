@@ -218,3 +218,28 @@ test('clue template validation gives clear errors', () => {
     adjectives: [{ id: 'x', forms: { m: { sg: 'a', pl: 'b' }, f: { sg: 'c', pl: 'd' } } }] }, /min and\/or max/);
   bad({ id: 't7', type: 'touchPart', parts: ['cola'] }, /lead/);
 });
+
+test('length counts the main part entry plus its `also` pieces (compound tails)', () => {
+  const SA = load();
+  const cola = (id) => SA.clues.partEntry(SA.data.get('animals', id), 'cola');
+  // Lizard and roadrunner: the main tail piece alone (0.75) is below "largo" (0.8); with the tail tip it is long.
+  for (const id of ['lagartija', 'correcaminos']) {
+    const a = SA.data.get('animals', id);
+    assert.ok(Math.max(...cola(id).scale) < 0.8, id);
+    assert.ok(SA.clues.lengthOf(cola(id)) >= 0.8, id);
+    assert.ok(SA.clues.matchesLength(a, 'cola', { min: 0.8 }), id);
+    assert.ok(!SA.clues.matchesLength(a, 'cola', { max: 0.4 }), id);
+  }
+  assert.ok(SA.clues.matchesLength(SA.data.get('animals', 'camello'), 'cola', { min: 0.8 }));
+
+  // Synthetic: a short main piece with long also pieces is long; without `also` it stays short.
+  const main = { part: 'cola', scale: [0.1, 0.3, 0.1], count: 1, offset: [0, 0, 0] };
+  const also = [{ scale: 0.6, count: 1, offset: [0, 0, 0] }, { scale: [0.1, 0.1, 0.2], count: 1, offset: [0, 0, 0] }];
+  assert.equal(SA.clues.lengthOf(main), 0.3);
+  assert.ok(Math.abs(SA.clues.lengthOf({ ...main, also }) - 1.1) < 1e-9);
+  const long = animal('largon', [['cola', 0.3]]);
+  long.parts[0].also = also;
+  const texts = SA.clues.candidates([long], ['partAdjective']).map((c) => c.text);
+  assert.ok(texts.includes('Busca el animal con cola larga'));
+  assert.ok(!texts.some((t) => /cola corta/.test(t)));
+});

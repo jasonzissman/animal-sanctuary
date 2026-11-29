@@ -219,18 +219,27 @@
     }
     function px(n) { return Math.max(10, Math.round(n)) + 'px'; }
     // The free-roam prompt sits in the top-left; a mission step moves between the centre and the top centre (SA.stepPillView, AS-0422).
+    // AS-0474: the pill's text size and wrapping come from SA.textFit.place (icon, camera badge and key hint counted as fixed em widths),
+    // so a long clue or step line shrinks / wraps instead of clipping. Icon sizes are em of the bar's font, so they glide with it.
+    var barText = '', barRect = null;
+    function fitBar(r) {
+      barRect = r;
+      var extra = 1.76 + 0.35;                                                  // the icon and its gap
+      if (camEl.style.display !== 'none') extra += 1.47 + 0.35;
+      if (keyEl.style.display !== 'none') extra += SA.textFit ? SA.textFit.em(keyEl.textContent) * 0.6 + 0.7 + 0.35 : 3;
+      var fit = SA.textFit && SA.textFit.place(bar, r, { text: barText, maxFont: r.height * 0.34, padEm: 0.5, borderEm: 0.1, gapEm: 0.35, extraEm: extra, lineHeight: 1.05 });
+      if (!fit) { bar.style.fontSize = px(r.height * 0.34); bar.style.whiteSpace = 'normal'; }      // no text yet (or no textFit): two short lines
+      icon.style.fontSize = '1.76em'; camEl.style.fontSize = '1.47em';
+    }
+    function refit() { if (barRect) fitBar(barRect); }
     function fitPrompt() {
       if (!rects) return;
-      var r = rects.prompt;
-      place(bar, r); bar.style.transition = 'none';
-      icon.style.fontSize = px(r.height * 0.6); camEl.style.fontSize = px(r.height * 0.5);
-      bar.style.fontSize = px(r.height * 0.34);      // two short lines of text still fit the pill
+      place(bar, rects.prompt); bar.style.transition = 'none';
+      fitBar(rects.prompt);
     }
-    function fitStep(r) {      // sizes in em of the bar's font, so they glide together with it
-      bar.style.fontSize = px(r.height * 0.34); icon.style.fontSize = '1.76em'; camEl.style.fontSize = '1.47em';
-    }
+    function fitStep(r) { fitBar(r); }
     var stepView = SA.stepPillView && SA.missionStepStage ? SA.stepPillView.create({ bar: bar, root: root, rects: function () { return rects; }, fit: fitStep }) : null;
-    function setKeyHint(h) { var on = typeof h === 'string' && h !== ''; keyEl.textContent = on ? h : ''; keyEl.style.display = on ? '' : 'none'; }
+    function setKeyHint(h) { var on = typeof h === 'string' && h !== ''; keyEl.textContent = on ? h : ''; keyEl.style.display = on ? '' : 'none'; refit(); }
     function endStep() { setKeyHint(null); if (stepView && stepView.active()) { stepView.end(); fitPrompt(); } }
     // AS-0401: the toast's text adapts to its rect (smaller font or two lines) so a phrase never spills out of the white box.
     function fitToast() {
@@ -275,10 +284,11 @@
       showRound: function (r) {
         endStep();      // one prompt at a time: the free-roam prompt takes the top-left again
         current = r.icon;
-        text.textContent = r.text;
+        text.textContent = r.text; barText = r.text;
         starsEl.textContent = '⭐ ' + r.stars;
         camEl.style.display = r.camera ? '' : 'none';
         if (r.hintShown) setIcon(r.icon, true); else setIcon('❓', false);
+        refit();
       },
       // On a story mission (AS-0223, SA.missionPill): the pill shows only the current step's line + icon (no hint silhouette, no camera badge).
       setKeyHint: setKeyHint,
@@ -286,7 +296,7 @@
         stepOn = true; applyPill(); setKeyHint(null);
         current = s.icon;
         text.style.cssText = TEXT_CSS;      // back from the census chips
-        text.textContent = s.text;
+        text.textContent = s.text; barText = s.text;
         camEl.style.display = 'none';
         setIcon(s.icon, false);
         // AS-0422: every step shows centred at medium size for ~2.5 s, then settles into the small top-centre pill.
@@ -297,7 +307,7 @@
       showChecklist: function (rows, bounced) {
         stepOn = true; applyPill();
         if (stepView && !stepView.active()) stepView.begin();      // the chips ride the same pill (and its move) as the step line
-        text.textContent = '';
+        text.textContent = ''; barText = '';
         text.style.cssText = TEXT_CSS + 'display:flex;align-items:center;gap:.4em;white-space:nowrap;';
         rows.forEach(function (r, i) {
           var chip = el('span', 'flex:none;padding:0 .3em;border-radius:.6em;border:.08em solid #24543a;background:' + (r.done ? '#c9f0d2' : '#fff') + ';', r.text);
@@ -349,10 +359,11 @@
       },
       showCare: function (r) {      // care prompt: short text + tool icon (never a silhouette), no hint button
         endStep();
-        text.textContent = r.text;
+        text.textContent = r.text; barText = r.text;
         starsEl.textContent = '⭐ ' + r.stars;
         camEl.style.display = 'none';
         setIcon(r.icon, false);
+        refit();
       },
       // r: { count, given, icon, items?: [{ icon, count }], tray: [{ id, icon, label }] }  (items: one row per asked food)
       showFeed: function (r) {
@@ -411,7 +422,7 @@
       },
       showHint: function () { setIcon(current, true); },
       celebrate: function (r) { setIcon(r.icon, false); starsEl.textContent = '⭐ ' + r.stars; },
-      clear: function () { text.textContent = ''; stepOn = false; endStep(); applyPill(); },
+      clear: function () { text.textContent = ''; barText = ''; stepOn = false; endStep(); applyPill(); },
       // Proximity (AS-0225, SA.taskGate): a small task's pill shows only near its animal. Hiding keeps its content for when you return.
       setPill: function (on) { pillOn = !!on; applyPill(); },
       toast: function (msg) {

@@ -5,7 +5,7 @@
  *       spec { text, icon?, en?, box: { width, height }, maxFont, minFont?, padEm?, borderEm?, gapEm?, maxLines?, lineHeight? }
  *       The largest font (px, from maxFont down to minFont, default 9) at which `text` fits the box: on one line when it can,
  *       else wrapped onto at most maxLines (default 2) lines. `icon` (a string; counted ~1.3em wide) and the small `en` line
- *       (half size) sit beside the text. padEm/borderEm/gapEm are the box's own CSS in em (they scale with the font). When
+ *       (half size) sit beside the text; `extraEm` is any other fixed width beside it (em, gaps included). padEm/borderEm/gapEm are the box's own CSS in em (they scale with the font). When
  *       nothing fits, fits is false and font is minFont (the tests make sure no shipped phrase gets there).
  *   SA.textFit.place(el, rect, spec) sizes a DOM box from fit(): fontSize, white-space (nowrap or normal), line-height. Returns the fit.
  *       Without a text it leaves the element alone. `rect` is the box from SA.hud (its size is given to spec.box).
@@ -57,7 +57,7 @@
     var pad = spec.padEm === undefined ? 0.9 : spec.padEm, border = spec.borderEm === undefined ? 0.12 : spec.borderEm;
     var gap = spec.gapEm === undefined ? 0.5 : spec.gapEm, maxLines = spec.maxLines || 2, lh = spec.lineHeight || 1.1;
     var text = String(spec.text === undefined || spec.text === null ? '' : spec.text);
-    var extraEm = (spec.icon ? em(spec.icon) + gap : 0) + (spec.en ? gap + em(spec.en) * 0.5 : 0);
+    var extraEm = (spec.icon ? em(spec.icon) + gap : 0) + (spec.en ? gap + em(spec.en) * 0.5 : 0) + (spec.extraEm || 0);
     for (var f = maxFont; f >= minFont; f--) {
       var avail = box.width - (2 * pad + 2 * border + extraEm) * f;
       if (avail <= 0) continue;

@@ -205,25 +205,16 @@
         if (SA.shutterButton) shutterBtn = SA.shutterButton.create(root.document, { shoot: shutter.shoot });
       }
     } catch (e) { report('shutter.start', e); }
-    // Habitat sandbox: prop tray (no 🏡 HUD button any more); saved props come back on reload. Never blocks the main loop.
+    // Habitat building (AS-0448): the hotbar's 🌳 / 🌼 / 💧 / 🌉 are armed like any tool; a ground tap places it, a tap on a placed prop of
+    // the same kind removes it. No mode, no tray: picking and the hotbar stay on. Saved props come back on reload. Never blocks the loop.
+    var habitatBox = null;
     try {
       if (SA.sandbox && stage.props) {
-        var box = null;
-        var view = SA.sandboxView.create(root.document, { select: function (id) { box.select(id); } });
+        var view = SA.sandboxView.create(root.document);
         var setStars = function (n) { if (ctl && ctl.setStars) ctl.setStars(n); view.setStars(n); };
-        box = SA.sandbox.create({
-          scene: stage.props,
-          view: { setActive: view.setActive, select: view.select, toast: view.toast, setStars: setStars },
-          onMode: function (on) {
-            SA.picking.setPaused(on);
-            if (hotbar) hotbar.setHidden(on);
-            if (ctl && ctl.setHidden) ctl.setHidden(on);
-            if (!on && ctl && ctl.setStars) ctl.setStars(SA.save.get().stars);
-          }
-        });
-        stage.props.bind({ active: box.active, selected: box.selected, onGround: box.onGround, onPropTap: box.onPropTap });
-        box.restore();
-        view.setStars(SA.save.get().stars);
+        habitatBox = SA.sandbox.create({ scene: stage.props, view: { toast: view.toast, setStars: setStars } });
+        stage.props.bind({ active: habitatBox.active, selected: habitatBox.selected, onGround: habitatBox.onGround, onPropTap: habitatBox.onPropTap });
+        habitatBox.restore();
       }
     } catch (e) { report('sandbox.start', e); }
     // Photo album (no HUD button: opened from code, the "Mis fotos" poster will call it): every photographed animal with its name and parts. Pauses picking while open.
@@ -336,6 +327,7 @@
       if (clock) { try { clock.update(dt); } catch (e) { clock = null; report('daynight.update', e); } }
       stage.render(dt);
       if (hotbar) { try { hotbar.update(); } catch (e) { hotbar = null; report('hotbar.update', e); } }
+      if (habitatBox) { try { habitatBox.sync(); } catch (e) { habitatBox = null; report('sandbox.sync', e); } }
       if (shutterBtn) { try { shutterBtn.update(); } catch (e) { shutterBtn = null; report('shutterButton.update', e); } }
       if (useBtn) { try { useBtn.update(); } catch (e) { useBtn = null; report('useButton.update', e); } }
       if (greeting && greeting.isOpen()) { try { greeting.update(stage.rig.getPlayer()); } catch (e) { greeting = null; report('greeting.update', e); } }

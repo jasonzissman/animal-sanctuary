@@ -4,9 +4,9 @@
  *   props.remove(placedId)      removes it (geometry disposed)
  *   props.count()               how many props are placed
  *   props.refreshGhost()        shows the ghost at the last known mouse position (tray selection); no-op when unknown/touch
- *   props.bind(handlers)       sandbox taps: handlers { active(), selected(), onGround({x,z}), onPropTap(placedId) }.
- *                               A tap (not a drag, so camera orbit still works) on a placed prop with nothing selected
- *                               removes it; any other tap sends the terrain point under the finger to onGround.
+ *   props.bind(handlers)       sandbox taps: handlers { active(), selected(), onGround({x,z}), onPropTap(placedId) }; active() is true while a
+ *                               habitat hotbar item is armed (AS-0448). A tap (not a drag, so camera orbit still works) on a placed prop
+ *                               goes to onPropTap (removes it when it is the armed kind); any other tap sends the terrain point to onGround.
  * Props are low-poly flat-shaded primitives, parameterised by data (SA.data 'props'): builders are keyed by `builder`.
  */
 (function (root) {
@@ -133,10 +133,9 @@
 
     function tap(x, y) {
       if (!handlers || !handlers.active() || !setRay(x, y)) return;
-      if (!handlers.selected()) {
-        var id = placedIdAt();
-        if (id) { handlers.onPropTap(id); return; }
-      }
+      // AS-0448: with a habitat item armed, a tap on a placed prop of that same kind removes it (onPropTap answers null for another kind).
+      var id = placedIdAt();
+      if (id) { var res = handlers.onPropTap(id); if (res && res.status === 'removed') return; }
       var pt = SA.habitat.rayToGround(raycaster.ray.origin, raycaster.ray.direction);
       if (pt) handlers.onGround(pt);
     }

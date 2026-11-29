@@ -1,7 +1,10 @@
 /* SA.hotbar: pure slot/key mapping over SA.inventory (no THREE, no DOM). Load after game/inventory.js.
  *
- * Slots 1-9 are the inventory items in items.js order (SA.inventory.list()); anything past the 9th is not on the bar.
- * - slots() -> [{ slot, id, count, icon, equipped }] (only filled slots; empty slots do not exist)
+ * Slots (up to MAX_SLOTS = 12) are the held inventory items plus the always-there habitat items, in items.js order; keys 1-9 equip
+ * the first nine, a tap reaches the rest; anything past the 12th is not on the bar.
+ * - slots() -> [{ slot, id, count, icon, equipped, kind, cost }] (only filled slots; empty slots do not exist). Order = items.js order:
+ *   tools, then the 4 habitat items (AS-0448: 🌳 🌼 💧 🌉, each with its star `cost` from props.js; null for other items), then food and finds.
+ * - armedProp() -> prop id | null: the habitat item in hand (SA.sandbox places it on a ground tap, removes a tapped placed prop of the same id).
  * - slotItem(n) -> item id or null (empty or out-of-range slot)
  * - pressKey(key) -> result: '1'-'9' equips that slot (pressing the equipped slot's key keeps it in hand), '0' empties hands.
  * - tapSlot(n) -> result: equips that slot, or unequips when it is already in hand.
@@ -14,13 +17,29 @@
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var MAX_SLOTS = 9;
+  var MAX_SLOTS = 12;   // AS-0448: 4 tools + 4 habitat items + food/finds; keys 1-9 reach the first nine, a tap reaches the rest
+
+  // AS-0448: a habitat item (arbol, flores, charca, puente) is a prop id; its star cost comes from game/data/props.js. null for other items.
+  function propOf(id) { try { return SA.data.get('props', id) || null; } catch (e) { return null; } }   // props.js may not be loaded (tests)
+  function costOf(def) {
+    var p = def.kind === 'habitat' && propOf(def.id);
+    return p ? p.cost : null;
+  }
 
   function slots() {
     var eq = SA.inventory.equipped();
-    return SA.inventory.list().slice(0, MAX_SLOTS).map(function (it, i) {
-      return { slot: i + 1, id: it.id, count: it.count, icon: SA.data.get('items', it.id).icon, equipped: it.id === eq };
+    // Habitat items are always on the bar (never in the save); everything else is what the inventory holds. items.js order.
+    var held = {};
+    SA.inventory.list().forEach(function (it) { held[it.id] = it.count; });
+    return SA.data.all('items').filter(function (def) { return def.kind === 'habitat' || held[def.id] > 0; }).slice(0, MAX_SLOTS).map(function (def, i) {
+      return { slot: i + 1, id: def.id, count: held[def.id] || 1, icon: def.icon, equipped: def.id === eq, kind: def.kind, cost: costOf(def) };
     });
+  }
+
+  // The prop to place while a habitat item is armed (the item id is the prop id), or null (nothing armed / another kind of item).
+  function armedProp() {
+    var id = SA.inventory.equipped(), def = id ? SA.data.get('items', id) : null;
+    return def && def.kind === 'habitat' && propOf(id) ? id : null;
   }
 
   function slotItem(n) {
@@ -75,6 +94,6 @@
     return slots().map(function (s) { return s.id + ':' + s.count + (s.equipped ? '*' : ''); }).join('|');
   }
 
-  SA.hotbar = { MAX_SLOTS: MAX_SLOTS, slots: slots, slotItem: slotItem, pressKey: pressKey, tapSlot: tapSlot, nameChip: nameChip, signature: signature,
+  SA.hotbar = { MAX_SLOTS: MAX_SLOTS, slots: slots, armedProp: armedProp, slotItem: slotItem, pressKey: pressKey, tapSlot: tapSlot, nameChip: nameChip, signature: signature,
     CHIP_MS: CHIP_MS, chipVisible: chipVisible };
 })(typeof window !== 'undefined' ? window : globalThis);

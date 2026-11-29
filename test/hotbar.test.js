@@ -4,7 +4,7 @@ import { loadGame } from './helpers/vm.js';
 
 const plain = (o) => JSON.parse(JSON.stringify(o));
 const FILES =['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
-  'game/data/vocab.js', 'game/data/foods.js', 'game/data/items.js', 'game/save.js', 'game/inventory.js', 'game/hotbar.js'];
+  'game/data/vocab.js', 'game/data/foods.js', 'game/data/props.js', 'game/data/items.js', 'game/save.js', 'game/inventory.js', 'game/hotbar.js'];
 
 function fakeStorage() {
   const m = new Map();
@@ -17,14 +17,57 @@ function setup(storage = fakeStorage()) {
   return { SA, storage };
 }
 
-test('slots map the starting kit to 1-4 in items.js order with icons, nothing equipped', () => {
+test('slots map the starting kit to 1-4 then the 4 habitat items 5-8 (with star costs), nothing equipped', () => {
   const { SA } = setup();
   const s = SA.hotbar.slots();
   assert.deepEqual(plain(s.map((x) => [x.slot, x.id, x.count, x.equipped])),
-    [[1, 'camara', 1, false], [2, 'cepillo', 1, false], [3, 'esponja', 1, false], [4, 'venda', 1, false]]);
+    [[1, 'camara', 1, false], [2, 'cepillo', 1, false], [3, 'esponja', 1, false], [4, 'venda', 1, false],
+      [5, 'arbol', 1, false], [6, 'flores', 1, false], [7, 'charca', 1, false], [8, 'puente', 1, false]]);
   assert.equal(s[0].icon, '📷');
+  assert.deepEqual(plain(s.slice(4).map((x) => x.icon)), ['🌳', '🌼', '💧', '🌉']);
+  assert.deepEqual(plain(s.map((x) => x.cost)), [null, null, null, null, 2, 1, 3, 3], 'habitat slots carry their star cost from props.js');
+  for (const x of s.slice(4)) assert.equal(x.cost, SA.data.get('props', x.id).cost);
+  assert.equal(s.filter((x) => x.kind === 'habitat').length, 4, 'at most 4 habitat items');
   assert.equal(SA.hotbar.slotItem(1), 'camara');
-  assert.equal(SA.hotbar.slotItem(5), null);
+  assert.equal(SA.hotbar.slotItem(9), null);
+});
+
+test('habitat items sit after the tools and before food and finds, are never saved, and arming one names the prop to place', () => {
+  const { SA, storage } = setup();
+  SA.inventory.add('fresa', 2);
+  SA.inventory.add('roca', 1);
+  assert.deepEqual(plain(SA.hotbar.slots().map((x) => x.kind)),
+    ['tool', 'tool', 'tool', 'tool', 'habitat', 'habitat', 'habitat', 'habitat', 'food', 'find']);
+  assert.equal(SA.hotbar.armedProp(), null);
+  assert.equal(SA.hotbar.pressKey('1').id, 'camara');
+  assert.equal(SA.hotbar.armedProp(), null, 'a tool is not a prop');
+  assert.deepEqual({ ...SA.hotbar.pressKey('5') }, { action: 'equip', id: 'arbol' });
+  assert.equal(SA.hotbar.armedProp(), 'arbol');
+  assert.equal(SA.hotbar.tapSlot(7).id, 'charca');
+  assert.equal(SA.hotbar.armedProp(), 'charca');
+  assert.equal(SA.hotbar.tapSlot(7).action, 'unequip');
+  assert.equal(SA.hotbar.armedProp(), null);
+  assert.equal(SA.inventory.add('arbol'), false, 'habitat items are not collectables');
+  assert.equal(SA.inventory.remove('arbol'), false);
+  assert.ok(SA.inventory.has('puente'));
+  assert.equal(SA.hotbar.nameChip('flores').text, 'las flores');
+  assert.equal(SA.hotbar.nameChip('puente').text, 'el puente');
+  SA.hotbar.pressKey('8');
+  SA.save.flush();
+  const again = setup(storage).SA;
+  assert.deepEqual(plain(again.save.get().inventory.items.map((i) => i.id)), ['camara', 'cepillo', 'esponja', 'venda', 'fresa', 'roca'], 'the save holds no habitat items');
+  assert.equal(again.hotbar.slots().filter((x) => x.kind === 'habitat').length, 4, 'the bar still shows them');
+  assert.equal(again.inventory.equipped(), null, 'a reload never starts with a building item armed');
+});
+
+test('habitat item ids, icons and Spanish names match props.js', () => {
+  const { SA } = setup();
+  for (const it of SA.data.all('items').filter((i) => i.kind === 'habitat')) {
+    const p = SA.data.get('props', it.id);
+    assert.ok(p && !p.mission, it.id);
+    assert.equal(it.icon, p.icon);
+    assert.equal(it.name.es, p.name.es);
+  }
 });
 
 test('keys 1-9 equip that slot; 0 empties hands; empty and out-of-range keys do nothing', () => {
@@ -38,7 +81,7 @@ test('keys 1-9 equip that slot; 0 empties hands; empty and out-of-range keys do 
   assert.deepEqual({ ...SA.hotbar.pressKey('0') }, { action: 'unequip', id: 'venda' });
   assert.equal(SA.inventory.equipped(), null);
   assert.equal(SA.hotbar.pressKey('0').action, 'none');   // already empty-handed
-  for (const k of ['5', '9', 'a', '10', '', ' ', undefined, null, 3, 'Digit1']) {
+  for (const k of ['9', 'a', '10', '', ' ', undefined, null, 3, 'Digit1']) {
     SA.hotbar.pressKey('1');
     assert.equal(SA.hotbar.pressKey(k).action, 'none', String(k));
     assert.equal(SA.inventory.equipped(), 'camara', `${k} left hands alone`);
@@ -52,7 +95,7 @@ test('tapping a slot equips it, tapping it again unequips, other slots switch, b
   assert.equal(SA.hotbar.tapSlot(1).id, 'camara');
   assert.deepEqual({ ...SA.hotbar.tapSlot(1) }, { action: 'unequip', id: 'camara' });
   assert.equal(SA.inventory.equipped(), null);
-  for (const n of [0, 5, 10, -1, 1.5, NaN, '1', null, undefined]) assert.equal(SA.hotbar.tapSlot(n).action, 'none', String(n));
+  for (const n of [0, 9, 13, -1, 1.5, NaN, '1', null, undefined]) assert.equal(SA.hotbar.tapSlot(n).action, 'none', String(n));
   assert.equal(SA.inventory.equipped(), null);
 });
 
@@ -61,20 +104,21 @@ test('slots show counts, follow inventory changes and cap at nine', () => {
   SA.inventory.add('fresa', 3);
   SA.inventory.add('roca', 2);
   const s = SA.hotbar.slots();
-  assert.equal(s.length, 6);
-  assert.deepEqual(plain(s.slice(4).map((x) => [x.slot, x.id, x.count])),[[5, 'fresa', 3], [6, 'roca', 2]]);
-  assert.equal(SA.hotbar.pressKey('5').id, 'fresa');
-  assert.equal(SA.hotbar.slots()[4].equipped, true);
+  assert.equal(s.length, 10);
+  assert.deepEqual(plain(s.slice(8).map((x) => [x.slot, x.id, x.count])),[[9, 'fresa', 3], [10, 'roca', 2]]);
+  assert.equal(SA.hotbar.pressKey('9').id, 'fresa');
+  assert.equal(SA.hotbar.slots()[8].equipped, true);
   // using up the equipped item empties hands and the slot closes up
   SA.inventory.remove('fresa', 3);
   assert.equal(SA.inventory.equipped(), null);
-  assert.equal(SA.hotbar.slotItem(5), 'roca');
-  // the shipped items no longer fill nine slots: register a few fixture finds to hit the cap
+  assert.equal(SA.hotbar.slotItem(9), 'roca');
+  assert.equal(SA.hotbar.slotItem(10), null);
+  // the shipped items stay under the cap: register a few fixture finds to hit it
   const extra = ['aaa', 'bbb', 'ccc', 'ddd'].map((id) => ({ id, icon: '?', name: { es: 'la ' + id, en: id }, gender: 'f', kind: 'find', stackable: true }));
   SA.data.register('items', extra);
   for (const id of ['fresa', 'aaa', 'bbb', 'ccc', 'ddd']) SA.inventory.add(id);
   assert.equal(SA.hotbar.slots().length, SA.hotbar.MAX_SLOTS);
-  assert.equal(SA.hotbar.slotItem(10), null);
+  assert.equal(SA.hotbar.slotItem(SA.hotbar.MAX_SLOTS + 1), null);
 });
 
 test('signature changes with slots, counts and the equipped item', () => {
@@ -120,11 +164,13 @@ test('hotbar view: one big icon button per item, count badge, highlighted equipp
   const { doc } = fakeDoc();
   const v = view.hotbarView.create(doc);
   const bar = v.element;
-  assert.equal(bar.children.length, 4);
-  assert.deepEqual(bar.children.map((b) => b.textContent), ['📷', '🪮', '🧽', '🩹']);
+  assert.equal(bar.children.length, 8);
+  assert.deepEqual(bar.children.map((b) => b.textContent.replace(/\d+$/, '')), ['📷', '🪮', '🧽', '🩹', '🌳', '🌼', '💧', '🌉']);
+  assert.deepEqual(bar.children.slice(4).map((b) => b.children[0].textContent), ['2', '1', '3', '3'], 'star cost shown as a small number');
   assert.equal(bar.children[0].attrs['aria-label'], 'la cámara');
   assert.ok(bar.children.every((b) => b.style.width === '72px' && b.style.height === '72px'));
-  assert.ok(bar.children.every((b) => b.children.length === 0 && b.attrs['aria-pressed'] === 'false'));
+  assert.ok(bar.children.slice(0, 4).every((b) => b.children.length === 0));
+  assert.ok(bar.children.every((b) => b.attrs['aria-pressed'] === 'false'));
 
   bar.children[1].on.pointerdown({ preventDefault() {}, stopPropagation() {} });   // tap slot 2
   assert.equal(view.inventory.equipped(), 'cepillo');
@@ -138,15 +184,15 @@ test('hotbar view: one big icon button per item, count badge, highlighted equipp
 
   view.inventory.add('fresa', 4);                                               // external change, picked up by update()
   v.update();
-  assert.equal(bar.children.length, 5);
-  assert.equal(bar.children[4].children[0].textContent, '4');
+  assert.equal(bar.children.length, 9);
+  assert.equal(bar.children[8].children[0].textContent, '4');
   const before = bar.children[0];
   v.update();
   assert.equal(bar.children[0], before, 'no rebuild when nothing changed');
 
-  view.hotbar.pressKey('5');                                                       // key press, then update()
+  view.hotbar.pressKey('9');                                                       // key press, then update()
   v.update();
-  assert.equal(bar.children[4].attrs['aria-pressed'], 'true');
+  assert.equal(bar.children[8].attrs['aria-pressed'], 'true');
 
   v.setHidden(true); assert.equal(bar.style.display, 'none');
   v.setHidden(false); assert.equal(bar.style.display, 'flex');
@@ -174,7 +220,7 @@ test('every item (tool, food, find) has a chip whose article agrees with its gen
   for (const it of SA.data.all('items')) {
     const c = SA.hotbar.nameChip(it.id);
     assert.equal(c.text, it.name.es);
-    assert.match(c.text, it.gender === 'm' ? /^el / : /^la /);
+    assert.match(c.text, it.gender === 'm' ? /^(el|los) / : /^(la|las) /);
     assert.ok(SA.vocab.get(c.key));
   }
 });

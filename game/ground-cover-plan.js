@@ -12,6 +12,8 @@
  *   SA.groundCoverPlan.makeGrid(entries)    -> grid (a coarse cell index over the entries, built once)
  *   SA.groundCoverPlan.select(grid, px, pz, radius, out) -> count; writes the entry indices to keep into the Int32Array `out`
  *       (stops when full). Allocates nothing, so the renderer can call it as the player walks.
+ *       Plants (not grass) also skip any spot inside a solid decor item's footprint (SA.decorPlan seed 42, radius from game/data/decor.js x placed size;
+ *       opts.decor overrides the list). Load after game/decor-plan.js and game/data/decor.js. AS-0297.
  * Ground cover is soft: it is never an obstacle (SA.blocking and the decor list never see it). game/render/ground-cover.js draws it.
  */
 (function (root) {
@@ -56,6 +58,28 @@
     return { grass: [toHex(scaleBy(base, 0.72)), toHex(base), toHex(mix(scaleBy(base, 1.12), [255, 255, 255], 0.12))] };
   }
 
+  var DECOR_SEED = 42;      // the seed game/render/decor.js plans the scenery with
+  var DECOR_PAD = 0.15;     // extra clearance around a trunk, rock or cactus
+
+  /** The solid decor (trees, rocks, cacti) as [x, z, footprint radius]: the data radius (game/data/decor.js) times the placed scale. AS-0297. */
+  function solidDecor(opts) {
+    var items = opts && opts.decor ? opts.decor : (SA.decorPlan ? SA.decorPlan.plan({ seed: DECOR_SEED }) : []), out = [], radii = {};
+    var defs = [];
+    try { defs = SA.data.all('decor'); } catch (e) { return []; }   // game/data/decor.js not loaded (a slim test context): nothing to avoid
+    defs.forEach(function (d) { if (d.solid) radii[d.id] = d.radius; });
+    items.forEach(function (e) { if (radii[e.decor]) out.push([e.x, e.z, radii[e.decor] * (e.size || 1) + DECOR_PAD]); });
+    return out;
+  }
+
+  /** The first solid footprint containing (x, z), or null. */
+  function insideSolid(solids, x, z) {
+    for (var i = 0; i < solids.length; i++) {
+      var dx = x - solids[i][0], dz = z - solids[i][1];
+      if (dx * dx + dz * dz < solids[i][2] * solids[i][2]) return solids[i];
+    }
+    return null;
+  }
+
   function usable(x, z, pad) {
     var M = SA.map;
     if (M.groundHeight(x, z) < M.WATER_LEVEL + DRY) return false;
@@ -88,11 +112,20 @@
   }
 
   function plan(opts) {
-    var M = SA.map, rand = M.rng(opts && opts.seed !== undefined ? opts.seed : 7), out = [];
+    var M = SA.map, rand = M.rng(opts && opts.seed !== undefined ? opts.seed : 7), out = [], solids = solidDecor(opts);
     function put(kind, plant, biome, range) {
       return function (x, z) {
         var scale = range[0] + rand() * (range[1] - range[0]), rot = rand() * Math.PI * 2, tone = rand(), rank = rand();
         if (!usable(x, z, plant ? 0.8 : 0.2)) return;
+        if (plant) {   // no plant grows inside a trunk, rock or cactus (AS-0297): nudge it out to the footprint's edge, or drop it; no extra random rolls
+          var s = insideSolid(solids, x, z);
+          if (s) {
+            var dx = x - s[0], dz = z - s[1], d = Math.hypot(dx, dz), edge = s[2] + 0.05;
+            if (d < 1e-6) { dx = 1; dz = 0; d = 1; }   // dead centre: push east
+            x = s[0] + dx / d * edge; z = s[1] + dz / d * edge;
+            if (SA.map.biomeAt(x) !== biome || !usable(x, z, 0.8) || insideSolid(solids, x, z)) return;
+          }
+        }
         var e = { kind: kind, biome: biome, x: x, z: z, y: M.groundHeight(x, z), scale: scale, rot: rot, tone: tone, rank: rank };
         if (plant) e.plant = plant;
         out.push(e);
@@ -139,5 +172,5 @@
   /** Instances the renderer reserves for one pool: grass is a fixed 1400; a plant gets ~45% of its entries (about 3x what select() ever returns). */
   function poolSize(kind, entryCount) { return kind === 'grass' ? 1400 : Math.ceil(entryCount * 0.45) + 32; }
 
-  SA.groundCoverPlan = { poolSize: poolSize, RULES: RULES, CELL: CELL, plants: plants, palette: palette, plan: plan, makeGrid: makeGrid, select: select };
+  SA.groundCoverPlan = { poolSize: poolSize, RULES: RULES, CELL: CELL, plants: plants, palette: palette, plan: plan, solidDecor: solidDecor, makeGrid: makeGrid, select: select };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -108,37 +108,17 @@
         rt.onStars = function (n) { if (ctl && ctl.setStars) ctl.setStars(n); };
         // The baby reached mamá (AS-0235): one short line with an icon and confetti; SA.missionReunion speaks the family words.
         if (SA.missionReunion) SA.missionReunion.onReunion = function () { if (ctl && ctl.celebrate) ctl.celebrate('💕 ¡La familia está junta!'); };
-        // The egg hatched / the family photo earned the mission sticker (AS-0315): one short line each; the call and words are spoken by SA.missionHatch.
-        if (SA.missionHatch) {
-          SA.missionHatch.onHatch = function () { if (ctl && ctl.celebrate) ctl.celebrate('🐥 ¡Pío pío!'); };
-          SA.missionHatch.onSticker = function (r) { var b = r && r.badges && r.badges[r.badges.length - 1]; if (b && ctl && ctl.celebrate) ctl.celebrate(b.icon + ' ' + b.es); };
-        }
-        // The puppy's photo earned the mission 3 sticker (AS-0321).
-        if (SA.missionLog) SA.missionLog.onSticker = function (r) { var b = r && r.badges && r.badges[r.badges.length - 1]; if (b && ctl && ctl.celebrate) ctl.celebrate(b.icon + ' ' + b.es); };
+        // The egg hatched (AS-0315): one short line; the call and words are spoken by SA.missionHatch.
+        // Mission stickers (missions 2-12) are no longer toasted here: the earn pop-up (SA.stickerPop, AS-0168) is the only celebration (AS-0368).
+        if (SA.missionHatch) SA.missionHatch.onHatch = function () { if (ctl && ctl.celebrate) ctl.celebrate('🐥 ¡Pío pío!'); };
         // The scientist hands over the flower crown (mission 4, AS-0326); SA.missionRuntime speaks "la corona".
-        // The party photo earned the mission 4 sticker (AS-0328).
-        if (SA.missionParty) SA.missionParty.onSticker = function (r) { var b = r && r.badges && r.badges[r.badges.length - 1]; if (b && ctl && ctl.celebrate) ctl.celebrate(b.icon + ' ' + b.es); };
-        // The healthy-camel photo earned the mission 5 sticker (AS-0333).
-        if (SA.missionDoctor) SA.missionDoctor.onSticker = function (r) { var b = r && r.badges && r.badges[r.badges.length - 1]; if (b && ctl && ctl.celebrate) ctl.celebrate(b.icon + ' ' + b.es); };
-        // The summit photo of the eagles earned the mission 6 sticker (AS-0338).
-        if (SA.missionNest) SA.missionNest.onSticker = function (r) { var b = r && r.badges && r.badges[r.badges.length - 1]; if (b && ctl && ctl.celebrate) ctl.celebrate(b.icon + ' ' + b.es); };
-        // The family photo at the hollow tree earned the mission 8 sticker (AS-0346).
-        // The family photo at the build spot earned the mission 9 sticker (AS-0350).
-        if (SA.missionHome) SA.missionHome.onSticker = function (r) { var b = r && r.badges && r.badges[r.badges.length - 1]; if (b && ctl && ctl.celebrate) ctl.celebrate(b.icon + ' ' + b.es); };
-        // The photo of the big tree at the end of the race earned the mission 10 sticker (AS-0354).
-        if (SA.missionRace) SA.missionRace.onSticker = function (r) { var b = r && r.badges && r.badges[r.badges.length - 1]; if (b && ctl && ctl.celebrate) ctl.celebrate(b.icon + ' ' + b.es); };
         // Winning the race: the one short line "🏅 ¡Ganaste!" (the medal over the player is drawn by game/render/mission-race.js) (AS-0356).
-        // The photo from the lookout tower after handing over the letter earned the mission 11 sticker (AS-0364).
-        if (SA.missionLetter) SA.missionLetter.onSticker = function (r) { var b = r && r.badges && r.badges[r.badges.length - 1]; if (b && ctl && ctl.celebrate) ctl.celebrate(b.icon + ' ' + b.es); };
-        // The sky photo through the roof telescope earned the mission 12 sticker (AS-0371); its controls pause the world's taps while the view is open.
-        if (SA.missionSky) SA.missionSky.onSticker = function (r) { var b = r && r.badges && r.badges[r.badges.length - 1]; if (b && ctl && ctl.celebrate) ctl.celebrate(b.icon + ' ' + b.es); };
+        // The sky view's controls pause the world's taps while the view is open (mission 12, AS-0371).
         if (SA.skyViewUi) SA.skyViewUi.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); } });
         if (SA.missionRace) SA.missionRace.onMedal = function () { if (ctl && ctl.celebrate) ctl.celebrate('🏅 ¡Ganaste!'); };
-        if (SA.missionPantry) SA.missionPantry.onSticker =function (r) { var b = r && r.badges && r.badges[r.badges.length - 1]; if (b && ctl && ctl.celebrate) ctl.celebrate(b.icon + ' ' + b.es); };
-        // Mission 7 census (AS-0341): a la cámara shot of an animal ticks the list (the trait word is spoken by SA.missionCensus); the finished list earns the sticker.
+        // Mission 7 census (AS-0341): a la cámara shot of an animal ticks the list (the trait word is spoken by SA.missionCensus).
         if (SA.missionCensus) {
           SA.missionCensus.onTick = function (r) { if (ctl && ctl.celebrate && r && r.entry) ctl.celebrate(r.entry.icon + ' ' + r.entry.value); };
-          SA.missionCensus.onSticker = function (r) { var b = r && r.badges && r.badges[r.badges.length - 1]; if (b && ctl && ctl.celebrate) ctl.celebrate(b.icon + ' ' + b.es); };
           // AS-0417: the shutter emits one pick per listed animal in the frame, so one photo can tick several entries.
           SA.picking.onPick(function (p) { if (SA.photo && SA.photo.isShot(p)) SA.missionCensus.photo(p.animalId, { recorded: p.recorded === true }); });
         }

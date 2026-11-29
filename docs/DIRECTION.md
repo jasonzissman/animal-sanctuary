@@ -942,7 +942,7 @@ current; when your change sets or changes something future tickets must follow, 
   '3/5 tortugas' and `dots` '●●●○○'). `ui/sticker-pop.js` shows them one at a time (~2.4 s: flies to the centre with sparkles and a
   jingle, speaks '¡Amigo de las tortugas!', shrinks to the top-right corner; pointer-events none, never blocks play). The album
   (`ui/album-view.js`) has two tabs, 🐾 Animales and 🏅 Pegatinas (`ui/stickers-page.js`: gold earned stickers, grey dashed locked
-  ones with progress; a tap speaks the name and goal). The mission `onSticker` toasts are unchanged.
+  ones with progress; a tap speaks the name and goal). main.js no longer toasts mission stickers (AS-0368): the sticker pop-up is the only earn celebration; the modules' `onSticker` hooks stay for other listeners.
 - **The world has a rhythm.** Day/night cycle (AS-0170): day animals sleep at night with floating Zzz, nocturnal animals
   (búho, murciélago) wake up (AS-0171). Night stays readable for kids.
   **Sleep schedule (AS-0171):** animal data `active: 'day' | 'night'` (default day) and optional `sleepPose: 'curl' | 'hang'`. The pure

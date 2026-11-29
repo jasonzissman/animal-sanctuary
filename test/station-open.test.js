@@ -67,13 +67,15 @@ const spots = {
 test('indoors the camera rises to 4 m (under the ceiling) and its view reaches the ceiling high above', () => {
   assert.ok(C.ROOM.eyeAbove >= 4);
   for (const [name, s] of Object.entries(spots)) for (const heading of [0, Math.PI / 2, Math.PI, -Math.PI / 2, 0.8, 2.4]) {
-    const { rv, pose: ps } = pose({ ...s, y: L.floorY, heading }, 0, D.chaseDist);
-    assert.ok(rv.eyeY - L.floorY >= 4 - 1e-9 && rv.eyeY <= R.y1 - D.ceilMargin + 1e-9, `${name}: eye ${rv.eyeY}`);
+    const { rv, pose: ps, eye } = pose({ ...s, y: L.floorY, heading }, 0, D.chaseDist);
+    // AS-0453: 4 m with room to step back; a camera pinned close behind the avatar comes down (kneeRise m per metre) so the body stays in view.
+    const want = Math.min(4, Math.max(C.ROOM.minEye, 0.28 + C.ROOM.kneeRise * Math.hypot(eye.x - s.x, eye.z - s.z)));
+    assert.ok(rv.eyeY - L.floorY >= want - 1e-9 && rv.eyeY <= R.y1 - D.ceilMargin + 1e-9, `${name}: eye ${rv.eyeY}`);
     // The top edge of the frame hits the ceiling plane inside the room (within its longest span), so the ceiling is on screen.
     const fwd = { x: ps.look.x - ps.eye.x, z: ps.look.z - ps.eye.z }, hd = Math.hypot(fwd.x, fwd.z);
     const axisUp = Math.atan2(ps.look.y - ps.eye.y, hd), top = axisUp + (rv.fovDeg / 2) * Math.PI / 180;
     const reach = (R.y1 - rv.eyeY) / Math.tan(top);
-    assert.ok(top > 0 && reach < 12.5, `${name} heading ${heading}: the frame top meets the ceiling ${reach.toFixed(1)} m away`);
+    assert.ok(top > 0 && reach < (want >= 4 ? 12.5 : 15),`${name} heading ${heading}: the frame top meets the ceiling ${reach.toFixed(1)} m away`);
     assert.ok(axisUp < 0 && axisUp > -0.3, `${name}: a near-level view (${(axisUp * 57.3).toFixed(1)} deg)`);
   }
 });

@@ -82,3 +82,31 @@ test('landSound: thump on ground, quieter splash in water, leafy brush in a cano
   F.landSound('water').volume = 9;
   assert.equal(F.landSound('water').volume, 0.5, 'callers cannot mutate the table');
 });
+
+test('surface: river, pond and forest-stream wading are water; a trunk or canopy overrides (AS-0303)', () => {
+  assert.equal(F.surface({}), 'ground');
+  assert.equal(F.surface(), 'ground');
+  assert.equal(F.surface({ river: true }), 'water');
+  assert.equal(F.surface({ stream: true }), 'water');
+  assert.equal(F.surface({ stream: true, climb: { mode: 'canopy' } }), 'canopy');
+  assert.equal(F.surface({ stream: true, climb: { mode: 'up' } }), 'ground');
+  assert.equal(F.RECIPE[F.surface({ stream: true })], 'stepWet');
+});
+
+test('surfaceAt: forest streams and the river both wade; leaving restores ground steps (AS-0303)', () => {
+  const p = { x: 1, z: 2 };
+  assert.equal(F.surfaceAt(null), 'ground');
+  assert.equal(F.surfaceAt(p), 'ground', 'no player/stream modules loaded');
+  let inStream = true;
+  SA.forestStreams = { inWater: () => inStream };
+  assert.equal(F.surfaceAt(p), 'water');
+  assert.equal(run({ moving: true, surface: F.surfaceAt(p) }, 1).events[0].sfx, 'stepWet');
+  inStream = false;
+  assert.equal(F.surfaceAt(p), 'ground');
+  assert.equal(run({ moving: true, surface: F.surfaceAt(p) }, 1).events[0].sfx, 'step');
+  SA.player = { inWater: () => true };
+  assert.equal(F.surfaceAt(p), 'water', 'the river still counts');
+  assert.equal(F.surfaceAt({ x: 1, z: 2, climb: { mode: 'canopy' } }), 'canopy');
+  delete SA.forestStreams;
+  delete SA.player;
+});

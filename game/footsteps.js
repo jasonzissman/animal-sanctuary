@@ -13,6 +13,8 @@
  * the timer so the next walk starts with a step after about half a gap.
  *   SA.footsteps.landSound(surface)                        -> { sfx: 'land' | 'splash' | 'stepLeaf', volume } (AS-0119): the sound for
  *            SA.jump event 'land': a soft thump on the ground, a quieter splash in water, a leafy brush in a canopy.
+ *   SA.footsteps.surface({ climb, river, stream }) / surfaceAt({ x, z, climb }) -> 'ground' | 'water' | 'canopy' (AS-0303): the river, the
+ *            pond AND forest-stream wading all count as 'water' (stepWet footsteps, splash on entering, a ripple at the feet).
  * Constants: WALK_GAP, RUN_GAP, RECIPE (surface -> sfx name), RATES.
  */
 (function (root) {
@@ -42,5 +44,21 @@
   var LAND = { ground: { sfx: 'land', volume: 1 }, water: { sfx: 'splash', volume: 0.5 }, canopy: { sfx: 'stepLeaf', volume: 1 } };
   function landSound(surface) { var l = LAND[surface] || LAND.ground; return { sfx: l.sfx, volume: l.volume }; }
 
-  SA.footsteps = { landSound: landSound, LAND: LAND, create: create, step: step, WALK_GAP: WALK_GAP, RUN_GAP: RUN_GAP, RECIPE: RECIPE, RATES: RATES };
+  // Which surface the avatar stands on (AS-0303). Pure: surface({ climb, river, stream }) -> 'canopy' | 'water' | 'ground'.
+  //   climb   player.climb ('canopy' mode -> 'canopy'; any other climb state is up a trunk: no water, so 'ground')
+  //   river   in the river/pond (SA.player.inWater); stream  within a forest stream's water (SA.forestStreams.inWater): both wade.
+  function surface(o) {
+    var i = o || {};
+    if (i.climb) return i.climb === 'canopy' || i.climb.mode === 'canopy' ? 'canopy' : 'ground';
+    return i.river || i.stream ? 'water' : 'ground';
+  }
+  // The same for a player ({ x, z, climb }) using the live map: the river/pond AND the forest streams (which are not SA.map.isWater).
+  function surfaceAt(p) {
+    if (!p) return 'ground';
+    var river = !!(SA.player && SA.player.inWater && SA.player.inWater(p.x, p.z));
+    var stream = !!(SA.forestStreams && SA.forestStreams.inWater && SA.forestStreams.inWater(p.x, p.z));
+    return surface({ climb: p.climb, river: river, stream: stream });
+  }
+
+  SA.footsteps = { surface: surface, surfaceAt: surfaceAt, landSound: landSound, LAND: LAND, create: create, step: step, WALK_GAP: WALK_GAP, RUN_GAP: RUN_GAP, RECIPE: RECIPE, RATES: RATES };
 })(typeof window !== 'undefined' ? window : globalThis);

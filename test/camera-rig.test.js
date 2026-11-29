@@ -120,6 +120,25 @@ test('footsteps: soft steps while walking, quicker running, stepWet in water, si
   assert.equal(count, 0, 'standing still: no steps');
 });
 
+test('wading a forest stream: wet steps, a ripple hook at the feet, ground steps again after leaving (AS-0303)', () => {
+  const plays = [], ripples = [];
+  const r = make({ chase: { obstacles: () => [] }, wade: (x, y, z) => ripples.push({ x, y, z }) });
+  r.SA.audio = { sfx: (name) => { plays.push(name); return true; } };
+  let inStream = true;
+  r.SA.map.isWater = () => false;   // the river rule stays dry: only the stream makes it wet
+  r.SA.forestStreams = { inWater: () => inStream };
+  press(r.keys, 'w');
+  frames(r.rig, 40);
+  const wading = plays.filter((n) => n.startsWith('step'));
+  assert.ok(wading.length >= 3 && wading.every((n) => n === 'stepWet'), JSON.stringify(plays));
+  assert.equal(ripples.length, wading.length, 'a ripple per wet step');
+  inStream = false;
+  plays.length = 0; ripples.length = 0;
+  frames(r.rig, 40);
+  assert.ok(plays.length >= 3 && plays.every((n) => n === 'step'), JSON.stringify(plays));
+  assert.equal(ripples.length, 0, 'no ripples on dry ground');
+});
+
 test('W/Up walk the avatar forward and the camera follows; releasing stops', () => {
   const { rig, keys } = chaseRig();
   const p0 = rig.getPlayer(), cam0 = rig.getState();

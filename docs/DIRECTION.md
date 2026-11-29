@@ -227,6 +227,9 @@ current; when your change sets or changes something future tickets must follow, 
   Water and climbing are done (AS-0120): pure `SA.movesound.step(state, {water, air, climbing, canopy}, dt)` -> `{state, events}`
   (`game/movement-sounds.js`): one `splash` (volume 0.5) on the dry-to-water edge, at most once per 1 s (a hop landing in water is
   `SA.footsteps.landSound`'s, so no double); `rustle` every 0.35 s while the climb up/down animation runs; one `leafPop` on arriving in the canopy.
+  Wading (AS-0303): the surface comes from the pure `SA.footsteps.surfaceAt(player)` (river, pond AND `SA.forestStreams.inWater`, which are
+  not `SA.map.isWater`) and feeds steps, the landing and the entry splash alike. Every wet footstep calls `hooks.wade(x, y, z)`, which
+  `render/scene.js` wires to `SA.render.createWadeRipple` (`game/render/wade-ripple.js`: one fading ring plus a few droplets at the feet).
   Fall and hop sounds (AS-0257): `SA.movesound.climbEvents(before, after)` -> a `leap` (whoosh + boing) on the first frame of the
   assist hop between tops, and a `land` thump on the `SA.climb.landed` frame (fall to the ground or hop onto a top); the rig plays them and tracks `climb.land`.
 - **Uncluttered screen, nothing overlaps (AS-0147 to AS-0149).** All HUD positions come from one pure layout (SA.hud),

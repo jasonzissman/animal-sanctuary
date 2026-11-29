@@ -286,6 +286,7 @@ globalThis.SA_MANIFEST = {
     'game/compass.js',
     'game/ui/compass-view.js',
     'game/render/pop-puff.js',
+    'game/render/wade-ripple.js',
     'game/render/mission-spawn.js',
     'game/render/mission-carry.js',
     'game/render/mission-hatch.js',

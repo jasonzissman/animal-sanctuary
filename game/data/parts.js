@@ -14,7 +14,8 @@
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var BUILDERS = ['box', 'sphere', 'cone', 'cylinder', 'zigzag'];
+  // AS-0533: capsule / ellipsoid / tube / curl / leaf are the rounded builders for living things (docs/DIRECTION.md); box stays for inanimate props.
+  var BUILDERS = ['box', 'sphere', 'cone', 'cylinder', 'zigzag', 'capsule', 'ellipsoid', 'tube', 'curl', 'leaf'];
   var ANCHORS = ['top', 'bottom', 'front', 'back', 'side', 'center'];
   var REACTIONS = ['wiggle', 'flap', 'boing', 'sniff', 'blink', 'swish', 'stomp', 'wobble', 'nod'];
   var ARTICLES = { m: { sg: 'el', pl: 'los' }, f: { sg: 'la', pl: 'las' } };
@@ -68,15 +69,15 @@
     part('pico', 'el pico', 'beak', 'm', 'sg', 'cone', 'front', 'nod'),
     part('cola', 'la cola', 'tail', 'f', 'sg', 'cylinder', 'back', 'swish'),
     part('patas', 'las patas', 'legs', 'f', 'pl', 'cylinder', 'bottom', 'stomp'),
-    part('alas', 'las alas', 'wings', 'f', 'pl', 'box', 'side', 'flap'),
+    part('alas', 'las alas', 'wings', 'f', 'pl', 'leaf', 'side', 'flap'),
     part('caparazon', 'el caparazón', 'shell', 'm', 'sg', 'sphere', 'top', 'wobble'),
     part('cuernos', 'los cuernos', 'horns', 'm', 'pl', 'cone', 'top', 'nod'),
-    part('aletas', 'las aletas', 'fins', 'f', 'pl', 'box', 'side', 'swish'),
-    part('plumas', 'las plumas', 'feathers', 'f', 'pl', 'box', 'back', 'wiggle'),
+    part('aletas', 'las aletas', 'fins', 'f', 'pl', 'leaf', 'side', 'swish'),
+    part('plumas', 'las plumas', 'feathers', 'f', 'pl', 'leaf', 'back', 'wiggle'),
     part('nariz', 'la nariz', 'nose', 'f', 'sg', 'sphere', 'front', 'sniff'),
     part('joroba', 'la joroba', 'hump', 'f', 'sg', 'sphere', 'top', 'wobble'),
     part('mejillas', 'las mejillas', 'cheeks', 'f', 'pl', 'sphere', 'front', 'wobble'),
-    part('pelo', 'el pelo', 'fur', 'm', 'sg', 'box', 'top', 'wiggle'),
+    part('pelo', 'el pelo', 'fur', 'm', 'sg', 'ellipsoid', 'top', 'wiggle'),
     part('barriga', 'la barriga', 'belly', 'f', 'sg', 'sphere', 'bottom', 'wobble'),
     part('cresta', 'la cresta', 'crest', 'f', 'sg', 'cone', 'top', 'wiggle'),
     part('cuello', 'el cuello', 'neck', 'm', 'sg', 'cylinder', 'front', 'boing'),

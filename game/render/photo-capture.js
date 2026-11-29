@@ -3,6 +3,7 @@
  * and copies the part of the canvas around that animal into a small (~240 px wide) JPEG. Rendering right before reading the canvas means
  * the drawing buffer is still valid, so the renderer does not need preserveDrawingBuffer. Any failure returns null (the photo still counts).
  *   o = { renderer, scene, camera, animals (Group; children are named by animal id), doc?, width? (240), quality? (0.6),
+ *         groups? () => [Group] the mission render groups to search when the stage has no such animal (AS-0349),
  *         special? { id: () => dataURL | null } pictures that are not animals (AS-0371: 'cielo', the night-sky view's frame) }
  */
 (function (root) {
@@ -17,10 +18,25 @@
     var v = new THREE.Vector3();
     var canvas = null;
 
+    // The stage's animals first (AS-0255: the tapped / nearest instance), then the mission render groups (AS-0349): animals a mission placed
+    // (the mouse family, the eagle chick...) live in their own groups. Matches by name / userData.animalId only, so no animal id is special.
+    function find(animalId) {
+      var inst = SA.render.instances;
+      var g = inst.get(o.animals, animalId);
+      if (g && g.visible !== false) return g;
+      var list = typeof o.groups === 'function' ? o.groups() : [];   // a hidden stage twin of a story animal must not hide the story one
+      for (var i = 0; list && i < list.length; i++) {
+        var m = null;
+        try { m = inst.get(list[i], animalId); } catch (e) { m = null; }   // one odd group never hides the rest
+        if (m && m.visible !== false) return m;
+      }
+      return g;
+    }
+
     return function capture(animalId) {
       try {
         if (o.special && typeof o.special[animalId] === 'function') return o.special[animalId]();   // AS-0371: 'cielo' (the telescope view) is no animal
-        var g = SA.render.instances.get(o.animals, animalId);   // AS-0255: the tapped / nearest instance
+        var g = find(animalId);
         if (!g || g.visible === false || !doc) return null;
         o.scene.updateMatrixWorld(true);
         o.renderer.render(o.scene, o.camera);

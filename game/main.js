@@ -34,6 +34,7 @@
     try {
       if (SA.albumPics && SA.render.createPhotoCapture) {
         SA.albumPics.setCapture(SA.render.createPhotoCapture(root.THREE, { renderer: stage.renderer, scene: stage.scene, camera: stage.camera, animals: stage.animals,
+          groups: function () { return stage.missionGroups ? stage.missionGroups() : []; },   // story animals placed by missions (AS-0349)
           special: { cielo: function () { return stage.skyView ? stage.skyView.capture() : null; } } }));   // the sky photo (AS-0371)
       }
     } catch (e) { report('photoCapture.start', e); }

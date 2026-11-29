@@ -48,3 +48,45 @@ test('capture returns null (the photo still counts) for unknown or hidden animal
   assert.equal(rig({ ctx: false }).capture('conejo'), null);
   assert.equal(rig({ throwAt: 'url' }).capture('conejo'), null);
 });
+
+// AS-0349: animals a mission placed live in their own render groups, not in stage.animals.
+function missionRig({ stage = null, groups, ndc = { x: 0, y: 0, z: 0.5 } }) {
+  const canvas = { width: 0, height: 0, getContext: () => ({ drawImage: () => {} }), toDataURL: () => 'data:image/jpeg;base64,MM' };
+  const SA = loadGame(FILES);
+  const capture = SA.render.createPhotoCapture(stubThree(ndc), {
+    renderer: { render: () => {}, domElement: { width: 800, height: 600 } },
+    scene: { updateMatrixWorld() {} }, camera: {},
+    animals: { children: stage ? [stage] : [], getObjectByName: () => null },
+    groups,
+    doc: { createElement: () => canvas }
+  });
+  return { capture };
+}
+const box = { min: { x: 0, y: 0, z: 0 }, max: { x: 1, y: 1, z: 1 } };
+const story = (id, extra = {}) => ({ name: id, userData: { animalId: id }, visible: true, ...box, ...extra });
+const MM = 'data:image/jpeg;base64,MM';
+
+test('capture finds a mission-placed animal in a mission render group (mouse family, eagle chick)', () => {
+  const groups = () => [{ children: [story('aguila')], getObjectByName: () => null }, { children: [story('raton'), story('raton')], getObjectByName: () => null }];
+  const { capture } = missionRig({ groups });
+  assert.equal(capture('raton'), MM);
+  assert.equal(capture('aguila'), MM);
+  assert.equal(capture('nadie'), null, 'a missing animal never throws');
+});
+
+test('a hidden stage twin does not hide the visible mission animal; a visible stage animal wins without a search', () => {
+  const hidden = story('raton', { visible: false });
+  const groups = () => [{ children: [story('raton')], getObjectByName: () => null }];
+  assert.equal(missionRig({ stage: hidden, groups }).capture('raton'), MM);
+  assert.equal(missionRig({ stage: hidden, groups: () => [] }).capture('raton'), null);
+  let searched = 0;
+  const spy = () => { searched++; return []; };
+  assert.equal(missionRig({ stage: story('raton'), groups: spy }).capture('raton'), MM);
+  assert.equal(searched, 0, 'ordinary stage animals never look further');
+});
+
+test('a broken groups() or an odd group entry never throws out of capture', () => {
+  assert.equal(missionRig({ groups: () => { throw new Error('boom'); } }).capture('raton'), null);
+  assert.equal(missionRig({ groups: () => [null, { children: [story('raton')] }] }).capture('raton'), MM);
+  assert.equal(missionRig({ groups: undefined }).capture('raton'), null);
+});

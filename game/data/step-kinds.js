@@ -10,6 +10,7 @@
  *             event's field (an optional param left out of the step matches anything, e.g. photo without a target)
  *   progress  optional { total: 'n' } counted kind: each matching event adds 1 and the step advances when the count reaches the
  *             step's `n` param (a required whole number >= 1)
+ *   ownSave   optional true: the kind's module saves and restores its own count (stargaze, AS-0377); the runtime does not save it (AS-0506)
  */
 (function (root) {
   'use strict';
@@ -63,7 +64,7 @@
     { id: 'goTo', event: 'arrived', required: { place: 'string' }, match: { place: 'place' } },
     { id: 'talk', event: 'talked', required: { who: 'string' }, match: { who: 'who' } },
     { id: 'look', event: 'looked', required: { target: 'string' }, match: { target: 'target' } },   // AS-0371: look through the roof telescope (SA.missionSky reports it)
-    { id: 'stargaze', event: 'stargazed', required: { target: 'string', n: 'number' }, match: { target: 'target' }, progress: { total: 'n' } },   // AS-0372: find n constellations in the telescope view (SA.missionSky reports each)
+    { id: 'stargaze', event: 'stargazed', required: { target: 'string', n: 'number' }, match: { target: 'target' }, progress: { total: 'n' }, ownSave: true },   // AS-0372: find n constellations in the telescope view (SA.missionSky reports each)
     { id: 'photo', event: 'photo', required: {}, optional: { target: 'string' }, match: { target: 'target' } }
   ]);
 })(typeof window !== 'undefined' ? window : globalThis);

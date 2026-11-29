@@ -18,7 +18,7 @@
     chaseDist: 13.4, chasePitch: 14, lookAhead: 7, lookY: 1.4, minBack: 2.4, followRate: 10, turnRate: 6, offsetDecay: 1.5,
     // AS-0399: every "closest the camera can get" value (minDist, minBack, minClear) is 20% larger than before (4 / 2 / 1.5).
     // Collision: the camera stays camMargin outside obstacle circles but never comes closer than minClear to the player.
-    camMargin: 0.6, wallMargin: 0.25, minClear: 1.8, clearInRate: 14, clearOutRate: 2.5,
+    camMargin: 0.6, wallMargin: 0.25, roomMargin: 0.4, ceilMargin: 0.5, minClear: 1.8, clearInRate: 14, clearOutRate: 2.5,
   };
   var RAD = Math.PI / 180;
 
@@ -200,6 +200,35 @@
     return best;
   }
 
+  /** AS-0519: the room (the station's inside, { x0, x1, z0, z1, y0, y1 }; y1 = the ceiling) holds the camera while the player is in it.
+   * inRoom: the player (x, z, optional y) stands strictly inside the room box (on the roof, y >= y1, is not inside). */
+  function inRoom(p, room) {
+    if (!room) return false;
+    var x = finite(p && p.x, NaN), z = finite(p && p.z, NaN), y = finite(p && p.y, NaN);
+    return x > room.x0 && x < room.x1 && z > room.z0 && z < room.z1 && !(y >= room.y1);
+  }
+
+  /** How far along the ground line from the player to the wanted camera spot the camera may go and still be roomMargin inside the room
+   * box (walls AND the doorway: the camera never leaves through the door while the player is inside). Never above `full`, never below 0.
+   * A player not inside the room is not limited (returns `full`). */
+  function roomClear(playerPos, desiredCamPos, room, o) {
+    o = o || DEFAULTS;
+    var px = finite(playerPos && playerPos.x, 0), pz = finite(playerPos && playerPos.z, 0);
+    var dx = finite(desiredCamPos && desiredCamPos.x, px) - px, dz = finite(desiredCamPos && desiredCamPos.z, pz) - pz;
+    var full = Math.sqrt(dx * dx + dz * dz);
+    if (!(full > 0) || !inRoom(playerPos, room)) return full > 0 ? full : 0;
+    var m = finite(o.roomMargin, 0.4), ux = dx / full, uz = dz / full, best = full;
+    if (ux > 1e-9) best = Math.min(best, (room.x1 - m - px) / ux); else if (ux < -1e-9) best = Math.min(best, (room.x0 + m - px) / ux);
+    if (uz > 1e-9) best = Math.min(best, (room.z1 - m - pz) / uz); else if (uz < -1e-9) best = Math.min(best, (room.z0 + m - pz) / uz);
+    return Math.max(0, best);
+  }
+
+  /** Camera height (absolute y) held below the ceiling (ceilMargin under it) while the player is inside the room; otherwise unchanged. */
+  function roomHeight(y, playerPos, room, o) {
+    o = o || DEFAULTS;
+    return inRoom(playerPos, room) ? Math.min(y, room.y1 - finite(o.ceilMargin, 0.5)) : y;
+  }
+
   /** Smooth the kept fraction (0..1) of the camera's reach: it pulls in fast (so it does not clip) and relaxes out slowly
    * (so it does not jitter as the player brushes past things). Frame-rate independent. */
   function easeClearance(cur, target, dt, o) {
@@ -238,7 +267,7 @@
   }
 
   SA.camera = {
-    viewPitch: viewPitch, chasePosition: chasePosition, pulledHeight: pulledHeight, clearPath: clearPath, easeClearance: easeClearance,
+    inRoom: inRoom, roomClear: roomClear, roomHeight: roomHeight, viewPitch: viewPitch, chasePosition: chasePosition, pulledHeight: pulledHeight, clearPath: clearPath, easeClearance: easeClearance,
     easeAngle: easeAngle, chaseTarget: chaseTarget, chaseStart: chaseStart, chaseFollow: chaseFollow, decayOffset: decayOffset,
     DEFAULTS: DEFAULTS, clampState: clampState, worldPerPixel: worldPerPixel, panByPixels: panByPixels,
     orbitByPixels: orbitByPixels, orbitByKeys: orbitByKeys, clampOrbit: clampOrbit,

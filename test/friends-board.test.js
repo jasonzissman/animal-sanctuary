@@ -4,7 +4,7 @@ import { loadGame } from './helpers/vm.js';
 
 // AS-0467: the pure "Mis amigos" board model (SA.friendsBoard) and the saved explicit "none" friend choice.
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
-  'game/save.js', 'game/map.js', 'game/follow.js', 'game/sleep.js', 'game/data/names.js', 'game/names.js', 'game/data/badges.js', 'game/badges.js',
+  'game/save.js', 'game/map.js', 'game/follow-unstick.js', 'game/follow.js', 'game/sleep.js', 'game/data/names.js', 'game/names.js', 'game/data/badges.js', 'game/badges.js',
   'game/rescue-log.js', 'game/friend.js', 'game/friends-board.js'];
 
 function fakeStorage(initial = {}) {

@@ -5,7 +5,7 @@ import { loadGame } from './helpers/vm.js';
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
   'game/save.js', 'game/map.js', 'game/peaks.js', 'game/station.js', 'game/npc.js', 'game/player.js', 'game/photo.js', 'game/data/step-kinds.js',
   'game/mission-run.js', 'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js', 'game/mission-spawn.js',
-  'game/mission-runtime.js', 'game/follow.js', 'game/mission-baby.js', 'game/data/badges.js', 'game/badges.js', 'game/rescue-log.js', 'game/mission-reunion.js'];
+  'game/mission-runtime.js', 'game/follow-unstick.js', 'game/follow.js', 'game/mission-baby.js', 'game/data/badges.js', 'game/badges.js', 'game/rescue-log.js', 'game/mission-reunion.js'];
 
 function setup() {
   const SA = loadGame(FILES);

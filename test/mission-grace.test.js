@@ -7,7 +7,7 @@ import { seededRng } from './helpers/rng.js';
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
   'game/data/foods.js', 'game/data/items.js', 'game/data/badges.js', 'game/save.js', 'game/map.js', 'game/station.js', 'game/npc.js', 'game/inventory.js',
   'game/photo.js', 'game/album.js', 'game/badges.js', 'game/badges-board.js', 'game/rescue-log.js', 'game/data/step-kinds.js', 'game/mission-run.js',
-  'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js', 'game/carry.js', 'game/follow.js', 'game/mission-bananas.js',
+  'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js', 'game/carry.js', 'game/follow-unstick.js', 'game/follow.js', 'game/mission-bananas.js',
   'game/mission-grace.js', 'game/mission-friends.js', 'game/party-melody.js', 'game/mission-party.js', 'game/mission-runtime.js'];
 const DT = 1 / 30;
 

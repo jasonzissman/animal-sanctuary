@@ -65,6 +65,9 @@
     var o = L.roof.overhang;
     g.add(slab(THREE, m.roof, x0 - o, x1 + o, yTop, yTop + L.roof.thickness, z0 - o, z1 + o));
 
+    // A low rail round the roof edge, open at the front (AS-0263; visual only: no collision, same standing height).
+    if (SA.render.stationRail) g.add(SA.render.stationRail.build(THREE, m.trim, L));
+
     // Satellite dish: a tilted shallow cone on a post, pointing up and toward the front.
     var di = L.dish;
     var post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.6, 6), m.metal);

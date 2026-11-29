@@ -290,6 +290,10 @@ test('the active mission shows En curso with Continuar and Abandonar that work',
   const aband = find(act, (n) => /Abandonar/.test(n.textContent) && n.listeners.click);
   assert.ok(cont && aband);
   assert.match(cont.style.cssText, /min-height:64px/, 'big touch targets');
+  // AS-0446: at 360px the pair wraps inside the row and never outgrows it
+  for (const b of [cont, aband]) assert.match(b.style.cssText, /min-width:0;max-width:100%/, 'a button may shrink to the row');
+  assert.match(act.style.cssText, /flex-wrap:wrap/, 'the row wraps');
+  assert.match(cont.parentNode ? cont.parentNode.style.cssText : find(act, (n) => n.children.includes(cont)).style.cssText, /flex-wrap:wrap;[^"]*min-width:0/, 'the pair wraps');
   // another card while busy: speaks, does not start, stays open
   cards()[1].listeners.click();
   assert.equal(SA.missions.active().id, 'm1');

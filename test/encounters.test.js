@@ -88,7 +88,7 @@ test('needs only go to animals that can have them (wings, paws, diet) and hints 
   }
   assert.equal(SA.data.get('needs', 'susto').hint.f, 'phrase:asustadaf');
   assert.equal(SA.data.get('needs', 'susto').hint.m, 'phrase:asustadom');
-  assert.deepEqual([...SA.data.all('needs').map((n) => n.id)], ['hambre', 'espina', 'hoja', 'susto'], 'no stuck-in-mud need (AS-0454)');
+  assert.deepEqual([...SA.data.all('needs').map((n) => n.id)], ['hambre', 'espina', 'hoja', 'sed', 'susto'], 'thirst (AS-0456), no stuck-in-mud need (AS-0454)');
 });
 
 test('resolving removes the need; after the cooldown a new need appears on a different animal', () => {

@@ -3,7 +3,7 @@
  *
  * Action shape (JSON-serialisable):
  *   id         lowercase ASCII key
- *   item       what you hold to do it: an item id from game/data/items.js (cepillo, venda), "hands" (empty hands,
+ *   item       what you hold to do it: an item id from game/data/items.js (cepillo, venda, botella), "hands" (empty hands,
  *              Space/click/tap with nothing equipped) or "food" (any food item from the inventory; it is used up)
  *   parts      part keys it works on ([] for feeding: the animal as a whole)
  *   verb       { es: 'cepillar', imperative: 'Cepilla' }  infinitive and the imperative used in task prompts
@@ -69,6 +69,9 @@
   SA.data.defineKind('actions', validateAction);
   SA.data.register('actions', [
     { id: 'cepillar', item: 'cepillo', parts: ['pelo'], verb: { es: 'cepillar', imperative: 'Cepilla' }, reaction: 'wiggle', sfx: 'sparkle' },
+    // Water: la botella on the head of a thirsty animal gives it one drink (a single tap); it says the water was nice.
+    { id: 'darbeber', item: 'botella', parts: ['cabeza'], verb: { es: 'dar de beber', imperative: 'Dale' }, reaction: 'nod', sfx: 'splash',
+      say: 'phrase:quericaagua' },
     { id: 'curar', item: 'venda', parts: SORE, verb: { es: 'curar', imperative: 'Cura' }, reaction: 'nod', sfx: 'pop' },
     // Pet to calm: a scared animal trembles until three rubs of la barriga with empty hands calm it (gender-neutral phrase).
     { id: 'acariciar', item: 'hands', parts: ['barriga'], verb: { es: 'acariciar', imperative: 'Acaricia' }, reaction: 'boing', sfx: 'giggle',

@@ -7,8 +7,9 @@
  *   icon     emoji floating over the animal while it waits
  *   hint     spoken after the animal's own vocab key ('animal:pato'): { m, f } vocab keys of the predicate agreeing with the
  *            animal's gender (the same key twice when it does not change). "el pato" + "tiene hambre" = "el pato tiene hambre"
- *   word     optional badge word the rescue log records as `need` ('thorn', 'hungry', 'tangled', 'scared'; game/data/badges.js); default the id
+ *   word     optional badge word the rescue log records as `need` ('thorn', 'hungry', 'tangled', 'scared', 'drink'; game/data/badges.js); default the id
  *   part     optional part key the animal must have (the wing for a tangled leaf)
+ *   biomes   optional [biome id]: only animals living in one of these (warm or dry) biomes can have the need (thirst)
  *   eats     optional true: only animals whose diet has a food (a carnivore is never "hungry")
  */
 (function (root) {
@@ -23,6 +24,7 @@
     if (!n.hint || ['m', 'f'].some(function (g) { return !SA.vocab.get(n.hint[g]); })) fail('hint', 'needs vocab keys { m, f }');
     if (n.word !== undefined && !/^[a-z][a-z0-9-]*$/.test(n.word)) fail('word', 'must be a lowercase word');
     if (n.part !== undefined && !SA.data.get('parts', n.part)) fail('part', 'unknown part ' + JSON.stringify(n.part));
+    if (n.biomes !== undefined && (!Array.isArray(n.biomes) || !n.biomes.length || n.biomes.some(function (b) { return !SA.data.get('biomes', b); }))) fail('biomes', 'must be a non-empty array of known biome ids');
     if (n.eats !== undefined && n.eats !== true) fail('eats', 'must be true when present');
   }
 
@@ -31,6 +33,8 @@
     { id: 'hambre', word: 'hungry', care: 'alimentar', icon: '🍓', eats: true, hint: { m: 'phrase:tienehambre', f: 'phrase:tienehambre' } },
     { id: 'espina', word: 'thorn', care: 'quitarespina', icon: '🌵', part: 'patas', hint: { m: 'phrase:tieneespina', f: 'phrase:tieneespina' } },
     { id: 'hoja', word: 'tangled', care: 'desenredar', icon: '🍃', part: 'alas', hint: { m: 'phrase:tienehoja', f: 'phrase:tienehoja' } },
+    // 💧 only ever means thirst. Warm or dry places: the desert and the jungle.
+    { id: 'sed', word: 'drink', care: 'darbeber', icon: '💧', part: 'cabeza', biomes: ['desierto', 'selva'], hint: { m: 'phrase:tienesed', f: 'phrase:tienesed' } },
     { id: 'susto', word: 'scared', care: 'acariciar', icon: '😨', part: 'barriga', hint: { m: 'phrase:asustadom', f: 'phrase:asustadaf' } }
   ]);
 })(typeof window !== 'undefined' ? window : globalThis);

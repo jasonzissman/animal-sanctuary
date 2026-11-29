@@ -202,7 +202,7 @@ test('goal phrases: short, with gender/number agreement, for every shipped badge
   assert.equal(g({ need: 'thorn', count: 5 }), 'Quita 5 espinas');
   assert.equal(g({ need: 'thorn', count: 1 }), 'Quita 1 espina');
   assert.equal(g({ need: 'hungry', count: 5 }), 'Alimenta 5 animales');
-  assert.equal(g({ need: 'mud', count: 1 }), 'Limpia 1 animal');
+  assert.equal(g({ need: 'drink', count: 1 }), 'Da agua a 1 animal');
   assert.equal(g({ biome: 'bosque', count: 5 }), 'Rescata 5 animales en el bosque');
   assert.equal(g({ biome: 'selva', count: 5 }), 'Rescata 5 animales en la selva');
   assert.equal(g({ biome: 'montana', count: 5 }), 'Rescata 5 animales en la montaña');

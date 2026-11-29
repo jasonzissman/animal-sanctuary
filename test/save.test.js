@@ -41,8 +41,14 @@ test('an old save with a rescue that fixed a mud-stuck animal loads cleanly (the
   assert.equal(s.rescues.length, 1);
   assert.equal(s.rescues[0].animalId, 'tortuga');
   assert.equal(storage._m.has(CORRUPT), false, 'a save that mentions mud is not treated as corrupt');
-  assert.equal(s.rescues[0].need, 'mud', 'the finished-rescue history is kept (the Héroe del barro badge still reads it)');
+  assert.equal(s.rescues[0].need, 'drink', 'the finished-rescue history is kept: a mud rescue counts toward the Héroe del agua badge (AS-0456)');
   assert.equal(save.get().stars, 5);
+});
+
+test('a save that earned the mud badge gets "Héroe del agua" instead, once (AS-0456)', () => {
+  const old = { version: 7, badges: ['primer-rescate', 'heroe-del-barro', 'heroe-del-agua'] };
+  const { save } = setup({ storage: fakeStorage({ [KEY]: JSON.stringify(old) }) });
+  assert.deepEqual(plain(save.load()).badges, ['primer-rescate', 'heroe-del-agua']);
 });
 
 test('first load returns defaults and writes nothing', () => {

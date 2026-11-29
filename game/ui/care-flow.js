@@ -63,7 +63,7 @@
           tray: task.tray.map(function (id) { return { id: id, icon: food(id).icon, label: SA.vocab.get('food:' + id).es }; }) });
       } else {
         // washing, brushing and petting are rubbed; healing is a single tap on the scraped part
-        if (task.kind !== 'curar' && SA.picking && SA.picking.setRubTarget) SA.picking.setRubTarget(task.animalId, task.part);
+        if (task.kind !== 'curar' && task.kind !== 'beber' && SA.picking && SA.picking.setRubTarget) SA.picking.setRubTarget(task.animalId, task.part);
         view.showCare({ text: task.text, icon: toolIcon(task), stars: stars() });
       }
       if (!quiet) say(task.text);       // quiet: SA.encounterFlow speaks the animal's call and hint first, then replay()

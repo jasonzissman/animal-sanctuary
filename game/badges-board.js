@@ -20,7 +20,7 @@
 
   var PLACE = { bosque: 'el bosque' };           // the biome data name is "El bosque y el río" (too long to say)
   var NEED = {                                   // predicament -> [verb, singular noun, plural noun]
-    thorn: ['Quita', 'espina', 'espinas'], mud: ['Limpia', 'animal', 'animales'],
+    thorn: ['Quita', 'espina', 'espinas'], drink: ['Da agua a', 'animal', 'animales'],
     hungry: ['Alimenta', 'animal', 'animales'], tangled: ['Libera', 'animal', 'animales']
   };
   var UNACCENT = { 'á': 'a', 'é': 'e', 'í': 'i', 'ó': 'o', 'ú': 'u' };

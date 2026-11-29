@@ -3,8 +3,11 @@
  * out of reach from the ground (SA.reach compares heights).
  *
  *   SA.perch.KINDS                 { jungle: {height, radius}, pine: {...} }  canopy size per tree kind (tree scale 1)
- *   SA.perch.spots(trees, biome, seed?) -> [{ x, y, z, tree }]  branch spots (y = world height of the perch) on every
- *       tree { x, z, y?, scale?, kind? } standing in `biome`; a few seeded points on a ring at canopy height.
+ *   SA.perch.spots(trees, biome, seed?) -> [{ x, y, z, tree, fruit? }]  branch spots (y = world height of the perch) on every
+ *       tree { x, z, y?, scale?, kind?, perches?, fruit?, ring? } standing in `biome`; a few seeded points on a ring at canopy height.
+ *       Optional per-tree data (AS-0392, the selva's giants): `perches` = spot count (default 3), `ring` = [minR, maxR] metres from the
+ *       trunk centre (keeps spots off the trunk, on the standable top), `fruit` = how many of its spots grow fruit; then every spot
+ *       carries fruit true/false (the first `fruit` spots hold fruit; SA.pickups deals fruit only to those). No `fruit` key: no flag.
  *   SA.perch.create({ biome, trees, seed, home?, hopRange? }) -> hopper
  *       hopper.update(dt) -> { x, y, z, heading, hopping, perched }   y is the world height of the animal's feet
  *       hopper.hold(seconds?) / release()  stay put (a seconds-less hold lasts until release)
@@ -45,9 +48,13 @@
       if (!t || typeof t.x !== 'number' || typeof t.z !== 'number' || M.biomeAt(t.x) !== biome) return;
       var k = KINDS[t.kind] || KINDS[DEFAULT_KIND], s = typeof t.scale === 'number' && t.scale > 0 ? t.scale : 1;
       var ground = typeof t.y === 'number' ? t.y : M.groundHeight(t.x, t.z), a0 = rand() * Math.PI * 2;
-      for (var i = 0; i < PER_TREE; i++) {
-        var a = a0 + (i * Math.PI * 2) / PER_TREE + (rand() - 0.5) * 0.4, r = k.radius * s * (0.55 + 0.35 * rand());
-        out.push({ x: t.x + Math.cos(a) * r, z: t.z + Math.sin(a) * r, y: ground + k.height * s, tree: ti });
+      var n = typeof t.perches === 'number' && t.perches >= 1 ? Math.floor(t.perches) : PER_TREE, ring = Array.isArray(t.ring) ? t.ring : null;
+      for (var i = 0; i < n; i++) {
+        var a = a0 + (i * Math.PI * 2) / n + (rand() - 0.5) * 0.4, f = rand();
+        var r = ring ? ring[0] + (ring[1] - ring[0]) * f : k.radius * s * (0.55 + 0.35 * f);
+        var spot = { x: t.x + Math.cos(a) * r, z: t.z + Math.sin(a) * r, y: ground + k.height * s, tree: ti };
+        if (typeof t.fruit === 'number') spot.fruit = i < t.fruit;
+        out.push(spot);
       }
     });
     return out;

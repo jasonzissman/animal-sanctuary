@@ -50,10 +50,10 @@ current; when your change sets or changes something future tickets must follow, 
   `SA.missionItems.release()` on complete / abandon / fresh start, so nothing is left in the bag. Loading a stored save drops every item outside
   the set (cámara, pinzas, botella, cepillo, fresa) that the active mission does not need (`save.js` `normalizeInventory`; it keeps everything if
   that mission's data is not registered yet, and `SA.save.update` never drops). A new mission item = an items.js row + its steps' `item`; no per-mission code.
-- **The camera is a shutter, not a pick (AS-0416).** While la cámara is the equipped hotbar item, Enter, E and Space, a tap/click
+- **The camera is a shutter, not a pick (AS-0416).** While la cámara is the equipped hotbar item, Enter and E, a tap/click
   anywhere in the 3D view, and a big 📷 button (bottom centre above the hotbar AND the feed tray's reserved slot, nudged clear of the
   touch buttons by `SA.hud.nudge` (AS-0419); only while the camera is in hand) all take a photo
-  at once: no aiming at a mesh, and E / Enter never open the use chooser then (Space does not jump either). `SA.photoShutter`
+  at once: no aiming at a mesh, and E / Enter never open the use chooser then (Space is not a shutter key: it still jumps with the camera in hand, AS-0526). `SA.photoShutter`
   (`game/photo-shutter.js`, thin glue; the key handler runs in the window capture phase) gathers the camera, the animals (the world's
   AND the story mission's spawned ones) and the walk list, calls the pure `SA.photo.subjects` / `SA.photo.shoot`, plays the shutter
   sound + flash, saves the album photo, and emits a camera pick for a subject in range so the mission hears it as before. A `photo`

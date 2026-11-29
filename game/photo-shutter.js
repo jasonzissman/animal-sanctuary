@@ -1,9 +1,9 @@
 /* SA.photoShutter: the camera's shutter (AS-0416, slice 2 of AS-0374). Thin wiring over the pure SA.photo.subjects / SA.photo.shoot
- * (no THREE, no DOM; loads in node:vm). While la cámara is the equipped item, Enter, E and Space take a photo at once (no aiming at a
+ * (no THREE, no DOM; loads in node:vm). While la cámara is the equipped item, Enter and E take a photo at once (Space is NOT a shutter key: it still jumps, AS-0526) (no aiming at a
  * mesh), and so do a tap / click in the 3D view and the big 📷 button (game/ui/shutter-button.js). E / Enter never open the use chooser then.
  *
- *   SA.photoShutter.isKey(e)            true for Enter / E / Space without ctrl, meta or alt
- *   SA.photoShutter.keyAction(e, { equipped, paused })  pure: 'shoot' | 'swallow' | 'pass' (camera in hand: Space / E / Enter shoot, never jump)
+ *   SA.photoShutter.isKey(e)            true for Enter / E without ctrl, meta or alt
+ *   SA.photoShutter.keyAction(e, { equipped, paused })  pure: 'shoot' | 'swallow' | 'pass' (camera in hand: E / Enter shoot; Space is always 'pass' so it still jumps)
  *   SA.photoShutter.equipped()         true while the camera is in hand
  *   SA.photoShutter.targets(missions?, spawn?)  animal ids the current 'photo' step is about, or null: a step with an animal `target`
  *                                       -> [target]; a step `at: 'mama'|'baby'` (Mission 1) -> the spawned mamá AND baby (either counts)
@@ -22,11 +22,11 @@
 
   function isKey(e) {
     if (!e || e.ctrlKey || e.metaKey || e.altKey) return false;
-    return e.key === 'Enter' || e.key === 'e' || e.key === 'E' || e.key === ' ' || e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter' || e.code === 'NumpadEnter';
+    return e.key === 'Enter' || e.key === 'e' || e.key === 'E' || e.code === 'KeyE' || e.code === 'Enter' || e.code === 'NumpadEnter';
   }
 
-  /** The pure key decision (AS-0419). ctx { equipped, paused } -> 'shoot' (take the photo; the caller stops the event so Space never
-   *  jumps and E / Enter never open the use chooser), 'swallow' (a held key: stopped, no second photo) or 'pass' (not ours). */
+  /** The pure key decision (AS-0419, AS-0526). ctx { equipped, paused } -> 'shoot' (take the photo; the caller stops the event so E / Enter
+   *  never open the use chooser; Space is not ours and always passes to the jump), 'swallow' (a held key: stopped, no second photo) or 'pass' (not ours). */
   function keyAction(e, ctx) {
     if (!isKey(e) || !ctx || !ctx.equipped || ctx.paused) return 'pass';
     var tag = e.target && e.target.tagName;

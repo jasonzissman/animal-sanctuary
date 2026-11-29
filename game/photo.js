@@ -1,7 +1,7 @@
 /* SA.photo: pure photo-mission logic (no THREE, no DOM; unit-tested in node:vm).
  *
  * A photo mission is the current Scout & Spot round (SA.round): the mission card shows the clue while the player roams, and the
- * find is completed by taking a picture of the matching animal with la cámara (Space / click / tap on an animal with the camera
+ * find is completed by taking a picture of the matching animal with la cámara (E / Enter / click / tap on an animal with the camera
  * equipped; SA.picking.emit carries item: 'camara').
  *
  *   SA.photo.CAMERA            item id of the camera ('camara')

@@ -43,7 +43,7 @@ function toPhotoStep(t) {
 }
 
 test('Mission 1 end to end: find, follow, then the shutter key photographs mamá and the mission completes', () => {
-  for (const k of [key('Enter'), key('e'), key('E'), key(' ', { code: 'Space' })]) {
+  for (const k of [key('Enter'), key('e'), key('E'), key('Enter', { code: 'NumpadEnter' })]) {
     const t = setup();
     const cur = toPhotoStep(t);
     t.world.cam = t.lookAt(cur.mama, 6);
@@ -178,29 +178,34 @@ test('the shutter button sits above the hotbar, centred, and is a no-op without 
   assert.equal(SA.shutterButton.create(null, { shoot() {} }).element, null);
 });
 
-// AS-0419: the pure key decision. With la cámara in hand Space / E / Enter are the shutter (Space never jumps); otherwise they pass through.
-test('keyAction(): camera equipped means shutter (Space included), never jump', () => {
+// AS-0419 / AS-0526: the pure key decision. With la cámara in hand E / Enter are the shutter; Space is never ours (it still jumps).
+test('keyAction(): camera equipped means E / Enter shoot; Space always passes (it still jumps)', () => {
   const { SA } = setup();
   const eq = { equipped: true, paused: false };
-  for (const k of [key(' '), key(' ', { code: 'Space' }), key('Spacebar', { code: 'Space' }), key('Enter'), key('e'), key('E')]) {
+  for (const k of [key('Enter'), key('Enter', { code: 'NumpadEnter' }), key('e'), key('E'), key('e', { code: 'KeyE' })]) {
     assert.equal(SA.photoShutter.keyAction(k, eq), 'shoot', JSON.stringify(k));
   }
-  assert.equal(SA.photoShutter.keyAction(key(' ', { repeat: true }), eq), 'swallow', 'a held Space is stopped (no hop) but takes no second photo');
-  assert.equal(SA.photoShutter.keyAction(key(' '), { equipped: false, paused: false }), 'pass', 'no camera: Space is the hop');
-  assert.equal(SA.photoShutter.keyAction(key(' '), { equipped: true, paused: true }), 'pass', 'a board is open: not ours');
-  assert.equal(SA.photoShutter.keyAction(key(' ', { ctrlKey: true }), eq), 'pass');
-  assert.equal(SA.photoShutter.keyAction(key(' ', { target: { tagName: 'BUTTON' } }), eq), 'pass', 'a focused button keeps its own Space');
+  for (const k of [key(' '), key(' ', { code: 'Space' }), key('Spacebar', { code: 'Space' }), key(' ', { repeat: true }), key(' ', { shiftKey: true })]) {
+    assert.equal(SA.photoShutter.keyAction(k, eq), 'pass', 'Space with the camera: ' + JSON.stringify(k));
+    assert.equal(SA.photoShutter.isKey(k), false);
+  }
+  assert.equal(SA.photoShutter.keyAction(key('Enter', { repeat: true }), eq), 'swallow', 'a held Enter takes no second photo');
+  assert.equal(SA.photoShutter.keyAction(key('Enter'), { equipped: false, paused: false }), 'pass', 'no camera: Enter is the use key');
+  assert.equal(SA.photoShutter.keyAction(key('Enter'), { equipped: true, paused: true }), 'pass', 'a board is open: not ours');
+  assert.equal(SA.photoShutter.keyAction(key('e', { ctrlKey: true }), eq), 'pass');
+  assert.equal(SA.photoShutter.keyAction(key('Enter', { target: { tagName: 'BUTTON' } }), eq), 'pass', 'a focused button keeps its own Enter');
   assert.equal(SA.photoShutter.keyAction(key('w'), eq), 'pass');
   assert.equal(SA.photoShutter.keyAction(null, eq), 'pass');
-  assert.equal(SA.photoShutter.keyAction(key(' '), null), 'pass');
+  assert.equal(SA.photoShutter.keyAction(key('e'), null), 'pass');
 });
 
-test('onKey(): Space with the camera is taken (photo, caller stops the hop); without it the key passes', () => {
+test('onKey(): with the camera, E / Enter take the photo and are stopped; Space is left alone (no photo, not stopped)', () => {
   const t = setup();
-  assert.equal(t.shutter.onKey(key(' ', { code: 'Space' })), false, 'camera not equipped: Space stays a hop');
-  assert.equal(t.sounds.length, 0);
+  assert.equal(t.shutter.onKey(key('e')), false, 'camera not equipped: E stays the use key');
   t.SA.inventory.equip('camara');
-  assert.equal(t.shutter.onKey(key(' ', { code: 'Space' })), true);
+  assert.equal(t.shutter.onKey(key(' ', { code: 'Space' })), false, 'Space is not taken: the jump handler gets it');
+  assert.equal(t.sounds.length, 0, 'no photo for Space');
+  assert.equal(t.shutter.onKey(key('Enter')), true);
   assert.deepEqual(t.sounds, ['shutter']);
 });
 

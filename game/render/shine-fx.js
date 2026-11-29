@@ -3,7 +3,8 @@
  *                        to CLONED materials that are a little lighter and more saturated with a soft sheen (emissive + specular),
  *                        easing back with SA.shine.intensity; when the shine ends the ORIGINAL shared materials are put back exactly.
  * Materials are shared by colour between animals, so a shiny animal gets its own clone of each material it uses (a handful, no
- * textures); decor (markings, eyes, care spots) is untouched. The pick-glow code (render/picking.js) keeps the part's real material in
+ * textures). Markings (the spots / bands InstancedMesh, userData.markings; AS-0466) get the same look on their own clone, so a spotted
+ * animal's sheen is even; eyes and care spots stay untouched. The pick-glow code (render/picking.js) keeps the part's real material in
  * mesh.userData.baseMaterial, so the clone is registered there too and restored there. The animal is found with SA.render.instances.get
  * the moment the shine starts and kept bound until it ends.
  */
@@ -33,6 +34,10 @@
       });
     }
 
+    function markingMeshes(g) {
+      return g.children.filter(function (m) { return m.isMesh && m.userData && m.userData.markings && m.material; });
+    }
+
     function bind(key) {
       var g = SA.render.instances.get(animals, key);
       if (!g) return null;
@@ -43,17 +48,23 @@
         m.material = clone;
         return { mesh: m, orig: orig, clone: clone };
       });
-      return { group: g, meshes: meshes, level: -1 };
+      var marks = markingMeshes(g).map(function (m) {   // decor, never picked: no baseMaterial bookkeeping
+        var orig = m.material, clone = orig.clone();
+        m.material = clone;
+        return { mesh: m, orig: orig, clone: clone };
+      });
+      return { group: g, meshes: meshes, marks: marks, level: -1 };
     }
 
     function apply(entry, k) {
       entry.level = k;
-      entry.meshes.forEach(function (p) {
+      entry.meshes.concat(entry.marks).forEach(function (p) {
         if (p.orig.color) SA.render.applyShineLook(p.clone, p.orig.color, k);
       });
     }
 
     function release(entry) {
+      entry.marks.forEach(function (p) { p.mesh.material = p.orig; p.clone.dispose(); });
       entry.meshes.forEach(function (p) {
         p.mesh.userData.baseMaterial = p.orig;
         p.mesh.material = p.orig;      // also replaces a pick-glow clone of the shiny material; the next hover re-glows from the original

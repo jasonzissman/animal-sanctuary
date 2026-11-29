@@ -146,7 +146,9 @@ test('shine-fx: part materials are cloned lighter with a sheen, then restored ex
   const body = mesh('cuerpo', shared), ears = mesh('orejas', shared), pick = mesh('cuerpo', shared, { pick: true });
   const decor = mesh('cuerpo', eye, { decor: true }), spot = { isMesh: true, material: eye, userData: { mud: true } };
   const inst = { isMesh: true, isInstancedMesh: true, material: eye, userData: { part: 'cuerpo' } };
-  const rabbit = { name: 'conejo#1', userData: { animalId: 'conejo' }, children: [body, ears, pick, decor, spot, inst], parent: {} };
+  const spotMat = new Mat(0x553322);
+  const marks = { isMesh: true, isInstancedMesh: true, material: spotMat, userData: { decor: true, markings: 'spots' } };
+  const rabbit = { name: 'conejo#1', userData: { animalId: 'conejo' }, children: [body, ears, pick, decor, spot, inst, marks], parent: {} };
   const rabbit2 = { name: 'conejo#2', userData: { animalId: 'conejo' }, children: [mesh('cuerpo', shared)], parent: {} };
   const duck = { name: 'pato#1', userData: { animalId: 'pato' }, children: [mesh('cuerpo', other)], parent: {} };
   const animals = { children: [rabbit, duck], getObjectByName: () => null };
@@ -171,6 +173,11 @@ test('shine-fx: part materials are cloned lighter with a sheen, then restored ex
   assert.equal(decor.material, eye); assert.equal(spot.material, eye); assert.equal(inst.material, eye);
   assert.equal(duck.children[0].material, other, 'other animals are untouched');
   assert.deepEqual(shared.color.getHSL({}), before, 'the shared material itself is never edited');
+  assert.notEqual(marks.material, spotMat, 'markings get their own clone');
+  const spotBefore = spotMat.color.getHSL({}), spotAfter = marks.material.color.getHSL({});
+  assert.ok(spotAfter.l > spotBefore.l + 0.03 && Math.abs(spotAfter.h - spotBefore.h) < 1e-6, 'markings brighten like the body, same hue');
+  assert.ok(marks.material.emissive.r > 0, 'and share its sheen');
+  assert.deepEqual(spotMat.color.getHSL({}), spotBefore, 'the shared marking material is never edited');
 
   SA.shine.tick(SA.shine.DURATION - SA.shine.FADE / 2 - 0.016);   // halfway through the fade: the look is softer
   fx.update(0);
@@ -186,6 +193,8 @@ test('shine-fx: part materials are cloned lighter with a sheen, then restored ex
   assert.equal(body.userData.baseMaterial, shared);
   assert.equal(clone.disposed, true);
   assert.equal(shared.emissive.r, 0);
+  assert.equal(marks.material, spotMat, 'marking colours restored exactly');
+  assert.equal(spotMat.emissive.r, 0);
 });
 
 test('shine-fx: a shine for an animal that is not on screen waits quietly; a removed animal is released', () => {

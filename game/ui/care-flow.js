@@ -11,7 +11,9 @@
  *                                     spots away; any other pairing = boing + the tool and part names toasted and spoken (no
  *                                     penalty). The last rub celebrates, awards the star (in SA.care), calls onDone after NEXT_MS.
  *                                     On a feed task the item must be a food from the inventory: it is given and used up.
- *   flow.onFeed(foodId)               feed task: a tray food was tapped; the asked food is counted aloud, anything else
+ *   flow.rebrush(pick) -> boolean     a brush on an already-shiny animal with no task on it: small sparkle + happy hop + phrase, no task (AS-0464);
+ *                                     the controllers (game/ui/prompt.js, mission-flow.js) call it first and stop when it is true
+ *   flow.onFeed(foodId)              feed task: a tray food was tapped; the asked food is counted aloud, anything else
  *                                     bounces back with a giggle and its name (no penalty); exactly `count` finishes
  *   (desenredar: "Quita la hoja de las alas"; each tug pulls a leaf bit off; the last one calls fx.fly(animalId), gives nothing
  *   (the leaf just falls and fades; an action's optional `gives` item still goes to the inventory) and speaks the action's `say` ("¡Ya puede volar!"))
@@ -22,7 +24,8 @@
   'use strict';
   var SA = root.SA;
   var NEXT_MS = 2200;
-  var WORD_GAP_MS = 900;      // pause between the spoken tool name and part name
+  var REBRUSH_SAY_MS = 3000;  // a repeated brushing of a shiny animal speaks its phrase at most this often
+  var WORD_GAP_MS = 900;     // pause between the spoken tool name and part name
 
   function create(o) {
     var care = o.care, view = o.view, fx = o.fx, audio = o.audio || SA.audio;
@@ -121,6 +124,23 @@
       return true;
     }
 
+    // Brushing an animal that is ALREADY shiny (AS-0464): a small sparkle, a happy hop and its "¡Qué bonito/a!" (at most every 3 s);
+    // no care task is created or completed. The decision is pure (SA.shine.isRebrush); true when it handled the pick.
+    var lastRebrush = -1e9, clockNow = o.now || function () { return Date.now(); };
+    function rebrush(p) {
+      if (!SA.shine || !SA.shine.isRebrush(p, care.active() ? care.current() : null)) return false;
+      SA.shine.sparkle(p.animalId);
+      sfx('chime');
+      react(p.animalId, 'boing');
+      var t = clockNow();
+      if (t - lastRebrush >= REBRUSH_SAY_MS) {
+        lastRebrush = t;
+        var a = SA.data.get('animals', p.animalId);
+        if (a) say(SA.shine.phraseKey(a.name.gender));
+      }
+      return true;
+    }
+
     function onPick(p) {
       var cur = care.current();
       if (cur && cur.kind === 'alimentar') return onFeedPick(cur, p);
@@ -204,7 +224,7 @@
       return true;
     }
 
-    return { offer: offer, active: care.active, onPick: onPick, onFeed: onFeed, replay: replay, cancel: cancel };
+    return { offer: offer, active: care.active, rebrush: rebrush, onPick: onPick, onFeed: onFeed, replay: replay, cancel: cancel };
   }
 
   SA.careFlow = { NEXT_MS: NEXT_MS, create: create };

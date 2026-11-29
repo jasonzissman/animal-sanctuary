@@ -80,6 +80,7 @@
     }
 
     function onPick(p) {
+      if (care && care.rebrush && care.rebrush(p)) return { status: 'sparkle' };   // brushing a shiny animal again: a sparkle, no task (AS-0464)
       if (care && care.active()) return care.onPick(p);
       return finish(game.pick(p), p);
     }

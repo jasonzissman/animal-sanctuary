@@ -203,6 +203,7 @@ globalThis.SA_MANIFEST = {
     'game/scientist-talk.js',
     'game/render/care-fx.js',
     'game/render/shine-fx.js',
+    'game/render/shine-sparkles.js',
     'game/render/sleep-fx.js',
     'game/word-sequence.js',
     'game/census.js',

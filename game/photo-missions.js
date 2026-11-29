@@ -47,7 +47,8 @@
       for (i = 0; i < list.length; i++) {
         var e = list[i];
         if (e.id !== pick.animalId) continue;
-        try { r = e.mod.snap({ x: e.x, y: e.y, z: e.z }); } catch (err) { r = null; }
+        // a shutter pick is already in the album (SA.photo.shoot recorded it), so the module must not record it again
+        try { r = e.mod.snap({ x: e.x, y: e.y, z: e.z }, { recorded: pick.recorded === true }); } catch (err) { r = null; }
         if (r && (r.status === 'complete' || r.status === 'step')) return r;
       }
       return null;

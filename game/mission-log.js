@@ -263,7 +263,7 @@
       return [{ id: cur.spec.animal, x: cur.bank.x, z: cur.bank.z, y: cur.bank.y }];
     }
 
-    function snap(player) {
+    function snap(player, shot) {
       var a = active(), s = a && a.stepData, ps = cur && cur.pupState;
       if (!cur || !cur.bank || !s || s.kind !== 'photo' || ps.phase !== 'bank' || ps.wet || ps.snapped) return { status: 'none' };
       var inv = opts.inventory || SA.inventory;
@@ -275,7 +275,8 @@
       if (!r || (r.status !== 'complete' && r.status !== 'step')) return r || { status: 'none' };
       ps.snapped = true;
       emit();
-      try { (opts.photo || SA.photo).record(cur.spec.animal); } catch (e) { /* the album never blocks play */ }
+      // a shutter shot is already in the album (SA.photo.shoot recorded it), so only a direct tap records here
+      if (!(shot && shot.recorded)) try { (opts.photo || SA.photo).record(cur.spec.animal); } catch (e) { /* the album never blocks play */ }
       track('log.photo', { id: a.id });
       var rec = { earned: [] };
       try { rec = (opts.rescueLog || SA.rescueLog).record({ kind: 'river', mission: a.id, animal: cur.spec.animal, key: a.id }) || rec; } catch (e) { /* the log never blocks play */ }

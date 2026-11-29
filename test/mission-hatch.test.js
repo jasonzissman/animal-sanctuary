@@ -181,6 +181,18 @@ test('AS-0325: the family photo goes into the album under the duckling, and an a
   assert.equal(bad.missions.active(), null);
 });
 
+test('AS-0325: one shutter photo of the family goes into the album exactly once (the shot is not recorded again by the mission)', () => {
+  const ctx = placed(setup());
+  const pm = ctx.SA.photoMissions.create({ modules: [ctx.hatch] });
+  ctx.hatch.update(0); ctx.hatch.update(10);
+  equipCamera(ctx.SA);
+  const shot = shutterShot(ctx.SA, pm, { back: 5, realRecord: true });
+  assert.equal(shot.result.status, 'hit');
+  assert.equal(ctx.missions.active(), null, 'the mission is complete');
+  const photos = ctx.SA.save.get().photos || {};
+  assert.equal(Object.values(photos).reduce((n, v) => n + v, 0), 1, 'one photo, one album entry');
+});
+
 test('the mission is replayable from the board, and a replay never gives the sticker or the stars twice', () => {
   const ctx = placed(setup());
   ctx.hatch.update(0); ctx.hatch.update(10);

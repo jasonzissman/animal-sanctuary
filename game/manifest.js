@@ -82,6 +82,7 @@ globalThis.SA_MANIFEST = {
     'game/render/decor-dry.js',
     'game/render/trees.js',
     'game/render/decor.js',
+    'game/poster-layout.js',
     'game/render/block-text.js',
     'game/render/station-board.js',
     'game/render/photo-board.js',

@@ -116,7 +116,7 @@ test('view: opens the seen list with the count, seen cells say their name, silho
 });
 
 function node() {
-  return { children: [], visible: true, userData: {}, position: { set(x, y, z) { Object.assign(this, { x, y, z }); } }, rotation: { x: 0, y: 0, z: 0 }, add(...c) { this.children.push(...c); } };
+  return { children: [], visible: true, userData: {}, position: { set(x, y, z) { Object.assign(this, { x, y, z }); } }, rotation: { x: 0, y: 0, z: 0 }, scale: { set() {} }, add(...c) { this.children.push(...c); } };
 }
 const THREE = {
   Group: function () { return node(); }, Mesh: function (g, m) { return Object.assign(node(), { geometry: g, material: m }); },
@@ -126,21 +126,22 @@ const THREE = {
 };
 
 test('render: the poster has paper, title, paw and an invisible tap volume; the canvas shows icons, names, silhouettes and the count; it redraws on coming back', () => {
-  const SA = boot(['game/render/block-text.js', 'game/render/station-vistos.js']);
+  const SA = boot(['game/poster-layout.js', 'game/render/block-text.js', 'game/render/station-vistos.js']);
   const first = real(SA)[0];
   SA.save.update({ album: { [first.id]: { date: '2026-11-20', pics: [] } } });
   const calls = [];
   const ctx = { clearRect() { calls.push(['clear']); }, fillText(t) { calls.push(['text', t]); }, drawImage() { calls.push(['image']); } };
   const tmpCtx = { fillText() {}, fillRect() {} };
   const canvases = [];
-  const doc = { createElement: () => { const c = { width: 0, height: 0, getContext: () => (canvases.length === 1 ? ctx : tmpCtx) }; canvases.push(c); return c; } };
-  const P = SA.render.createStationVistos(THREE, { doc }), spot = SA.station.vistosSpot();
-  assert.deepEqual([P.group.position.x, P.group.position.y, P.group.position.z], [spot.x, spot.y, spot.z]);
+  const doc = { createElement: () => { const c = { width: 0, height: 0, getContext: () => (canvases.length <= 2 ? ctx : tmpCtx) }; canvases.push(c); return c; } };   // the grid and the count canvases, then the silhouette scratch ones
+  const P = SA.render.createStationVistos(THREE, { doc }), spot = SA.station.vistosSpot(), lay = SA.posterLayout.forPoster('vistos', false);
+  assert.deepEqual([P.group.position.x, P.group.position.z], [spot.x, spot.z]);
+  assert.ok(Math.abs((P.group.position.y - lay.H / 2 - 0.04) - (spot.y - spot.height / 2)) < 1e-9, 'the sheet\'s bottom edge sits on the spot\'s bottom edge');
   assert.ok(Math.abs(P.group.rotation.y - Math.atan2(-spot.facing.x, -spot.facing.z)) < 1e-9);
   const face = P.group.children[0], pick = face.children.find((c) => c.userData.stationBoardPick);
   assert.ok(pick && pick.visible === false && pick.geometry.w > spot.width, 'an enlarged invisible tap volume');
   assert.ok(face.children.length >= 7, 'card, paper, tapes, block letters, paw, preview, tap volume');
-  const preview = face.children.find((c) => c.geometry && c.geometry.w === 1.3);
+  const preview = face.children.find((c) => c.geometry && c.geometry.w === lay.parts.preview.w);
   assert.ok(preview.material.map, 'a canvas texture on the preview plane');
   const L = SA.station.layout(), inRoom = { x: L.cx, z: L.cz }, out = { x: L.cx, z: L.cz - L.halfD - 4 };
   P.update(inRoom);
@@ -155,5 +156,5 @@ test('render: the poster has paper, title, paw and an invisible tap volume; the 
   // No document: a plain poster with a blank preview, never an error.
   const bare = SA.render.createStationVistos(THREE, { doc: null });
   bare.update(inRoom); bare.refresh();
-  assert.ok(!bare.group.children[0].children.find((c) => c.geometry && c.geometry.w === 1.3).material.map);
+  assert.ok(!bare.group.children[0].children.find((c) => c.geometry && c.geometry.w === lay.parts.preview.w).material.map);
 });

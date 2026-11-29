@@ -11,8 +11,11 @@
   var SA = root.SA;
   SA.render = SA.render || {};
 
-  var W = 1.5, H = 1.1, DEPTH = 0.03, COLS = 4, MAX = 8, CW = 512, CH = 256, PW = 1.3, PH = 0.62;
+  // The preview canvas is the 4 x 2 grid of animal cells (128 x 113 px each, the layout's 0.5 x 0.45 m); the "N / total" count has its own small canvas.
+  var DEPTH = 0.03, COLS = 4, MAX = 8, CW = 512, CH = 226, KW = 288, KH = 128;
   var COLORS = { paper: 0xfff4d6, edge: 0x2f9e6f, ink: 0x24543a, tape: 0xe9d27a, pad: 0x7a5236, toe: 0x7a5236 };
+
+  function english() { try { return !!(SA.save && SA.save.get().settings.english); } catch (e) { return false; } }
 
   function box(THREE, mat, w, h, d, x, y, z) {
     var mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -20,13 +23,13 @@
     return mesh;
   }
 
-  // Draws the model on a 2D canvas context: a grid of cells (icon + name, or a silhouette) and the count. Pure drawing, no THREE.
-  function drawModel(doc, ctx, model) {
+  // Draws the model on 2D canvas contexts: a grid of cells (icon + name, or a silhouette) and, on the count canvas, "N / total". Pure drawing, no THREE.
+  function drawModel(doc, ctx, model, kctx) {
     ctx.clearRect(0, 0, CW, CH);
-    var cw = CW / COLS, rows = Math.ceil(MAX / COLS), ch = (CH - 44) / rows;
+    var cw = CW / COLS, rows = Math.ceil(MAX / COLS), ch = CH / rows;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     model.entries.slice(0, MAX).forEach(function (e, i) {
-      var cx = (i % COLS) * cw + cw / 2, cy = Math.floor(i / COLS) * ch + ch / 2 - 6;
+      var cx = (i % COLS) * cw + cw / 2, cy = Math.floor(i / COLS) * ch + ch / 2 - 14;
       ctx.font = '56px sans-serif';
       if (e.seen) {
         ctx.fillStyle = '#000'; ctx.fillText(e.icon, cx, cy);
@@ -42,8 +45,11 @@
         } else { ctx.fillStyle = '#9aa'; ctx.fillText('?', cx, cy); }
       }
     });
-    ctx.font = 'bold 40px sans-serif'; ctx.fillStyle = '#24543a';
-    ctx.fillText(model.count, CW / 2, CH - 20);
+    if (kctx) {
+      kctx.clearRect(0, 0, KW, KH);
+      kctx.textAlign = 'center'; kctx.textBaseline = 'middle'; kctx.font = 'bold 60px sans-serif'; kctx.fillStyle = '#24543a';
+      kctx.fillText(model.count, KW / 2, KH / 2);
+    }
   }
 
   SA.render.createStationVistos = function (THREE, opts) {
@@ -57,15 +63,26 @@
     group.add(face);
     var z = -DEPTH / 2;   // the paper's front face; details sit just in front of it (more negative)
 
+    var LAY = SA.posterLayout.forPoster('vistos', false), W = LAY.W, H = LAY.H, P = LAY.parts;   // the sheet is the same size in both languages
     face.add(box(THREE, m.edge, W + 0.08, H + 0.08, DEPTH * 0.6, 0, 0, 0.004));    // a coloured card behind the paper
     face.add(box(THREE, m.paper, W, H, DEPTH, 0, 0, 0));
-    face.add(box(THREE, m.tape, 0.2, 0.07, 0.01, -0.55, H / 2, z - 0.004), box(THREE, m.tape, 0.2, 0.07, 0.01, 0.55, H / 2, z - 0.004));
+    face.add(box(THREE, m.tape, 0.2, 0.07, 0.01, -W * 0.37, H / 2, z - 0.004), box(THREE, m.tape, 0.2, 0.07, 0.01, W * 0.37, H / 2, z - 0.004));
 
-    var word = SA.render.blockText(THREE, m.ink, 'Animales vistos', 0.022);
-    word.group.position.set(0, 0.45, z - 0.012);
-    face.add(word.group);
+    // The title: Spanish by default, English with settings.english (like "Mis fotos", AS-0443); update() swaps just this group.
+    var word = null, titleEnglish = null;
+    function setTitle(en) {
+      en = !!en;
+      if (word && titleEnglish === en) return;
+      if (word) { face.remove(word.group); word.group.traverse(function (o) { if (o.geometry && o.geometry.dispose) o.geometry.dispose(); }); }
+      titleEnglish = en;
+      var lay = SA.posterLayout.forPoster('vistos', en), sp = SA.posterLayout.specs.vistos;
+      word = SA.render.blockText(THREE, m.ink, en ? sp.titles.en : sp.titles.es, sp.px);
+      word.group.position.set(lay.parts.anchor.x, lay.parts.anchor.y, z - 0.012);
+      face.add(word.group);
+    }
+    setTitle(english());
 
-    // The big paw (🐾): one cylinder pad and four toes, turned to face the viewer, at the bottom-left beside the count.
+    // The big paw (🐾): one cylinder pad and four toes, turned to face the viewer, in the footer box beside the count (drawn ~0.34 x 0.32, scaled to fit).
     var paw = new THREE.Group();
     var pad = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.03, 10), m.pad);
     pad.position.set(0, -0.04, 0);
@@ -76,19 +93,26 @@
       paw.add(toe);
     });
     paw.children.forEach(function (c) { c.rotation.x = Math.PI / 2; });
-    paw.position.set(-0.58, -0.4, z - 0.03);
+    var pk = Math.min(P.icon.w / 0.34, P.icon.h / 0.32);
+    paw.position.set(P.icon.x, P.icon.y, z - 0.03);
+    paw.scale.set(pk, pk, 1);
     face.add(paw);
 
-    // The live preview: a canvas texture on a plane (blank without a document, never an error).
-    var canvas = null, ctx = null, tex = null, mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true });
-    if (doc) {
-      try { canvas = doc.createElement('canvas'); canvas.width = CW; canvas.height = CH; ctx = canvas.getContext && canvas.getContext('2d'); } catch (e) { ctx = null; }
+    // The live preview and the count: canvas textures on two planes in their own boxes (blank without a document, never an error).
+    function canvasPlane(w, h, cw, ch, box0) {
+      var o = { ctx: null, tex: null, mat: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }) }, canvas = null;
+      if (doc) {
+        try { canvas = doc.createElement('canvas'); canvas.width = cw; canvas.height = ch; o.ctx = canvas.getContext && canvas.getContext('2d'); } catch (e) { o.ctx = null; }
+      }
+      var plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), o.mat);
+      plane.rotation.y = Math.PI;   // a plane faces +z; the poster's front is -z
+      plane.position.set(box0.x, box0.y, z - 0.016);
+      face.add(plane);
+      if (o.ctx && THREE.Texture) { o.tex = new THREE.Texture(canvas); o.mat.map = o.tex; }
+      return o;
     }
-    var plane = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), mat);
-    plane.rotation.y = Math.PI;   // a plane faces +z; the poster's front is -z
-    plane.position.set(0, -0.02, z - 0.016);
-    face.add(plane);
-    if (ctx && THREE.Texture) { tex = new THREE.Texture(canvas); mat.map = tex; }
+    var grid = canvasPlane(P.preview.w, P.preview.h, CW, CH, P.preview), kount = canvasPlane(P.counts.w, P.counts.h, KW, KH, P.counts);
+    var ctx = grid.ctx, tex = grid.tex;
 
     // An enlarged invisible tap volume in front of the paper: still raycast, never drawn or outlined.
     var pick = box(THREE, m.paper, W + 0.5, H + 0.5, 0.5, 0, 0, z - 0.2);
@@ -96,9 +120,10 @@
     pick.userData = { stationBoardPick: true, pick: true };
     face.add(pick);
 
-    // Turn the front (-z) toward the wall's facing, and hang it on the spot (world coordinates, like the rest of the station).
+    // Turn the front (-z) toward the wall's facing, and hang it on the spot (world coordinates, like the rest of the station). The sheet's bottom
+    // edge sits on the spot's bottom edge, so it is as easy to reach with Use from the floor as before.
     if (spot) {
-      group.position.set(spot.x, spot.y, spot.z);
+      group.position.set(spot.x, spot.y - spot.height / 2 + H / 2 + 0.04, spot.z);
       group.rotation.y = Math.atan2(-spot.facing.x, -spot.facing.z);
     }
 
@@ -107,11 +132,14 @@
     /** Draw a SA.seenAnimals model on the poster. */
     function draw(model) {
       if (!ctx || !tex || !model) return;
-      try { drawModel(doc, ctx, model); tex.needsUpdate = true; } catch (e) { /* the poster keeps what it showed */ }
+      try { drawModel(doc, ctx, model, kount.ctx); tex.needsUpdate = true; if (kount.tex) kount.tex.needsUpdate = true; } catch (e) { /* the poster keeps what it showed */ }
     }
     function refresh() { if (SA.seenAnimals) draw(SA.seenAnimals.model({ max: MAX })); }
-    function update(player) { if (watcher && watcher.update(SA.seenAnimals.inside(player, L))) refresh(); }
+    function update(player) {
+      setTitle(english());
+      if (watcher && watcher.update(SA.seenAnimals.inside(player, L))) refresh();
+    }
 
-    return { group: group, draw: draw, refresh: refresh, update: update };
+    return { group: group, draw: draw, refresh: refresh, update: update, setTitle: setTitle, title: function () { return titleEnglish ? 'en' : 'es'; } };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

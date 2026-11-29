@@ -27,7 +27,7 @@ test('posterSpots: at least 3 free spots at eye height on the inner wall faces, 
   assert.ok(ps.length >= 3, `${ps.length} poster spots`);
   for (const s of ps) {
     assert.ok(s.width >= 1.5 && s.height > 0, `${s.id} fits a 1.5 m poster`);
-    assert.ok(s.y - L.floorY >= 1.2 && s.y - L.floorY <= 1.7, `${s.id} at eye height`);
+    assert.ok(Math.abs(s.y - s.height / 2 - L.floorY - 0.85) < 1e-9, `${s.id} bottom edge stays 0.85 m above the floor (AS-0520: Use works from the floor)`);
     assert.ok(onWall(s), `${s.id} is on an inner wall face`);
     assert.equal(Math.hypot(s.facing.x, s.facing.z), 1);
     assert.ok((L.cx - s.x) * s.facing.x + (L.cz - s.z) * s.facing.z > 0, `${s.id} faces the room centre`);

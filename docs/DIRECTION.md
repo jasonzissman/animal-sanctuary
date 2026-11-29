@@ -262,6 +262,12 @@ current; when your change sets or changes something future tickets must follow, 
   `render/station-poster.js` builds the paper, "MIS FOTOS" block letters, a box-built camera and three picture frames; the pure `SA.photoPoster`
   (`photo-poster.js`: `latest`, `model`, `load`, `inside`, `watcher`) picks the newest 3 pictures (empty state = grey frames) and the poster reloads them
   from IndexedDB each time the kid walks back into the room (not in real time). Other posters follow the same pattern: a spot, a `board` target with a `source`, a pure model.
+  **Poster layout (AS-0520, slice 3 of AS-0517):** `game/poster-layout.js` (`SA.posterLayout`, pure, loaded before `render/block-text.js`) sizes a poster sheet to
+  its content: `compute(spec)` / `forPoster('fotos' | 'vistos', english)` return the sheet W/H and a separate box per part (title, icon, preview cells, count) in
+  stacked bands with a margin, sized for the wider of the Spanish and English titles so toggling English never resizes the sheet. New posters should describe
+  their content there and place meshes from the returned boxes (no fixed W/H constants). Mis fotos and Animales vistos are ~1.6-2x the old 1.5 x 1.1 m; the
+  first two `posterSpots()` are therefore "big" (2.6 x 2.3 m, pitch 2.9) and the rest stay 1.5 x 1.1. Every spot keeps its bottom edge 0.85 m above the floor and
+  the poster hangs with its bottom on it. Animales vistos now has an English title too ("Seen animals") and its "N / total" count is its own small canvas.
   **"Animales vistos 🐾" poster (AS-0440, slice 3 of AS-0379):** hangs on `SA.station.vistosSpot()` (the second free poster spot); `SA.station.vistosTarget()`
   (`source: 'vistos'`) is a Use target and `scene.js openSeen()` opens `SA.seenView` (`ui/seen-view.js`, a full-screen list like the album, no station card).
   The pure `SA.seenAnimals` (`seen-animals.js`) derives the seen set from existing save data only (album, photos, proofs, rescues incl. the census mission's

@@ -93,7 +93,7 @@ test('the Mis fotos poster is a Use target on a free poster spot, in the chooser
 });
 
 function node() {
-  return { children: [], visible: true, userData: {}, position: { set(x, y, z) { Object.assign(this, { x, y, z }); } }, rotation: { x: 0, y: 0, z: 0 }, add(...c) { this.children.push(...c); }, remove(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); }, traverse(f) { f(this); this.children.forEach((c) => c.traverse && c.traverse(f)); } };
+  return { children: [], visible: true, userData: {}, position: { set(x, y, z) { Object.assign(this, { x, y, z }); } }, rotation: { x: 0, y: 0, z: 0 }, scale: { set() {} }, add(...c) { this.children.push(...c); }, remove(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); }, traverse(f) { f(this); this.children.forEach((c) => c.traverse && c.traverse(f)); } };
 }
 function color() { return { hex: 0, setHex(h) { this.hex = h; } }; }
 const THREE = {
@@ -104,16 +104,17 @@ const THREE = {
 };
 
 test('render: the poster has the paper, title, camera, three picture frames and an invisible tap volume; thumbnails fill and clear', async () => {
-  const SA = boot(['game/render/block-text.js', 'game/render/station-poster.js']);
+  const SA = boot(['game/poster-layout.js', 'game/render/block-text.js', 'game/render/station-poster.js']);
   const imgs = [];
   const doc = { createElement: () => { const i = {}; imgs.push(i); return i; } };
-  const P = SA.render.createStationPoster(THREE, { doc }), spot = SA.station.fotosSpot();
-  assert.deepEqual([P.group.position.x, P.group.position.y, P.group.position.z], [spot.x, spot.y, spot.z]);
+  const P = SA.render.createStationPoster(THREE, { doc }), spot = SA.station.fotosSpot(), lay = SA.posterLayout.forPoster('fotos', false);
+  assert.deepEqual([P.group.position.x, P.group.position.z], [spot.x, spot.z]);
+  assert.ok(Math.abs((P.group.position.y - lay.H / 2 - 0.04) - (spot.y - spot.height / 2)) < 1e-9, 'the sheet\'s bottom edge sits on the spot\'s bottom edge');
   assert.ok(Math.abs(P.group.rotation.y - Math.atan2(-spot.facing.x, -spot.facing.z)) < 1e-9, 'turned to face the room');
   const face = P.group.children[0], pick = face.children.find((c) => c.userData.stationBoardPick);
   assert.ok(pick && pick.visible === false && pick.geometry.w > spot.width, 'an enlarged invisible tap volume');
-  assert.ok(face.children.length >= 15,'paper, block letters, camera, frames');
-  const planes = face.children.filter((c) => c.geometry && c.geometry.w === 0.38 && c.geometry.h === 0.28);
+  assert.ok(face.children.length >= 12, 'card, paper, tapes, block letters, camera group, frames, tap volume');
+  const planes = face.children.filter((c) => c.geometry && Math.abs(c.geometry.w - (lay.parts.previews[0].w - 0.1)) < 1e-9 && Math.abs(c.geometry.h - (lay.parts.previews[0].h - 0.1)) < 1e-9);
   assert.equal(planes.length, 3);
   // Thumbnails: two pictures fill the first two frames, the third stays grey; then clearing greys all again and frees the textures.
   P.setThumbs([{ src: 'data:image/jpeg;base64,AAA' }, { src: 'data:image/jpeg;base64,BBB' }]);
@@ -139,7 +140,7 @@ test('render: the poster has the paper, title, camera, three picture frames and 
 });
 
 test('title follows settings.english: Spanish by default, English when on, swapped in update() without rebuilding the poster', () => {
-  const SA = boot(['game/render/block-text.js', 'game/render/station-poster.js']);
+  const SA = boot(['game/poster-layout.js', 'game/render/block-text.js', 'game/render/station-poster.js']);
   assert.equal(SA.photoPoster.titleFor(false), 'Mis fotos'); assert.equal(SA.photoPoster.titleFor(undefined), 'Mis fotos');
   assert.equal(SA.photoPoster.titleFor(true), 'My photos');
   assert.equal(SA.photoPoster.english(), false, 'off by default');

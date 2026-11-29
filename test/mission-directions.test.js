@@ -133,7 +133,7 @@ test('pill: each 🔊 tap on a spoken leg is counted; the hint target is that le
 
 test('hintTarget: only a listen-only step answers; the tower step points at the tower', () => {
   const { SA, missions, letter, rt } = mensaje();
-  for (const p of ['puente', 'rio', 'izquierda']) rt.report({ type: 'arrived', place: p });
+  for (const p of ['puente', 'rio', 'izquierda', 'derecha', 'cerca']) rt.report({ type: 'arrived', place: p });
   assert.equal(missions.active().stepData.place, 'torre');
   const t = letter.current().tower;
   assert.deepEqual([rt.hintTarget().x, rt.hintTarget().z], [t.x, t.z]);

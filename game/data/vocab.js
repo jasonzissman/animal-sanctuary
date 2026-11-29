@@ -273,7 +273,8 @@
     ['pon-la-hierba-dentro', 'Pon la hierba dentro', 'Put the grass inside'], ['habla-con-el-conejo', 'Habla con el conejo', 'Talk to the rabbit'],
     ['sigue-las-banderas', 'Sigue las banderas', 'Follow the flags'], ['foto-del-arbol', 'Foto del árbol', 'Photo of the tree'],
     ['toma-la-carta', 'Toma la carta', 'Take the letter'], ['ve-al-puente', 'Ve al puente', 'Go to the bridge'],
-    ['a-la-izquierda', 'A la izquierda', 'To the left'], ['sube-la-torre', 'Sube la torre', 'Climb the tower'],
+    ['a-la-izquierda', 'A la izquierda', 'To the left'], ['a-la-derecha', 'A la derecha', 'To the right'],
+    ['cerca-de-la-torre', 'Cerca de la torre', 'Near the tower'],['sube-la-torre', 'Sube la torre', 'Climb the tower'],
     ['entrega-la-carta', 'Entrega la carta', 'Hand over the letter'], ['foto-desde-arriba', 'Foto desde arriba', 'Photo from the top'],
     ['mira-el-telescopio', 'Mira el telescopio', 'Look through the telescope'], ['busca-las-constelaciones', 'Busca las constelaciones', 'Find the constellations'],
     ['foto-del-cielo', 'Foto del cielo', 'Photo of the sky']].forEach(function (p) { add('phrase', 'paso-' + p[0], p[1], p[2]); });

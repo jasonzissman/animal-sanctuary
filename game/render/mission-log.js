@@ -221,6 +221,6 @@
       });
     }
 
-    return { group: group, update: update, tapAt: tapAt };
+    return { group: group, update: update, tapAt: tapAt, pupNode: function () { return pup; } };   // pupNode: the puppy glows as the E / Enter target (AS-0324)
   };
 })(typeof window !== 'undefined' ? window : globalThis);

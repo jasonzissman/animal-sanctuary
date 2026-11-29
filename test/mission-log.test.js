@@ -7,7 +7,7 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/data/foods.js', 'game/data/items.js', 'game/save.js', 'game/map.js', 'game/station.js', 'game/surfaces.js', 'game/player.js', 'game/inventory.js', 'game/photo.js',
   'game/data/step-kinds.js', 'game/mission-run.js', 'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js',
   'game/carry.js', 'game/mission-carry.js', 'game/mission-log.js', 'game/mission-runtime.js',
-  'game/data/badges.js', 'game/badges.js', 'game/rescue-log.js', 'game/photo-frame.js', 'game/photo-missions.js'];
+  'game/data/badges.js', 'game/badges.js', 'game/rescue-log.js', 'game/photo-frame.js', 'game/photo-missions.js', 'game/space-target.js'];
 
 function setup() {
   const SA = loadGame(FILES);
@@ -498,4 +498,54 @@ test('surfaces.removeFixed unregisters a fixed deck', () => {
   SA.surfaces.removeFixed([deck]);
   assert.ok(SA.surfaces.heightAt(0, 0) === null);
   SA.surfaces.removeFixed();
+});
+
+// Drives mission 3 to the dry step with the puppy set down on the bank.
+function toDry() {
+  const ctx = startRio(flow());
+  const { thing, rt } = ctx, c = thing.current(), at = (o) => Object.assign({ heading: EAST }, o);
+  pushAcross(ctx);
+  rt.update(at({ x: c.rock.x, z: c.rock.z }));
+  rt.update(at({ x: c.rock.x, z: c.rock.z }));
+  rt.update(at({ x: c.bank.x + 1, z: c.bank.z }));
+  rt.update(at({ x: c.bank.x + 1, z: c.bank.z }));
+  return { ...ctx, c, at };
+}
+
+// AS-0324: E / Enter dries the wet puppy on the bank, the same action as a tap.
+test('Space/E target: the wet puppy on the bank during the dry step only, near it only; use() brushes like a tap and the step advances', () => {
+  const ctx = startRio(flow());
+  assert.equal(ctx.thing.useTargets().length, 0, 'not during the push step');
+  const { SA, thing, missions, said, c, at } = toDry();
+  assert.equal(missions.active().stepData.kind, 'dry');
+  const ts = thing.useTargets();
+  assert.equal(ts.length, 1);
+  assert.equal(ts[0].kind, 'npc');
+  assert.equal(ts[0].source, 'pup');
+  assert.equal(thing.useTargets(), ts, 'a stable list');
+  const chooser = SA.spaceTarget.create();
+  const near = at({ x: c.bank.x + 1.5, z: c.bank.z });
+  const far = at({ x: c.bank.x + 12, z: c.bank.z });
+  assert.equal(chooser.choose({ player: far, npcs: ts }), null, 'far from the puppy: no target');
+  const got = chooser.choose({ player: near, npcs: ts });
+  assert.equal(got.kind, 'npc');
+  assert.equal(got.ref, ts[0], 'near the puppy: it is the target');
+  // The wrong tool: the right one is put in hand and named (never punishing), no brush stroke yet.
+  SA.inventory.equip('botella');
+  assert.equal(thing.use(near), true);
+  assert.equal(SA.inventory.equipped(), 'cepillo');
+  assert.ok(said.includes('item:cepillo'));
+  assert.equal(c.pupState.rubs, 0);
+  for (let i = 0; i < c.pupState.need; i++) assert.equal(thing.use(near), true);
+  assert.equal(c.pupState.wet, false);
+  assert.equal(missions.active().stepData.kind, 'photo', 'the dry step advanced');
+  assert.equal(thing.useTargets().length, 0, 'dry: no longer a brush target');
+  assert.equal(thing.use(near), false);
+});
+
+test('Space/E use() far from the puppy does nothing', () => {
+  const { SA, thing, c, at } = toDry();
+  SA.inventory.equip('cepillo');
+  assert.equal(thing.use(at({ x: c.bank.x + 30, z: c.bank.z })), false);
+  assert.equal(c.pupState.rubs, 0);
 });

@@ -258,7 +258,7 @@
     var missionAnimals = SA.render.createMissionSpawn && SA.missionSpawn ? SA.render.createMissionSpawn(THREE, { scene: scene, solids: obstacles, getPlayer: rig.getPlayer,
       baby: SA.missionBaby, canvas: renderer.domElement, camera: camera }) : null;
     // The carried thing and its nest (mission 2, the lost egg, AS-0313): primitives only, placed by SA.missionCarry from the mission row.
-    var missionCarry = SA.render.createMissionCarry && SA.missionCarry ? SA.render.createMissionCarry(THREE, { scene: scene, solids: function () { return obstacles; }, getPlayer: rig.getPlayer }) : null;
+    var missionCarry = SA.render.createMissionCarry && SA.missionCarry ? SA.render.createMissionCarry(THREE, { scene: scene, solids: function () { return obstacles(); },getPlayer: rig.getPlayer }) : null;
     // The egg hatches in the nest, mamá pato and the duckling, the tracks to the egg and the family photo tap (AS-0315).
     var missionHatch = SA.render.createMissionHatch && SA.missionHatch ? SA.render.createMissionHatch(THREE, { scene: scene, getPlayer: rig.getPlayer, canvas: renderer.domElement, camera: camera }) : null;
     // The river rock with the stranded puppy and the log you push across to it (mission 3, AS-0319).

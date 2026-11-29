@@ -3,6 +3,7 @@
  * (the 📷 icon, no texture) and three small frames showing the newest album pictures (SA.photoPoster.load: JPEG data URLs from IndexedDB, drawn
  * as plain image textures). With no picture a frame stays a grey blank, never an error. Using it opens the album (game/station-board.js,
  * scene.js): the group carries an invisible, enlarged tap volume (userData.stationBoardPick) like the other station boards.
+ * The title follows settings.english (AS-0443): update() swaps just the title group when the setting changes, never rebuilding the poster.
  * update(player) is called every frame: the preview reloads when the kid comes back into the station (SA.photoPoster.watcher), not in real time.
  * Local space: the centre is the origin and the front is -z (so SA.render.blockText reads correctly); the group is turned to the wall's facing.
  */
@@ -35,9 +36,18 @@
     face.add(box(THREE, m.paper, W, H, DEPTH, 0, 0, 0));
     face.add(box(THREE, m.tape, 0.2, 0.07, 0.01, -0.55, H / 2, z - 0.004), box(THREE, m.tape, 0.2, 0.07, 0.01, 0.55, H / 2, z - 0.004));
 
-    var word = SA.render.blockText(THREE, m.ink, 'Mis fotos', 0.036);   // the title, readable from the front
-    word.group.position.set(0, 0.42, z - 0.012);
-    face.add(word.group);
+    // The title, readable from the front. Spanish by default; it follows settings.english (AS-0443) by swapping only this group in update().
+    var word = null, titleEnglish = null;
+    function setTitle(english) {
+      english = !!english;
+      if (word && titleEnglish === english) return;
+      if (word) { face.remove(word.group); word.group.traverse(function (o) { if (o.geometry && o.geometry.dispose) o.geometry.dispose(); }); }
+      titleEnglish = english;
+      word = SA.render.blockText(THREE, m.ink, SA.photoPoster ? SA.photoPoster.titleFor(english) : 'Mis fotos', 0.036);
+      word.group.position.set(0, 0.42, z - 0.012);
+      face.add(word.group);
+    }
+    setTitle(SA.photoPoster ? SA.photoPoster.english() : false);
 
     // The big camera: body, top bump, flash, and a lens made of two cylinders turned to face the viewer.
     var cy = 0.12;
@@ -100,9 +110,10 @@
     }
 
     function update(player) {
+      if (SA.photoPoster) setTitle(SA.photoPoster.english());
       if (watcher && watcher.update(SA.photoPoster.inside(player, L))) refresh();
     }
 
-    return { group: group, setThumbs: setThumbs, refresh: refresh, update: update };
+    return { group: group, setThumbs: setThumbs, setTitle: setTitle, title: function () { return titleEnglish ? 'en' : 'es'; }, refresh: refresh, update: update };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

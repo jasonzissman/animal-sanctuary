@@ -48,6 +48,8 @@ test('compose without an adjective is the name alone; unknown input is safe', ()
 test('every adjective has both forms and every shipped animal gender gives a clean phrase', () => {
   const { SA } = setup();
   assert.ok(SA.data.all('names').length >= 12);
+  assert.ok(SA.data.all('nameAdjectives').length >= 12);
+  ['feliz', 'carinoso', 'fuerte', 'travieso'].forEach((id) => assert.ok(SA.data.get('nameAdjectives', id).icon));
   SA.data.all('nameAdjectives').forEach((a) => {
     ['m', 'f'].forEach((g) => assert.match(SA.names.compose('luna', a, g), /^Luna (el|la) \S+$/));
   });
@@ -60,18 +62,24 @@ test('the data validators reject bad rows', () => {
   assert.throws(() => SA.data.register('nameAdjectives', [{ id: 'bad', icon: '❓', m: 'a', f: 'b', traits: { size: [] } }]), /traits/);
 });
 
-test('offers give 3 distinct names and 3 adjectives, trait words first', () => {
+test('offers give 5 distinct names and 5 adjectives, fitting words first', () => {
   const { SA } = setup();
   const names = SA.names.offerNames('conejo', seq(0.1, 0.9, 0.5));
-  assert.equal(names.length, 3);
-  assert.equal(new Set(names.map((n) => n.id)).size, 3);
+  assert.equal(names.length, 5);
+  assert.equal(new Set(names.map((n) => n.id)).size, 5);
+  assert.ok(names.every((n) => n.g === 'm' || n.g === 'x'), 'a male rabbit is offered the names that fit him first');
   const adjs = SA.names.offerAdjectives('conejo');        // el conejo: pequeño, salta
-  assert.equal(adjs.length, 3);
-  assert.equal(new Set(adjs.map((a) => a.id)).size, 3);
+  assert.equal(adjs.length, 5);
+  assert.equal(new Set(adjs.map((a) => a.id)).size, 5);
+  assert.ok(adjs.slice(0, 2).every((a) => a.traits), 'up to two trait words come first');
+  for (let i = 0; i < 20; i++) {
+    assert.equal(new Set(SA.names.offerAdjectives('tortuga').map((a) => a.id)).size, 5);
+    assert.equal(new Set(SA.names.offerNames('tortuga').map((n) => n.id)).size, 5);
+  }
   assert.ok(adjs.some((a) => a.id === 'rapido' || a.id === 'pequeno'), 'a word that fits its traits');
   assert.ok(adjs.some((a) => !a.traits), 'and a fun extra');
   assert.ok(SA.names.offerAdjectives('tortuga').some((a) => a.id === 'lento'), 'the turtle walks slowly');
-  assert.equal(SA.names.offerAdjectives('nope').length, 3, 'an unknown animal still gets three');
+  assert.equal(SA.names.offerAdjectives('nope').length, 5, 'an unknown animal still gets five');
 });
 
 test('give saves a name that survives a reload and the greeting uses the animal gender', () => {
@@ -116,12 +124,12 @@ test('session: pick a name, pick an adjective, saved; the options speak the agre
   const { SA, events } = setup();
   const s = SA.names.session('tortuga#0', seq(0.3));
   assert.equal(s.step, 'name');
-  assert.equal(s.options().length, 3);
+  assert.equal(s.options().length, 5);
   const name = s.options()[1];
   assert.equal(s.choose(1), 'adj');
   assert.match(s.text(), new RegExp('^' + name.es + '$'));
   const opts = s.options();
-  assert.equal(opts.length, 3);
+  assert.equal(opts.length, 5);
   opts.forEach((o) => assert.match(o.speak, new RegExp('^' + name.es + ' la ')));
   assert.equal(s.choose(0), 'done');
   assert.equal(s.result.text, opts[0].speak);
@@ -197,9 +205,9 @@ test('name card: name card, adjective card, saved and greeted aloud', () => {
   assert.deepEqual(toggles, [true]);
   assert.equal(card.offer('tortuga'), false, 'one card at a time');
   const cards = () => buttons(doc).filter((b) => b.children.length === 2);
-  assert.equal(cards().length, 3, 'three name cards');
+  assert.equal(cards().length, 5, 'five name cards');
   cards()[0].click();
-  assert.equal(cards().length, 3, 'three adjective cards');
+  assert.equal(cards().length, 5, 'five adjective cards');
   cards()[0].click();
   const result = SA.names.get('tortuga#1');
   assert.ok(result, 'saved for that individual');

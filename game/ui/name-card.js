@@ -3,7 +3,8 @@
  *   var card = SA.nameCard.create(doc, { onToggle(open)?, resolve(animalId) -> individualId | null, audio? })
  *   card.offer(animalId) -> true when the card opened (false when it is open already, the animal has no individual id, or it is already named)
  *   card.isOpen()   card.close()   card.element
- * Step 1: three big spoken name cards. Step 2: three big adjective cards (icon + the word that agrees with the animal). Tapping a card says it
+ * Step 1: five big spoken name cards. Step 2: five big adjective cards (icon + the word that agrees with the animal). They sit in a wrapping
+ * grid (3 columns on a laptop, 2 on a phone) that fits without scrolling and leaves room for a sixth card (✏️ Escribe, AS-0555). Tapping a card says it
  * ('Luna', then 'Luna la rápida') and moves on; the last tap saves the name, says '¡Hola, Luna la rápida!' and the card closes. ✕ skips at
  * any time (a name picked already is kept by itself). Never required, never a penalty. 🔊 repeats the question. A no-op without a DOM.
  */
@@ -28,7 +29,7 @@
     function later(fn, ms) { return typeof root.setTimeout === 'function' ? root.setTimeout(fn, ms) : (fn(), null); }
 
     var wrap = el('div', 'position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35);');
-    var panel = el('div', 'position:relative;box-sizing:border-box;max-width:92vw;padding:16px 20px 20px;background:#fff;border:.15em solid #24543a;' +
+    var panel = el('div', 'position:relative;box-sizing:border-box;width:min(92vw,660px);max-height:96vh;overflow:auto;padding:14px 16px 16px;background:#fff;border:.15em solid #24543a;' +
       'border-radius:1em;display:flex;flex-direction:column;align-items:center;gap:12px;font:700 1.8rem system-ui,sans-serif;color:#24543a;');
     var head = el('div', 'display:flex;align-items:center;gap:12px;');
     var title = el('div', '', '🐾 ¿Cómo se llama?');
@@ -38,7 +39,7 @@
     speaker.setAttribute('aria-label', 'Escuchar');
     close.setAttribute('aria-label', 'Saltar');
     var chosenLine = el('div', 'min-height:1.4em;font-size:1.6rem;');
-    var row = el('div', 'display:flex;flex-wrap:wrap;gap:12px;justify-content:center;');
+    var row = el('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,40vw),1fr));gap:clamp(6px,1.6vh,12px);width:100%;');
     head.appendChild(title); head.appendChild(speaker);
     panel.appendChild(head); panel.appendChild(chosenLine); panel.appendChild(row); panel.appendChild(close);
     wrap.appendChild(panel);
@@ -59,11 +60,12 @@
       if (!session) return;
       chosenLine.textContent = session.text();
       session.options().forEach(function (opt, i) {
-        var b = el('button', BTN + 'min-width:140px;min-height:120px;padding:.4em .6em;display:flex;flex-direction:column;align-items:center;gap:.2em;');
+        var b = el('button', BTN + 'min-width:0;min-height:clamp(80px,14vh,120px);padding:.3em .4em;font-size:clamp(1.1rem,3.6vh,1.6rem);' +
+          'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1em;');
         b.type = 'button';
         b.setAttribute('aria-label', opt.es);
-        b.appendChild(el('div', 'font-size:2.8rem;line-height:1.1;', opt.icon));
-        b.appendChild(el('div', '', opt.es));
+        b.appendChild(el('div', 'font-size:clamp(1.8rem,6vh,2.8rem);line-height:1.1;', opt.icon));
+        b.appendChild(el('div', 'max-width:100%;overflow-wrap:anywhere;', opt.es));
         b.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); pick(i, opt); });
         row.appendChild(b);
       });

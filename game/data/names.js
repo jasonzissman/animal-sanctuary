@@ -48,6 +48,10 @@
     { id: 'valiente', icon: '🦁', m: 'valiente', f: 'valiente' },
     { id: 'dormilon', icon: '😴', m: 'dormilón', f: 'dormilona' },
     { id: 'curioso', icon: '🔍', m: 'curioso', f: 'curiosa' },
-    { id: 'jugueton', icon: '🎈', m: 'juguetón', f: 'juguetona' }
+    { id: 'jugueton', icon: '🎈', m: 'juguetón', f: 'juguetona' },
+    { id: 'feliz', icon: '😊', m: 'feliz', f: 'feliz' },
+    { id: 'carinoso', icon: '💕', m: 'cariñoso', f: 'cariñosa' },
+    { id: 'fuerte', icon: '💪', m: 'fuerte', f: 'fuerte' },
+    { id: 'travieso', icon: '😜', m: 'travieso', f: 'traviesa' }
   ]);
 })(typeof window !== 'undefined' ? window : globalThis);

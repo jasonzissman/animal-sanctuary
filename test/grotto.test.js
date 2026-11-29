@@ -48,12 +48,12 @@ test('each waterfall hides one grotto: tunnel through the middle block, a cave a
     assert.ok(SA.map.biomeAt(s.chamber.x) === s.biome && SA.map.biomeAt(s.chest.x) === s.biome, 'inside its own biome');
     assert.ok(s.ring.every((r) => !SA.map.isWater(r[0], r[1])), 'on dry ground');
   }
-  assert.equal(GP.solids().length, sites[0].ring.length + sites[1].ring.length);
+  assert.equal(GP.solids().length, sites.reduce((n, s) => n + s.ring.length + s.walls.length, 0));
 });
 
 test('the montaña cave keeps off the trail, the peaks and the selva cave off every giant tree', () => {
   const m = GP.get('montana'), j = GP.get('selva'), T = SA.mountainTrail;
-  for (const r of m.ring.concat([[m.chamber.x, m.chamber.z]])) {
+  for (const r of m.ring.concat(m.walls, [[m.chamber.x, m.chamber.z]])) {
     assert.ok(T.distance(r[0], r[1]) > (r[2] || 0) + 0.6, 'a walker on the trail line never touches a wall');
     for (const p of SA.peaks.LIST) assert.ok(Math.hypot(r[0] - p.x, r[1] - p.z) > SA.peaks.BASE_R, 'off the peaks');
   }
@@ -101,6 +101,77 @@ test('the cliff stays solid either side of the tunnel, and the tunnel line itsel
       const w = GP.toWorld(s, lx, 0);
       for (const o of all) assert.ok(Math.hypot(o[0] - w.x, o[1] - w.z) >= o[2] + SA.player.RADIUS, `${s.id}: free at local x ${lx.toFixed(1)}`);
     }
+  }
+});
+
+// AS-0572: the cave and tunnel are sealed; the only walkable way in is through the water sheet.
+const cliffOf = (s) => (s.id === 'montana' ? SA.mountainPlan : SA.junglePlan).get().waterfall.cliffSolids;
+const inSheet = (lx, lz) => Math.abs(lz) < GP.HALF_W + 0.3 && lx > -0.5 && lx < 0.5;   // the same box as zone()'s 'sheet'
+
+/** Flood-fill the ground (local frame, 0.1 m cells) that a walker of `radius` can stand on, starting in front of the fall; the sheet counts as a wall. */
+function reachable(s, solids, radius) {
+  const obs = solids.map((o) => ({ ...GP.toLocal(s, o[0], o[1]), r: o[2] + radius })), X0 = -16, X1 = 9, Z0 = -13, Z1 = 13, H = 0.1;
+  const nx = Math.round((X1 - X0) / H) + 1, nz = Math.round((Z1 - Z0) / H) + 1, seen = new Uint8Array(nx * nz), stack = [];
+  const free = (i, j) => {
+    const lx = X0 + i * H, lz = Z0 + j * H;
+    if (inSheet(lx, lz)) return false;
+    for (const o of obs) if ((lx - o.lx) ** 2 + (lz - o.lz) ** 2 < o.r * o.r) return false;
+    return true;
+  };
+  const start = [Math.round((4 - X0) / H), Math.round((0 - Z0) / H)];
+  assert.ok(free(...start), 'the fill starts on free ground in front of the fall');
+  seen[start[0] * nz + start[1]] = 1; stack.push(start);
+  while (stack.length) {
+    const [i, j] = stack.pop();
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = i + a, y = j + b;
+      if (x < 0 || y < 0 || x >= nx || y >= nz || seen[x * nz + y] || !free(x, y)) continue;
+      seen[x * nz + y] = 1; stack.push([x, y]);
+    }
+  }
+  return (lx, lz) => seen[Math.round((lx - X0) / H) * nz + Math.round((lz - Z0) / H)] === 1;
+}
+
+test('sealed: even a small follower (0.3 m) cannot reach the tunnel, cave or chest except through the sheet', () => {
+  for (const s of GP.sites()) {
+    assert.ok(s.walls.length >= 6 && s.walls.every((w) => w[3] >= 99 && w[2] > 0), `${s.id}: rock walls down the tunnel sides, never jumped`);
+    assert.equal(GP.solids().filter((o) => s.walls.includes(o)).length, s.walls.length, 'exported through solids()');
+    for (const radius of [0.3, 0.6]) {
+      const reach = reachable(s, cliffOf(s).concat(GP.solids()), radius);
+      assert.ok(reach(s.chamber.lx - 9, s.chamber.lz), 'control: open ground behind the cave is reachable');
+      for (const [lx, lz] of [[-1.5, 0], [-2.2, 0], [s.chamber.lx, s.chamber.lz], [s.chest.lx, s.chest.lz]]) assert.ok(!reach(lx, lz), `${s.id} r=${radius}: local (${lx.toFixed(1)}, ${lz.toFixed(1)}) is walled off`);
+    }
+    // control: the montaña's cave sits bent aside, and without the tunnel walls it can be reached from the side (the straight selva ring already touches the cliff)
+    if (s.id === 'montana') assert.ok(reachable(s, cliffOf(s).concat(s.ring), 0.3)(s.chamber.lx, s.chamber.lz), 'the fill really finds a side way in when the walls are missing');
+  }
+});
+
+test('sealed: walking straight at the cave centre from 24 directions is blocked unless the path goes through the sheet (real player physics)', () => {
+  for (const s of GP.sites()) {
+    const obstacles = SA.mountainPlan.solids().concat(SA.junglePlan.solids(), GP.solids());
+    let blocked = 0;
+    for (let d = 0; d < 24; d++) {
+      const a = d / 24 * Math.PI * 2, start = { x: s.chamber.x + Math.cos(a) * 9, z: s.chamber.z + Math.sin(a) * 9 };
+      if (obstacles.some((o) => Math.hypot(start.x - o[0], start.z - o[1]) < o[2] + SA.player.RADIUS)) continue;   // a tree or rock stands there: not a valid start
+      let st = { ...start, heading: 0 }, sheet = false, cave = false;
+      for (let i = 0; i < 600; i++) {
+        st = SA.player.step({ ...st, heading: Math.atan2(s.chamber.x - st.x, s.chamber.z - st.z) }, { forward: 1 }, 0.05, obstacles);
+        const z = GP.zone(st.x, st.z);
+        if (z && z.zone === 'sheet') sheet = true;
+        if (z && (z.zone === 'tunnel' || z.zone === 'chamber')) { cave = true; assert.ok(sheet, `${s.id} direction ${d}: entered the ${z.zone} without crossing the sheet`); }
+      }
+      if (!cave) blocked++;
+    }
+    assert.ok(blocked >= 12, `${s.id}: most approaches are simply blocked (${blocked})`);
+  }
+});
+
+test('the tunnel walls are chained: rocks overlap each other, the cliff blocks and the ring, and keep off the trail', () => {
+  for (const s of GP.sites()) {
+    const all = cliffOf(s).concat(s.ring, s.walls), T = SA.mountainTrail;
+    for (const w of s.walls) assert.ok(all.some((o) => o !== w && Math.hypot(o[0] - w[0], o[1] - w[1]) < o[2] + w[2]), `${s.id}: no gap round a wall rock`);
+    if (s.id === 'montana') for (const w of s.walls) assert.ok(T.distance(w[0], w[1]) > w[2] + 0.6, 'a walker on the trail line never touches a tunnel wall');
+    assert.ok(GP.near(s.walls[0][0], s.walls[0][1]), 'scenery keeps off the walls too');
   }
 });
 

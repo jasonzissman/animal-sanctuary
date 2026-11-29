@@ -14,6 +14,11 @@ current; when your change sets or changes something future tickets must follow, 
   slot shows its star cost as a small number. `SA.hotbar.armedProp()` names the armed prop. `SA.sandbox` has no mode or tray: with one armed,
   a ground tap places it through `SA.habitat` (cost/biome/terrain/spacing, toasts "⭐ Necesitas más" / "🙈 Aquí no", speaks `prop:<id>`), a tap
   on a placed prop of the same kind removes it and refunds the stars. Picking and the hotbar stay on. New buildable props: add the prop row plus a habitat item.
+  **Ghost ahead + E / Enter (AS-0449, slice 2 of AS-0382):** `SA.habitatFront` (pure) anchors the ghost `DIST` (2.6 m) ahead of the avatar's
+  heading and says whether a same-kind prop already stands there; `SA.sandbox.useAhead(player)` places (same rules and toasts as a tap) or
+  removes + refunds it. `SA.spaceUse.setHabitat({ active, useAhead })` makes E / Enter build while a habitat item is armed (station boards
+  and npcs still win; up a tree it does nothing). `props.frontGhost(player)` shows the green/red ghost each frame; a recent mouse hover keeps it
+  under the pointer for 1.5 s so mouse-tap building still previews; unarmed hides it.
 - **The camera is a shutter, not a pick (AS-0416).** While la cámara is the equipped hotbar item, Enter, E and Space, a tap/click
   anywhere in the 3D view, and a big 📷 button (bottom centre above the hotbar, only while the camera is in hand) all take a photo
   at once: no aiming at a mesh, and E / Enter never open the use chooser then (Space does not jump either). `SA.photoShutter`

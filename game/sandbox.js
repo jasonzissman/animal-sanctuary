@@ -11,6 +11,9 @@
  *                        name); otherwise a gentle "boing" and a short phrase (⭐ Necesitas más, 🙈 Aquí no). Never punishes.
  *                        The item stays armed so the child can keep building. null when nothing is armed.
  *   box.onPropTap(id)    tap on a placed prop whose kind is the armed item: removes it and refunds its stars. null otherwise.
+ *   box.ahead(player)    AS-0449: the ghost spot in front of the avatar (SA.habitatFront.ahead) for the armed item, or null
+ *   box.useAhead(player) E / Enter (SA.spaceUse): places the armed item at that spot through onGround (same rules and toasts), or
+ *                        removes + refunds the same kind already standing there (onPropTap). null when nothing is armed.
  *   box.sync()           call every frame: when the armed item changes the placement ghost is cleared / shown (cheap otherwise)
  *   box.active() / box.selected()   whether / which habitat item is armed (the render layer's tap and ghost logic read these)
  */
@@ -89,8 +92,16 @@
       return res;
     }
 
+    function ahead(player) { var id = armed(); return id && SA.habitatFront ? SA.habitatFront.ahead(id, player) : null; }
+
+    function useAhead(player) {
+      var a = ahead(player);
+      if (!a) return null;
+      return a.placedId ? onPropTap(a.placedId) : onGround({ x: a.x, z: a.z });
+    }
+
     return {
-      restore: restore, onGround: onGround, onPropTap: onPropTap, sync: sync,
+      restore: restore, onGround: onGround, onPropTap: onPropTap, sync: sync, ahead: ahead, useAhead: useAhead,
       active: function () { return !!armed(); }, selected: armed
     };
   }

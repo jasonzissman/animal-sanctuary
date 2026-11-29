@@ -41,11 +41,18 @@
       return current;
     }
 
+    // AS-0449: with a habitat hotbar item armed (setHabitat({ active(), useAhead(player) }), bound late by main.js) E / Enter builds:
+    // it places the item at the ghost spot ahead of the avatar, or removes the same kind standing there. Only the station's boards
+    // and npcs still win (talking / opening a board keeps working).
+    var habitat = null;
+    function building(t) { return !!(habitat && habitat.active() && (!t || (t.kind !== 'board' && t.kind !== 'npc'))); }
+
     function canDescend() { return !!(opts.rig && opts.rig.climbPrompt && opts.rig.climbPrompt() === 'down'); }
 
     /** Act on the chosen target. Returns true when something was done. */
     function use() {
       var t = update();
+      if (building(t) && input.player && !input.player.climb) { habitat.useAhead(input.player); return true; }
       if (t) {
         if (t.kind === 'part') return !!opts.picking.useTarget();
         if (t.kind === 'tree') { opts.rig.climbTree(t.ref); return true; }
@@ -62,13 +69,14 @@
       if (!SA.spaceUse.isUseKey(e)) return;
       var tag = e.target && e.target.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
-      if (!update() && !canDescend()) return;   // nothing to act on: the key is left alone
+      var t = update();
+      if (!t && !canDescend() && !building(t)) return;   // nothing to act on: the key is left alone
       if (e.preventDefault) e.preventDefault();
       if (!e.repeat) use();
     }
     var target = opts.root || root;
     if (typeof target.addEventListener === 'function') target.addEventListener('keydown', onKey);
 
-    return { update: update, use: use, target: function () { return current; } };
+    return { update: update, use: use, setHabitat: function (h) { habitat = h || null; }, target: function () { return current; } };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

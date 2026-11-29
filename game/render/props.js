@@ -3,7 +3,9 @@
  *   props.add(record)           builds the prop for { id, prop, x, z } from its data `builder` key and drops it on the ground
  *   props.remove(placedId)      removes it (geometry disposed)
  *   props.count()               how many props are placed
- *   props.refreshGhost()        shows the ghost at the last known mouse position (tray selection); no-op when unknown/touch
+ *   props.frontGhost(player)    every frame (AS-0449): while a habitat item is armed the ghost sits on the ground ahead of the avatar
+ *                               (SA.habitatFront), unless the mouse hovered recently; hidden when unarmed
+ *   props.refreshGhost()       shows the ghost at the last known mouse position (tray selection); no-op when unknown/touch
  *   props.bind(handlers)       sandbox taps: handlers { active(), selected(), onGround({x,z}), onPropTap(placedId) }; active() is true while a
  *                               habitat hotbar item is armed (AS-0448). A tap (not a drag, so camera orbit still works) on a placed prop
  *                               goes to onPropTap (removes it when it is the armed kind); any other tap sends the terrain point to onGround.
@@ -162,9 +164,26 @@
       if (d.show) showGhost(d.x, d.y);
     }
 
+    // AS-0449: the ghost also lives on the ground in front of the avatar (the spot E / Enter builds at). A recent mouse hover keeps
+    // it under the pointer (SA.habitatFront.hoverHolds); otherwise props.frontGhost(player), called every frame, anchors it ahead.
+    var hoverAt = -1e9;
+    function frontGhost(player) {
+      if (!ghost || !SA.habitatFront) return;
+      var id = handlers && handlers.active() && handlers.selected();
+      if (!id) { if (ghost.visible()) ghost.hide(); return; }
+      if (SA.habitatFront.hoverHolds(Date.now(), hoverAt)) return;
+      var a = SA.habitatFront.ahead(id, player);
+      if (!a) { ghost.hide(); return; }
+      ghost.show(id, a);
+    }
+
     var canvas = opts.canvas;
     canvas.addEventListener('pointerdown', function (e) { remember(e); tracker.down(e.pointerId, e.clientX, e.clientY); showGhost(e.clientX, e.clientY); });
-    canvas.addEventListener('pointermove', function (e) { remember(e); tracker.move(e.pointerId, e.clientX, e.clientY); showGhost(e.clientX, e.clientY); });
+    canvas.addEventListener('pointermove', function (e) {
+      remember(e); tracker.move(e.pointerId, e.clientX, e.clientY);
+      if (!e.pointerType || e.pointerType === 'mouse') hoverAt = Date.now();
+      showGhost(e.clientX, e.clientY);
+    });
     canvas.addEventListener('pointerup', function (e) {
       var t = tracker.up(e.pointerId, e.clientX, e.clientY);
       if (t) tap(t.x, t.y);
@@ -176,6 +195,7 @@
     return {
       group: group, add: add, remove: remove, count: function () { return group.children.length; },
       bind: function (h) { handlers = h; }, tap: tap,
+      frontGhost: frontGhost,
       ghostGroup: ghost ? ghost.group : null, hideGhost: hideGhost, refreshGhost: refreshGhost, ghostVisible: function () { return !!ghost && ghost.visible(); }
     };
   };

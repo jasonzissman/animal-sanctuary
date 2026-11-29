@@ -71,6 +71,56 @@ test('layers pop in as view().layers grows; a wrong item wobbles the home; once 
   assert.ok(Math.hypot(rabbits[1].position.x + 30.6, rabbits[1].position.z - 10.5) < 0.05, 'the kit too');
 });
 
+// AS-0353: the confetti burst (Mission 4's party renderer in burst mode) and two rabbit hops, once, only when view().finished turns true.
+test('finished: a short confetti burst over the home and two rabbit hops, once, then cleared; a reload (already built, not finished) shows nothing', () => {
+  const FILES2 = [...FILES, 'game/render/mission-party.js'];
+  const ctx = vm.createContext({ console });
+  ctx.window = ctx; ctx.self = ctx;
+  for (const f of FILES2) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+  const SA = ctx.window.SA, THREE = ctx.THREE;
+  const cur = state();
+  cur.family = cur.family.slice(0, 1).map((f) => ({ ...f, inside: { x: f.x, y: f.y, z: f.z, rotY: 0 } }));   // an adult already "inside": no walking to confuse the hop samples
+  const mk = (view) => {
+    const scene = new THREE.Scene();
+    const r = SA.render.createMissionHome(THREE, { scene, thing: { current: () => cur, view: () => view.v } });
+    return { scene, r };
+  };
+  const confettiOf = (scene) => scene.children.filter((c) => c.name === 'missionParty').reduce((n, g) => n + g.children.length, 0);
+
+  const view = { v: { layers: ['abajo', 'encima', 'dentro'], wobbles: 0, built: true, finished: false } };   // reloaded on a finished home
+  const reload = mk(view);
+  for (let i = 0; i < 60; i++) reload.r.update(0.1);
+  assert.equal(confettiOf(reload.scene), 0, 'no burst on reload');
+  assert.equal(reload.scene.children.filter((c) => c.name === 'missionParty').length, 0, 'not even a party group');
+
+  const live = { v: { layers: ['abajo', 'encima'], wobbles: 0, built: false, finished: false } };
+  const { scene, r } = mk(live);
+  r.update(0.1);
+  const rabbit = r.group.children.find((c) => c.userData && /^conej/.test(c.userData.animalId));
+  live.v = { layers: ['abajo', 'encima', 'dentro'], wobbles: 0, built: true, finished: true };
+  r.update(0.05);
+  assert.equal(confettiOf(scene), 40, 'confetti burst, no balloons');
+  const party = scene.children.find((c) => c.name === 'missionParty');
+  assert.equal(party.visible, true);
+  let maxHop = 0, peaks = 0, prev = 0, up = false;
+  for (let t = 0; t < 1.3; t += 0.05) {
+    r.update(0.05);
+    const h = rabbit.position.y - 1;
+    if (h > maxHop) maxHop = h;
+    if (h > 0.3 && !up) { peaks++; up = true; }      // a hop = one stretch of time spent well above the ground
+    if (h < 0.1) up = false;
+    prev = h;
+  }
+  assert.ok(maxHop > 0.3, 'the rabbits hop');
+  assert.equal(peaks, 2, 'twice');
+  for (let t = 0; t < 2; t += 0.1) r.update(0.1);    // past ~3 s in total
+  assert.equal(party.visible, false, 'the burst is over');
+  assert.equal(party.children.length, 0, 'and cleaned up');
+  for (let i = 0; i < 20; i++) r.update(0.1);
+  assert.equal(party.children.length, 0, 'it does not replay while finished stays true');
+  assert.equal(confettiOf(scene), 0);
+});
+
 test('a tap on the spot on a place step calls put(); a tap elsewhere does not; the photo tap still goes to the rabbits', () => {
   const { SA, THREE } = world();
   const cur = state();

@@ -533,6 +533,9 @@ current; when your change sets or changes something future tickets must follow, 
   item in hand is taken from the bag (`n` of it; a bag that came up short still counts, never stuck) and the next layer pops in; any other item or empty
   hands only wobbles the home with a `boing` (`view().wobbles`), nothing lost. Layers on = place steps already passed (`view().layers`, reload-safe).
   The last layer sparkles and speaks `home.say.built` (`thing:casa`); `view().built` makes the family walk to its `inside` slots; then the photo step.
+  **Celebration (AS-0353):** `view().finished` is true only in the session where the last layer went on (never after a reload of a finished home);
+  `render/mission-home.js` reads that edge once and plays ~2.8 s of confetti over the home (Mission 4's `SA.render.createMissionParty` in its new
+  `burst: { confetti, top, radius, speed }` mode: no balloons, cleared when the view ends) while the rabbits hop twice.
   **Mission 10 core (AS-0354, slice 1 of AS-0189):** `carrera` (n 10, "¡Una carrera!" 🏁, unlocked by `hogar`) declares
   `race: { place, rabbit, biome?, flags?, say? }` (validated in `game/data/missions.js`). Steps: `talk` `{ who: <rabbit id> }` (a tap on the rabbit),
   `goTo` the big tree (`place: 'arbol-grande'`), `photo` of it (`target: 'arbol-grande'`, a place, so a wild rabbit photo never completes it).

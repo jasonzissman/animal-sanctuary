@@ -23,7 +23,9 @@
  *   short still counts, so nobody is ever stuck. Once every layer is on, view().built is true and the family walks into the home (each family entry has
  *   an `inside` slot).
  *   SA.missionHome.put(player?)    -> { ok, layer? } | { ok: false, reason: 'step' | 'far' | 'wrong' }
- *   SA.missionHome.view()          -> { photo, arrived, place, placed, total, layers: [layer ids on], built, wobbles } | null     current() / onChange(fn) / setSolids(listOrFn)
+ *   AS-0353: view().finished is true only in the session where the last layer went on (put() sets it; a reload of an already built home never does), so the
+ *   render plays its confetti burst and the rabbits' hops exactly once per completion.
+ *   SA.missionHome.view()          -> { photo, arrived, place, placed, total, layers: [layer ids on], built, finished, wobbles } | null     current() / onChange(fn) / setSolids(listOrFn)
  *   SA.missionHome.create({ missions?, audio?, report?, track?, solids?, photo?, rescueLog?, inventory? })   a separate instance (tests)
  */
 (function (root) {
@@ -142,7 +144,7 @@
       if ((cur && cur.key) === key) return cur;
       var src = (o && o.solids) || solidsSrc;
       var p = spec ? place(spec, a.seed, { solids: typeof src === 'function' ? src() : src || [] }) : null;
-      cur = p ? { key: key, spec: spec, spot: p.spot, family: p.family, said: {}, snapped: false, wobbles: 0, told: {} } : null;
+      cur = p ? { key: key, spec: spec, spot: p.spot, family: p.family, said: {}, snapped: false, wobbles: 0, told: {}, finished: false } : null;
       emit();
       return cur;
     }
@@ -197,6 +199,7 @@
       if (ly.all.length && ly.on.length >= ly.all.length) {     // the last layer: the home is finished and the family moves in
         sfx('sparkle');
         say(sayOf('built'));
+        cur.finished = true;
         track('home.built', { place: cur.spec.place });
       }
       emit();
@@ -239,7 +242,7 @@
       if (!cur) return null;
       var ly = layers();
       return { photo: isPhoto(stepOf()), arrived: !!cur.said.arrive, place: isPlace(stepOf()), placed: ly.on.length, total: ly.all.length, layers: ly.on,
-        built: ly.all.length > 0 && ly.on.length >= ly.all.length, wobbles: cur.wobbles };
+        built: ly.all.length > 0 && ly.on.length >= ly.all.length, finished: !!cur.finished, wobbles: cur.wobbles };
     }
 
     var api = { sync: sync, update: update, locate: locate, target: target, snap: snap, photoSubjects: photoSubjects, put: put, view: view, onSticker: null, current: function () { return cur; },

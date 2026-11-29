@@ -73,7 +73,7 @@ test('each place step speaks its direction (construir first) and puts its item i
   const n = c.said.length;
   c.home.update(c.me); c.home.update(c.me);
   assert.equal(c.said.length, n, 'a direction is spoken once per step, not every frame');
-  assert.deepEqual(json(c.home.view()), { photo: false, arrived: true, place: true, placed: 0, total: 3, layers: [], built: false, wobbles: 0 });
+  assert.deepEqual(json(c.home.view()), { photo: false, arrived: true, place: true, placed: 0, total: 3, layers: [], built: false, finished: false, wobbles: 0 });
 });
 
 test('the right item: tapping the spot takes it from the bag, adds the next layer in order and speaks the next direction', () => {
@@ -99,7 +99,7 @@ test('the right item: tapping the spot takes it from the bag, adds the next laye
   r = c.home.put(c.me);
   assert.equal(r.layer, 'dentro');
   assert.equal(inv.count('hierba'), 0);
-  assert.deepEqual(json(c.home.view()), { photo: true, arrived: true, place: false, placed: 3, total: 3, layers: ['abajo', 'encima', 'dentro'], built: true, wobbles: 0 });
+  assert.deepEqual(json(c.home.view()), { photo: true, arrived: true, place: false, placed: 3, total: 3, layers: ['abajo', 'encima', 'dentro'], built: true, finished: true, wobbles: 0 });
   assert.equal(step(c).kind, 'photo', 'the photo step follows the finished home');
   assert.ok(c.said.includes('sfx:sparkle'), 'cheered');
   assert.equal(c.said.filter((k) => k === 'thing:casa').length, 2, 'la casa at the spot, and again when the home is built');
@@ -149,6 +149,23 @@ test('the family has a place inside the finished home, near the spot centre; the
   c.home.put(c.me);
   const again = SAfresh(c);        // the same save, a new module instance: the placed layer is derived from the mission step
   assert.deepEqual(json(again.view().layers), ['abajo']);
+});
+
+// AS-0353: view().finished is the once-per-completion trigger of the confetti burst: false while building, true after the last layer, false again on a reload.
+test('finished flag: only the last layer sets it, and a reload of an already finished home does not', () => {
+  const c = atSpot(setup());
+  assert.equal(c.home.view().finished, false);
+  c.home.put(c.me); c.home.update(c.me);
+  c.home.put(c.me); c.home.update(c.me);
+  assert.equal(c.home.view().finished, false, 'two of three layers');
+  c.home.put(c.me);
+  assert.equal(c.home.view().built, true);
+  assert.equal(c.home.view().finished, true, 'the last layer');
+  c.home.update(c.me);
+  assert.equal(c.home.view().finished, true, 'stays set for the render to read');
+  const again = SAfresh(c);        // reload: a new instance reads the already finished mission
+  assert.equal(again.view().built, true);
+  assert.equal(again.view().finished, false, 'no replay on reload');
 });
 
 function SAfresh(c) {

@@ -42,5 +42,54 @@
     try { return !!opener(id); } catch (e) { return false; }
   }
 
-  SA.debug = { parseAt: parseAt, teleport: teleport, setHandler: setHandler, applyHash: applyHash, boards: BOARDS.slice(), parseOpen: parseOpen, applyOpen: applyOpen };
+  // AS-0617: index.html#follow=<animalId> starts with that animal as your follower, standing by a tree and a rock, so a browser tool
+  // can capture follower states (e.g. the ghost squash). Pure parsing and spot-picking here; main.js wires the real friend and rig.
+
+  /** '#follow=piglet' (also '#at=1,2&follow=piglet') -> the animal id, or null when missing, malformed or not a known animal.
+   *  `known(id)` (optional) says whether an id is an animal; the default asks SA.data and says no when the data is not loaded. */
+  function parseFollow(hash, known) {
+    if (typeof hash !== 'string') return null;
+    var m = /(?:^#?|&)follow=([a-z][a-z0-9_-]*)(?:&|$)/.exec(hash);
+    if (!m) return null;
+    var isKnown = typeof known === 'function' ? known : function (id) { return !!(SA.data && SA.data.get && SA.data.get('animals', id)); };
+    var ok = false;
+    try { ok = !!isKnown(m[1]); } catch (e) { ok = false; }
+    return ok ? m[1] : null;
+  }
+
+  /** Picks the tree + rock pair (at most `maxGap` apart) whose middle is nearest `ref`. `plan` = decor placements [{ decor, x, z }],
+   *  `kindOf(decorId)` = 'tree' | 'rock' | null. Returns { tree, rock, x, z (the middle), player: { x, z } (3 m off the middle, towards ref) } or null. */
+  function followSpot(plan, kindOf, ref, maxGap) {
+    if (!Array.isArray(plan) || typeof kindOf !== 'function') return null;
+    var r = ref && isFinite(ref.x) && isFinite(ref.z) ? ref : { x: 0, z: 0 }, gap = typeof maxGap === 'number' ? maxGap : 6, trees = [], rocks = [], best = null;
+    plan.forEach(function (p) { var k = p && isFinite(p.x) && isFinite(p.z) ? kindOf(p.decor) : null; if (k === 'tree') trees.push(p); else if (k === 'rock') rocks.push(p); });
+    trees.forEach(function (t) {
+      rocks.forEach(function (k) {
+        var g = Math.hypot(t.x - k.x, t.z - k.z);
+        if (g > gap) return;
+        var x = (t.x + k.x) / 2, z = (t.z + k.z) / 2, d = Math.hypot(x - r.x, z - r.z);
+        if (!best || d < best.d) best = { d: d, tree: t, rock: k, x: x, z: z };
+      });
+    });
+    if (!best) return null;
+    var dx = r.x - best.x, dz = r.z - best.z, len = Math.hypot(dx, dz) || 1;
+    return { tree: best.tree, rock: best.rock, x: best.x, z: best.z, player: { x: best.x + dx / len * 3, z: best.z + dz / len * 3 } };
+  }
+
+  /** Applies a hash's #follow once at boot. deps: { friend: { debugFollow(id, spot) }, plan, kindOf, ref? (default: the #at point, else the spawn),
+   *  teleport?(x, z) (only used when the hash has no #at, to stand the player by the pair) }. True only when the friend was started. Never throws. */
+  function applyFollow(hash, deps) {
+    try {
+      deps = deps || {};
+      var id = parseFollow(hash, deps.known);
+      if (!id || !deps.friend || typeof deps.friend.debugFollow !== 'function') return false;
+      var at = parseAt(hash), spot = followSpot(deps.plan, deps.kindOf, at || deps.ref);
+      if (!spot) return false;
+      if (!at && typeof deps.teleport === 'function') deps.teleport(spot.player.x, spot.player.z);
+      return !!deps.friend.debugFollow(id, { x: spot.x, z: spot.z });
+    } catch (e) { return false; }
+  }
+
+  SA.debug = { parseAt: parseAt, teleport: teleport, setHandler: setHandler, applyHash: applyHash, boards: BOARDS.slice(), parseOpen: parseOpen, applyOpen: applyOpen,
+    parseFollow: parseFollow, followSpot: followSpot, applyFollow: applyFollow };
 })(typeof window !== 'undefined' ? window : globalThis);

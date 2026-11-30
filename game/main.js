@@ -22,6 +22,12 @@
     try {
       if (SA.debug && stage.rig && stage.rig.teleport) { SA.debug.setHandler(stage.rig.teleport); SA.debug.applyHash(root.location && root.location.hash); }
     } catch (e) { report('debug.teleport', e); }
+    // AS-0617 debug: index.html#follow=<animalId> starts with that animal following you, by a tree and a rock (combines with #at=).
+    try {
+      if (SA.debug && SA.debug.applyFollow && SA.decorPlan && SA.friend && stage.rig) SA.debug.applyFollow(root.location && root.location.hash, {
+        friend: SA.friend, plan: SA.decorPlan.plan(), teleport: stage.rig.teleport, ref: stage.rig.getPlayer(),
+        kindOf: function (id) { var d = SA.data.get('decor', id); return !d || !d.solid ? null : d.kind ? 'tree' : d.height && !d.prick ? 'rock' : null; } });
+    } catch (e) { report('debug.follow', e); }
     var ctl = null, unlocks = null, hintFlow = null;
     // A soft pop on every animal / body-part pick (wrong picks also get their boing from the round/care controllers).
     try { SA.pickSfx.install(); } catch (e) { report('pickSfx.start', e); }

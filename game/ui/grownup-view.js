@@ -40,7 +40,13 @@
 
     var page = el('div', 'position:fixed;inset:0;z-index:10;display:none;flex-direction:column;background:rgba(36,84,58,.96);padding:12px;box-sizing:border-box;overflow:auto;');
     var head = el('div', 'display:flex;align-items:center;gap:.6em;color:#fff8d6;font:700 2rem system-ui,sans-serif;margin-bottom:.6em;');
-    var title = el('div', 'flex:1;min-width:0;overflow-wrap:anywhere;', SA.grownupGate.ICON + ' ' + SA.grownupGate.TITLE.es);
+    var title = el('div', 'flex:1;min-width:0;overflow-wrap:anywhere;', '');
+    // AS-0601: the header follows settings.english like the 3D poster (same title data); refreshed each time the page opens.
+    function setTitle() {
+      var en = !!SA.settings.get().english;
+      title.textContent = SA.grownupGate.ICON + ' ' + (SA.posterLayout && SA.posterLayout.titleFor ? SA.posterLayout.titleFor('grownup', en) : SA.grownupGate.TITLE.es);
+    }
+    setTitle();
     var closeBtn = button('✕', function () { setOpen(false); }, 'width:64px;height:64px;font-size:1.8rem;flex:none;');
     closeBtn.setAttribute('aria-label', 'Cerrar');
     head.appendChild(title); head.appendChild(closeBtn);
@@ -133,6 +139,7 @@
     function setOpen(on) {
       if (on === opened) return;
       opened = on;
+      if (on) setTitle();
       stopTimer(); gate.reset();
       fill.style.width = '0%';
       gateBox.style.display = 'flex'; panel.style.display = 'none'; clear(panel);   // always locked again

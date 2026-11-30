@@ -123,5 +123,13 @@
     return src.lines ? src.lines[k].slice() : [src.titles[k]];
   }
 
-  SA.posterLayout = { compute: compute, forPoster: forPoster, linesFor: linesFor, specs: SPECS, edges: edges, overlaps: overlaps, TITLE_BLOCKS_H: TITLE_BLOCKS_H };
+  /** AS-0601: the one-line title of a named poster in a language (the same data the 3D poster draws), so DOM pages follow settings.english too. */
+  function titleFor(name, english) {
+    var src = SPECS[name];
+    if (!src) return '';
+    var t = src.titles;
+    return english && t.en != null ? t.en : t.es;
+  }
+
+  SA.posterLayout = { compute: compute, forPoster: forPoster, linesFor: linesFor, titleFor: titleFor, specs: SPECS, edges: edges, overlaps: overlaps, TITLE_BLOCKS_H: TITLE_BLOCKS_H };
 })(typeof window !== 'undefined' ? window : globalThis);

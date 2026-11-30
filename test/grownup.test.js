@@ -190,3 +190,25 @@ test('AS-0532: the poster title follows settings.english: Spanish by default, En
     assert.ok(w <= lay.parts.title.w + 1e-6, 'title fits its band (en=' + en + ')');
   }
 });
+
+test('AS-0601: the DOM header follows settings.english (same titles as the 3D poster), refreshed each time it opens', () => {
+  const SA = loadGame([...BASE.slice(0, -1), 'game/poster-layout.js', BASE[BASE.length - 1]]);
+  assert.equal(SA.posterLayout.titleFor('grownup', false), 'Para grandes');
+  assert.equal(SA.posterLayout.titleFor('grownup', true), 'For grown-ups');
+  const view = SA.grownupView.create(fakeDoc(), {});
+  const head = () => view.element.children[0].children[0].textContent;
+  assert.equal(head(), '🔒 Para grandes');
+  SA.settings.setEnglish(true);
+  view.open();
+  assert.equal(head(), '🔒 ' + SA.posterLayout.linesFor('grownup', true)[0]);
+  assert.equal(head(), '🔒 For grown-ups');
+  view.close(); SA.settings.setEnglish(false); view.open();
+  assert.equal(head(), '🔒 Para grandes');
+});
+
+test('AS-0601: without the poster layout the DOM header stays Spanish', () => {
+  const SA = loadGame(BASE);
+  const view = SA.grownupView.create(fakeDoc(), {});
+  SA.settings.setEnglish(true); view.open();
+  assert.equal(view.element.children[0].children[0].textContent, '🔒 Para grandes');
+});

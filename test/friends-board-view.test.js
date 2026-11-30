@@ -198,3 +198,20 @@ test('AS-0532: the board title follows settings.english: Spanish by default, Eng
     assert.ok(w <= lay.parts.title.w + 1e-6, 'title fits its band (en=' + en + ')');
   }
 });
+
+test('AS-0601: the DOM header follows settings.english (same titles as the 3D poster), refreshed on open and redraw', () => {
+  const { SA } = boot();
+  assert.equal(SA.posterLayout.titleFor('amigos', false), 'Mis amigos');
+  assert.equal(SA.posterLayout.titleFor('amigos', true), 'My friends');
+  assert.equal(SA.posterLayout.titleFor('nope', true), '');
+  const view = SA.friendsBoardView.create(fakeDoc(), {});
+  const head = () => view.element.children[0].children[0].textContent;
+  assert.equal(head(), '🐾 Mis amigos');
+  SA.save.update({ settings: { english: true } });
+  view.open();
+  assert.equal(head(), '🐾 ' + SA.posterLayout.linesFor('amigos', true)[0]);
+  assert.equal(head(), '🐾 My friends');
+  SA.save.update({ settings: { english: false } });
+  view.render();
+  assert.equal(head(), '🐾 Mis amigos');
+});

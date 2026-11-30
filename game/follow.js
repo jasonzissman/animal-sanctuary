@@ -35,7 +35,10 @@
   var GAP_MIN = 1.5, GAP_STOP = 1.75, GAP_START = 2;   // distances to the leader (arm's length rule)
   var POP_DIST = 12, STUCK_SECONDS = 2, STUCK_PROGRESS = 0.3;   // stuck: under 0.3 units of net progress toward the target
   var BODY = 0.4;             // follower body radius (added to each solid's radius; two followers keep 2 x BODY apart)
-  var CRUMB = 0.5;            // spacing of the leader's breadcrumbs
+  var MATE_R = 0.7;           // another follower's radius for the mutual spacing (AS-0609): two followers keep MATE_R + BODY = 1.1 apart, even sharing a lane after a side flip
+  var LEADER_JUMP = 1.5;      // a leader that moves farther than this in ONE frame did not walk there (a lane flip): its old crumbs are dropped
+  var LEADER_KEY = {};       // stands for "walking straight at the leader" (no crumb) in the stuck mark
+  var CRUMB = 0.5;           // spacing of the leader's breadcrumbs
   var REACH = 0.4;            // a crumb this close counts as reached
   var MAX_TRAIL = 120, MAX_DT = 0.1, EDGE = 0.5;
   var MIN_SPEED = 3.5, MAX_SPEED = 9, CATCH_UP = 1.2, BACK_SPEED = 2.5, TURN_RATE = 8;
@@ -106,6 +109,10 @@
 
   /** Leader breadcrumb trail. A jump that travels more than HOP_GAP leaves one `hop` crumb at the landing spot. */
   function record(f, leader, solids) {
+    // AS-0609: the leader point jumped (SA.heel flipped to the other lane): the old lane's crumbs lead across the player, so start fresh.
+    var was = f.leadAt;
+    f.leadAt = { x: leader.x, z: leader.z };
+    if (was && dist(was, leader) > LEADER_JUMP && !f.hop) { f.trail = []; f.mark = null; f.pendingHop = false; }
     if (num(leader.lift, 0) > AIR_LIFT) { f.pendingHop = true; return; }
     var last = f.trail.length ? f.trail[f.trail.length - 1] : null;
     var far = !last || dist(last, leader) >= CRUMB;
@@ -254,9 +261,9 @@
 
     var speed = clamp(MIN_SPEED + CATCH_UP * (d - GAP_STOP), MIN_SPEED, MAX_SPEED) * (f.swim ? SWIM_SPEED : 1);
     var before = dist(f, target);
-    var m = f.mark;
-    if (!m || m.target !== target) {                  // a new target (e.g. a crumb was reached) counts as progress
-      m = f.mark = { x: f.x, z: f.z, ux: (target.x - f.x) / Math.max(before, 0.001), uz: (target.z - f.z) / Math.max(before, 0.001), target: target };
+    var m = f.mark, key = f.trail.length ? target : LEADER_KEY;   // AS-0609: a leader point rebuilt every frame (SA.heel) is still ONE target
+    if (!m || m.target !== key) {                     // a new target (e.g. a crumb was reached) counts as progress
+      m = f.mark = { x: f.x, z: f.z, ux: (target.x - f.x) / Math.max(before, 0.001), uz: (target.z - f.z) / Math.max(before, 0.001), target: key };
       f.stuck = 0;
     }
     var r2 = walk(f, target.x, target.z, Math.min(speed * dt, Math.max(before, 0.001)), solids);
@@ -273,7 +280,7 @@
     return settle(f);
   }
 
-  function mate(o) { var s = [o.x, o.z, BODY]; s.mate = true; return s; }
+  function mate(o) { var s = [o.x, o.z, MATE_R]; s.mate = true; return s; }
 
   /** A line of followers:followers[0] trails the player, each next one trails the one ahead and avoids the others. */
   function stepAll(followers, player, solids, dt) {
@@ -297,5 +304,5 @@
   }
 
   SA.follow = { GAP_MIN: GAP_MIN, GAP_STOP: GAP_STOP, GAP_START: GAP_START, POP_DIST: POP_DIST, STUCK_SECONDS: STUCK_SECONDS,
-    BODY: BODY, SWIM_SPEED: SWIM_SPEED, swimY: swimY, HOP_HEIGHT: HOP_HEIGHT, create: create, step: step, stepAll: stepAll, stepGroup: stepGroup, free: free, open: open };
+    BODY: BODY, SWIM_SPEED: SWIM_SPEED, swimY: swimY, HOP_HEIGHT: HOP_HEIGHT, create: create, step: step, stepAll: stepAll, stepGroup: stepGroup, free: free, open: open, MATE_R: MATE_R };
 })(typeof window !== 'undefined' ? window : globalThis);

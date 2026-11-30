@@ -244,8 +244,8 @@ test('SA.follow.stepGroup: every follower trails the player and they keep apart'
   const p = { x: -10, z: 10, heading: Math.PI / 2, lift: 0 };
   const fs = [SA.follow.create({ x: -12, z: 10 }), SA.follow.create({ x: -12, z: 10.2 })];
   for (let t = 0; t < 5; t += DT) { p.x += 4 * DT; SA.follow.stepGroup(fs, p, [], DT); }
-  fs.forEach((f) => assert.ok(d(f, p) < 3, 'close behind'));
-  assert.ok(d(fs[0], fs[1]) >= 0.7);
+  fs.forEach((f) => assert.ok(d(f, p) < 3.6, 'close behind'));   // AS-0609: mates keep 1.1 apart (was 0.8), so one on the same line trails a bit farther
+  assert.ok(d(fs[0], fs[1]) >= 1.0);
   assert.equal(SA.follow.stepGroup([], p, [], DT).length, 0);
 });
 

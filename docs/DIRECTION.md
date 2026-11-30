@@ -133,7 +133,9 @@ current; when your change sets or changes something future tickets must follow, 
   (a point 1.7 m to the player's side, kept side flips only when blocked) instead of the player's own footprints, so it walks beside-and-behind and
   stays out of the lower middle of the frame (`SA.heel.offscreen`). Mission followers heel the same way (AS-0472): `SA.missionBaby` takes the left lane,
   `SA.missionFriends` give each invited friend its own `SA.heel.slot(index)` (sides alternate, every second one a row further back), passed to
-  `SA.follow.stepGroup(..., leaders)`. New followers must heel too, never trail the raw footprints.
+  `SA.follow.stepGroup(..., leaders)`. New followers must heel too, never trail the raw footprints. (AS-0609: followers keep `MATE_R + BODY` = 1.1 apart,
+  also when a side flip puts two in one lane; a leader point that jumps > 1.5 in one frame drops the follower's old crumbs; a heel point rebuilt every
+  frame counts as one target for the stuck timer, so a steadily trailing follower is not popped.)
 - **The chase camera shows what is above you (AS-0116).** Near tree animals or up in a canopy it eases back and tilts
   up on its own so birds and monkeys are on screen; on open ground it eases back to normal. Still one camera, no
   button to learn (`SA.camera.frameAbove` in `game/camera-frame.js`: extra distance, lower pitch, higher look-at, small fov

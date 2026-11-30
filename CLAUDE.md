@@ -58,6 +58,9 @@ stale). If a commit skips the hook, run `npm run bundle` and commit `dist/santua
   in `game/data/vocab.js`. It falls back to `speechSynthesis` (es-ES/es-MX) when a clip is missing, and to text
   when muted. The `AudioContext` is created/resumed on the first user gesture. Every prompt has a Replay button.
   There is always a visible Mute toggle.
+  **One voice (Piper):** the clips are rendered by hand with Piper (`docs/VOICES.md`). Agents must NOT render new
+  vocab keys with macOS `say` (`scripts/voices.js` refuses unless `--allow-mixed`): new keys stay clipless
+  (speechSynthesis fallback) until the next hand Piper render; `node scripts/voices.js --list --missing` shows them.
 - Keep each file focused (aim for < ~300 lines). Prefer adding a new module over growing a big one.
 
 ## SDLC contract (agentic-sdlc reads these files)

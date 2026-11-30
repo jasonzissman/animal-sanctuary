@@ -2,7 +2,8 @@
  * is unit-tested in node:vm with stubs. It replaces "the photo answers the round" (AS-0084) and has the same controller API as
  * SA.prompt.createController, so game/main.js, SA.reroll and SA.hintFlow treat both alike.
  *
- *   var flow = SA.missionFlow.create({ mission, view, fx?, audio?, care?, later?, biomeFx?, onProgress? })
+ *   var flow = SA.missionFlow.create({ mission, view, fx?, audio?, care?, later?, biomeFx?, onProgress?, tap? })
+ *     tap  SA.animalTap instance (AS-0642): a wrong find pick calls tap.feedback(p, { wrong: true }) to name the tapped animal
  *     mission    SA.mission.create(...)       care   SA.careFlow instance (offer(animalId, force, kind) / active / onPick / replay)
  *   flow.begin(animalId?)  starts a mission: the clue on the card, spoken (step find). With o.gated (AS-0225) it needs the nearby animal's id
  *   flow.pause()      a story mission started (SA.focus): the clue/help/photo on screen is cleared quietly; begin() then does nothing
@@ -190,7 +191,10 @@
       if (res.status === 'wrong') {
         sfx('boing');
         react(p.animalId, 'wobble');
-        view.toast('¡Casi! 🙈');
+        // AS-0642: the tapped animal is named too (voice + "¡Casi! 🙈 🦊 el zorro"); no penalty, the mission goes on.
+        var named = null;
+        try { named = o.tap ? o.tap.feedback(p, { wrong: true }) : null; } catch (e) { named = null; }
+        if (!named) view.toast('¡Casi! 🙈');
         view.shake();
       } else if (res.status === 'found') {
         m.answerId = p.animalId;        // the hint arrow and Replay now follow the animal that was found

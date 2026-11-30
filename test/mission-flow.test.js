@@ -91,6 +91,35 @@ test('a different animal is a gentle boing and wobble with no penalty', () => {
   assert.equal(t.care.offers.length, 0);
 });
 
+test('AS-0642: a wrong find pick names the tapped animal through the animalTap feedback; the mission goes on, no penalty', () => {
+  const calls = [];
+  const tap = { feedback: (p, o) => { calls.push([p, o]); return { animalId: p.animalId }; } };
+  const t = setup({ extra: { tap } });
+  const m = t.flow.begin();
+  t.toasts.length = 0;
+  const pick = { animalId: other(t.SA, m), part: 'cola' };
+  assert.equal(t.flow.onPick(pick).status, 'wrong');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], pick);
+  assert.equal(calls[0][1].wrong, true);
+  assert.ok(t.sfx.includes('boing'), 'existing boing kept');
+  assert.ok(t.played.some(([a, n]) => a === pick.animalId && n === 'wobble'), 'existing wobble kept');
+  assert.ok(!t.toasts.includes('¡Casi! 🙈'), 'the tap feedback owns the combined toast');
+  assert.equal(m.step, 'find');
+  assert.equal(t.SA.save.get().stars, 0);
+  assert.equal(t.flow.onPick({ animalId: m.answerIds[0], part: 'cuerpo' }).status, 'found', 'the round continues');
+});
+
+test('AS-0642: a wrong find pick falls back to the plain "¡Casi!" toast when the tap feedback names nothing or throws', () => {
+  for (const tap of [{ feedback: () => null }, { feedback: () => { throw new Error('x'); } }]) {
+    const t = setup({ extra: { tap } });
+    const m = t.flow.begin();
+    t.toasts.length = 0;
+    assert.equal(t.flow.onPick({ animalId: other(t.SA, m), part: 'cola' }).status, 'wrong');
+    assert.deepEqual(t.toasts, ['¡Casi! 🙈']);
+  }
+});
+
 test('the first help task starts on the found animal with no random chance, once its name is said', () => {
   const t = setup();
   const m = t.flow.begin();

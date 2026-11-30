@@ -13318,15 +13318,21 @@
           c.ball(0.4, 0.035, 0.4, 0xc8913a, 0, 1.61, 0, g); c.ball(0.23, 0.14, 0.23, 0xd9a64a, 0, 1.69, 0, g); c.ball(0.235, 0.03, 0.235, 0xb4423a, 0, 1.63, 0, g);
         }),
         gafas: hair(function (g) {   // square bright frames (they show on every skin tone) round each eye, a bridge and arms that run back to the ears
-          var Z = 0.24;   // just in front of the face at the eyes (the head surface is z ~0.23 there)
-          [-0.09, 0.09].forEach(function (x) {
-            c.box(0.16, 0.018, 0.02, FRAME, x, 1.43, Z, g); c.box(0.16, 0.018, 0.02, FRAME, x, 1.325, Z, g);   // top bar sits under the eyebrows (1.44+)
-            c.box(0.018, 0.12, 0.02, FRAME, x - 0.075, 1.38, Z, g); c.box(0.018, 0.12, 0.02, FRAME, x + 0.075, 1.38, Z, g);
+          // The head is a sphere (r 0.26): its surface is z ~0.25 beside the nose but only ~0.19 at the frame's outer corners (x 0.165), so a flat
+          // frame at z 0.24 floated there (AS-0515). Each lens's top and bottom bars are two angled segments that follow the curve instead:
+          // PATH = [x, z] at the inner edge, the lens centre and the outer edge (the centre is a little proud of the chord so it never sinks in).
+          var PATH = [[0.015, 0.25], [0.09, 0.238], [0.165, 0.198]];
+          function seg(s, a, b, y) {   // a bar from PATH point a to b (mirrored for the left lens)
+            var dx = b[0] - a[0], dz = b[1] - a[1];
+            c.box(Math.sqrt(dx * dx + dz * dz) + 0.01, 0.018, 0.02, FRAME, s * (a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, g).rotation.y = s * Math.atan2(-dz, dx);
+          }
+          [-1, 1].forEach(function (s) {
+            [1.43, 1.325].forEach(function (y) { seg(s, PATH[0], PATH[1], y); seg(s, PATH[1], PATH[2], y); });   // the top bar sits under the eyebrows (1.44+)
+            c.box(0.018, 0.12, 0.02, FRAME, s * PATH[0][0], 1.38, PATH[0][1], g); c.box(0.018, 0.12, 0.02, FRAME, s * PATH[2][0], 1.38, PATH[2][1], g);   // inner and outer verticals
           });
-          c.box(0.06, 0.018, 0.02, FRAME, 0, 1.39, 0.245, g);
-          [-1, 1].forEach(function (s) {   // from the outer corner of the frame (x 0.17, z 0.23) to the ear (x 0.255, z 0.02), hugging the head
-            c.box(0.02, 0.018, 0.23, FRAME, s * 0.2125, 1.39, 0.125, g).rotation.y = -s * 0.384;
-          });
+          c.box(0.06, 0.018, 0.02, FRAME, 0, 1.39, 0.25, g);
+          var ARM = [[0.165, 0.2], [0.205, 0.162], [0.245, 0.087], [0.257, 0.03]];   // from the frame's outer corner round the temple to the ear, on the head's curve
+          [-1, 1].forEach(function (s) { for (var i = 0; i < ARM.length - 1; i++) seg(s, ARM[i], ARM[i + 1], 1.39); });
         })
       },
       gender: {

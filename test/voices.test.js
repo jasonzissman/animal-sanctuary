@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import { loadGame } from './helpers/vm.js';
 import {
   clipName, parseVoices, pickVoice, renderClipsJs, loadManifest, generate, CLIPS_FILE, isCoreKey, MANIFEST_FILES, CENSUS_KEYS, NIGHT_KEYS,
-  CENSUS_TICK_KEYS, SIZE_BUDGET
+  CENSUS_TICK_KEYS, SIZE_BUDGET, renderClip
 } from '../scripts/voices.js';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -406,4 +406,46 @@ test('every mission intro line and the scientist board lines are planned core cl
     assert.ok(k && planned.clips[k], 'no planned clip for: ' + t);
     assert.equal(es.get(k), t);
   }
+});
+
+test('the planned core clip set fits SIZE_BUDGET at the committed per-clip size (AS-0588)', () => {
+  assert.equal(SIZE_BUDGET, 3 * 1024 * 1024, 'the budget is not raised to make the check pass');
+  const planned = generate({ root: ROOT, exec: () => { throw new Error('must not run'); }, listOnly: true, core: true });
+  const keys = Object.keys(planned.clips);
+  const es = new Map(loadManifest(ROOT).map((e) => [e.key, e.es]));
+  const dir = path.join(ROOT, 'assets/voice');
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.m4a'));
+  assert.ok(files.length >= 30);
+  const bufs = files.map((f) => fs.readFileSync(path.join(dir, f)));
+  // Literal check: every planned clip as large as the largest committed clip.
+  const worstClip = Math.max(...bufs.map((b) => b.length));
+  assert.ok(keys.length * worstClip <= SIZE_BUDGET, `${keys.length} clips x ${worstClip} B = ${keys.length * worstClip} B > ${SIZE_BUDGET}`);
+  // Length-aware check: fixed container bytes per clip + audio bytes per spoken character, both worst case from committed clips.
+  const audio = bufs.map((b) => b.readUInt32BE(b.indexOf('mdat', 0, 'latin1') - 4));
+  const header = Math.max(...bufs.map((b, i) => b.length - audio[i]));
+  const byPath = new Map(Object.entries(planned.clips).map(([k, p]) => [p, k]));
+  const perChar = Math.max(...files.map((f, i) => audio[i] / es.get(byPath.get('assets/voice/' + f)).length));
+  const total = keys.reduce((s, k) => s + header + perChar * es.get(k).length, 0);
+  assert.ok(total <= SIZE_BUDGET, `estimated core set ${Math.round(total)} B > ${SIZE_BUDGET}`);
+});
+
+test('committed clips are planned core clips without free padding (AS-0588)', () => {
+  const dir = path.join(ROOT, 'assets/voice');
+  const planned = generate({ root: ROOT, exec: () => { throw new Error('must not run'); }, listOnly: true, core: true });
+  const paths = new Set(Object.values(planned.clips));
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.m4a'))) {
+    assert.ok(paths.has('assets/voice/' + f), f + ' is not a planned core clip');
+    assert.equal(fs.readFileSync(path.join(dir, f)).indexOf('free', 0, 'latin1'), -1, f + ' still has a free padding box');
+  }
+});
+
+test('renderClip strips the free padding box say leaves in the AAC file (AS-0588)', () => {
+  const root = tempRoot();
+  const box = (t, p) => { const b = Buffer.alloc(8 + p.length); b.writeUInt32BE(b.length, 0); b.write(t, 4, 'latin1'); p.copy(b, 8); return b; };
+  const clip = Buffer.concat([box('ftyp', Buffer.alloc(8)), box('moov', box('trak', Buffer.alloc(4))), box('free', Buffer.alloc(500)), box('mdat', Buffer.from('xy'))]);
+  const exec = (cmd, args) => { if (cmd === 'say') { fs.writeFileSync(args[args.indexOf('-o') + 1], clip); } return ''; };
+  const dest = path.join(root, 'out.m4a');
+  renderClip({ exec, voice: 'Paulina', text: 'hola', dest, tmpDir: root });
+  assert.equal(fs.readFileSync(dest).length, clip.length - 508);
+  assert.equal(fs.existsSync(dest + '.part.m4a'), false);
 });

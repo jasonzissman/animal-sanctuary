@@ -16,6 +16,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { stripFree } from './voice-trim.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const CLIP_DIR = 'assets/voice';
@@ -62,6 +63,7 @@ export const AVATAR_KEYS = [
 export const CORE_KEYS = ['number:un', 'number:una', ...CENSUS_KEYS, ...CENSUS_TICK_KEYS, ...NIGHT_KEYS, ...AVATAR_KEYS];
 /** True when a vocab key belongs in the core (classroom) clip set. */
 export const isCoreKey = (key) => CORE_GROUPS.includes(key.split(':')[0]) || CORE_KEYS.includes(key);
+// Unchanged (AS-0588): the core set fits it by trimming padding from each clip (scripts/voice-trim.js), not by raising it.
 export const SIZE_BUDGET = 3 * 1024 * 1024;
 const PREFERRED = ['paulina', 'monica'];
 
@@ -146,7 +148,9 @@ export function renderClip({ exec, voice, text, dest, tmpDir }) {
       fs.rmSync(aiff, { force: true });
     }
   }
-  fs.renameSync(part, dest);
+  // Drop say's ~31 KB `free` padding box (AS-0588): it is ~90% of a short clip and the audio stays bit-identical.
+  fs.writeFileSync(dest, stripFree(fs.readFileSync(part)));
+  fs.rmSync(part, { force: true });
 }
 
 /**
@@ -204,6 +208,9 @@ export function generate({ root = ROOT, force = false, core = false, voice = nul
   for (const e of loadManifest(root)) {
     const file = path.join(outDir, clipName(e.key) + '.m4a');
     if (fs.existsSync(file)) {
+      const raw = fs.readFileSync(file);
+      const slim = stripFree(raw); // clips rendered before AS-0588 still carry the padding box
+      if (slim !== raw) fs.writeFileSync(file, slim);
       result.clips[e.key] = `${CLIP_DIR}/${clipName(e.key)}.m4a`;
       result.bytes += fs.statSync(file).size;
     }

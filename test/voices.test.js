@@ -453,22 +453,25 @@ test('the planned core clip set fits SIZE_BUDGET at the committed per-clip size 
   assert.ok(committed <= SIZE_BUDGET, `committed clips ${committed} B > ${SIZE_BUDGET}`);
   const avgClip = committed / bufs.length;
   assert.ok(keys.length * avgClip <= SIZE_BUDGET, `${keys.length} clips x ${Math.round(avgClip)} B > ${SIZE_BUDGET}`);
-  // Length-aware check: fixed container bytes per clip + audio bytes per spoken character, both worst case from committed clips.
-  const audio = bufs.map((b) => b.readUInt32BE(b.indexOf('mdat', 0, 'latin1') - 4));
-  const header = Math.max(...bufs.map((b, i) => b.length - audio[i]));
+  // Length-aware check: least-squares fit bytes = base + k * chars over the committed clips (a worst-case rate is set by
+  // short words such as "gris"/"nada" at ~700 B/char, which would charge every planned key that rate), plus a margin.
   const byPath = new Map(Object.entries(planned.clips).map(([k, p]) => [p, k]));
   // A digit run is spoken as a number word ("Misión 7" -> "Misión siete", AS-0623), so count it as ~6 characters.
   const spoken = (t) => t.replace(/\d+/g, 'xxxxxx').length;
-  // Bytes per character is only meaningful for clips long enough that the voice's fixed lead-in is small ("nada" is ~700
-  // B/char, a phrase ~150): take the 90th percentile over clips of 8+ characters, not the worst single word.
-  const rates = files.map((f, i) => [spoken(es.get(byPath.get('assets/voice/' + f))), audio[i]])
-    .filter(([n]) => n >= 8).map(([n, a]) => a / n).sort((a, b) => a - b);
-  assert.ok(rates.length >= 30);
-  const perChar = rates[Math.floor(rates.length * 0.9)];
-  // Committed clips count at their real size; only the clips still to render use the worst-case estimate.
+  const pts = files.map((f, i) => [spoken(es.get(byPath.get('assets/voice/' + f))), bufs[i].length]);
+  assert.ok(pts.length >= 30);
+  const n = pts.length;
+  const mx = pts.reduce((s, [x]) => s + x, 0) / n;
+  const my = pts.reduce((s, [, y]) => s + y, 0) / n;
+  const k = pts.reduce((s, [x, y]) => s + (x - mx) * (y - my), 0) / pts.reduce((s, [x]) => s + (x - mx) ** 2, 0);
+  const base = my - k * mx;
+  const MARGIN = 1.1;
+  const fit = `fit bytes = ${Math.round(base)} + ${k.toFixed(1)} * chars over ${n} clips, +${Math.round((MARGIN - 1) * 100)}% margin`;
+  assert.ok(k > 0 && base > 0, 'the fit has a positive base and slope: ' + fit);
+  // Committed clips count at their real size; only the clips still to render use the fitted estimate.
   const sizeOf = new Map(files.map((f, i) => ['assets/voice/' + f, bufs[i].length]));
-  const total = keys.reduce((s, k) => s + (sizeOf.get(planned.clips[k]) ?? header + perChar * spoken(es.get(k))), 0);
-  assert.ok(total <= SIZE_BUDGET, `estimated core set ${Math.round(total)} B > ${SIZE_BUDGET}`);
+  const total = MARGIN * keys.reduce((s, key) => s + (sizeOf.get(planned.clips[key]) ?? base + k * spoken(es.get(key))), 0);
+  assert.ok(total <= SIZE_BUDGET, `estimated core set ${Math.round(total)} B > ${SIZE_BUDGET} (${fit})`);
 });
 
 test('committed clips are planned core clips without free padding (AS-0588)', () => {

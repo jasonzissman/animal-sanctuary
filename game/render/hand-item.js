@@ -1,7 +1,7 @@
 /* SA.render.createHandItem(THREE, { hand, getEquipped }) -> { group, update(), current() }
  * Shows the equipped item as a small low-poly model in the avatar's hand. `hand` is the avatar's arm pivot (avatar.parts.armR),
  * so the model walks, swings and climbs with the kid. The model is built from the item's spec in game/data/hand-models.js
- * (boxes, cylinders, spheres and cones with flat materials). update() (call it every frame) compares getEquipped() (default
+ * (rounded capsules, cylinders, spheres and cones with flat materials; never boxes, AS-0597). update() (call it every frame) compares getEquipped() (default
  * SA.inventory.equipped) with what is in hand: a change swaps the model, null removes it. Cheap when nothing changed.
  * The group lives under the avatar, never under the animals, so it is never part of any pick volume.
  */
@@ -12,9 +12,17 @@
 
   var HOLD = { x: 0, y: -0.45, z: 0.06, tilt: -1.1 };   // the fist (arm pivot is the shoulder; the arm is 0.45 long); tilted forward so it reads from behind
 
+  // A capsule (cylinder with hemispherical ends) as a lathe: radius r, total length len, centred on the origin along y.
+  function capsule(THREE, r, len) {
+    var half = len / 2 - r, pts = [], i, a;
+    for (i = 0; i <= 3; i++) { a = -Math.PI / 2 + (i * Math.PI) / 6; pts.push(new THREE.Vector2(i === 0 ? 0 : r * Math.cos(a), -half + r * Math.sin(a))); }
+    for (i = 1; i <= 3; i++) { a = (i * Math.PI) / 6; pts.push(new THREE.Vector2(i === 3 ? 0 : r * Math.cos(a), half + r * Math.sin(a))); }
+    return new THREE.LatheGeometry(pts, 8);
+  }
+
   function geometry(THREE, p) {
     var s = p.size;
-    if (p.shape === 'box') return new THREE.BoxGeometry(s[0], s[1], s[2]);
+    if (p.shape === 'capsule') return capsule(THREE, s[0], s[1]);
     if (p.shape === 'cylinder') return new THREE.CylinderGeometry(s[0], s[1], s[2], 8);
     if (p.shape === 'sphere') return new THREE.SphereGeometry(s[0], 8, 6);
     return new THREE.ConeGeometry(s[0], s[1], 8);

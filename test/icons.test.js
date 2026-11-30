@@ -100,5 +100,5 @@ test('holding las pinzas has a small tweezers hand model of simple primitives', 
   const SA = loadGame(DATA);
   const m = SA.data.get('handmodels', 'pinzas');
   assert.ok(m && m.parts.length >= 3 && m.parts.length <= 8);
-  assert.ok(m.parts.every((p) => p.shape === 'box' && Math.max(...p.size) <= 0.2), 'small silver and blue boxes');
+  assert.ok(m.parts.every((p) => p.shape === 'capsule' && Math.max(...p.size) <= 0.2), 'small silver and blue rounded capsules (AS-0597)');
 });

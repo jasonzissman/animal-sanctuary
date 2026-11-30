@@ -299,6 +299,21 @@ test('short, buzz and long hair end in a scalloped nape, not one level line (AS-
   }
 });
 
+test('the side nape tufts are turned to lie along the head\'s curve, the centre one is not (AS-0614)', () => {
+  const S = loadGame(STYLED);
+  for (const id of ['short', 'buzz']) {
+    const a = S.render.createAvatar(THREE, S.avatar.apply(S.avatar.defaults(), 'hairStyle', id));
+    const group = a.group.children[0].children.find((g) => g.children.length >= 2 && g.children.every((m) => m.material && (m.material.color === 0x5a3a22 || m.material.color === 0xf08bb0)));
+    const tufts = group.children.filter((m) => m.geometry.r === 1 && m.position.z < -0.15 && m.position.y < 1.3);
+    assert.ok(tufts.length >= 3, `${id}: three nape tufts`);
+    for (const t of tufts) {
+      const turn = t.rotation.y || 0;
+      if (Math.abs(t.position.x) < 0.01) assert.equal(turn, 0, `${id}: the centre tuft faces straight back`);
+      else assert.ok(turn * t.position.x < 0 && Math.abs(turn) < 0.6, `${id}: a side tuft turns toward the back (not away from it)`);
+    }
+  }
+});
+
 test('the girl\'s lashes are thin round tubes at the outer eye corners (AS-0594)', () => {
   const S = loadGame(STYLED);
   const girl = S.render.createAvatar(THREE, S.avatar.apply(S.avatar.defaults(), 'gender', 'girl'));

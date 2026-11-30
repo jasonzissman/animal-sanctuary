@@ -38,7 +38,7 @@
       var edge = 1.35 + (R || 0.285) * Math.cos(nape || 1.85);
       [[0, edge - 0.027, 0.075, 0.05], [-1, edge - 0.002, 0.055, 0.04], [1, edge - 0.002, 0.055, 0.04]].forEach(function (t) {
         var x = t[0] * 0.105, zz = -Math.sqrt(Math.max(0.0001, 0.2625 * 0.2625 - x * x - (t[1] - 1.35) * (t[1] - 1.35)));   // on the head's surface at that height
-        c.ball(t[2], t[3], thick, HAIR, x, t[1], zz - thick * 0.4 + 0.02, g);
+        c.ball(t[2], t[3], thick, HAIR, x, t[1], zz - thick * 0.4 + 0.02, g).rotation.y = -Math.atan2(x, -zz);   // AS-0614: turned to lie along the curve of the head, so a side tuft's outer end does not poke out past the cap from behind
       });
     }
     function strand(pts, g) {   // a curved, tapered lock: round joints [x, y, z, radius] joined by tapered tubes (no boxes, no flat ends)
@@ -59,7 +59,8 @@
         }),
         long: hair(function (g) {   // a tapered curtain down the back and a soft lock at each side; it ends above the shoulders (y ~1.04)
           cap(g, 0.285, 1.7);
-          c.ball(0.245, 0.13, 0.1, HAIR, 0, 1.33, -0.185, g); c.ball(0.18, 0.15, 0.075, HAIR, 0, 1.22, -0.215, g);
+          c.ball(0.23, 0.13, 0.1, HAIR, 0, 1.33, -0.185, g);   // AS-0614: 0.23 wide (was 0.245) so its ends stay within the cap's silhouette
+ c.ball(0.18, 0.15, 0.075, HAIR, 0, 1.22, -0.215, g);
           c.ball(0.1, 0.08, 0.06, HAIR, 0, 1.12, -0.215, g); [-1, 1].forEach(function (s) { c.ball(0.065, 0.08, 0.05, HAIR, s * 0.14, 1.17, -0.2, g); });   // AS-0596: a tapered, scalloped end: a low centre lock and two shorter ones, not one flat hem
           [-1, 1].forEach(function (s) { strand([[s * 0.245, 1.44, 0.07, 0.04], [s * 0.255, 1.34, 0.08, 0.04], [s * 0.25, 1.24, 0.06, 0.033], [s * 0.245, 1.17, 0.05, 0.02]], g); });
         }),

@@ -401,6 +401,8 @@ test('render: the water sheet hangs in front of the cliff face, covers the tunne
       const wc = new THREE.Box3().setFromObject(cliff).getCenter(new THREE.Vector3()), ws = new THREE.Box3().setFromObject(sheet).getCenter(new THREE.Vector3());
       assert.ok(Math.hypot(wc.x - ws.x, wc.z - ws.z) < 1.5, `${id}: the sheet is at the cliff in the world, not far away`);
       for (const n of ['waterfall-lip', 'waterfall-foam', 'waterfall-spray']) assert.ok(fall.group.getObjectByName(n), `${id}: ${n}`);
+      const foamY = fall.group.getObjectByName('waterfall-foam').position.y - W.poolY;   // AS-0571: clear of the pond's wave crest (2 x 0.045) and of the pool disc (+0.1) by a few cm, so no z-fighting
+      assert.ok(foamY >= 0.09 + 0.03 && foamY >= 0.1 + 0.03 && foamY < 0.25, `${id}: foam lift ${foamY}`);
       const lip = fall.lipBox;
       assert.ok(lip.x0 < face && lip.x1 >= face && lip.y0 > lip.y1 && Math.abs(lip.y1 - b.y1) < 1e-9, `${id}: a short sloped lip over the notch, joined to the sheet`);
       assert.ok(!fall.cliffMeshes.includes(sheet), `${id}: the sheet stays visible inside the cave`);

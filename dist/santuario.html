@@ -40421,6 +40421,7 @@
 
   var SPRAY = 14, LIFE = 1.1, SCROLL_SPEED = 1.5;
 
+  var FOAM_LIFT = 0.14;   // AS-0571: the foam ring floats this far above the water level. The selva pond's wave crests reach 2 x 0.045 = 0.09 m (SA.waterBanks.WAVE), so 0.1 left a 1 cm margin; the pool disc sits at +0.1
   var FACE_GAP = 0.14, LIP_BACK = 1.0;   // the sheet hangs this far in front of the middle block's face; the lip runs this far back over the notch
 
   /** Pure placement (group-local, +x toward the pool) of the falling sheet and the lip piece over the notch (AS-0557). `face` is the middle block's front,
@@ -40512,7 +40513,7 @@
     // Foam where the sheet meets the water: a white ring on the surface that pulses.
     var foam = add(new THREE.Mesh(new THREE.RingGeometry(0.35, 0.8, 16), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide })), 'waterfall-foam');
     foam.rotation.x = -Math.PI / 2;
-    foam.position.set(box.x + 0.3, W.poolY + (W.poolR ? 0.14 : 0.1), zl);
+    foam.position.set(box.x + 0.3, W.poolY + FOAM_LIFT, zl);
     foam.renderOrder = 3;
 
     // Spray: one InstancedMesh; each particle i loops with its own phase and a fixed launch velocity (all from typed arrays).

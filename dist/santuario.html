@@ -13506,6 +13506,8 @@
           { fov: baseFov, camY: py - camY, hudTop: SA.cameraFit && SA.hud ? SA.cameraFit.hudTop(tsize) / tsize.height : undefined });
         var ty = camY + tv.camY, tl = ty - Math.hypot(state.x - px, state.z - pz) * Math.tan(tv.axisDeg * Math.PI / 180);
         py += (ty - py) * tw; lookAtY += (tl - lookAtY) * tw; fovNow += tv.fovAdd * tw;
+        // AS-0657: a hop (SA.jump lift, up to 1.2 m) lifts the head out of a tight view; follow it with the same weight, so the head stays above the hotbar.
+        if (hop && hop.lift > 0) { py += hop.lift * tw; lookAtY += hop.lift * tw; }
       }
       if (SA.peaks && SA.peaks.cameraY) py = SA.peaks.cameraY(px, py, pz, player.x, (player.y || 0) + 1, player.z, 0.4);   // never inside / behind a peak (AS-0214)
       camera.position.set(px, py, pz);

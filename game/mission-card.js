@@ -6,8 +6,8 @@
  *   SA.missionCard.photo(mission)  "Tómale una foto" (vocab phrase:tomalefoto) + the found animal's icon + the camera badge 📷
  *   SA.missionCard.forStep(mission, task?)  the card for the mission's current step (help needs the active care task)
  *
- * Every card is { step, text, key, icon, silhouette, camera }: `key` is what Replay says (a vocab key or the clue/task text),
- * `camera` shows the 📷 badge. The view shows it with showRound (find, photo) or showCare (help).
+ * Every card is { step, text, keys, icon, silhouette, camera }: `keys` are the vocab keys Replay speaks in order (the clue's vocabKeys, the
+ * care task's words, or phrase:tomalefoto; never raw text, AS-0654), `camera` shows the 📷 badge. The view shows it with showRound (find, photo) or showCare (help).
  */
 (function (root) {
   'use strict';
@@ -22,16 +22,18 @@
     return (a && a.icon) || DEFAULT_ICON;
   }
 
+  function keysOf(list) { return Array.isArray(list) ? list.slice() : []; }
+
   function find(m) {
     if (!m || !m.clue) return null;
-    return { step: 'find', text: m.clue.text, key: m.clue.text, icon: animalIcon(m.answerId), silhouette: !!m.hintShown, camera: false };
+    return { step: 'find', text: m.clue.text, keys: keysOf(m.clue.vocabKeys), icon: animalIcon(m.answerId), silhouette: !!m.hintShown, camera: false };
   }
 
   function photo(m) {
     if (!m) return null;
     var phrase = null;
     try { phrase = SA.vocab && SA.vocab.get(PHOTO_KEY); } catch (e) { phrase = null; }
-    return { step: 'photo', text: phrase ? phrase.es : PHOTO_TEXT, key: PHOTO_KEY, icon: animalIcon(m.animalId), silhouette: true, camera: true };
+    return { step: 'photo', text: phrase ? phrase.es : PHOTO_TEXT, keys: [PHOTO_KEY], icon: animalIcon(m.animalId), silhouette: true, camera: true };
   }
 
   /** The tool icon that fits a care task (🪮, the drawn botella), the food icon for feeding, or an open hand. */
@@ -46,7 +48,7 @@
 
   function help(task) {
     if (!task || typeof task.text !== 'string') return null;
-    return { step: 'help', text: task.text, key: task.text, icon: helpIcon(task), silhouette: false, camera: false };
+    return { step: 'help', text: task.text, keys: keysOf(task.words), icon: helpIcon(task), silhouette: false, camera: false };
   }
 
   function forStep(m, task) {

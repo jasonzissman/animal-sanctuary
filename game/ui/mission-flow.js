@@ -45,7 +45,7 @@
     var mission = o.mission, view = o.view, fx = o.fx, audio = o.audio || SA.audio, care = o.care || null;
     var biomeFx = o.biomeFx || null;
     var later = o.later || function (fn, ms) { return typeof root.setTimeout === 'function' ? root.setTimeout(fn, ms) : null; };
-    var cardKey = '';       // what Replay says for the current step
+    var cardKeys = [];      // the vocab keys Replay says for the current step, in order
 
     // The found animal stays put from the find until the photo (o.pin = { pin(id), unpin(id) }, e.g. the render ambient system).
     var pinned = null;
@@ -64,6 +64,15 @@
         if (audio && audio.say) { if (done) audio.say(key, done); else audio.say(key); return; }
       } catch (e) { /* silent */ }
       if (done) done();
+    }
+    // AS-0654: a card is spoken as its vocab keys, one clip after another (SA.wordSeq), never as raw text; Replay says the same keys.
+    var cardSeq = null;
+    function sayCard(keys) {
+      if (cardSeq) { cardSeq.cancel(); cardSeq = null; }
+      cardKeys = Array.isArray(keys) ? keys.slice() : [];
+      if (!cardKeys.length) return;
+      if (!SA.wordSeq) { cardKeys.forEach(function (k) { say(k); }); return; }
+      cardSeq = SA.wordSeq.play(cardKeys, { later: later, pauseMs: 80, say: function (k, done) { say(k, done); } });
     }
     function sfx(name) { try { if (audio && audio.sfx) audio.sfx(name); } catch (e) { /* silent */ } }
     function stars() { return SA.save.get().stars; }
@@ -125,8 +134,7 @@
       unpin();                          // a replaced mission (new clue, reroll) frees the animal it had pinned
       var card = SA.missionCard.find(m);
       view.showRound({ text: card.text, icon: card.icon, hintShown: m.hintShown, stars: stars(), camera: card.camera });
-      cardKey = card.key;
-      say(cardKey);
+      sayCard(card.keys);
       if (biomeFx) biomeFx.hide();
       scheduleHint(m, AUTO_HINT_MS / 1000);
       return m;
@@ -135,8 +143,7 @@
     function showPhotoCard(m) {
       var card = SA.missionCard.photo(m);
       view.showRound({ text: card.text, icon: card.icon, hintShown: card.silhouette, stars: stars(), camera: card.camera });
-      cardKey = card.key;
-      say(cardKey);
+      sayCard(card.keys);
       // AS-0266: the child is never left searching for the camera: its hotbar slot glows (no text) until la cámara is in hand.
       // Not auto-equipped: the hotbar highlight is the project's pattern (AS-0423/0460) and never swaps a tool out of their hand.
       try { if (SA.toolHint && SA.photo && SA.inventory && SA.inventory.equipped() !== SA.photo.CAMERA) SA.toolHint.show(SA.photo.CAMERA); } catch (e) { /* a nudge never breaks play */ }
@@ -168,9 +175,9 @@
       var id = task && task.taskId;
       var left = m.tasks.filter(function (x) { return !x.done && x.id !== id; });
       var card = left.length ? null : SA.missionCard.forStep({ step: 'photo', done: false, answerId: m.answerId, answerIds: m.answerIds });
-      cardKey = card ? card.key : '';
+      cardKeys = card ? card.keys.slice() : [];
       if (left.length && care && care.peek) {       // AS-0477: another task follows: Replay says its line (that very task then starts)
-        try { var next = care.peek(m.animalId, left[0].kind); cardKey = next ? next.text : ''; } catch (e) { cardKey = ''; }
+        try { var next = care.peek(m.animalId, left[0].kind); cardKeys = next && next.words ? next.words.slice() : []; } catch (e) { cardKeys = []; }
       }
     }
 
@@ -263,7 +270,7 @@
 
     function replay() {
       if (care && care.active()) { care.replay(); return; }
-      if (cur() && cardKey) say(cardKey);
+      if (cur() && cardKeys.length) sayCard(cardKeys);
     }
 
     function hint() {

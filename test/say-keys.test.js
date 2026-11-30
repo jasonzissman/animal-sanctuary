@@ -167,12 +167,9 @@ test('every say() call in game/ passes a vocab key, or is listed in KEY_CARRIERS
   assert.deepEqual(stale, [], 'these allowlist entries match no say() call any more; delete them');
 });
 
-// Pre-existing raw-text `key:` sites found by the AS-0651 audit (the legacy rescue-mission prompt card, game/mission-card.js). Do not add entries:
-// give the line a vocab key. A listed site that no longer matches fails the test.
-const RAW_KEY_PENDING = [
-  { file: 'game/mission-card.js', expr: 'm.clue.text' },
-  { file: 'game/mission-card.js', expr: 'task.text' },
-];
+// Raw-text `key:` sites found by the AS-0651 audit. AS-0654 cleared the last two (game/mission-card.js now carries `keys` from the clue's
+// vocabKeys / the task's words). Do not add entries: give the line a vocab key. A listed site that no longer matches fails the test.
+const RAW_KEY_PENDING = [];
 
 // AS-0651: line data carries a `key:` that the views hand to say(). Flag a key built from raw text (`key: x.es`) and a literal key
 // that is not a registered vocab entry. (Dynamic keys, e.g. `key: st.key`, are covered by the run-time tests of each line builder.)

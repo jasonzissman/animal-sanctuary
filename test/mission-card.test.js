@@ -18,7 +18,9 @@ test('find card: the clue and the animal icon, no camera badge; a hint makes it 
   const { SA, mission } = setup();
   const m = mission.start();
   const card = SA.missionCard.find(m);
-  assert.deepEqual([card.step, card.text, card.key, card.camera, card.silhouette], ['find', m.clue.text, m.clue.text, false, false]);
+  assert.deepEqual([card.step, card.text, card.camera, card.silhouette], ['find', m.clue.text, false, false]);
+  assert.deepEqual(Array.from(card.keys), Array.from(m.clue.vocabKeys), 'Replay speaks the clue\'s vocab keys, never its raw text');
+  assert.ok(card.keys.length > 0 && card.keys.every((k) => SA.vocab.get(k)), 'every key is a registered vocab entry');
   assert.equal(card.icon, SA.data.get('animals', m.answerId).icon);
   m.hintShown = true;
   assert.equal(SA.missionCard.find(m).silhouette, true);
@@ -35,6 +37,8 @@ test('help card: each care task shows its text with the tool icon, or the food i
   assert.equal(h({ text: 'Acaricia la barriga', kind: 'acariciar', item: 'hands' }).icon, '✋');
   assert.equal(h({ text: 'Cura la pata', item: 'unknown-tool' }).icon, '✋', 'an unknown tool never blanks the card');
   assert.equal(h({ text: 'Cura la pata' }).camera, false);
+  assert.equal(h({ text: 'Cura la pata', words: ['phrase:cura', 'part:patas'] }).keys.join(), 'phrase:cura,part:patas', 'a task speaks its words');
+  assert.equal(h({ text: 'x' }).keys.length, 0, 'no words: no raw-text key');
   assert.equal(h(null), null);
   assert.equal(SA.missionCard.helpIcon({ item: 'hands' }), '✋');
 });
@@ -44,9 +48,9 @@ test('photo card: "Tómale una foto" with the camera badge and the found animal'
   const m = mission.start();
   mission.found(m.answerIds[0]);
   const card = SA.missionCard.photo(mission.current());
-  assert.deepEqual([card.step, card.text, card.key, card.camera], ['photo', 'Tómale una foto', 'phrase:tomalefoto', true]);
+  assert.deepEqual([card.step, card.text, card.keys.join(), card.camera], ['photo', 'Tómale una foto', 'phrase:tomalefoto', true]);
   assert.equal(card.icon, SA.data.get('animals', m.answerIds[0]).icon);
-  assert.equal(SA.vocab.get(card.key).es, card.text);
+  assert.equal(SA.vocab.get(card.keys[0]).es, card.text);
 });
 
 test('forStep follows the mission step find -> help -> photo and is never blank while running', () => {
@@ -62,6 +66,7 @@ test('forStep follows the mission step find -> help -> photo and is never blank 
       const card = SA.missionCard.forStep(mission.current(), care);
       steps.push(card.step);
       assert.ok(card.text && card.icon, 'text and icon');
+      assert.ok(card.keys.length && card.keys.every((k) => SA.vocab.get(k)), 'the task words are vocab keys');
       mission.taskDone(t.id);
     });
     assert.equal(steps.length, 2, 'level 2 asks two help tasks');

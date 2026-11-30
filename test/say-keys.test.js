@@ -1,0 +1,208 @@
+// AS-0647 (slice 1/3 of AS-0645): every SA.audio.say() call in game/ speaks a vocab KEY, so one Piper re-render
+// of the manifest covers every line the game says and nothing falls back to speechSynthesis in normal play.
+// This test scans the game sources (no browser) for say() calls and classifies the first argument:
+//   - a string literal / template without ${}: must be a vocab key registered by the data files;
+//   - 'prefix:' + expr: the prefix must be a key group in KEY_PREFIXES;
+//   - a call such as sayOf('give'): the helper must be in KEY_HELPERS (it returns a key);
+//   - a plain identifier / member path: its last name must look like a key holder (key, keys, voice, ...);
+//   - anything else must be listed in KEY_CARRIERS (carries a key inside another value) or PENDING (raw text).
+// PENDING is the to-do list for slices 2/3 of AS-0645: remove an entry when its site speaks a key. A PENDING or
+// KEY_CARRIERS entry that no longer matches any call fails the test, so the lists never go stale.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import { loadGame } from './helpers/vm.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+// Key groups a dynamic 'group:' + id argument may build (each group's entries are registered in vocab).
+const KEY_PREFIXES = new Set(['part', 'animal', 'item', 'found', 'thing', 'prop', 'food', 'number', 'adj', 'avatar',
+  'color', 'size', 'movement', 'diet', 'biome', 'phrase']);
+// Functions that return a vocab key (or an array of keys), so say(helper(...)) is fine.
+const KEY_HELPERS = new Set(['sayOf', 'lineKey', 'keyFor', 'speakKey', 'phraseKey', 'adjKey']);
+// Plain names / member paths that hold a vocab key (or a list of keys) by project convention.
+const KEY_NAME = /(^|\.)(k|key|keys|voice|VOCAB)$|key$|Key$|_KEY$|(^|\.)say(\.|$)/;
+
+// Sites that pass a non-key expression which still resolves to a key at run time (an object carrying .key, ...).
+const KEY_CARRIERS = [
+  { file: 'game/mission-friends.js', arg: 'a', reason: 'local say(animal, id) wrapper: speaks the mission data .say key for that friend' },
+  { file: 'game/mission-nest.js', arg: 'cue', reason: 'nudge(cue): callers pass phrase keys' },
+  { file: 'game/mission-trail.js', arg: 'cur.spec.say && cur.spec.say.start', reason: 'mission data .say.start is a key list' },
+  { file: 'game/ui/scientist-cheer.js', arg: 'c', reason: 'c is a cheer line object; the wrapper speaks c.key (and c.point.key)' },
+  { file: 'game/ui/scientist-view.js', arg: 'talk.lines[i++]', reason: 'a talk line object; the wrapper speaks line.key' },
+  { file: 'game/ui/scientist-view.js', arg: "{ key: 'phrase:eligemision' }", reason: 'a line object carrying a vocab key' },
+  { file: 'game/ui/care-flow.js', arg: "phrase ? res.say : 'phrase:muybien'", reason: 'care result .say is a vocab key, else phrase:muybien' },
+  { file: 'game/mission-letter.js', arg: 'cur.spec.say && cur.spec.say.give', reason: 'mission data .say.give is a key' },
+  { file: 'game/mission-letter.js', arg: 'cur.spec.say && cur.spec.say.photo', reason: 'mission data .say.photo is a key' },
+  { file: 'game/mission-bananas.js', arg: "cur.spec.say || 'number:' + have", reason: 'mission data .say key, else number:<n>' },
+  { file: 'game/mission-home.js', arg: "(layers().on.length ? [] : ['phrase:construir']).concat(LAYER_SAY[s.layer] || [])", reason: 'a list of vocab keys' },
+  { file: 'game/mission-pantry.js', arg: "[].concat(sayOf('give') || [], sayOf('gift') || [])", reason: 'a list of vocab keys' },
+  { file: 'game/mission-race.js', arg: "SA.raceReact ? SA.raceReact.RETRY_SAY : 'phrase:otravez'", reason: 'RETRY_SAY is a vocab key' },
+  { file: 'game/mission-census.js', arg: "entry.trait + ':' + entry.value", reason: 'trait group + value is a color:/size:/movement: key' },
+  { file: 'game/main.js', arg: "night ? 'phrase:buenasnoches' : 'phrase:buenosdias'", reason: 'two keys' },
+  { file: 'game/main.js', arg: "night ? 'thing:luna' : 'thing:sol'", reason: 'two keys' },
+  { file: 'game/ui/album-view.js', arg: 'p.speak', reason: 'album picture .speak is a vocab key' },
+];
+
+// Raw Spanish text still handed to say(): the speech engine falls back to speechSynthesis for these. Each one
+// needs a vocab key in a later slice of AS-0645 (then delete the entry).
+const PENDING = [
+  // Spoken after the picked animal's own word: SA.names.greeting() builds '¡Hola, <name>!' from a player-chosen name.
+  { file: 'game/main.js', arg: 'text', reason: 'name greeting built at run time (names are free text), no key' },
+  { file: 'game/ui/friend-card.js', arg: 't', reason: 'wrapper: forwards a name greeting (raw text) to SA.audio.say' },
+  { file: 'game/ui/friend-card.js', arg: 'SA.names.greeting(r.id)', reason: "'¡Hola, <name>!' built from the player's chosen name" },
+  { file: 'game/ui/name-card.js', arg: 'text', reason: 'wrapper: forwards session.text(), opt.speak and greetings (raw text)' },
+  { file: 'game/ui/name-card.js', arg: 'session.text()', reason: "speaks the picked 'Luna la rápida' name text" },
+  { file: 'game/ui/name-card.js', arg: 'opt.speak', reason: 'the picked name / adjective word, raw Spanish' },
+  { file: 'game/ui/name-card.js', arg: 'SA.names.greeting(r.id)', reason: "'¡Hola, <name>!' built from the player's chosen name" },
+  // Step lines: lineKey()/keyFor() return the phrase key when the line's text is registered, else the raw text.
+  { file: 'game/mission-pill.js', arg: 'text', reason: 'wrapper for lineKey(l), which falls back to the raw step line (l.es) when it has no phrase key' },
+  { file: 'game/ui/missions-board-view.js', arg: 'text', reason: 'wrapper; most callers pass keyFor(), which falls back to the raw text (missions-dialogue line.es)' },
+  // Badge and sticker names.
+  { file: 'game/ui/badges-board-view.js', arg: 'text', reason: 'wrapper: forwards r.say || r.name (raw badge name)' },
+  { file: 'game/ui/badges-board-view.js', arg: 'r.say || r.name', reason: 'badge row has no vocab key; speaks its name' },
+  { file: 'game/ui/stickers-page.js', arg: 'r.say || r.name', reason: 'sticker row has no vocab key; speaks its name' },
+  { file: 'game/ui/sticker-pop.js', arg: 'text', reason: 'wrapper: forwards the sticker celebration line (raw)' },
+  { file: 'game/ui/sticker-pop.js', arg: 'stickers.lines(cur)', reason: "'¡Amigo de las tortugas!' built from the sticker name" },
+  // Friends board, album facts, clues and care tasks.
+  { file: 'game/ui/friends-board-view.js', arg: 'text', reason: 'wrapper: forwards friend names / board text (raw)' },
+  { file: 'game/ui/friends-board-view.js', arg: 'c.none ? c.name : (c.text || c.es)', reason: "a friend's chosen name or the board's raw label" },
+  { file: 'game/ui/album-view.js', arg: 'f.text', reason: 'album fact button speaks its raw Spanish text' },
+  { file: 'game/ui/prompt.js', arg: 'r.clue.text', reason: 'a generated clue sentence (gender/number agreeing), no key per clue yet' },
+  { file: 'game/ui/care-flow.js', arg: 'task.text', reason: 'the care task phrase, raw text' },
+  { file: 'game/ui/care-flow.js', arg: 't.text', reason: 'the care task phrase, raw text' },
+];
+
+// ---- scanner ------------------------------------------------------------------------------------------------
+
+function listJs(dir) {
+  const out = [];
+  for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+    const rel = dir + '/' + e.name;
+    if (e.isDirectory()) { if (e.name !== 'vendor') out.push(...listJs(rel)); } else if (e.name.endsWith('.js')) out.push(rel);
+  }
+  return out;
+}
+
+/** Blanks comments (keeps newlines and string contents) so a say( in a comment is never scanned. */
+function stripComments(src) {
+  let out = '', i = 0, q = null;
+  while (i < src.length) {
+    const c = src[i], n = src[i + 1];
+    if (q) {
+      out += c;
+      if (c === '\\') { out += n || ''; i += 2; continue; }
+      if (c === q) q = null;
+      i++;
+    } else if (c === '/' && n === '*') {
+      const end = src.indexOf('*/', i + 2);
+      const stop = end < 0 ? src.length : end + 2;
+      out += src.slice(i, stop).replace(/[^\n]/g, ' '); i = stop;
+    } else if (c === '/' && n === '/' && src[i - 1] !== ':') {
+      while (i < src.length && src[i] !== '\n') { out += ' '; i++; }
+    } else {
+      if (c === '"' || c === "'" || c === '`') q = c;
+      out += c; i++;
+    }
+  }
+  return out;
+}
+
+/** Text of the first argument starting at src[start] (just after the "("), balanced over brackets and strings. */
+function firstArg(src, start) {
+  let depth = 0, q = null, i = start;
+  for (; i < src.length; i++) {
+    const c = src[i];
+    if (q) { if (c === '\\') i++; else if (c === q) q = null; continue; }
+    if (c === '"' || c === "'" || c === '`') q = c;
+    else if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') { if (!depth) break; depth--; } else if (c === ',' && !depth) break;
+  }
+  return src.slice(start, i).replace(/\s+/g, ' ').trim();
+}
+
+/** Every call to say( / x.say( in a file (declarations and property keys are skipped). */
+export function findSayCalls(file, raw) {
+  const src = stripComments(raw);
+  const calls = [];
+  const re = /(?:^|[^\w$.])((?:[\w$]+\.)*say)\s*\(/g;
+  let m;
+  while ((m = re.exec(src))) {
+    const before = src.slice(0, m.index + m[0].indexOf(m[1])).trimEnd();
+    if (/function$/.test(before)) continue;                       // function say(...) {
+    const arg = firstArg(src, m.index + m[0].length);
+    if (!arg) continue;
+    const line = src.slice(0, m.index + 1).split('\n').length;
+    calls.push({ file, line, callee: m[1], arg });
+  }
+  return calls;
+}
+
+/** Why a call's first argument is not a key ('' when fine). */
+export function problemWith(arg, keys, site) {
+  const lits = [...arg.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\$]|\\.)*)`/g)].map((x) => x[1] ?? x[2] ?? x[3]);
+  const isPureLiteral = /^(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`[^`$]*`)$/.test(arg);
+  if (isPureLiteral) return keys.has(lits[0]) ? '' : 'literal ' + JSON.stringify(lits[0]) + ' is not a registered vocab key';
+  if (/^`.*\$\{/.test(arg)) return 'template literal with ${...}';
+  const plus = arg.match(/^(?:'([a-z]+):'|"([a-z]+):")\s*\+/);
+  if (plus) return KEY_PREFIXES.has(plus[1] || plus[2]) ? '' : 'unknown key prefix ' + (plus[1] || plus[2]) + ':';
+  const call = arg.match(/^((?:[\w$]+\.)*([\w$]+))\(/);
+  if (call && arg.endsWith(')') && KEY_HELPERS.has(call[2])) return '';
+  const path = arg.replace(/\[[^\]]*\]/g, '');
+  if (/^[\w$.]+$/.test(path) && KEY_NAME.test(path)) return '';
+  return 'argument `' + arg + '` is not a key, a known key prefix or a key helper (site ' + site + ')';
+}
+
+function loadVocabKeys() {
+  const m = {};
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'game/manifest.js'), 'utf8'), m);
+  const files = m.SA_MANIFEST.scripts.filter((f) => !f.startsWith('game/vendor/') && !f.startsWith('game/render/') && f !== 'game/main.js');
+  const SA = loadGame(files);
+  return { keys: new Set(SA.data.all('vocab').map((v) => v.key)), SA };
+}
+
+const sameSite = (e, c) => e.file === c.file && e.arg === c.arg;
+
+// ---- tests --------------------------------------------------------------------------------------------------
+
+test('every say() call in game/ passes a vocab key, or is listed in KEY_CARRIERS / PENDING', () => {
+  const { keys } = loadVocabKeys();
+  const files = listJs('game').filter((f) => f !== 'game/speech.js');   // the engine itself takes keyOrText by design
+  const bad = [];
+  const hit = new Set();
+  let calls = 0;
+  for (const file of files) {
+    for (const c of findSayCalls(file, fs.readFileSync(path.join(ROOT, file), 'utf8'))) {
+      calls++;
+      const why = problemWith(c.arg, keys, c.file + ':' + c.line);
+      if (!why) continue;
+      const entry = [...KEY_CARRIERS, ...PENDING].find((e) => sameSite(e, c));
+      if (entry) hit.add(entry); else bad.push(c.file + ':' + c.line + '  say(' + c.arg + ')  -> ' + why);
+    }
+  }
+  assert.ok(calls > 100, 'the scan finds the game\'s say() calls (' + calls + ')');
+  assert.deepEqual(bad, [], 'say() must speak a vocab key; add the entry to game/data/vocab.js (or list the site in PENDING):\n' + bad.join('\n'));
+  const stale = [...KEY_CARRIERS, ...PENDING].filter((e) => !hit.has(e)).map((e) => e.file + ' say(' + e.arg + ')');
+  assert.deepEqual(stale, [], 'these allowlist entries match no say() call any more; delete them');
+});
+
+test('PENDING and KEY_CARRIERS entries each name a file, an argument and a reason', () => {
+  for (const e of [...KEY_CARRIERS, ...PENDING]) {
+    assert.ok(e.file && e.arg && e.reason, JSON.stringify(e));
+    assert.ok(fs.existsSync(path.join(ROOT, e.file)), e.file + ' exists');
+  }
+});
+
+test('the scanner flags raw text, unknown prefixes and unregistered literals (and passes keys)', () => {
+  const keys = new Set(['phrase:acercate', 'part:cola']);
+  const ok = (a) => assert.equal(problemWith(a, keys, 't'), '', a);
+  const no = (a) => assert.notEqual(problemWith(a, keys, 't'), '', a);
+  ok("'phrase:acercate'"); ok("'part:' + part"); ok('c.key'); ok('keys[i]'); ok("sayOf('give')"); ok('a.voice');
+  no("'¿Cómo se llama?'"); no("'phrase:nope'"); no("'hola:' + x"); no('text'); no('r.say || r.name'); no('`part:${x}`');
+  const calls = findSayCalls('x.js', "// say('a')\nfunction say(t) {}\nSA.audio.say('b'); au.say(x, done); /* say('c') */ obj.sayHi('d');");
+  assert.deepEqual(calls.map((c) => c.arg), ["'b'", 'x']);
+  assert.equal(calls[0].line, 3);
+});

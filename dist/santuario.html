@@ -10468,7 +10468,8 @@
 
   SA.render.createPhotoBoard = function (THREE, opts) {
     opts = opts || {};
-    var gen = 0, pics = [], loaded = [];  // loaded: the photoCard of each card whose picture is showing, for Use (AS-0564)
+    var gen = 0, pics = [], loaded = [], rings = [];  // loaded: the photoCard of each card whose picture is showing, for Use (AS-0564); rings: the selection outlines (AS-0565)
+    var ringMat = new THREE.MeshPhongMaterial({ color: 0xfff176, emissive: 0xfff176, flatShading: true, specular: 0x000000 });   // flat and self-lit: bright in any light
     // gen: a load that finishes after a rebuild is ignored; pics: the textures/materials/geometries of the current cards, for dispose
     var B = SA.station.layout().photoBoard, group = new THREE.Group(), cards = null, lastSig = null, shown = 0, mats = {};
     function mat(color) {
@@ -10501,10 +10502,12 @@
     group.add(title.group);
 
     /** One card, in card-local units (centre origin, front -z): frame, cream photo, the picture, the label. */
-    function buildCard(c) {
+    function buildCard(c, idx) {
       var big = c.slot, k = Math.min(big.w / 0.75, big.h / 0.65), s = { w: big.w / k, h: big.h / k }, g = new THREE.Group(), z = fz - 0.03;
       g.position.set(-big.x, big.y, 0);            // reader's right is local -x
       g.scale.set(k, k, 1);                        // the card is drawn at its old ~0.75 x 0.65 size and scaled up into its (bigger) slot
+      var ring = box(s.w + 0.1, s.h + 0.1, 0.03, ringMat, 0, 0, z + 0.012);   // AS-0565: the selection outline, a bright border behind the card; shown on the selected card only
+      ring.visible = false; rings.push(ring); g.add(ring);
       g.add(box(s.w, s.h, 0.04, mat(COLORS.cardFrame), 0, 0, z));
       var pw = s.w - 0.08, ph = s.h - 0.08;
       g.add(box(pw, ph, 0.02, mat(COLORS.photo), 0, 0, z - 0.025));
@@ -10526,13 +10529,13 @@
         word.group.position.set(0, bands.label.y, pz);     // block text is centred on its origin: the label sits in the middle of its own band
         g.add(word.group);
       }
-      if (c.picId) loadPicture(c, g, art, bands.pic, z - 0.05);
+      if (c.picId) loadPicture(c, g, art, bands.pic, z - 0.05, idx);
       return g;
     }
 
     /** Read the picture from the store and, once the image has loaded, show it on a plane in the photo band and hide the drawn art. Any failure
      *  (no store, no picture, no document, a throwing store, an image error) leaves the drawn card. Never throws. */
-    function loadPicture(c, g, art, band, pz) {
+    function loadPicture(c, g, art, band, pz, idx) {
       var picId = c.picId, mine = gen, st = opts.store || SA.photoStore, doc = opts.doc || (typeof root.document !== 'undefined' ? root.document : null);
       if (!st || typeof st.get !== 'function' || !doc) return;
       function show(src) {
@@ -10545,7 +10548,7 @@
           plane.position.set(band.x, band.y, pz);
           plane.userData.photo = picId;
           // AS-0564: only a card whose picture has loaded can be opened big: the plane carries what the viewer needs (the data URL, the label, the vocab key).
-          plane.userData.photoCard = { picId: picId, src: src, label: c.label || '', key: c.animalId ? 'animal:' + c.animalId : (c.label || '') };
+          plane.userData.photoCard = { picId: picId, src: src, label: c.label || '', key: c.animalId ? 'animal:' + c.animalId : (c.label || ''), index: idx };
           img.onload = function () {
             if (mine !== gen) return;
             tex.needsUpdate = true; g.add(plane); art.visible = false; loaded.push(plane.userData.photoCard);
@@ -10578,7 +10581,7 @@
       if (!cards) return;
       group.remove(cards);
       cards.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
-      gen++; loaded = [];
+      gen++; loaded = []; rings = [];
       pics.forEach(function (r) { try { r.tex.dispose(); r.mat.dispose(); r.geo.dispose(); } catch (e) { /* ignore */ } });
       pics = [];
       cards = null;
@@ -10587,7 +10590,7 @@
       clear();
       cards = new THREE.Group();
       var list = SA.photoBoard.cards();
-      list.forEach(function (c) { cards.add(buildCard(c)); });
+      list.forEach(function (c, i) { cards.add(buildCard(c, i)); });
       if (SA.photoBoard.hasArrows && SA.photoBoard.hasArrows()) {       // only when more than one page of proofs exists
         var n = SA.proofs.list().length, cur = SA.photoBoard.view();
         SA.photoBoard.arrows().forEach(function (a) { cards.add(buildArrow(a, a.dir < 0 ? cur > 0 : cur < SA.photoBoard.lastPage(n))); });
@@ -10595,21 +10598,27 @@
       shown = list.length;
       group.add(cards);
     }
-    function update() {
+    /** AS-0565: outline the selected card while `active` (the board is the Use target); no card is outlined otherwise. */
+    function showRing(active) {
+      var sel = active && SA.photoBoard.selected ? SA.photoBoard.selected(shown) : -1;
+      rings.forEach(function (r, i) { r.visible = i === sel; });
+    }
+    function update(active) {
       var sig;
       try { sig = SA.photoBoard.signature(); } catch (e) { return; }
-      if (sig === lastSig) return;
-      lastSig = sig;
-      rebuild();
+      if (sig !== lastSig) { lastSig = sig; rebuild(); }
+      showRing(active === true);
     }
     update();
-    return { group: group, update: update, cardCount: function () { return shown; }, pictures: function () { return loaded.slice(); } };
+    return { group: group, update: update, cardCount: function () { return shown; }, pictures: function () { return loaded.slice(); },
+      outlined: function () { for (var i = 0; i < rings.length; i++) if (rings[i].visible) return i; return -1; } };
   };
 
   /** SA.render.createPhotoBoardTap(THREE, { canvas, camera, node, getPlayer, hitsAnimal, photos?, open? }) -> { tapAt(x, y), use() }: a tap on a page
    *  arrow turns the board's page (SA.photoBoard.turn, AS-0278); a tap on a card whose picture is showing opens it in the big Mis fotos viewer
-   *  (AS-0564; a card without a picture does nothing). use() (Use while the board is outlined) opens the first showing picture of
-   *  opts.photos (the createPhotoBoard result). Only the arrows' pick volumes and the picture planes are used; ignored while taps are paused,
+   *  (AS-0564; a card without a picture does nothing). use() (Use while the board is outlined) opens the picture of the selected card
+   *  (SA.photoBoard.selected, AS-0565) of opts.photos (the createPhotoBoard result); opts.active() says the board is the Use target, which
+   *  lets Tab / the arrow keys move the selection (key(e) is the handler). Only the arrows' pick volumes and the picture planes are used; ignored while taps are paused,
    *  when an animal is in front, or when the player is too far from the board. opts.open(card) replaces the default viewer (tests). */
   SA.render.createPhotoBoardTap = function (THREE, opts) {
     var canvas = opts.canvas, camera = opts.camera, node = opts.node, B = SA.station.layout().photoBoard;
@@ -10622,10 +10631,25 @@
         return !!(SA.albumView && SA.albumView.showPicture && SA.albumView.showPicture(c.src, c.label, c.key));
       } catch (e) { return false; }
     }
-    /** Use while the board is outlined (AS-0564): opens the first card on the page that has its picture showing. */
+    /** Use while the board is outlined (AS-0564): opens the picture of the selected card (AS-0565; the first card until the player picks another).
+     *  A selected card with no picture showing opens nothing. */
     function useBoard() {
       if (SA.picking.isPaused() || !opts.photos || !opts.photos.pictures) return false;
-      return openCard(opts.photos.pictures()[0]);
+      var sel = SA.photoBoard.selected(opts.photos.cardCount ? opts.photos.cardCount() : undefined), pics = opts.photos.pictures(), i;
+      for (i = 0; i < pics.length; i++) if (pics[i].index === sel) return openCard(pics[i]);
+      return false;
+    }
+    /** AS-0565: Tab / Shift+Tab and the arrow keys move the selection while the board is the Use target (opts.active()). Tab is consumed; the arrows
+     *  also keep walking (the camera rig owns them). Returns true when the selection moved. */
+    function keyAt(e) {
+      if (!e || e.repeat || e.ctrlKey || e.metaKey || e.altKey || SA.picking.isPaused() || !opts.active || !opts.active()) return false;
+      var tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return false;
+      var dir = e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : (e.key === 'ArrowLeft' || e.key === 'ArrowUp') ? -1 : (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : 0;
+      if (!dir) return false;
+      if (e.key === 'Tab' && e.preventDefault) e.preventDefault();
+      SA.photoBoard.moveSelection(dir, opts.photos && opts.photos.cardCount ? opts.photos.cardCount() : undefined);
+      return true;
     }
     function tapAt(x, y) {
       if (SA.picking.isPaused()) return false;
@@ -10647,7 +10671,9 @@
     canvas.addEventListener('pointermove', function (e) { tracker.move(e.pointerId, e.clientX, e.clientY); });
     canvas.addEventListener('pointercancel', function () { tracker.cancel(); });
     canvas.addEventListener('pointerup', function (e) { var t = tracker.up(e.pointerId, e.clientX, e.clientY); if (t) tapAt(t.x, t.y); });
-    return { tapAt: tapAt, use: useBoard };
+    var keyTarget = opts.root || root;
+    if (keyTarget && typeof keyTarget.addEventListener === 'function') keyTarget.addEventListener('keydown', keyAt);
+    return { tapAt: tapAt, use: useBoard, key: keyAt };
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -31832,7 +31858,10 @@
  *   SA.photoBoard.turn(dir, proofs?)            -> page by dir (-1 older, +1 newer), clamped; returns true when the page changed
  *   SA.photoBoard.cardBands(w, h)               -> { pic, label } (AS-0563): inside a card of w x h (card-local units, centre origin, y up) the real photo's
  *                                                  band and the "Misión N" / animal-name band under it: separate boxes { x, y, w, h }, inside the card, never overlapping
- *   SA.photoBoard.arrows(w?, h?)               -> [{ dir, x, y, size }] the two arrow spots in the title strip (reader's left = -1)
+ *   SA.photoBoard.selected(n?)                  -> (AS-0565) the selected card's index on the page, clamped to 0..n-1 (n defaults to the cards shown); default 0
+ *   SA.photoBoard.select(i, n?)                 -> set the selection (clamped), returns it; turning the page resets it to the first card
+ *   SA.photoBoard.moveSelection(delta, n?)      -> step one card (delta < 0 back, else forward), WRAPPING at the ends; returns the new index
+ *   SA.photoBoard.arrows(w?, h?)              -> [{ dir, x, y, size }] the two arrow spots in the title strip (reader's left = -1)
  */
 (function (root) {
   'use strict';
@@ -31912,14 +31941,27 @@
   function hasArrows(n) { return (n === undefined ? currentList().length : n) > PAGE; }
   function view(proofs) {
     var all = Array.isArray(proofs) ? proofs : currentList(), last = lastPage(all.length);
-    if (all.length !== viewedCount) { viewedCount = all.length; viewed = null; }
+    if (all.length !== viewedCount) { viewedCount = all.length; viewed = null; sel = 0; }
     return viewed === null ? last : Math.max(0, Math.min(last, viewed));
   }
   function turn(dir, proofs) {
     var all = Array.isArray(proofs) ? proofs : currentList(), cur = view(all), next = Math.max(0, Math.min(lastPage(all.length), cur + (dir < 0 ? -1 : 1)));
     if (next === cur) return false;
     viewed = next;
+    sel = 0;
     return true;
+  }
+
+  // AS-0565: which card on the page Use opens. An index into the page's cards, default the first; it wraps at both ends; a new page starts at the first.
+  var sel = 0;
+  function count(n) { return n === undefined ? cards().length : Math.max(0, Math.floor(n) || 0); }
+  function selected(n) { var c = count(n); return c ? Math.max(0, Math.min(c - 1, sel)) : 0; }
+  function select(i, n) { var c = count(n); sel = c ? Math.max(0, Math.min(c - 1, Math.floor(i) || 0)) : 0; return sel; }
+  function moveSelection(delta, n) {
+    var c = count(n);
+    if (!c) { sel = 0; return 0; }
+    sel = (((selected(c) + (delta < 0 ? -1 : 1)) % c) + c) % c;
+    return sel;
   }
   function arrows(w, h) {
     var lay = w === undefined && h === undefined ? layoutOf() : null;
@@ -31946,7 +31988,7 @@
 
   SA.photoBoard = { COLS: COLS, ROWS: ROWS, PAGE: PAGE, TITLE_H: TITLE_H, slots: slots, cardBands: cardBands, pageCount: pageCount, lastPage: lastPage,
     page: page, card: card, cards: cards, signature: signature,
-    hasArrows: hasArrows, view: view, turn: turn, arrows: arrows };
+    hasArrows: hasArrows, view: view, turn: turn, arrows: arrows, selected: selected, select: select, moveSelection: moveSelection };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -41133,6 +41175,8 @@
     var npcTargets = scientist && SA.npc.useTargets ? SA.npc.useTargets() : [];
     // The "Mis fotos" poster's Use (AS-0439): open the existing photo album, once (a second press while it is open does nothing).
     var photoTap = null;   // the photo board's tap/Use handler (AS-0564), set below
+    // AS-0565: the photo board is the outlined Use target: its selected card is outlined and Tab / arrows move the selection.
+    function photoBoardActive() { var t = spaceUse && spaceUse.target(); return !!(t && t.kind === 'board' && t.ref && t.ref.source === 'fotosboard'); }
     function openAlbum() {
       if (!SA.albumView || !SA.albumView.current || !SA.albumView.current() || SA.albumView.current().isOpen()) return false;
       try { if (root.SAT && root.SAT.track) root.SAT.track('station.open', { source: 'fotos' }); } catch (e) { /* telemetry never blocks */ }
@@ -41231,7 +41275,7 @@
     }
     // A tap on a photo-board page arrow turns the page (AS-0278); a tap on a card opens its picture big (AS-0564).
     if (station && station.userData.photoBoard && SA.render.createPhotoBoardTap && SA.station && SA.photoBoard) {
-      photoTap = SA.render.createPhotoBoardTap(THREE, { canvas: renderer.domElement, camera: camera, node: station.userData.photoBoard.group, photos: station.userData.photoBoard,
+      photoTap = SA.render.createPhotoBoardTap(THREE, { canvas: renderer.domElement, camera: camera, node: station.userData.photoBoard.group, photos: station.userData.photoBoard, active: photoBoardActive,
         getPlayer: rig.getPlayer, hitsAnimal: function (x, y) { return !!picking.pickAt(x, y) || !!(scientistTap && scientistTap.hits(x, y)); } });
     }
     // A tap on the "Mis amigos" board opens the friends board (AS-0468).
@@ -41461,7 +41505,7 @@
       missionGroups: function () { return [missionAnimals, missionHatch, missionNest, missionPantry].filter(function (m) { return m && m.group; }).map(function (m) { return m.group; }); },
       // AS-0363: extra things the album picture's crop must include (the race medal hanging over the player).
       photoExtras: function () { var m = missionRace && missionRace.medalNode ? missionRace.medalNode() : null; return m ? [m] : []; },
-      render: function (dt) { if (station && station.userData.board) station.userData.board.update(); if (station && station.userData.badgesBoard) station.userData.badgesBoard.update(); if (station && station.userData.photoBoard) station.userData.photoBoard.update(); if (station && station.userData.fotosPoster) station.userData.fotosPoster.update(rig.getPlayer()); if (station && station.userData.vistosPoster) station.userData.vistosPoster.update(rig.getPlayer()); if (station && station.userData.amigosBoard) station.userData.amigosBoard.update(); if (station && station.userData.grownupPoster) station.userData.grownupPoster.update(); rig.update(dt); if (wadeRipple) wadeRipple.update(dt); avatar.update(dt, rig.getPlayer()); if (scientist) scientist.update(dt, rig.getPlayer()); if (handItem) handItem.update(); if (pickups) pickups.update(dt); picking.update(dt); if (spaceUse) spaceUse.update(); if (props.frontGhost) { try { props.frontGhost(rig.getPlayer()); } catch (e) { props.frontGhost = null; if (root.SAT && root.SAT.error) root.SAT.error('props.frontGhost', e); } } if (outline) outline.update(dt); if (autoRing) autoRing.update(dt); if (reachCue) reachCue.update(dt); if (clickFx) clickFx.update(dt); treeTap.update(dt); ambient.update(dt); if (missionAnimals) { try { missionAnimals.update(dt); } catch (e) { missionAnimals = null; if (root.SAT && root.SAT.error) root.SAT.error('missionSpawn.update', e); } } if (missionCarry) { try { missionCarry.update(dt, rig.getPlayer()); } catch (e) { missionCarry = null; if (root.SAT && root.SAT.error) root.SAT.error('missionCarry.update', e); } } if (missionHatch) { try { missionHatch.update(dt); } catch (e) { missionHatch = null; if (root.SAT && root.SAT.error) root.SAT.error('missionHatch.update', e); } } if (missionLog) { try { missionLog.update(dt); } catch (e) { missionLog = null; if (root.SAT && root.SAT.error) root.SAT.error('missionLog.update', e); } } if (missionBananas) { try { missionBananas.update(dt); } catch (e) { missionBananas = null; if (root.SAT && root.SAT.error) root.SAT.error('missionBananas.update', e); } } if (missionGather) { try { missionGather.update(dt); } catch (e) { missionGather = null; if (root.SAT && root.SAT.error) root.SAT.error('missionGather.update', e); } } if (missionFriends) { try { missionFriends.update(dt); } catch (e) { missionFriends = null; if (root.SAT && root.SAT.error) root.SAT.error('missionFriends.update', e); } } if (missionParty) { try { missionParty.update(dt); } catch (e) { missionParty = null; if (root.SAT && root.SAT.error) root.SAT.error('missionParty.update', e); } } if (missionDoctor) { try { missionDoctor.update(dt, rig.getPlayer()); } catch (e) { missionDoctor = null; if (root.SAT && root.SAT.error) root.SAT.error('missionDoctor.update', e); } } if (missionNest) { try { missionNest.update(dt); } catch (e) { missionNest = null; if (root.SAT && root.SAT.error) root.SAT.error('missionNest.update', e); } } if (missionPantry) { try { missionPantry.update(dt); } catch (e) { missionPantry = null; if (root.SAT && root.SAT.error) root.SAT.error('missionPantry.update', e); } } if (missionHome) { try { missionHome.update(dt); } catch (e) { missionHome = null; if (root.SAT && root.SAT.error) root.SAT.error('missionHome.update', e); } } if (missionRace) { try { missionRace.update(dt); } catch (e) { missionRace = null; if (root.SAT && root.SAT.error) root.SAT.error('missionRace.update', e); } } if (missionLetter) { try { missionLetter.update(dt); } catch (e) { missionLetter = null; if (root.SAT && root.SAT.error) root.SAT.error('missionLetter.update', e); } } if (missionTrail) { try { missionTrail.update(dt); } catch (e) { missionTrail = null; if (root.SAT && root.SAT.error) root.SAT.error('missionTrail.update', e); } } if (friend) { try { friend.update(dt); } catch (e) { friend = null; if (root.SAT && root.SAT.error) root.SAT.error('friend.update', e); } } if (friendTwin) { try { friendTwin.update(); } catch (e) { friendTwin = null; if (root.SAT && root.SAT.error) root.SAT.error('friendTwin.update', e); } } if (treetop) treetop.update(dt); fx.update(dt); careFx.update(dt); if (partHintFx) { try { partHintFx.update(dt); } catch (e) { partHintFx = null; if (root.SAT && root.SAT.error) root.SAT.error('partHintFx.update', e); } } if (stuckFx) { try { stuckFx.update(dt); } catch (e) { stuckFx = null; if (root.SAT && root.SAT.error) root.SAT.error('stuckFx.update', e); } }if (shineFx) { try { shineFx.update(dt); } catch (e) { shineFx = null; if (root.SAT && root.SAT.error) root.SAT.error('shineFx.update', e); } } if (shineSparkles) { try { shineSparkles.update(dt); } catch (e) { shineSparkles = null; if (root.SAT && root.SAT.error) root.SAT.error('shineSparkles.update', e); } } if (biomeGlow) biomeGlow.update(dt); if (daynightView) { try { daynightView.update(dt); } catch (e) { daynightView = null; if (root.SAT && root.SAT.error) root.SAT.error('daynight.update', e); } } if (sunShadow) sunShadow.update(); if (decor.userData.update) { try { decor.userData.update(dt); } catch (e) { decor.userData.update = null; if (root.SAT && root.SAT.error) root.SAT.error('decor.update', e); } } if (world.userData.update) world.userData.update(dt); if (ropeBridge) { try { ropeBridge.update(dt, rig.getPlayer()); } catch (e) { ropeBridge = null; if (root.SAT && root.SAT.error) root.SAT.error('ropeBridge.update', e); } } if (waterfall) { try { waterfall.update(dt); } catch (e) { waterfall = null; if (root.SAT && root.SAT.error) root.SAT.error('waterfall.update', e); } } if (jungleFall) { try { jungleFall.update(dt); } catch (e) { jungleFall = null; if (root.SAT && root.SAT.error) root.SAT.error('jungleWaterfall.update', e); } } if (grotto) { try { grotto.update(dt, rig.getPlayer()); } catch (e) { grotto = null; if (root.SAT && root.SAT.error) root.SAT.error('grotto.update', e); } } if (undergrowth) undergrowth.update(dt); if (clearings) clearings.update(dt);if (groundCover) { try { groundCover.update(dt); } catch (e) { groundCover = null; if (root.SAT && root.SAT.error) root.SAT.error('groundCover.update', e); } } if (taskRing) { try { taskRing.update(dt, stageApi.getTask ? stageApi.getTask() : null); } catch (e) { taskRing = null; if (root.SAT && root.SAT.error) root.SAT.error('taskRing.update', e); } } if (needIcons) { try { needIcons.update(dt, stageApi.getNeeds ? stageApi.getNeeds() : null); } catch (e) { needIcons = null; if (root.SAT && root.SAT.error) root.SAT.error('needIcons.update', e); } } if (needHelpBubble) { try { needHelpBubble.update(dt, rig.getPlayer(), stageApi.getNeeds ? stageApi.getNeeds() : null); } catch (e) { needHelpBubble = null; if (root.SAT && root.SAT.error) root.SAT.error('needHelpBubble.update', e); } } if (nameLabels) { try { nameLabels.update(dt, rig.getPlayer()); } catch (e) { nameLabels = null; if (root.SAT && root.SAT.error) root.SAT.error('nameLabels.update', e); } } if (sleepFx) { try { sleepFx.update(dt); } catch (e) { sleepFx = null; if (root.SAT && root.SAT.error) root.SAT.error('sleepFx.update', e); } } if (skyView && skyView.active()) { try { skyView.render(); } catch (e) { skyView = null; if (root.SAT && root.SAT.error) root.SAT.error('skyView.render', e); renderer.render(scene, camera); } } else renderer.render(scene, camera); },
+      render: function (dt) { if (station && station.userData.board) station.userData.board.update(); if (station && station.userData.badgesBoard) station.userData.badgesBoard.update(); if (station && station.userData.photoBoard) station.userData.photoBoard.update(photoBoardActive()); if (station && station.userData.fotosPoster) station.userData.fotosPoster.update(rig.getPlayer()); if (station && station.userData.vistosPoster) station.userData.vistosPoster.update(rig.getPlayer()); if (station && station.userData.amigosBoard) station.userData.amigosBoard.update(); if (station && station.userData.grownupPoster) station.userData.grownupPoster.update(); rig.update(dt); if (wadeRipple) wadeRipple.update(dt); avatar.update(dt, rig.getPlayer()); if (scientist) scientist.update(dt, rig.getPlayer()); if (handItem) handItem.update(); if (pickups) pickups.update(dt); picking.update(dt); if (spaceUse) spaceUse.update(); if (props.frontGhost) { try { props.frontGhost(rig.getPlayer()); } catch (e) { props.frontGhost = null; if (root.SAT && root.SAT.error) root.SAT.error('props.frontGhost', e); } } if (outline) outline.update(dt); if (autoRing) autoRing.update(dt); if (reachCue) reachCue.update(dt); if (clickFx) clickFx.update(dt); treeTap.update(dt); ambient.update(dt); if (missionAnimals) { try { missionAnimals.update(dt); } catch (e) { missionAnimals = null; if (root.SAT && root.SAT.error) root.SAT.error('missionSpawn.update', e); } } if (missionCarry) { try { missionCarry.update(dt, rig.getPlayer()); } catch (e) { missionCarry = null; if (root.SAT && root.SAT.error) root.SAT.error('missionCarry.update', e); } } if (missionHatch) { try { missionHatch.update(dt); } catch (e) { missionHatch = null; if (root.SAT && root.SAT.error) root.SAT.error('missionHatch.update', e); } } if (missionLog) { try { missionLog.update(dt); } catch (e) { missionLog = null; if (root.SAT && root.SAT.error) root.SAT.error('missionLog.update', e); } } if (missionBananas) { try { missionBananas.update(dt); } catch (e) { missionBananas = null; if (root.SAT && root.SAT.error) root.SAT.error('missionBananas.update', e); } } if (missionGather) { try { missionGather.update(dt); } catch (e) { missionGather = null; if (root.SAT && root.SAT.error) root.SAT.error('missionGather.update', e); } } if (missionFriends) { try { missionFriends.update(dt); } catch (e) { missionFriends = null; if (root.SAT && root.SAT.error) root.SAT.error('missionFriends.update', e); } } if (missionParty) { try { missionParty.update(dt); } catch (e) { missionParty = null; if (root.SAT && root.SAT.error) root.SAT.error('missionParty.update', e); } } if (missionDoctor) { try { missionDoctor.update(dt, rig.getPlayer()); } catch (e) { missionDoctor = null; if (root.SAT && root.SAT.error) root.SAT.error('missionDoctor.update', e); } } if (missionNest) { try { missionNest.update(dt); } catch (e) { missionNest = null; if (root.SAT && root.SAT.error) root.SAT.error('missionNest.update', e); } } if (missionPantry) { try { missionPantry.update(dt); } catch (e) { missionPantry = null; if (root.SAT && root.SAT.error) root.SAT.error('missionPantry.update', e); } } if (missionHome) { try { missionHome.update(dt); } catch (e) { missionHome = null; if (root.SAT && root.SAT.error) root.SAT.error('missionHome.update', e); } } if (missionRace) { try { missionRace.update(dt); } catch (e) { missionRace = null; if (root.SAT && root.SAT.error) root.SAT.error('missionRace.update', e); } } if (missionLetter) { try { missionLetter.update(dt); } catch (e) { missionLetter = null; if (root.SAT && root.SAT.error) root.SAT.error('missionLetter.update', e); } } if (missionTrail) { try { missionTrail.update(dt); } catch (e) { missionTrail = null; if (root.SAT && root.SAT.error) root.SAT.error('missionTrail.update', e); } } if (friend) { try { friend.update(dt); } catch (e) { friend = null; if (root.SAT && root.SAT.error) root.SAT.error('friend.update', e); } } if (friendTwin) { try { friendTwin.update(); } catch (e) { friendTwin = null; if (root.SAT && root.SAT.error) root.SAT.error('friendTwin.update', e); } } if (treetop) treetop.update(dt); fx.update(dt); careFx.update(dt); if (partHintFx) { try { partHintFx.update(dt); } catch (e) { partHintFx = null; if (root.SAT && root.SAT.error) root.SAT.error('partHintFx.update', e); } } if (stuckFx) { try { stuckFx.update(dt); } catch (e) { stuckFx = null; if (root.SAT && root.SAT.error) root.SAT.error('stuckFx.update', e); } }if (shineFx) { try { shineFx.update(dt); } catch (e) { shineFx = null; if (root.SAT && root.SAT.error) root.SAT.error('shineFx.update', e); } } if (shineSparkles) { try { shineSparkles.update(dt); } catch (e) { shineSparkles = null; if (root.SAT && root.SAT.error) root.SAT.error('shineSparkles.update', e); } } if (biomeGlow) biomeGlow.update(dt); if (daynightView) { try { daynightView.update(dt); } catch (e) { daynightView = null; if (root.SAT && root.SAT.error) root.SAT.error('daynight.update', e); } } if (sunShadow) sunShadow.update(); if (decor.userData.update) { try { decor.userData.update(dt); } catch (e) { decor.userData.update = null; if (root.SAT && root.SAT.error) root.SAT.error('decor.update', e); } } if (world.userData.update) world.userData.update(dt); if (ropeBridge) { try { ropeBridge.update(dt, rig.getPlayer()); } catch (e) { ropeBridge = null; if (root.SAT && root.SAT.error) root.SAT.error('ropeBridge.update', e); } } if (waterfall) { try { waterfall.update(dt); } catch (e) { waterfall = null; if (root.SAT && root.SAT.error) root.SAT.error('waterfall.update', e); } } if (jungleFall) { try { jungleFall.update(dt); } catch (e) { jungleFall = null; if (root.SAT && root.SAT.error) root.SAT.error('jungleWaterfall.update', e); } } if (grotto) { try { grotto.update(dt, rig.getPlayer()); } catch (e) { grotto = null; if (root.SAT && root.SAT.error) root.SAT.error('grotto.update', e); } } if (undergrowth) undergrowth.update(dt); if (clearings) clearings.update(dt);if (groundCover) { try { groundCover.update(dt); } catch (e) { groundCover = null; if (root.SAT && root.SAT.error) root.SAT.error('groundCover.update', e); } } if (taskRing) { try { taskRing.update(dt, stageApi.getTask ? stageApi.getTask() : null); } catch (e) { taskRing = null; if (root.SAT && root.SAT.error) root.SAT.error('taskRing.update', e); } } if (needIcons) { try { needIcons.update(dt, stageApi.getNeeds ? stageApi.getNeeds() : null); } catch (e) { needIcons = null; if (root.SAT && root.SAT.error) root.SAT.error('needIcons.update', e); } } if (needHelpBubble) { try { needHelpBubble.update(dt, rig.getPlayer(), stageApi.getNeeds ? stageApi.getNeeds() : null); } catch (e) { needHelpBubble = null; if (root.SAT && root.SAT.error) root.SAT.error('needHelpBubble.update', e); } } if (nameLabels) { try { nameLabels.update(dt, rig.getPlayer()); } catch (e) { nameLabels = null; if (root.SAT && root.SAT.error) root.SAT.error('nameLabels.update', e); } } if (sleepFx) { try { sleepFx.update(dt); } catch (e) { sleepFx = null; if (root.SAT && root.SAT.error) root.SAT.error('sleepFx.update', e); } } if (skyView && skyView.active()) { try { skyView.render(); } catch (e) { skyView = null; if (root.SAT && root.SAT.error) root.SAT.error('skyView.render', e); renderer.render(scene, camera); } } else renderer.render(scene, camera); },
     };
     return stageApi;
   };

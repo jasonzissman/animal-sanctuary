@@ -19,7 +19,8 @@
 
   SA.render.createPhotoBoard = function (THREE, opts) {
     opts = opts || {};
-    var gen = 0, pics = [], loaded = [];  // loaded: the photoCard of each card whose picture is showing, for Use (AS-0564)
+    var gen = 0, pics = [], loaded = [], rings = [];  // loaded: the photoCard of each card whose picture is showing, for Use (AS-0564); rings: the selection outlines (AS-0565)
+    var ringMat = new THREE.MeshPhongMaterial({ color: 0xfff176, emissive: 0xfff176, flatShading: true, specular: 0x000000 });   // flat and self-lit: bright in any light
     // gen: a load that finishes after a rebuild is ignored; pics: the textures/materials/geometries of the current cards, for dispose
     var B = SA.station.layout().photoBoard, group = new THREE.Group(), cards = null, lastSig = null, shown = 0, mats = {};
     function mat(color) {
@@ -52,10 +53,12 @@
     group.add(title.group);
 
     /** One card, in card-local units (centre origin, front -z): frame, cream photo, the picture, the label. */
-    function buildCard(c) {
+    function buildCard(c, idx) {
       var big = c.slot, k = Math.min(big.w / 0.75, big.h / 0.65), s = { w: big.w / k, h: big.h / k }, g = new THREE.Group(), z = fz - 0.03;
       g.position.set(-big.x, big.y, 0);            // reader's right is local -x
       g.scale.set(k, k, 1);                        // the card is drawn at its old ~0.75 x 0.65 size and scaled up into its (bigger) slot
+      var ring = box(s.w + 0.1, s.h + 0.1, 0.03, ringMat, 0, 0, z + 0.012);   // AS-0565: the selection outline, a bright border behind the card; shown on the selected card only
+      ring.visible = false; rings.push(ring); g.add(ring);
       g.add(box(s.w, s.h, 0.04, mat(COLORS.cardFrame), 0, 0, z));
       var pw = s.w - 0.08, ph = s.h - 0.08;
       g.add(box(pw, ph, 0.02, mat(COLORS.photo), 0, 0, z - 0.025));
@@ -77,13 +80,13 @@
         word.group.position.set(0, bands.label.y, pz);     // block text is centred on its origin: the label sits in the middle of its own band
         g.add(word.group);
       }
-      if (c.picId) loadPicture(c, g, art, bands.pic, z - 0.05);
+      if (c.picId) loadPicture(c, g, art, bands.pic, z - 0.05, idx);
       return g;
     }
 
     /** Read the picture from the store and, once the image has loaded, show it on a plane in the photo band and hide the drawn art. Any failure
      *  (no store, no picture, no document, a throwing store, an image error) leaves the drawn card. Never throws. */
-    function loadPicture(c, g, art, band, pz) {
+    function loadPicture(c, g, art, band, pz, idx) {
       var picId = c.picId, mine = gen, st = opts.store || SA.photoStore, doc = opts.doc || (typeof root.document !== 'undefined' ? root.document : null);
       if (!st || typeof st.get !== 'function' || !doc) return;
       function show(src) {
@@ -96,7 +99,7 @@
           plane.position.set(band.x, band.y, pz);
           plane.userData.photo = picId;
           // AS-0564: only a card whose picture has loaded can be opened big: the plane carries what the viewer needs (the data URL, the label, the vocab key).
-          plane.userData.photoCard = { picId: picId, src: src, label: c.label || '', key: c.animalId ? 'animal:' + c.animalId : (c.label || '') };
+          plane.userData.photoCard = { picId: picId, src: src, label: c.label || '', key: c.animalId ? 'animal:' + c.animalId : (c.label || ''), index: idx };
           img.onload = function () {
             if (mine !== gen) return;
             tex.needsUpdate = true; g.add(plane); art.visible = false; loaded.push(plane.userData.photoCard);
@@ -129,7 +132,7 @@
       if (!cards) return;
       group.remove(cards);
       cards.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
-      gen++; loaded = [];
+      gen++; loaded = []; rings = [];
       pics.forEach(function (r) { try { r.tex.dispose(); r.mat.dispose(); r.geo.dispose(); } catch (e) { /* ignore */ } });
       pics = [];
       cards = null;
@@ -138,7 +141,7 @@
       clear();
       cards = new THREE.Group();
       var list = SA.photoBoard.cards();
-      list.forEach(function (c) { cards.add(buildCard(c)); });
+      list.forEach(function (c, i) { cards.add(buildCard(c, i)); });
       if (SA.photoBoard.hasArrows && SA.photoBoard.hasArrows()) {       // only when more than one page of proofs exists
         var n = SA.proofs.list().length, cur = SA.photoBoard.view();
         SA.photoBoard.arrows().forEach(function (a) { cards.add(buildArrow(a, a.dir < 0 ? cur > 0 : cur < SA.photoBoard.lastPage(n))); });
@@ -146,21 +149,27 @@
       shown = list.length;
       group.add(cards);
     }
-    function update() {
+    /** AS-0565: outline the selected card while `active` (the board is the Use target); no card is outlined otherwise. */
+    function showRing(active) {
+      var sel = active && SA.photoBoard.selected ? SA.photoBoard.selected(shown) : -1;
+      rings.forEach(function (r, i) { r.visible = i === sel; });
+    }
+    function update(active) {
       var sig;
       try { sig = SA.photoBoard.signature(); } catch (e) { return; }
-      if (sig === lastSig) return;
-      lastSig = sig;
-      rebuild();
+      if (sig !== lastSig) { lastSig = sig; rebuild(); }
+      showRing(active === true);
     }
     update();
-    return { group: group, update: update, cardCount: function () { return shown; }, pictures: function () { return loaded.slice(); } };
+    return { group: group, update: update, cardCount: function () { return shown; }, pictures: function () { return loaded.slice(); },
+      outlined: function () { for (var i = 0; i < rings.length; i++) if (rings[i].visible) return i; return -1; } };
   };
 
   /** SA.render.createPhotoBoardTap(THREE, { canvas, camera, node, getPlayer, hitsAnimal, photos?, open? }) -> { tapAt(x, y), use() }: a tap on a page
    *  arrow turns the board's page (SA.photoBoard.turn, AS-0278); a tap on a card whose picture is showing opens it in the big Mis fotos viewer
-   *  (AS-0564; a card without a picture does nothing). use() (Use while the board is outlined) opens the first showing picture of
-   *  opts.photos (the createPhotoBoard result). Only the arrows' pick volumes and the picture planes are used; ignored while taps are paused,
+   *  (AS-0564; a card without a picture does nothing). use() (Use while the board is outlined) opens the picture of the selected card
+   *  (SA.photoBoard.selected, AS-0565) of opts.photos (the createPhotoBoard result); opts.active() says the board is the Use target, which
+   *  lets Tab / the arrow keys move the selection (key(e) is the handler). Only the arrows' pick volumes and the picture planes are used; ignored while taps are paused,
    *  when an animal is in front, or when the player is too far from the board. opts.open(card) replaces the default viewer (tests). */
   SA.render.createPhotoBoardTap = function (THREE, opts) {
     var canvas = opts.canvas, camera = opts.camera, node = opts.node, B = SA.station.layout().photoBoard;
@@ -173,10 +182,25 @@
         return !!(SA.albumView && SA.albumView.showPicture && SA.albumView.showPicture(c.src, c.label, c.key));
       } catch (e) { return false; }
     }
-    /** Use while the board is outlined (AS-0564): opens the first card on the page that has its picture showing. */
+    /** Use while the board is outlined (AS-0564): opens the picture of the selected card (AS-0565; the first card until the player picks another).
+     *  A selected card with no picture showing opens nothing. */
     function useBoard() {
       if (SA.picking.isPaused() || !opts.photos || !opts.photos.pictures) return false;
-      return openCard(opts.photos.pictures()[0]);
+      var sel = SA.photoBoard.selected(opts.photos.cardCount ? opts.photos.cardCount() : undefined), pics = opts.photos.pictures(), i;
+      for (i = 0; i < pics.length; i++) if (pics[i].index === sel) return openCard(pics[i]);
+      return false;
+    }
+    /** AS-0565: Tab / Shift+Tab and the arrow keys move the selection while the board is the Use target (opts.active()). Tab is consumed; the arrows
+     *  also keep walking (the camera rig owns them). Returns true when the selection moved. */
+    function keyAt(e) {
+      if (!e || e.repeat || e.ctrlKey || e.metaKey || e.altKey || SA.picking.isPaused() || !opts.active || !opts.active()) return false;
+      var tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return false;
+      var dir = e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : (e.key === 'ArrowLeft' || e.key === 'ArrowUp') ? -1 : (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : 0;
+      if (!dir) return false;
+      if (e.key === 'Tab' && e.preventDefault) e.preventDefault();
+      SA.photoBoard.moveSelection(dir, opts.photos && opts.photos.cardCount ? opts.photos.cardCount() : undefined);
+      return true;
     }
     function tapAt(x, y) {
       if (SA.picking.isPaused()) return false;
@@ -198,6 +222,8 @@
     canvas.addEventListener('pointermove', function (e) { tracker.move(e.pointerId, e.clientX, e.clientY); });
     canvas.addEventListener('pointercancel', function () { tracker.cancel(); });
     canvas.addEventListener('pointerup', function (e) { var t = tracker.up(e.pointerId, e.clientX, e.clientY); if (t) tapAt(t.x, t.y); });
-    return { tapAt: tapAt, use: useBoard };
+    var keyTarget = opts.root || root;
+    if (keyTarget && typeof keyTarget.addEventListener === 'function') keyTarget.addEventListener('keydown', keyAt);
+    return { tapAt: tapAt, use: useBoard, key: keyAt };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

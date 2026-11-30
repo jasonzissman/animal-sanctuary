@@ -109,3 +109,56 @@ test('page arrows still turn the page, and the photo board is a Use target', asy
   assert.equal(target.source, 'fotosboard');
   assert.ok(t.SA.station.boardTargets().includes(target));
 });
+
+// AS-0565: which card Use opens: a selection index (pure, in SA.photoBoard), Tab / arrow keys, and an outline on the selected card.
+test('selection index: defaults to the first card, wraps at both ends, clamps a set, resets on a page turn', async () => {
+  const { SA } = await setup(10);                       // 10 proofs: the newest page holds 2 cards, the older one 8
+  const P = SA.photoBoard;
+  assert.equal(P.selected(), 0, 'default is the first card');
+  assert.equal(P.moveSelection(1), 1);
+  assert.equal(P.moveSelection(1), 0, 'wraps forward past the last card');
+  assert.equal(P.moveSelection(-1), 1, 'wraps back past the first card');
+  assert.equal(P.select(99, 4), 3, 'a set index is clamped');
+  assert.equal(P.select(-5, 4), 0);
+  assert.equal(P.moveSelection(1, 4), 1);
+  assert.equal(P.selected(0), 0, 'no cards: index 0');
+  assert.equal(P.moveSelection(1, 0), 0);
+  P.select(1, 2);
+  assert.ok(P.turn(-1));
+  assert.equal(P.selected(), 0, 'a page turn starts at the first card');
+});
+
+test('Tab and arrow keys move the selection only while the board is the Use target; the selected card gets the outline', async () => {
+  let active = false;
+  const t = await setup(3);
+  const keyTap = t.SA.render.createPhotoBoardTap(t.THREE, { canvas: t.canvas, camera: t.camera, node: t.pb.group, photos: t.pb, active: () => active,
+    open: (c) => { t.opened.push(c); return true; } });
+  let prevented = 0;
+  const key = (k, extra = {}) => keyTap.key({ key: k, preventDefault: () => { prevented++; }, ...extra });
+  assert.equal(key('Tab'), false, 'ignored while the board is not the Use target');
+  t.pb.update(false);
+  assert.equal(t.pb.outlined(), -1, 'no outline when the board is not the target');
+  active = true;
+  t.pb.update(true);
+  assert.equal(t.pb.outlined(), 0, 'the first card is outlined by default');
+  assert.equal(key('Tab'), true); assert.equal(prevented, 1, 'Tab does not move focus');
+  t.pb.update(true);
+  assert.equal(t.pb.outlined(), 1);
+  assert.equal(key('ArrowRight'), true); assert.equal(key('ArrowRight'), true);   // 3 cards: 1 -> 2 -> 0
+  assert.equal(t.SA.photoBoard.selected(), 0, 'wraps');
+  assert.equal(key('Tab', { shiftKey: true }), true);
+  assert.equal(t.SA.photoBoard.selected(), 2, 'Shift+Tab goes back, wrapping');
+  assert.equal(key('ArrowLeft'), true);
+  assert.equal(t.SA.photoBoard.selected(), 1);
+  assert.equal(key('a'), false, 'other keys are ignored');
+  assert.equal(key('Tab', { repeat: true }), false);
+  assert.equal(key('Tab', { target: { tagName: 'INPUT' } }), false);
+  // Use opens the selected card's picture: card 1 (tortuga, p1); card 2 has no picture so nothing opens
+  assert.equal(keyTap.use(), true);
+  assert.equal(t.opened.at(-1).picId, 'p1');
+  key('Tab');
+  assert.equal(keyTap.use(), false, 'a selected card without a picture opens nothing');
+  t.SA.photoBoard.select(0, 3);
+  assert.equal(keyTap.use(), true);
+  assert.equal(t.opened.at(-1).picId, 'p0', 'the default (first card) opens first');
+});

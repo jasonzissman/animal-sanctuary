@@ -17,7 +17,10 @@
  *   SA.photoBoard.turn(dir, proofs?)            -> page by dir (-1 older, +1 newer), clamped; returns true when the page changed
  *   SA.photoBoard.cardBands(w, h)               -> { pic, label } (AS-0563): inside a card of w x h (card-local units, centre origin, y up) the real photo's
  *                                                  band and the "Misión N" / animal-name band under it: separate boxes { x, y, w, h }, inside the card, never overlapping
- *   SA.photoBoard.arrows(w?, h?)               -> [{ dir, x, y, size }] the two arrow spots in the title strip (reader's left = -1)
+ *   SA.photoBoard.selected(n?)                  -> (AS-0565) the selected card's index on the page, clamped to 0..n-1 (n defaults to the cards shown); default 0
+ *   SA.photoBoard.select(i, n?)                 -> set the selection (clamped), returns it; turning the page resets it to the first card
+ *   SA.photoBoard.moveSelection(delta, n?)      -> step one card (delta < 0 back, else forward), WRAPPING at the ends; returns the new index
+ *   SA.photoBoard.arrows(w?, h?)              -> [{ dir, x, y, size }] the two arrow spots in the title strip (reader's left = -1)
  */
 (function (root) {
   'use strict';
@@ -97,14 +100,27 @@
   function hasArrows(n) { return (n === undefined ? currentList().length : n) > PAGE; }
   function view(proofs) {
     var all = Array.isArray(proofs) ? proofs : currentList(), last = lastPage(all.length);
-    if (all.length !== viewedCount) { viewedCount = all.length; viewed = null; }
+    if (all.length !== viewedCount) { viewedCount = all.length; viewed = null; sel = 0; }
     return viewed === null ? last : Math.max(0, Math.min(last, viewed));
   }
   function turn(dir, proofs) {
     var all = Array.isArray(proofs) ? proofs : currentList(), cur = view(all), next = Math.max(0, Math.min(lastPage(all.length), cur + (dir < 0 ? -1 : 1)));
     if (next === cur) return false;
     viewed = next;
+    sel = 0;
     return true;
+  }
+
+  // AS-0565: which card on the page Use opens. An index into the page's cards, default the first; it wraps at both ends; a new page starts at the first.
+  var sel = 0;
+  function count(n) { return n === undefined ? cards().length : Math.max(0, Math.floor(n) || 0); }
+  function selected(n) { var c = count(n); return c ? Math.max(0, Math.min(c - 1, sel)) : 0; }
+  function select(i, n) { var c = count(n); sel = c ? Math.max(0, Math.min(c - 1, Math.floor(i) || 0)) : 0; return sel; }
+  function moveSelection(delta, n) {
+    var c = count(n);
+    if (!c) { sel = 0; return 0; }
+    sel = (((selected(c) + (delta < 0 ? -1 : 1)) % c) + c) % c;
+    return sel;
   }
   function arrows(w, h) {
     var lay = w === undefined && h === undefined ? layoutOf() : null;
@@ -131,5 +147,5 @@
 
   SA.photoBoard = { COLS: COLS, ROWS: ROWS, PAGE: PAGE, TITLE_H: TITLE_H, slots: slots, cardBands: cardBands, pageCount: pageCount, lastPage: lastPage,
     page: page, card: card, cards: cards, signature: signature,
-    hasArrows: hasArrows, view: view, turn: turn, arrows: arrows };
+    hasArrows: hasArrows, view: view, turn: turn, arrows: arrows, selected: selected, select: select, moveSelection: moveSelection };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -26,7 +26,7 @@
   function applyHash(hash) { var p = parseAt(hash); return p ? teleport(p.x, p.z) : false; }
 
   // AS-0600: index.html#open=<board> opens a station board or page at boot, so a browser tool can reach e.g. the grown-up page.
-  var BOARDS = ['grownup', 'missions', 'badges', 'friends', 'photos', 'seen', 'wardrobe'];
+  var BOARDS = ['grownup', 'missions', 'badges', 'friends', 'photos', 'seen', 'wardrobe', 'name'];   // AS-0618: 'name' = the pet name card
 
   /** '#open=grownup' (also '#at=1,2&open=friends') -> the board id, or null for a missing, unknown or malformed value. */
   function parseOpen(hash) {
@@ -40,6 +40,16 @@
     var id = parseOpen(hash);
     if (!id || typeof opener !== 'function') return false;
     try { return !!opener(id); } catch (e) { return false; }
+  }
+
+  /** AS-0618: the animal the #open=name card is for: the first non-story animal id in `animals` (SA.data rows), or null when there is none. */
+  function nameAnimal(animals) {
+    if (!Array.isArray(animals)) return null;
+    for (var i = 0; i < animals.length; i++) {
+      var a = animals[i];
+      if (a && typeof a.id === 'string' && a.id && !a.story) return a.id;
+    }
+    return null;
   }
 
   // AS-0617: index.html#follow=<animalId> starts with that animal as your follower, standing by a tree and a rock, so a browser tool
@@ -90,6 +100,6 @@
     } catch (e) { return false; }
   }
 
-  SA.debug = { parseAt: parseAt, teleport: teleport, setHandler: setHandler, applyHash: applyHash, boards: BOARDS.slice(), parseOpen: parseOpen, applyOpen: applyOpen,
+  SA.debug = { parseAt: parseAt, teleport: teleport, setHandler: setHandler, applyHash: applyHash, boards: BOARDS.slice(), parseOpen: parseOpen, applyOpen: applyOpen, nameAnimal: nameAnimal,
     parseFollow: parseFollow, followSpot: followSpot, applyFollow: applyFollow };
 })(typeof window !== 'undefined' ? window : globalThis);

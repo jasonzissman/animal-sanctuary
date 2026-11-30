@@ -16975,10 +16975,8 @@
       return hit(probe, tray) ? tray.top - G : hotbarTop - G;
     }
     var js = dim('joystick');
-    if (on.joystick) {
-      var jl = M + 4, jb = baseFor(jl, js[0]);
-      out.joystick = rect(jl, jb - js[1], js[0], js[1]);
-    }
+    var jl = M + 4, jb = baseFor(jl, js[0]), joySlot = rect(jl, jb - js[1], js[0], js[1]);   // reserved slot, shown or not
+    if (on.joystick) out.joystick = joySlot;
     var op = dim('orbitPad'), colB = pick('bottomRight', on).filter(function (id) { return id !== 'orbitPad'; });
     var bw = colB.length ? Math.max.apply(null, colB.map(function (id) { return dim(id)[0]; })) : 0;
     var rb = baseFor(W - M - op[0] - G - bw, op[0] + G + bw);
@@ -17008,7 +17006,15 @@
     var tw = Math.max(0, rightLimit - M), ty = Math.max(ly, M + pill(W, H)[1] + G), twNarrow = Math.max(0, Math.min(rightLimit, colLeft) - M);
     pick('transient', on).forEach(function (id) {
       var d = dim(id), cap = narrow && bw && ty + d[1] > colTop && twNarrow >= STRIP_MIN ? twNarrow : tw, w = Math.min(d[0], cap);
-      out[id] = rect(M + (cap - w) / 2, ty, w, d[1]);
+      var cl = M + (cap - w) / 2;
+      // AS-0584: a chip whose row reaches the joystick's slot (a short landscape phone, 667x375) starts one gap right of it
+      // and shrinks to stay inside the strip, instead of sitting on top of the joystick.
+      // (only when the chip keeps STRIP_MIN px for its text; a very narrow phone keeps its old placement)
+      if (hit(rect(cl, ty, w, d[1]), joySlot)) {
+        var sl = joySlot.left + joySlot.width + G, sw = Math.min(w, M + cap - sl);
+        if (sw >= Math.min(w, STRIP_MIN)) { cl = sl; w = sw; }
+      }
+      out[id] = rect(cl, ty, w, d[1]);
       ty += d[1] + G;
     });
 

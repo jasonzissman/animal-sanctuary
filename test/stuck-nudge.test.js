@@ -125,6 +125,43 @@ test('AS-0513: a plain round (no step) is nudged too, and a throwing replay neve
   assert.equal(log.gameNudges, 2);
 });
 
+test('AS-0514: the level 1 replay waits for a voice that is playing (an animal\'s own call), then plays once', () => {
+  const state = { busy: true };
+  const { log, run } = flowSetup({ busy: () => state.busy });
+  assert.deepEqual(run(12.5), [1]);
+  assert.equal(log.replay, 0, 'not talking over the call');
+  assert.equal(log.gameNudges, 1, 'the glow and the hint still happen');
+  run(1);
+  assert.equal(log.replay, 0);
+  state.busy = false;
+  run(0.2);
+  assert.equal(log.replay, 1, 'replays once the call is over');
+  run(10);
+  assert.equal(log.replay, 1);
+});
+
+test('AS-0514: a voice that never ends skips the replay after replayMaxWaitSeconds; a new round drops a waiting replay', () => {
+  const a = flowSetup({ busy: () => true });
+  assert.equal(a.SA.stuckNudge.thresholds().replayMaxWaitSeconds, 4);
+  a.run(12.5);
+  a.run(5);
+  assert.equal(a.log.replay, 0, 'skipped, never punishing: the glow stays');
+  assert.equal(a.SA.stuckNudge.active().level, 1);
+  const b = flowSetup({ busy: () => true });
+  b.run(12.5);
+  b.state.round = { ...b.state.round, id: 'r9' };
+  b.run(10);
+  assert.equal(b.log.replay, 0);
+});
+
+test('AS-0514: replayMaxWaitSeconds is validated data with a fallback', () => {
+  const SA = loadGame(DATA);
+  assert.throws(() => SA.data.register('stuckNudge', [{ id: 'x', level1Seconds: 1, level2Seconds: 2, replayMaxWaitSeconds: -1 }]), /replayMaxWaitSeconds/);
+  SA.data.register('stuckNudge', [{ id: 'y', level1Seconds: 1, level2Seconds: 2 }]);
+  const bare = loadGame(['game/sa.js', 'game/stuck-nudge.js']);
+  assert.equal(bare.stuckNudge.thresholds().replayMaxWaitSeconds, 4);
+});
+
 test('AS-0513: SA.round.nudge and SA.care.nudge count a hint reported by round.complete; no nudge leaves hints unchanged', () => {
   const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
     'game/data/vocab.js', 'game/data/clues.js', 'game/clues.js', 'game/save.js', 'game/picking.js', 'game/camera.js', 'game/round.js',

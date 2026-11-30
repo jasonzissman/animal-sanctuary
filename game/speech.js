@@ -28,9 +28,11 @@
   }
 
   var currentClip = null;
+  var speaking = false, sayCount = 0;   // AS-0514: true while the newest say() is still playing (SA.audio.speaking)
 
   // Stops any clip or utterance that is playing right now. Never throws; fine without speechSynthesis.
   function stopVoice() {
+    speaking = false;
     try {
       if (currentClip) {
         var a = currentClip;
@@ -100,7 +102,8 @@
   }
 
   function say(keyOrText, done) {
-    var finish = once(done), result = null;
+    var myId = ++sayCount, ended = false, result = null;
+    var finish = once(function () { ended = true; if (myId === sayCount) speaking = false; if (typeof done === 'function') done(); });
     try {
       if (typeof keyOrText === 'string' && keyOrText.trim() && !SA.audio.isMuted()) {
         var entry = SA.vocab && SA.vocab.get(keyOrText);
@@ -111,10 +114,12 @@
       result = null;
     }
     if (!result) finish();
+    else if (!ended && myId === sayCount) speaking = true;
     return result;
   }
 
   SA.audio.say = say;
+  SA.audio.speaking = function () { return speaking; };   // a clip or utterance is playing right now (the stuck nudge waits for it, AS-0514)
   SA.audio.stopVoice = stopVoice;
   if (typeof SA.audio.onMute === 'function') SA.audio.onMute(stopVoice);
   SA.audio.pickVoice = pickVoice;

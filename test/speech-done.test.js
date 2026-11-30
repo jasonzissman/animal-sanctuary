@@ -49,6 +49,24 @@ test('invalid text or no audio available: done fires immediately; no callback is
   assert.equal(c.n, 1);
 });
 
+test('AS-0514: SA.audio.speaking() is true while the newest voice plays, false after it ends, is stopped or when nothing plays', () => {
+  const { SA, spoken } = setup();
+  assert.equal(SA.audio.speaking(), false);
+  SA.audio.say('part:cola');
+  assert.equal(SA.audio.speaking(), true, 'an utterance is playing');
+  spoken[0].onend();
+  assert.equal(SA.audio.speaking(), false, 'it ended');
+  SA.audio.say('part:cola');
+  SA.audio.say('part:pico');
+  spoken[1].onend();   // the replaced word reporting back must not clear the newer one
+  assert.equal(SA.audio.speaking(), true);
+  SA.audio.stopVoice();
+  assert.equal(SA.audio.speaking(), false);
+  SA.audio.setMuted(true);
+  SA.audio.say('part:cola');
+  assert.equal(SA.audio.speaking(), false, 'muted: nothing plays');
+});
+
 test('a throwing done callback never breaks say', () => {
   const { SA } = setup();
   SA.audio.setMuted(true);

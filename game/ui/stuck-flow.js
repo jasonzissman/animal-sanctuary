@@ -4,6 +4,8 @@
  *     game     round-like adapter: current() -> { id, step?, done, answerIds, answerId } | null, nudge() (counts one hint)
  *     care     SA.careFlow: active(), current() -> task, nudge() (counts one hint on the task)
  *     replay   () -> void   speaks the current prompt again (the controller's replay: the clue, or the care task's phrase)
+ *     busy     () -> boolean   a voice is playing (SA.audio.speaking): the level 1 replay waits for it so it never cuts an animal's own
+ *                      call, and is skipped after data replayMaxWaitSeconds (AS-0514)
  *     paused   () -> boolean   the world is paused (a menu or card is open): the clock waits
  *   flow.update(dt)   once per frame. Watches the care task on screen, else the clue round while it is still in its find step
  *                     (a plain round has no step). Level 1 (data: ~12 s): replays the prompt once, counts one hint and publishes
@@ -16,7 +18,10 @@
 
   function create(o) {
     var tracker = o.tracker || SA.stuckNudge.create();
-    var lastKey = '';
+    var lastKey = '', pending = false, waited = 0;
+
+    function isBusy() { try { return !!(o.busy && o.busy()); } catch (e) { return false; } }
+    function tryReplay() { pending = false; try { o.replay(); } catch (e) { /* audio never breaks play */ } }
 
     function watch() {
       var care = o.care;
@@ -39,11 +44,15 @@
     function update(dt) {
       if (o.paused && o.paused()) return 0;
       var w = watch(), key = w ? w.key : '';
-      if (key !== lastKey) { lastKey = key; SA.stuckNudge.setActive(null); }
+      if (key !== lastKey) { lastKey = key; pending = false; SA.stuckNudge.setActive(null); }
+      if (pending) {
+        if (!isBusy()) tryReplay();
+        else if ((waited += dt > 0 ? dt : 0) >= SA.stuckNudge.thresholds().replayMaxWaitSeconds) pending = false;   // skip: the glow already shows
+      }
       var level = tracker.update(dt, key);
       if (!level || !w) return 0;
       try { if (w.kind === 'care') o.care.nudge(); else o.game.nudge(); } catch (e) { /* a count never breaks play */ }
-      if (level === 1) { try { o.replay(); } catch (e) { /* audio never breaks play */ } }
+      if (level === 1) { if (isBusy()) { pending = true; waited = 0; } else tryReplay(); }   // never talk over an animal's call
       SA.stuckNudge.setActive({ kind: w.kind, level: level, animalIds: w.animalIds, part: w.part });
       track(w.kind, level);
       return level;

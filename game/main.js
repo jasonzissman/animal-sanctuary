@@ -87,6 +87,7 @@
     try {
       if (game && ctl && SA.stuckFlow) {
         stuckFlow = SA.stuckFlow.create({ game: game, care: ctl.careFlow, replay: function () { ctl.replay(); },
+          busy: function () { return !!(SA.audio && SA.audio.speaking && SA.audio.speaking()); },
           paused: function () { return SA.picking.isPaused(); } });
       }
     } catch (e) { report('stuckFlow.start', e); }

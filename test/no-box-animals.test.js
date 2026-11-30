@@ -68,7 +68,7 @@ test('AS-0535: the puppy keeps its rounded snout, ears and wagging tail', () => 
 test('AS-0535: the camel feet and the spark mouse are rounded and keep their sizes and colours', () => {
   const { SA } = ctx();
   const camel = SA.data.get('animals', 'camello').parts.find((p) => p.part === 'patas');
-  assert.ok(camel.also.some((x) => x.builder === 'ellipsoid' && x.color === '#8f6a3c'));
+  assert.ok(camel.also.some((x) => x.builder === 'ellipsoid' && x.color === '#a07a44'));   // AS-0591: rounder, smaller feet
   const mouse = SA.data.get('animals', 'raton');
   assert.equal(mouse.easterEgg, true);
   for (const k of ['cuerpo', 'cabeza', 'orejas']) assert.equal(mouse.parts.find((p) => p.part === k).builder, 'ellipsoid', k);

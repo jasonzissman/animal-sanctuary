@@ -1,7 +1,7 @@
 /* SA.render.createGrotto(THREE, { scene, falls?, container?, reachCue? }) -> { update(dt, player), stats() }: the hidden grottos behind the waterfalls (AS-0174).
  * Geometry comes from SA.grottoPlan (a tunnel through the middle cliff block that the water curtain hides, then a round rock cave on the terrain), what was
  * found from SA.treasure. Per grotto: an inner rock dome (always drawn) and an outer rock shell (hidden while you stand inside, with the cliff meshes of
- * `falls[id].cliffMeshes`, so the chase camera sees in), a few glowing crystals, and an old wooden chest (el cofre).
+ * `falls[id].cliffMeshes`, so the chase camera sees in; while you are behind the curtain, in the tunnel or the cave), a few glowing crystals, and an old wooden chest (el cofre).
  *   Walking through the curtain: a splash sound and water drips run down the screen (a DOM overlay, ~1.6 s, never blocks input).
  *   Walking up to the chest opens it: the lid creaks up, golden light and sparkles, "¡Un tesoro!" (spoken) and then the reward's name; SA.treasure.open() then
  *   saves it once and tells the sticker book. A chest opened before (a reload) is drawn open and quiet. Only SA.grottoPlan.zone() allocates (one small object per frame, and only within 14 m of a fall).
@@ -12,7 +12,7 @@
   var SA = root.SA;
   SA.render = SA.render || {};
 
-  var SPARKS = 10, CRYSTALS = 7, LID_OPEN = 1.9, T_LID = 1.1, T_CUE = 0.6, T_SAVE = 2.4, T_REWARD = 3.0, T_END = 5.2, DRIP_FOR = 1.7;
+  var SPARKS = 10, CRYSTALS = 7, LID_OPEN = 1.9, T_LID = 1.1, T_CUE = 0.6, T_SAVE = 2.4, T_REWARD = 3.0, T_END = 5.2, DRIP_FOR = 1.7, HIDE_AT = -0.5;
   var CRYSTAL_COLORS = [0x6fe8ff, 0xff8fe0, 0xffe36a, 0x9fffa8];
 
   function mat(THREE, color, extra) {
@@ -198,7 +198,9 @@
           if (v.open && v.t < 0) { v.glow.visible = false; }
           if (v.t >= 0) stepOpening(v, dt);
           var mine = z && z.site === v.site;
-          showHidden(v, !!(mine && z.zone === 'chamber'));
+          // The rock hides from the curtain's back (lx <= HIDE_AT) down the tunnel strip and in the cave, so the camera, which trails 5 m behind (in the cave
+          // when you walk out, outside when you walk in), always sees you; not behind the cave's back wall (lx <= chamber.lx - ringR) nor on top of the cliff (y > tunnel.top); the splash and drips cover the toggle. One threshold, no flicker at the cave mouth (AS-0574).
+          showHidden(v, !!(mine && (z.zone === 'chamber' || (z.lx <= HIDE_AT && z.lx > v.site.chamber.lx - v.site.chamber.ringR && Math.abs(z.lz) < GP.HALF_W + 0.3 && !(player.y > v.site.tunnel.top)))));
           if (mine) {   // through the curtain: a splash and drips on the screen
             if (Math.abs(z.lz) < GP.HALF_W + 0.3 && ((v.lastLx > 0.2 && z.lx <= 0.2) || (v.lastLx < -0.1 && z.lx >= -0.1 && v.lastLx > -3))) { sfx('splash', 0.9); showDrips(); }
             v.lastLx = z.lx;

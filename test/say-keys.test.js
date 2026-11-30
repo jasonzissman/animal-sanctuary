@@ -167,6 +167,55 @@ test('every say() call in game/ passes a vocab key, or is listed in KEY_CARRIERS
   assert.deepEqual(stale, [], 'these allowlist entries match no say() call any more; delete them');
 });
 
+// Pre-existing raw-text `key:` sites found by the AS-0651 audit (the legacy rescue-mission prompt card, game/mission-card.js). Do not add entries:
+// give the line a vocab key. A listed site that no longer matches fails the test.
+const RAW_KEY_PENDING = [
+  { file: 'game/mission-card.js', expr: 'm.clue.text' },
+  { file: 'game/mission-card.js', expr: 'task.text' },
+];
+
+// AS-0651: line data carries a `key:` that the views hand to say(). Flag a key built from raw text (`key: x.es`) and a literal key
+// that is not a registered vocab entry. (Dynamic keys, e.g. `key: st.key`, are covered by the run-time tests of each line builder.)
+/** Why a `key: <expr>` in line data is wrong ('' when fine). */
+export function keyProblem(expr, keys) {
+  if (/(^|[\w$\]])\.(es|en|text|label|name)$/.test(expr)) return 'key is built from raw text `' + expr + '`: look up the vocab key instead';
+  const lit = expr.match(/^'([^']*)'$|^"([^"]*)"$/);
+  // Only literals shaped like a vocab key (group:id) are checked: other `key:` properties (a board id, a map key) are not voice keys.
+  if (lit && /^[a-z]+:/.test(lit[1] ?? lit[2])) { const k = lit[1] ?? lit[2]; return keys.has(k) ? '' : 'literal key ' + JSON.stringify(k) + ' is not a registered vocab entry'; }
+  return '';
+}
+
+test('line data `key:` values are registered vocab keys and never raw .es text (AS-0651)', () => {
+  const { keys } = loadVocabKeys();
+  const bad = [];
+  const used = new Set();
+  let seen = 0;
+  for (const file of listJs('game').filter((f) => !f.startsWith('game/data/'))) {
+    const src = stripComments(fs.readFileSync(path.join(ROOT, file), 'utf8'));
+    for (const m of src.matchAll(/[{,]\s*key:\s*([^,}\n]+?)\s*(?=[,}\n])/g)) {
+      const expr = m[1].trim();
+      if (/^(?:'phrase:|"phrase:)/.test(expr) || !/^['"]/.test(expr)) seen++;
+      const why = keyProblem(expr, keys);
+      const pend = why && RAW_KEY_PENDING.find((e) => e.file === file && e.expr === expr);
+      if (pend) { used.add(pend); continue; }
+      if (why) bad.push(file + ':' + (src.slice(0, m.index).split('\n').length) + '  key: ' + expr + '  -> ' + why);
+    }
+  }
+  assert.ok(seen > 20, 'the scan finds the game\'s line-data keys (' + seen + ')');
+  assert.deepEqual(bad, [], bad.join('\n'));
+  assert.deepEqual(RAW_KEY_PENDING.filter((e) => !used.has(e)), [], 'these RAW_KEY_PENDING entries match nothing any more; delete them');
+});
+
+test('keyProblem flags raw-text and unregistered keys (and passes registered ones)', () => {
+  const keys = new Set(['phrase:busca']);
+  assert.equal(keyProblem("'phrase:busca'", keys), '');
+  assert.equal(keyProblem('st.key', keys), '');
+  assert.equal(keyProblem('titleKey(act.mission.es)', keys), '');
+  assert.notEqual(keyProblem('act.mission.es', keys), '');
+  assert.notEqual(keyProblem('row.es', keys), '');
+  assert.notEqual(keyProblem("'phrase:nope'", keys), '');
+});
+
 test('PENDING and KEY_CARRIERS entries each name a file, an argument and a reason', () => {
   for (const e of [...KEY_CARRIERS, ...PENDING]) {
     assert.ok(e.file && e.arg && e.reason, JSON.stringify(e));

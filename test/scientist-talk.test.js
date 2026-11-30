@@ -21,6 +21,19 @@ const roles = (r) => Array.from(r.lines, (l) => l.role);   // plain array: the v
 
 // --- pure reminder -------------------------------------------------------------------------------------------------------
 
+test('AS-0651: every mission title line carries its registered phrase:mision-* vocab key, never raw text', () => {
+  const SA = setup();
+  const rows = Array.from(SA.missions.list());
+  assert.ok(rows.length > 5, 'missions are loaded');
+  for (const row of rows) {
+    const fake = { active: () => ({ id: row.id, step: 0, mission: row, stepData: row.steps[0] }) };
+    const line = SA.scientistTalk.reminder({ missions: fake }).lines.find((l) => l.role === 'mission');
+    assert.match(line.key, /^phrase:mision-/, row.id + ' title key');
+    assert.notEqual(line.key, row.es, row.id + ' key is not the raw text');
+    assert.equal(SA.vocab.get(line.key).es, row.es, row.id + ' key resolves to the mission name');
+  }
+});
+
 test('no mission running: the general line, then "pick a mission at the board"; nothing is started', () => {
   const SA = setup();
   const r = SA.scientistTalk.reminder();
@@ -212,7 +225,7 @@ test('using her speaks the one-line mission then the current mission, with pictu
   assert.equal(said.length, 1);
   assert.equal(said[0].k, 'phrase:ayudaanimales');
   said[0].done();
-  assert.equal(said[1].k, '¿Dónde está mamá?');
+  assert.equal(said[1].k, 'phrase:mision-donde-esta-mama', 'the title is spoken by its vocab key (AS-0651)');
   said[1].done();
   assert.equal(said[2].k, 'phrase:busca');
   click(find(v.element, (n) => n.attrs['aria-label'] === 'Otra vez'));

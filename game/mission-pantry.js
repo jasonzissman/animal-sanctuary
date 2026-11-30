@@ -27,7 +27,10 @@
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var TREE_R = 3.2, PHOTO_REACH = 11, GIVE_REACH = 9, CHEER_S = 2.4, EDGE = 6, TRIES = 900, MIN_FROM_START = 22, MAX_FROM_START = 70, FLAT = 0.35, SOLID_GAP = 3;
+  var TREE_R = 3.2, PHOTO_REACH = 11, GIVE_REACH = 9, CHEER_S = 2.4, EDGE = 6, MIN_FROM_START = 22, MAX_FROM_START = 70, FLAT = 0.35, SOLID_GAP = 3,
+    // AS-0585: more tries (mission-home.js ran out at 900 too). The near-start cap stays on the first 450 (the old TRIES / 2), so every seed that placed
+    // before places identically; over the last RELAX_TRIES the SOLID_GAP shrinks to 0 and the very last FREE_TRIES ignore the solids, so place never returns null.
+    TRIES = 4000, NEAR_TRIES = 450, RELAX_TRIES = 600, FREE_TRIES = 100;
   // Where the family sits inside the hollow, in the tree's own frame (x = right, z = out through the opening): mamá and papá in the middle,
   // the babies in a row in front of them. The pantry shelves stand at the back (render/hollow-tree.js).
   var SLOTS = { mama: [-0.55, 0.15], papa: [0.55, 0.15], baby: [[-0.85, 0.85], [0, 0.95], [0.85, 0.85], [-0.4, 1.4], [0.4, 1.4]] };
@@ -38,7 +41,7 @@
     return { x: 0, z: 0 };
   }
 
-  function spotOk(x, z, solids) {
+  function spotOk(x, z, solids, gap) {
     var M = SA.map, B = M.BOUNDS;
     if (x < B.minX + EDGE || x > B.maxX - EDGE || z < B.minZ + EDGE || z > B.maxZ - EDGE || M.biomeAt(x) !== 'bosque') return false;
     var h = M.groundHeight(x, z);
@@ -49,7 +52,7 @@
     }
     if (SA.station && SA.station.inFootprint && SA.station.inFootprint(x, z, 4)) return false;
     if (SA.player && SA.player.inSpawnZone && SA.player.inSpawnZone(x, z)) return false;
-    for (var i = 0; i < solids.length; i++) if (Math.hypot(solids[i][0] - x, solids[i][1] - z) < solids[i][2] + SOLID_GAP) return false;
+    for (var i = 0; i < solids.length; i++) if (Math.hypot(solids[i][0] - x, solids[i][1] - z) < solids[i][2] + gap) return false;
     return true;
   }
 
@@ -79,8 +82,9 @@
     var range = M.biomeRange('bosque'), solids = (opts && opts.solids) || [], S = startPoint(), rand = M.rng(((typeof seed === 'number' ? seed : 1) >>> 0) + 6151);
     for (var t = 0; t < TRIES; t++) {
       var x = range.lo + EDGE + rand() * (range.hi - range.lo - 2 * EDGE), z = M.BOUNDS.minZ + EDGE + rand() * (M.BOUNDS.maxZ - M.BOUNDS.minZ - 2 * EDGE);
-      var d = Math.hypot(x - S.x, z - S.z);
-      if (d < MIN_FROM_START || (t < TRIES / 2 && d > MAX_FROM_START) || !spotOk(x, z, solids)) continue;
+      var d = Math.hypot(x - S.x, z - S.z), left = TRIES - t;
+      var gap = left > RELAX_TRIES ? SOLID_GAP : SOLID_GAP * Math.max(0, left - FREE_TRIES) / (RELAX_TRIES - FREE_TRIES);   // full gap, then shrinking to 0
+      if (d < MIN_FROM_START || (t < NEAR_TRIES && d > MAX_FROM_START) || !spotOk(x, z, left <= FREE_TRIES ? [] : solids, gap)) continue;
       var tree = { x: x, y: M.groundHeight(x, z), z: z, r: TREE_R, face: Math.atan2(S.x - x, S.z - z) };   // the opening faces the way you come from
       if (!doorstepDry(tree)) continue;
       var f = spec.family, family = [];

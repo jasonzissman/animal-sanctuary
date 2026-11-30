@@ -189,6 +189,26 @@ test('place: 80 seeds with a scatter of solids: the tree is dry, inside the map,
   assert.deepEqual(bad, [], 'failing seeds');
 });
 
+// AS-0585: place never returns null. A scatter so dense that no spot keeps SOLID_GAP clear still gets a tree (the gap relaxes, then the solids are ignored).
+test('place: a scatter too dense for the normal gap still places (relaxed fallback), and 60 seeds over a dense random scatter never get null', () => {
+  const { SA } = setup();
+  const spec = SA.data.get('missions', 'ladrones').pantry, M = SA.map, B = M.BOUNDS, range = M.biomeRange('bosque');
+  const grid = [];   // every point of the bosque is within 5.7 of a solid of radius 5.5: the full gap (3) can never be kept
+  for (let x = range.lo; x <= range.hi; x += 8) for (let z = B.minZ; z <= B.maxZ; z += 8) grid.push([x, z, 5.5]);
+  const none = SA.missionPantry.place(spec, 7, {});
+  const r = SA.missionPantry.place(spec, 7, { solids: grid });
+  assert.ok(none && r, 'both place');
+  assert.equal(M.biomeAt(r.tree.x), 'bosque');
+  assert.ok(!M.isWater(r.tree.x, r.tree.z) && !M.nearWater(r.tree.x, r.tree.z, 4), 'still dry');
+  assert.equal(r.family.length, 2 + spec.family.babies);
+  assert.deepEqual(SA.missionPantry.place(spec, 7, { solids: grid }), r, 'deterministic');
+  const rng = seededRng(585), dense = [];
+  for (let i = 0; i < 150; i++) dense.push([range.lo + rng() * (range.hi - range.lo), B.minZ + rng() * (B.maxZ - B.minZ), 1 + rng() * 3.5]);
+  const nulls = [];
+  for (let n = 1; n <= 60; n++) { const seed = n * 7919 + 585; if (!SA.missionPantry.place(spec, seed, { solids: dense })) nulls.push(seed); }
+  assert.deepEqual(nulls, [], 'seeds that got null');
+});
+
 test('the whole mission: reach the tree (goTo), then photograph the family with la cámara: sticker, stars, album, spoken words', () => {
   const ctx = startLadrones(setup());
   const { SA, pantry, said, cheers, photos, missions } = ctx, t = pantry.current().tree;

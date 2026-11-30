@@ -51,6 +51,7 @@ globalThis.SA_MANIFEST = {
     'game/camera-room.js',
     'game/camera-tight.js',
     'game/camera-clear.js',
+    'game/camera-npc.js',
     'game/station.js',
     'game/station-board.js',
     'game/daynight.js',

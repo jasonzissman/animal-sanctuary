@@ -206,6 +206,21 @@ test('AS-0583: at 667x375 (compact landscape phone) the snapshot card never over
   assert.deepEqual(hud.layout({ width: 667, height: 375 }, ['snapshot']).snapshot, r.snapshot);
 });
 
+test('AS-0584: at 667x375 no transient chip overlaps the joystick (or any other control) when all are visible', () => {
+  const others = ALWAYS.concat(['snapshot']).filter((id) => id !== 'prompt');
+  for (const [w, h] of [[667, 375], [812, 375], [736, 414], [1280, 800], [375, 667]]) {
+    const r = hud.layout({ width: w, height: h }, ALWAYS.concat(hud.ZONES.transient, ['snapshot']));
+    for (const t of hud.ZONES.transient) {
+      assert.ok(hud.onScreen(r[t], w, h), `${w}x${h}: ${t} on-screen`);
+      for (const o of others) assert.ok(!hud.overlaps(r[t], r[o]), `${w}x${h}: ${t} vs ${o} ${JSON.stringify([r[t], r[o]])}`);
+    }
+  }
+  const r = hud.layout({ width: 667, height: 375 });
+  const js = r.joystick;
+  assert.ok(r.pickingChip.left >= js.left + js.width, 'pickingChip starts right of the joystick');
+  assert.ok(r.pickingChip.width >= 180, `pickingChip stays wide enough for its text (${r.pickingChip.width}px)`);
+});
+
 test('index.html and the manifest load hud.js before prompt.js', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.indexOf('game/hud.js') > 0 && html.indexOf('game/hud.js') < html.indexOf('game/ui/prompt.js'));

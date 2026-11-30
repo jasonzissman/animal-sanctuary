@@ -297,7 +297,7 @@
           var size = { width: canvas.clientWidth || viewH() * 4 / 3, height: viewH() };   // AS-0547: the treetop framing keeps animals above the bottom HUD
           var hudTop = player.climb && SA.cameraFit && SA.hud ? SA.cameraFit.hudTop(size) / size.height : undefined;
           var ftarget = dragging ? C.NO_FRAME : C.frameAbove(player, above, null,
-            { ground: ground, still: still, moving: moving, dist: state.dist, pitch: state.pitch, fov: baseFov, aspect: size.width / size.height, hudTop: hudTop });
+            { ground: ground, still: still, moving: moving, dist: state.dist, pitch: state.pitch, fov: baseFov, aspect: size.width / size.height, hudTop: hudTop, prevSide: frame.addSide });   // AS-0619: prevSide = hysteresis for the treetop slide
           frame = C.easeFrame(frame, ftarget, dt, C.frameRate ? C.frameRate(frame, ftarget, !!player.climb) : 6);   // AS-0402: slow in, no snapping
         }
         var inside = !!(SA.station && SA.station.room && !player.climb && C.inRoom(player, SA.station.room()));

@@ -11,7 +11,9 @@
  *       cannot hold everything (the best effort is returned). Never throws; junk animals are ignored.
  *       AS-0608: addSide = a small sideways slide (units, + = right of the player->camera line) when a perched animal stands between the
  *       camera and the avatar and would hide it; 0 when nothing blocks. The rig moves the camera (not the look-at) by that much.
- *   SA.camera.canopySide(player, animals, { dist, pitch }) -> addSide  the same slide for an already-framed view.
+ *       AS-0619: ctx.prevSide = the slide on screen now (the rig's eased addSide). A slide under way is released only once the animal is
+ *       clearly off the line (clearance blockRadius + releaseGap), and it keeps its side: hopping animals do not flicker it.
+ *   SA.camera.canopySide(player, animals, { dist, pitch }, prevSide?) -> addSide  the same slide for an already-framed view.
  *   SA.camera.canopyPoints(player, animals) -> [{ x, y, z }]  the world points the solver keeps in view.
  */
 (function (root) {
@@ -25,6 +27,8 @@
     pad: 0.05,          // keep every point this fraction of the screen inside the edges and above the HUD
     chest: 0.8, blockRadius: 0.7,   // AS-0608: an animal within this of the camera->avatar-chest line hides the avatar; the camera slides sideways
     sideStep: 0.25, maxSide: 3.5,   // ... in these steps, never more than this far (a nearer animal needs a bigger slide: the line pivots on the avatar)
+    holdSide: 0.05,     // AS-0619 hysteresis: a slide already under way (|previous addSide| above this) is kept until the animal is clearly off the line:
+    releaseGap: 0.3,    // ... clearance blockRadius + this (not just blockRadius), and it keeps its side, so an animal hopping on / off the line does not flicker.
   };
 
   function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
@@ -70,8 +74,9 @@
 
   /** AS-0608: how far (units, + = to the right of the player->camera line, - = left) the camera must slide sideways so no perched animal
    *  hides the avatar. 0 when nothing is on the camera-avatar line. `view` = the framed { dist, pitch } (the chase view plus the pull-back). */
-  function sideShift(pl, animals, view) {
-    var near = [];
+  function sideShift(pl, animals, view, prev) {
+    // AS-0619: `prev` = the slide on screen now (the rig's eased addSide); while one is under way the thresholds widen (hysteresis).
+    var on = Math.abs(num(prev, 0)) > K.holdSide, release = K.blockRadius + (on ? K.releaseGap : 0), near = [];
     (animals || []).forEach(function (a) {
       if (!a || !isFinite(num(a.x, NaN) + num(a.y, NaN) + num(a.z, NaN)) || Math.hypot(a.x - pl.x, a.z - pl.z) > K.near) return;
       near.push({ x: a.x, y: a.y + (K.animalLow + K.animalTop) / 2, z: a.z });
@@ -85,11 +90,11 @@
       near.forEach(function (m) { c = Math.min(c, segDist(chest, eye, m)); });
       return c;
     }
-    if (clearance(0) >= K.blockRadius) return 0;
-    var best = 0, bestC = clearance(0);
+    if (clearance(0) >= release) return 0;
+    var best = 0, bestC = clearance(0), first = on && prev < 0 ? -1 : 1;   // a slide under way keeps its side
     for (var m = K.sideStep; m <= K.maxSide + 1e-9; m += K.sideStep) {
-      for (var sg = 1; sg >= -1; sg -= 2) {
-        var c = clearance(m * sg);
+      for (var k = 0; k < 2; k++) {
+        var sg = k ? -first : first, c = clearance(m * sg);
         if (c >= K.blockRadius) return m * sg;
         if (c > bestC) { bestC = c; best = m * sg; }
       }
@@ -112,7 +117,7 @@
       }
     }
     best = best || { addDist: K.maxAdd, addPitch: K.addPitch, addLookY: Math.min(K.maxLook, 2), addFov: K.addFov, fits: false };
-    best.addSide = sideShift(pl, animals, { dist: dist + best.addDist, pitch: pitch + best.addPitch });
+    best.addSide = sideShift(pl, animals, { dist: dist + best.addDist, pitch: pitch + best.addPitch }, ctx.prevSide);
     return best;
   }
 

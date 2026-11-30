@@ -1068,7 +1068,12 @@
     ['caparazon', 'el caparazón'], ['cuernos', 'los cuernos'], ['aletas', 'las aletas'], ['plumas', 'las plumas'],
     ['nariz', 'la nariz'], ['joroba', 'la joroba'], ['mejillas', 'las mejillas'],
     ['pelo', 'el pelo'], ['barriga', 'la barriga'], ['cresta', 'la cresta'], ['cuello', 'el cuello'],
-    ['manchas', 'las manchas'], ['garras', 'las garras']].forEach(function (p) { add('part', p[0], p[1]); });
+    ['manchas', 'las manchas'], ['garras', 'las garras']].forEach(function (p) {
+    add('part', p[0], p[1]);
+    // AS-0649: the bare noun without its article ('patas', 'orejas'), spoken inside clues like "cuatro patas" / "con orejas largas"
+    // so the audio matches the on-screen clue text (clues.js bareNoun).
+    add('partbare', p[0], p[1].split(' ').slice(1).join(' '));
+  });
 
   [['conejo', 'el conejo'], ['pato', 'el pato'], ['tortuga', 'la tortuga'], ['mono', 'el mono'],
     ['tucan', 'el tucán'], ['rana', 'la rana'], ['camello', 'el camello'], ['serpiente', 'la serpiente'],
@@ -1078,7 +1083,10 @@
     ['cabra', 'la cabra'], ['aguila', 'el águila'], ['raton', 'el ratón chispa'],
     ['cerda', 'la cerda'], ['cerdito', 'el cerdito'], ['patito', 'el patito'], ['perrito', 'el perrito'],
     ['ratoncampo', 'el ratón de campo'], ['ratoncito', 'el ratoncito'], ['conejito', 'el conejito'],
-    ['buho', 'el búho'], ['murcielago', 'el murciélago']].forEach(function (a) { add('animal', a[0], a[1]); });
+    ['buho', 'el búho'], ['murcielago', 'el murciélago']].forEach(function (a) {
+    add('animal', a[0], a[1]);
+    add('animalbare', a[0], a[1].split(' ').slice(1).join(' '));   // AS-0649: the name after "al" / "a la" in a feed ask ("al conejo")
+  });
 
   // Things a mission carries or visits (AS-0313): spoken when the egg is picked up and when it rests in the nest.
   add('thing', 'huevo', 'el huevo', 'the egg');
@@ -1200,6 +1208,10 @@
   add('number', 'un', 'un');
   add('number', 'una', 'una');
   add('phrase', 'y', 'y');
+  // AS-0649: the feed ask "Dale <count> <food> al conejo / a la rana" is spoken whole, word by word (care.js startFeed).
+  add('phrase', 'dale', 'Dale', 'Give');
+  add('phrase', 'al', 'al', 'to the');
+  add('phrase', 'ala', 'a la', 'to the');
 
   // Census phrases (AS-0340): "tres animales grises, dos que nadan y uno que salta". Plural verbs agree with "animales"
   // (the singular verbs are the movement: keys above); diet adjectives get all four agreeing forms under adj:.
@@ -1809,7 +1821,7 @@
           consider(out, animals, {
             key: t.id + ':' + k + ':' + adj.id, templateId: t.id, type: t.type, part: k,
             text: t.lead.es + ' ' + bareNoun(part) + ' ' + word,
-            vocabKeys: [t.lead.key, 'part:' + k, 'adj:' + word]
+            vocabKeys: [t.lead.key, 'partbare:' + k, 'adj:' + word]
           }, [{ kind: 'length', part: k, min: adj.min, max: adj.max }]);
         });
       });
@@ -1967,7 +1979,7 @@
           if (!C.matchesLength(animal, e.part, adj)) return;
           var word = C.inflect(adj, part.gender, part.number);
           out.push({ id: 'len:' + e.part + ':' + adj.id, group: 'part', part: e.part, text: noun + ' ' + word,
-            vocabKeys: ['part:' + e.part, 'adj:' + word],
+            vocabKeys: ['partbare:' + e.part, 'adj:' + word],
             m: { kind: 'length', part: e.part, min: adj.min, max: adj.max },
             test: function (a) { return C.matchesLength(a, e.part, adj); } });
         });
@@ -1975,7 +1987,7 @@
       var word = numberWord(e.count);
       if (e.count >= 2 && part.number === 'pl' && word) {
         out.push({ id: 'cnt:' + e.part + ':' + e.count, group: 'part', part: e.part, count: true, text: word + ' ' + noun,
-          vocabKeys: ['number:' + e.count, 'part:' + e.part],
+          vocabKeys: ['number:' + e.count, 'partbare:' + e.part],
           m: { kind: 'count', part: e.part, count: e.count },
           test: function (a) { var x = C.partEntry(a, e.part); return !!x && x.count === e.count; } });
       }
@@ -21546,10 +21558,10 @@
  *       items: [{ food, count, given }], words: [vocabKeys], text: 'Dale tres fresas al conejo' }; the tray holds the
  *       asked food(s) plus any other active foods (AS-0155: fresa is the only active food in game/data/foods.js, so the
  *       tray is just ['fresa'] and an animal whose diet has no food, carnívoro/insectívoro, never gets a feed task).
- *       `count`/`given` are totals over `items`; `words` are the vocab keys of the asked phrase ("number:3",
- *       "foodpl:fresa"). Counts are 1-3 at scaffold level 1, 1-5 at level 2, and 1-8 at level 3+, which can also ask two
+ *       `count`/`given` are totals over `items`; `words` are the vocab keys of the whole asked phrase, spoken in order
+ *       ("phrase:dale", "number:3", "foodpl:fresa", "phrase:al", "animalbare:conejo"; "phrase:ala" before a feminine name). Counts are 1-3 at scaffold level 1, 1-5 at level 2, and 1-8 at level 3+, which can also ask two
  *       different foods once more than one food is active: 'Dale dos fresas y una zanahoria al conejo'
- *       (words: number:2 foodpl:fresa phrase:y number:una foodsg:zanahoria).
+ *       (words: phrase:dale number:2 foodpl:fresa phrase:y number:una foodsg:zanahoria phrase:al animalbare:conejo).
  *   care.feed(foodId, hand?) -> { status: 'ignored' | 'wrong' | 'fed' | 'done', ... }
  *       Only the asked food(s) count. 'fed' carries `given`/`remaining` (totals); the task completes (star,
  *       round.complete) only when every asked item has exactly its count. Any other food, or one too many of an
@@ -21656,12 +21668,14 @@
       // Feminine nouns that start with a stressed "á" take "el" (el águila), so "al águila", not "a la águila".
       var who = (animal.name.gender === 'f' && !/^á/.test(animal.name.es) ? 'a la ' : 'al ') + animal.name.es;
       // Each ask is "<count> <noun>" with the count agreeing in gender, the noun singular for 1; asks are joined by "y".
-      var words = [], phrases = [];
+      // AS-0649: the whole ask is spoken as keys: "Dale" + the counts and foods + "al" / "a la" + the animal's bare name.
+      var words = ['phrase:dale'], phrases = [];
       items.forEach(function (it, i) {
         var f = asked[i], keys = [countKey(it.count, f.label.gender), (it.count === 1 ? 'foodsg:' : 'foodpl:') + f.id];
         phrases.push(keys.map(vocabEs).join(' '));
         words = words.concat(i ? ['phrase:y'] : [], keys);
       });
+      words.push(who.indexOf('a la ') === 0 ? 'phrase:ala' : 'phrase:al', 'animalbare:' + animal.id);
       var text = def.prompt.replace('{count} {food}', phrases.join(' y ')).replace('{animal}', who);
       var total = items.reduce(function (n, it) { return n + it.count; }, 0);
       seq += 1;

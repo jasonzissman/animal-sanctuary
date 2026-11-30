@@ -50,7 +50,12 @@
     ['caparazon', 'el caparazón'], ['cuernos', 'los cuernos'], ['aletas', 'las aletas'], ['plumas', 'las plumas'],
     ['nariz', 'la nariz'], ['joroba', 'la joroba'], ['mejillas', 'las mejillas'],
     ['pelo', 'el pelo'], ['barriga', 'la barriga'], ['cresta', 'la cresta'], ['cuello', 'el cuello'],
-    ['manchas', 'las manchas'], ['garras', 'las garras']].forEach(function (p) { add('part', p[0], p[1]); });
+    ['manchas', 'las manchas'], ['garras', 'las garras']].forEach(function (p) {
+    add('part', p[0], p[1]);
+    // AS-0649: the bare noun without its article ('patas', 'orejas'), spoken inside clues like "cuatro patas" / "con orejas largas"
+    // so the audio matches the on-screen clue text (clues.js bareNoun).
+    add('partbare', p[0], p[1].split(' ').slice(1).join(' '));
+  });
 
   [['conejo', 'el conejo'], ['pato', 'el pato'], ['tortuga', 'la tortuga'], ['mono', 'el mono'],
     ['tucan', 'el tucán'], ['rana', 'la rana'], ['camello', 'el camello'], ['serpiente', 'la serpiente'],
@@ -60,7 +65,10 @@
     ['cabra', 'la cabra'], ['aguila', 'el águila'], ['raton', 'el ratón chispa'],
     ['cerda', 'la cerda'], ['cerdito', 'el cerdito'], ['patito', 'el patito'], ['perrito', 'el perrito'],
     ['ratoncampo', 'el ratón de campo'], ['ratoncito', 'el ratoncito'], ['conejito', 'el conejito'],
-    ['buho', 'el búho'], ['murcielago', 'el murciélago']].forEach(function (a) { add('animal', a[0], a[1]); });
+    ['buho', 'el búho'], ['murcielago', 'el murciélago']].forEach(function (a) {
+    add('animal', a[0], a[1]);
+    add('animalbare', a[0], a[1].split(' ').slice(1).join(' '));   // AS-0649: the name after "al" / "a la" in a feed ask ("al conejo")
+  });
 
   // Things a mission carries or visits (AS-0313): spoken when the egg is picked up and when it rests in the nest.
   add('thing', 'huevo', 'el huevo', 'the egg');
@@ -182,6 +190,10 @@
   add('number', 'un', 'un');
   add('number', 'una', 'una');
   add('phrase', 'y', 'y');
+  // AS-0649: the feed ask "Dale <count> <food> al conejo / a la rana" is spoken whole, word by word (care.js startFeed).
+  add('phrase', 'dale', 'Dale', 'Give');
+  add('phrase', 'al', 'al', 'to the');
+  add('phrase', 'ala', 'a la', 'to the');
 
   // Census phrases (AS-0340): "tres animales grises, dos que nadan y uno que salta". Plural verbs agree with "animales"
   // (the singular verbs are the movement: keys above); diet adjectives get all four agreeing forms under adj:.

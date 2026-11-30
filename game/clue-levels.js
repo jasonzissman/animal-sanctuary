@@ -40,7 +40,7 @@
           if (!C.matchesLength(animal, e.part, adj)) return;
           var word = C.inflect(adj, part.gender, part.number);
           out.push({ id: 'len:' + e.part + ':' + adj.id, group: 'part', part: e.part, text: noun + ' ' + word,
-            vocabKeys: ['part:' + e.part, 'adj:' + word],
+            vocabKeys: ['partbare:' + e.part, 'adj:' + word],
             m: { kind: 'length', part: e.part, min: adj.min, max: adj.max },
             test: function (a) { return C.matchesLength(a, e.part, adj); } });
         });
@@ -48,7 +48,7 @@
       var word = numberWord(e.count);
       if (e.count >= 2 && part.number === 'pl' && word) {
         out.push({ id: 'cnt:' + e.part + ':' + e.count, group: 'part', part: e.part, count: true, text: word + ' ' + noun,
-          vocabKeys: ['number:' + e.count, 'part:' + e.part],
+          vocabKeys: ['number:' + e.count, 'partbare:' + e.part],
           m: { kind: 'count', part: e.part, count: e.count },
           test: function (a) { var x = C.partEntry(a, e.part); return !!x && x.count === e.count; } });
       }

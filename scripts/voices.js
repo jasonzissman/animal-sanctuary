@@ -22,7 +22,7 @@ import { stripFree } from './voice-trim.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const CLIP_DIR = 'assets/voice';
 export const CLIPS_FILE = 'game/data/voice-clips.js';
-export const CORE_GROUPS = ['part', 'animal', 'biome', 'phrase', 'foodsg', 'foodpl', 'item', 'found', 'avatar'];
+export const CORE_GROUPS = ['part', 'partbare', 'animal', 'animalbare', 'biome', 'phrase', 'foodsg', 'foodpl', 'item', 'found', 'avatar'];
 // Single keys of otherwise non-core groups that feed prompts speak ("una zanahoria"); other numbers stay full-run only.
 // Census keys (AS-0340/0343): the plural movement verbs and the four agreeing forms of each diet adjective are spoken
 // in the census mission list ("dos que nadan"); phrase:animal/animales/que are already core through the phrase group.

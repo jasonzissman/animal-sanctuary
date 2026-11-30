@@ -150,7 +150,7 @@
           consider(out, animals, {
             key: t.id + ':' + k + ':' + adj.id, templateId: t.id, type: t.type, part: k,
             text: t.lead.es + ' ' + bareNoun(part) + ' ' + word,
-            vocabKeys: [t.lead.key, 'part:' + k, 'adj:' + word]
+            vocabKeys: [t.lead.key, 'partbare:' + k, 'adj:' + word]
           }, [{ kind: 'length', part: k, min: adj.min, max: adj.max }]);
         });
       });

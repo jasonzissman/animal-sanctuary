@@ -5,14 +5,15 @@
  * sits on the prompt pill, the star badge or the fixed buttons. No text, no numbers. A no-op without a DOM.
  * `faint: true` (AS-0365) makes the same arrow a low-opacity (0.35) hint pointer: it shows only while SA.missionDirections.hint() is true (after the 2nd
  * 🔊 repeat of a listen-only step) and points at SA.missionRuntime.hintTarget(); it hides again when the next step starts. Same placement and maths.
+ * `nudge` (AS-0624): optional () -> { pulse, t } from SA.idleNudge; while pulse is true the arrow beats bigger with a warm glow (one short pulse).
  *   rig  camera rig (getPlayer(), getState())      camera  object with `aspect`
  */
 (function (root) {
   'use strict';
   var SA = root.SA, FAINT = 0.35;
 
-  var CSS = 'position:fixed;z-index:3;display:none;margin:0;padding:0;pointer-events:none;' +
-    'filter:drop-shadow(0 .1em .25em rgba(0,0,0,.35));';
+  var SHADOW = 'drop-shadow(0 .1em .25em rgba(0,0,0,.35))';
+  var CSS = 'position:fixed;z-index:3;display:none;margin:0;padding:0;pointer-events:none;filter:' + SHADOW + ';';
   var SVG = '<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">' +
     '<path d="M8 36 H52 V12 L94 50 L52 88 V64 H8 Z" fill="#ffd94a" stroke="#24543a" stroke-width="6" stroke-linejoin="round"/></svg>';
 
@@ -25,7 +26,7 @@
     el.innerHTML = SVG;
     doc.body.appendChild(el);
     if (o.faint) el.style.opacity = String(FAINT);
-    var tracker = SA.compass.create({ track: o.faint ? function () {} : o.track }), shown = false, clock = 0, spot = null, spotKey = '';
+    var tracker = SA.compass.create({ track: o.faint ? function () {} : o.track }), shown = false, clock = 0, spot = null, spotKey = '', nudging = false;
 
     function runtime() { return o.runtime || SA.missionRuntime; }
     function directions() { return o.directions || SA.missionDirections; }
@@ -48,6 +49,10 @@
         var vp = viewport(), key = vp.width + 'x' + vp.height;
         if (key !== spotKey || !spot) { spot = SA.compass.place(vp); spotKey = key; }   // the spot only changes with the window
         var pulse = res.pulse ? 1 + 0.08 * Math.sin(clock * 6) : 1;
+        // AS-0624 idle nudge: after ~20 s without input, one short pulse of 3 soft beats with a warm glow (SA.idleNudge); any input stops it.
+        var nz = !o.faint && typeof o.nudge === 'function' ? o.nudge() : null, glow = !!(nz && nz.pulse);
+        if (glow) pulse *= 1 + 0.3 * SA.idleNudge.beat(nz.t);
+        if (glow !== nudging) { el.style.filter = (glow ? 'drop-shadow(0 0 .5em #fff3a0) drop-shadow(0 0 .9em #ffd94a) ' : '') + SHADOW; nudging = glow; }
         el.style.left = spot.left + 'px'; el.style.top = spot.top + 'px';
         el.style.width = spot.size + 'px'; el.style.height = spot.size + 'px';
         el.style.transform = 'rotate(' + (-res.angle) + 'rad) scale(' + (res.scale * pulse).toFixed(3) + ')';

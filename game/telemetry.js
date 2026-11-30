@@ -128,7 +128,18 @@
     }
   }
 
-  function tick() { track('session.tick', { seconds: seconds() }); }
+  // AS-0624: where the session is (mission/step, a board open, idle seconds) rides on session.tick and session.end, so we can see where sessions stop.
+  var contextFn = null;
+  function context() {
+    var out = { seconds: seconds() };
+    try {
+      var c = contextFn ? contextFn() : null;
+      if (c && typeof c === 'object') for (var k in c) if (k !== 'seconds') out[k] = c[k];
+    } catch (e) { /* telemetry never breaks play */ }
+    return out;
+  }
+
+  function tick() { track('session.tick', context()); }
 
   function startSession() {
     if (startedAt !== null) return sid;
@@ -145,7 +156,7 @@
   function endSession() {
     if (ended || startedAt === null) return;
     ended = true;
-    track('session.end', { seconds: seconds() });
+    track('session.end', context());
     flush({ unloading: true });
   }
 
@@ -208,6 +219,7 @@
     feedback: feedback,
     frame: frame,
     flush: flush,
+    setContext: function (fn) { contextFn = typeof fn === 'function' ? fn : null; },
     sid: function () { return sid; },
     queued: function () { return queue.slice(); },
     /* test hooks */

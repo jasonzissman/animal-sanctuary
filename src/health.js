@@ -3,7 +3,12 @@
 // agentic-sdlc treats that as "no-data", not a failure.
 //
 // Event contract (emitted by game/telemetry.js, window.SAT; see CLAUDE.md):
-//   session.tick / session.end  { sid, seconds }                      every ~15s and on pagehide
+//   session.tick / session.end  { sid, seconds, mission, step, ui_open, idle_seconds }   every ~15s and on pagehide
+//                                 mission      active mission id, or null when none is running
+//                                 step         that mission's current step index, or null
+//                                 ui_open      true when a board / card / overlay was open (the world was paused)
+//                                 idle_seconds whole seconds since the last key / tap / click / movement
+//                               (the four context fields show where sessions stop; game/telemetry.js adds them via SAT.setContext)
 //   perf.fps                    { fps, hidden }                       10s average frame rate
 //   round.complete              { sid, roundId, seconds, misses, hints, level }  a Scout & Spot / care round finished
 //   part.tap                    { sid, part, correct }                a body-part / animal selection when one was asked for

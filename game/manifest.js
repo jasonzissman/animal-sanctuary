@@ -313,6 +313,7 @@ globalThis.SA_MANIFEST = {
     'game/ui/scientist-view.js',
     'game/ui/scientist-cheer.js',
     'game/ui/envelope-fly.js',
+    'game/idle-nudge.js',
     'game/compass.js',
     'game/ui/compass-view.js',
     'game/ui/race-count-view.js',

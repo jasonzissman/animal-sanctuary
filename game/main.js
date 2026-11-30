@@ -279,6 +279,16 @@
       if (SA.greetingView) greeting = SA.greetingView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); },
         player: function () { return stage.rig.getPlayer(); } });
     } catch (e) { report('greeting.start', e); }
+    // AS-0600 debug: index.html#open=grownup|missions|badges|friends|photos|seen|wardrobe opens that board or page at boot (no/unknown hash: nothing).
+    try {
+      if (SA.debug && SA.debug.applyOpen) SA.debug.applyOpen(root.location && root.location.hash, function (id) {
+        if (greeting && greeting.isOpen && greeting.isOpen()) greeting.close();
+        var views = { grownup: SA.grownupView, friends: SA.friendsBoardView, photos: SA.albumView, seen: SA.seenView };
+        if (views[id]) return views[id].open();
+        if (id === 'wardrobe') return !!SA.wardrobe && SA.wardrobe.open();
+        return !!SA.station && SA.station.open(id === 'badges' ? 'badges' : 'board');
+      });
+    } catch (e) { report('debug.open', e); }
     // Using the scientist (AS-0204): a one-line mission reminder plus the current mission (never starts a mission).
     try {
       if (SA.scientistView) SA.scientistView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); } });

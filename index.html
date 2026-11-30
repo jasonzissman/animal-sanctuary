@@ -27,8 +27,6 @@
   <script src="game/data/animals.js"></script>
   <!-- Vocabulary manifest (kind "vocab"): every speakable key with its Spanish text and optional clip. -->
   <script src="game/data/vocab.js"></script>
-  <!-- Generated voice clips (scripts/voices.js): sets entry.clip on vocab entries; others fall back to TTS. -->
-  <script src="game/data/voice-clips.js"></script>
   <!-- Clue templates (kind "clueTemplates") and the pure clue engine (SA.clues). -->
   <script src="game/data/decor.js"></script>
   <script src="game/data/plants.js"></script>
@@ -389,6 +387,9 @@
   <script src="game/render/rope-bridge.js"></script>
   <script src="game/render/lookouts.js"></script>
   <script src="game/render/scene.js"></script>
+  <!-- Generated voice clips (scripts/voices.js): sets entry.clip on vocab entries; others fall back to TTS.
+       Loaded after every vocab registrar (items, pickups, foods, props...) because applyClips skips unknown keys. -->
+  <script src="game/data/voice-clips.js"></script>
   <script src="game/main.js"></script>
 </body>
 </html>

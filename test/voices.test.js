@@ -287,12 +287,37 @@ test('committed voice-clips.js only names real vocab keys and existing clip file
   const ctx = { SA, console };
   ctx.window = ctx;
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, CLIPS_FILE), 'utf8'), ctx);
-  // item:* and found:* are registered by game/data/items.js and pickups.js, so check against the full manifest.
+  // Only the vocab keys known at this point (vocab.js alone) are checked here; the full-order test below
+  // covers item:* / found:* and everything other registrars add.
   const known = new Set(loadManifest(ROOT).map((e) => e.key));
   for (const [key, p] of Object.entries(applied)) {
-    assert.ok(SA.vocab.get(key) || known.has(key), key);
+    assert.ok(known.has(key), key + ' is not a manifest key');
     assert.ok(fs.existsSync(path.join(ROOT, p)), p);
   }
+});
+
+/** Loads every game script in game/manifest.js order, except THREE, render/ and main.js (no DOM/THREE in node:vm). */
+function loadInManifestOrder() {
+  const m = {};
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'game/manifest.js'), 'utf8'), m);
+  const files = m.SA_MANIFEST.scripts.filter((f) => !f.startsWith('game/vendor/') && !f.startsWith('game/render/') && f !== 'game/main.js');
+  return { files, SA: loadGame(files) };
+}
+
+test('voice-clips.js loads after every vocab registrar so applyClips attaches every committed clip (AS-0630)', () => {
+  const { files, SA } = loadInManifestOrder();
+  assert.ok(files.indexOf('game/data/voice-clips.js') > files.indexOf('game/data/items.js'));
+  assert.ok(files.indexOf('game/data/voice-clips.js') > files.indexOf('game/data/pickups.js'));
+  const src = fs.readFileSync(path.join(ROOT, CLIPS_FILE), 'utf8');
+  const committed = [...src.matchAll(/^\s+"([^"]+)": "([^"]+)"/gm)];
+  assert.ok(committed.length >= 70);
+  for (const [, key, file] of committed) {
+    const entry = SA.vocab.get(key);
+    assert.ok(entry, key + ' is not a registered vocab key');
+    assert.equal(entry.clip, file, key + ' clip is attached');
+  }
+  assert.equal(SA.vocab.get('item:camara').clip, 'assets/voice/' + clipName('item:camara') + '.m4a');
+  assert.equal(SA.vocab.get('found:fresa').clip, 'assets/voice/' + clipName('found:fresa') + '.m4a');
 });
 
 test('SA.vocab.applyClips sets clips, ignores unknown keys, and say() then plays the clip', () => {

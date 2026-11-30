@@ -21,7 +21,6 @@ globalThis.SA_MANIFEST = {
     'game/data/biomes.js',
     'game/data/animals.js',
     'game/data/vocab.js',
-    'game/data/voice-clips.js',
     'game/data/decor.js',
     'game/data/plants.js',
     'game/data/clues.js',
@@ -363,6 +362,7 @@ globalThis.SA_MANIFEST = {
     'game/render/rope-bridge.js',
     'game/render/lookouts.js',
     'game/render/scene.js',
+    'game/data/voice-clips.js',   // after every vocab registrar (items, pickups, foods, props...) so applyClips sees all keys
     'game/main.js',
   ],
 };

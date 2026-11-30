@@ -31168,7 +31168,7 @@
   }
 
   SA.follow = { GAP_MIN: GAP_MIN, GAP_STOP: GAP_STOP, GAP_START: GAP_START, POP_DIST: POP_DIST, STUCK_SECONDS: STUCK_SECONDS,
-    BODY: BODY, SWIM_SPEED: SWIM_SPEED, swimY: swimY, HOP_HEIGHT: HOP_HEIGHT, create: create, step: step, stepAll: stepAll, stepGroup: stepGroup, free: free };
+    BODY: BODY, SWIM_SPEED: SWIM_SPEED, swimY: swimY, HOP_HEIGHT: HOP_HEIGHT, create: create, step: step, stepAll: stepAll, stepGroup: stepGroup, free: free, open: open };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -31180,7 +31180,7 @@
  *
  *   SA.heel.leader(player, solids?, side?) -> { x, z, heading, lift, side }   the point to follow instead of the player
  *       player { x, z, heading, lift? }; solids [[x, z, r(, h)], ...]; side +1 = the player's right, -1 = left (default +1).
- *       The preferred side is kept while its spot is free (dry, on the map, outside every solid), else the other side, else the
+ *       The preferred side is kept while its spot is free (on the map, outside every solid; wet or dry), else the other side, else the
  *       player's own spot (no lane). `side` in the result is the side actually used: pass it back next frame so it does not flip.
  *       4th arg `back` (>= 0, default 0) moves the spot that many units behind the player as well (a second row for more followers).
  *   SA.heel.slot(index, first?) -> { side, back }   the lane for follower `index` of a group: sides alternate, every pair a ROW further back (AS-0472)
@@ -31199,7 +31199,7 @@
   function leader(player, solids, side, back) {
     var x = num(player && player.x, 0), z = num(player && player.z, 0), h = num(player && player.heading, 0);
     var out = { x: x, z: z, heading: h, lift: num(player && player.lift, 0), side: 0 };
-    var want = side === -1 ? -1 : 1, list = solids || [], free = SA.follow && SA.follow.free;
+    var want = side === -1 ? -1 : 1, list = solids || [], free = SA.follow && (SA.follow.open || SA.follow.free);   // AS-0582: water is walkable, so a lane in the river is fine (followers swim beside you)
     var order = [want, -want], b = Math.max(0, num(back, 0));
     for (var i = 0; i < order.length; i++) {
       // The player's right is (cos h, -sin h) when forward is (sin h, cos h).

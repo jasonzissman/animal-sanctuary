@@ -297,5 +297,5 @@
   }
 
   SA.follow = { GAP_MIN: GAP_MIN, GAP_STOP: GAP_STOP, GAP_START: GAP_START, POP_DIST: POP_DIST, STUCK_SECONDS: STUCK_SECONDS,
-    BODY: BODY, SWIM_SPEED: SWIM_SPEED, swimY: swimY, HOP_HEIGHT: HOP_HEIGHT, create: create, step: step, stepAll: stepAll, stepGroup: stepGroup, free: free };
+    BODY: BODY, SWIM_SPEED: SWIM_SPEED, swimY: swimY, HOP_HEIGHT: HOP_HEIGHT, create: create, step: step, stepAll: stepAll, stepGroup: stepGroup, free: free, open: open };
 })(typeof window !== 'undefined' ? window : globalThis);

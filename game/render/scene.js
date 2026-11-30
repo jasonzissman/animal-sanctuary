@@ -306,7 +306,7 @@
     var missionBananas = SA.render.createMissionBananas && SA.missionBananas ? SA.render.createMissionBananas(THREE, { scene: scene, solids: function () { return obstacles(); } }) : null;
     var missionGather = SA.render.createMissionGather && SA.missionGather ? SA.render.createMissionGather(THREE, { scene: scene }) : null;   // AS-0351; its solids come from the one SA.missionSolids.set below (AS-0484)
     // The party friends and the monkey's tree (mission 4, AS-0327): invited friends follow the player (SA.missionFriends -> SA.follow.stepGroup).
-    var missionFriends = SA.render.createMissionFriends && SA.missionFriends ? SA.render.createMissionFriends(THREE, { scene: scene, solids: function () { return obstacles(); }, getPlayer: rig.getPlayer, onSpawn: markCaster }) : null;
+    var missionFriends = SA.render.createMissionFriends && SA.missionFriends ? SA.render.createMissionFriends(THREE, { scene: scene, solids: function () { return obstacles(); }, getPlayer: rig.getPlayer, onSpawn: markCaster, onProp: markCaster }) : null;
     // Your animal friend (AS-0175): one rescued animal follows you (SA.friend -> SA.follow), idles, sleeps at night and leads to hints.
     var friend = SA.render.createFriend && SA.friend ? SA.render.createFriend(THREE, { scene: scene, camera: camera, solids: function () { return obstacles(); }, getPlayer: rig.getPlayer, onSpawn: markCaster }) : null;
     // The party at the monkey's tree (mission 4, AS-0328): balloons, confetti and the party photo tap; the friends renderer does the dancing.
@@ -317,11 +317,11 @@
     // The feather by the mountain trail and the eagle's nest on the far peak (mission 6, AS-0336): they exist only while that mission runs.
     var missionNest = SA.render.createMissionNest && SA.missionNest ? SA.render.createMissionNest(THREE, { scene: scene, solids: function () { return obstacles(); }, getPlayer: rig.getPlayer, canvas: renderer.domElement, camera: camera }) : null;
     // The hidden hollow tree with the mouse family and the strawberry pantry (mission 8, AS-0346): they exist only while that mission runs.
-    var missionPantry = SA.render.createMissionPantry && SA.missionPantry ? SA.render.createMissionPantry(THREE, { scene: scene, solids: function () { return obstacles(); }, getPlayer: rig.getPlayer, canvas: renderer.domElement, camera: camera, onSpawn: markCaster }) : null;
+    var missionPantry = SA.render.createMissionPantry && SA.missionPantry ? SA.render.createMissionPantry(THREE, { scene: scene, solids: function () { return obstacles(); }, getPlayer: rig.getPlayer, canvas: renderer.domElement, camera: camera, onSpawn: markCaster, onProp: markCaster }) : null;
     // The empty basket, paw prints, crumbs and the log to walk under (mission 8, AS-0347): the prints show only on the 'Sigue las huellas' step.
     var missionTrail = SA.render.createMissionTrail && SA.missionTrail ? SA.render.createMissionTrail(THREE, { scene: scene }) : null;
     // The build spot and the new rabbit family beside it (mission 9, AS-0350): they exist only while that mission runs.
-    var missionHome = SA.render.createMissionHome && SA.missionHome ? SA.render.createMissionHome(THREE, { scene: scene, getPlayer: rig.getPlayer, canvas: renderer.domElement, camera: camera, onSpawn: markCaster }) : null;
+    var missionHome = SA.render.createMissionHome && SA.missionHome ? SA.render.createMissionHome(THREE, { scene: scene, getPlayer: rig.getPlayer, canvas: renderer.domElement, camera: camera, onSpawn: markCaster, onProp: markCaster }) : null;
     // ONE call gives Mission 9's build spot and its gathered materials the same live walk list, so they cannot diverge (AS-0484).
     if (SA.missionSolids) SA.missionSolids.set(function () { return obstacles(); });
     // The race course: start line with the rabbit, a path of flags and the big tree (mission 10, AS-0354): it exists only while that mission runs.

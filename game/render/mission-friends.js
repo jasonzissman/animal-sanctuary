@@ -50,6 +50,7 @@
       var tree = treeModel(THREE);
       tree.position.set(cur.tree.x, cur.tree.y, cur.tree.z);
       group.add(tree);
+      if (opts.onProp) opts.onProp(tree);   // AS-0587: the monkey tree casts the sun shadow (optional hook)
       if (cur.tree.monkey && SA.data.get('animals', cur.tree.monkey)) {
         var m = build(SA.data.get('animals', cur.tree.monkey), { id: cur.tree.monkey, x: cur.tree.x + 1.6, y: cur.tree.y, z: cur.tree.z + 0.4, rotY: Math.PI * 0.8 });
         group.add(m);

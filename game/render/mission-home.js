@@ -64,6 +64,7 @@
         house.group.position.set(cur.spot.x, cur.spot.y, cur.spot.z);
         house.group.rotation.y = cur.spot.face;
         group.add(house.group);
+        if (opts.onProp) opts.onProp(house.group);   // AS-0587: the home casts the sun shadow (optional hook); its hidden layers are marked as they appear
       }
       cur.family.forEach(function (f, i) {
         var spec = SA.data.get('animals', f.animal);
@@ -84,7 +85,7 @@
       var layers = (v && v.layers) || [];
       Object.keys(house.layers).forEach(function (k) {
         var on = layers.indexOf(k) >= 0, node = house.layers[k];
-        if (on && !shown[k]) { shown[k] = true; popAt[k] = t; node.visible = true; }
+        if (on && !shown[k]) { shown[k] = true; popAt[k] = t; node.visible = true; if (opts.onProp) opts.onProp(node); }
         if (!on && shown[k]) { shown[k] = false; node.visible = false; }
         if (on) {
           var u = Math.min(1, (t - popAt[k]) / 0.55), e = ease(u);

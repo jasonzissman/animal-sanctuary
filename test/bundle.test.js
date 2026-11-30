@@ -45,7 +45,16 @@ test('rejects external, missing, escaping and module references', () => {
   bad('<script src="../x.js"></script>', /escapes/);
   bad('<script type="module" src="m.js"></script>', /modules/);
   bad('<link rel="icon" href="x.png">', /unsupported/);
+  bad('<link rel="icon" href="https://x.example/i.png">', /unsupported/);
   assert.throws(() => buildBundle({ root: fixture({ 'index.html': '<body>none</body>' }) }), /no scripts/);
+});
+
+test('an inline data: icon link passes through; the page declares one so no /favicon.ico 404 happens', () => {
+  const icon = '<link rel="icon" href="data:image/svg+xml,%3Csvg%3E%3C/svg%3E">';
+  const out = buildBundle({ root: fixture({ 'index.html': `<head>${icon}</head><script>x();</script>` }) });
+  assert.ok(out.includes(icon));
+  const index = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'index.html'), 'utf8');
+  assert.match(index, /<link rel="icon" href="data:/);
 });
 
 test('the real project bundles into one self-contained file, byte-identical across runs', () => {
@@ -58,7 +67,8 @@ test('the real project bundles into one self-contained file, byte-identical acro
   assert.ok(bufA.equals(fs.readFileSync(b)), 'two runs are byte-identical');
   const html = bufA.toString('utf8');
   assert.ok(!/<script[^>]*\bsrc\s*=/i.test(html), 'no <script src>');
-  assert.ok(!/<link\b/i.test(html), 'no <link>');
+  const links = html.match(/<link\b[^>]*>/gi) || [];
+  assert.ok(links.length >= 1 && links.every((l) => /rel="icon"\s+href="data:/i.test(l)), 'only inline data: icon links');
   assert.ok(html.includes('window.SA_CLASSROOM = true'));
   assert.ok(html.indexOf('SA_CLASSROOM') < html.indexOf('santuario_telemetry_q_v1'));
   assert.ok(html.includes('REVISION'), 'three.js is inlined');

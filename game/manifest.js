@@ -131,6 +131,7 @@ globalThis.SA_MANIFEST = {
     'game/aim.js',
     'game/pick-zone.js',
     'game/pick-sfx.js',
+    'game/animal-tap.js',
     'game/render/picking.js',
     'game/render/tree-tap.js',
     'game/hint-stage.js',

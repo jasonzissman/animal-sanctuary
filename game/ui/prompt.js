@@ -518,7 +518,15 @@
     ctl = o.mission && SA.missionFlow ? SA.missionFlow.create(Object.assign({ mission: o.mission, gated: gated }, common))
       : createController(Object.assign({ game: o.game || SA.round.create() }, common));
     ctl.careFlow = careFlow;      // AS-0513: SA.stuckFlow nudges a care task and counts it
-    SA.picking.onPick(ctl.onPick);
+    // AS-0637: a whole-animal tap that no round, care task or mission step took gets its name (voice + "🦊 el zorro" bubble) and a hop.
+    var tapFx = SA.animalTap ? SA.animalTap.create({ toast: view.toast, track: o.track,
+      say: function (key) { var a = o.audio || SA.audio; if (a && a.say) a.say(key); },
+      hop: function (id, reaction) { if (o.fx && o.fx.play) o.fx.play(id, reaction); } }) : null;
+    SA.picking.onPick(function (p) {
+      var res = ctl.onPick(p);
+      if (tapFx && (!res || res.status === 'ignored')) tapFx.feedback(p);
+      return res;
+    });
     ctl.begin();
     // Easter-egg unlocks: a toast plus confetti (the 3D reveal and sounds are done by SA.unlockFlow).
     ctl.celebrate = function (msg) { view.toast(msg); view.confetti(); };

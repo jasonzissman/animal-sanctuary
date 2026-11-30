@@ -1122,6 +1122,16 @@ franchise copies), file:// with vendored three.js, data-driven content, privacy-
   the segment direction); curls are clusters of small balls; lashes are thin tapered tubes lying on the face. Only the glasses frames still use boxes (a test asserts no
   `BoxGeometry` for any hair option, boy or girl, with or without the sombrero). Keep hair out of the eyes/brows box and the ears, and under the sombrero (curl tops <= 1.65).
 
+- 2026-11-29: avatar glasses and the scientist are rounded; no `BoxGeometry` is left in the avatar or scientist (AS-0595, slice 3/3 of AS-0522). Tops, bottoms, shoes and the
+  sombrero were already round after AS-0593/0594; this slice rebuilt the **gafas** (a `TorusGeometry` rim per eye turned to follow the head, `rotation.y = ±asin(0.09/R)`, wire at
+  R 0.256 from the head centre so it neither floats nor sinks; a thin bridge and three tube segments a side to the ear; bright blue so it shows on every skin tone), the
+  **skirt** (round waist, one tapered flare, a torus hem at y 0.39 so the thighs show) and the **scientist** (`game/render/scientist.js`: round coat chest + tapered skirt,
+  collar ring, shoulder yoke that hides the backpack straps, long sleeves with cuffs, grey streak of thin ellipsoids on the crown, torus-rim glasses with round lenses, clipboard
+  and pen as ellipse-section slabs and tubes; own shared sphere/cylinder/torus caches). The sudadera now ends at the waistband and a small crotch ball in `avatar.js` closes the
+  gap between the legs. `test/rounded-clothes.test.js` builds every gender x hair x top x bottom x shoes x accessory combo and the scientist against a stub THREE and asserts no
+  box (the only allowed exception, listed in the test, is the scientist's invisible 1.5 x 2.6 x 1.5 pick volume), nothing floating, hands present and glasses on the head's surface.
+  Draw calls (visible meshes): default kid 52 -> 53 (crotch ball); gafas add 19 box meshes -> 9 (2 rims, 6 arm tubes, bridge); skirt 3 -> 4 parts (hem torus); scientist ~70 -> 82
+  (the coat is rounder, with a yoke, cuffs and four streak locks); geometries are shared (one sphere, cached cylinders and tori).
 - 2026-11-22: mission compass (AS-0228): a HUD arrow points at the current mission step's target (the piglet, then mamá).
 
 - 2026-11-22: pivot to third-person free roam, reach, climbing, inventory, tools, photo missions and album

@@ -69,6 +69,7 @@
     body.add(torso);
     tube(0.055, 0.062, 0.12, SKIN, 0, 1.13, 0);                       // neck
     tube(1, 1, 0.07, SHORTS, 0, 0.58, 0).scale.set(0.235, 1, 0.17);   // waistband under the shirt: a round band, wider than deep
+    ball(0.15, 0.05, 0.11, SHORTS, 0, 0.55, 0);                       // closes the gap between the legs so a long top never shows under the waistband
     // Head: round, with ears, a small nose, eyes with sparkles, soft eyebrows and a thin smile (no cheeks, no lips).
     var head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 12), mat(SKIN));
     head.position.set(0, 1.35, 0);

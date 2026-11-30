@@ -9,7 +9,8 @@
  *            animal's gender (the same key twice when it does not change). "el pato" + "tiene hambre" = "el pato tiene hambre"
  *   word     optional badge word the rescue log records as `need` ('thorn', 'hungry', 'tangled', 'scared', 'drink'; game/data/badges.js); default the id
  *   part     optional part key the animal must have (the wing for a tangled leaf)
- *   biomes   optional [biome id]: only animals living in one of these (warm or dry) biomes can have the need (thirst)
+ *   biomes   optional [biome id]: only animals living in one of these (warm or dry) biomes can have the need (thirst).
+ *            Must equal the `biomes` of its care task when that task has any (validated at load, AS-0579)
  *   help     { icon, why, key } (AS-0540, the bubble near the animal, SA.needHelp): `why` = vocab key of what is wrong ("Tiene hambre"),
  *            `key` = vocab key of how to help ("Dale comida"), `icon` = the food/tool/gesture (an emoji or a drawn "icon:..." token).
  *            Required on every need, so a new need always explains itself. Each line is at most ~4 Spanish words.
@@ -30,6 +31,20 @@
     if (n.part !== undefined && !SA.data.get('parts', n.part)) fail('part', 'unknown part ' + JSON.stringify(n.part));
     if (n.biomes !== undefined && (!Array.isArray(n.biomes) || !n.biomes.length || n.biomes.some(function (b) { return !SA.data.get('biomes', b); }))) fail('biomes', 'must be a non-empty array of known biome ids');
     if (n.eats !== undefined && n.eats !== true) fail('eats', 'must be true when present');
+    checkBiomesAgree(n);
+  }
+
+  // A biome-limited care task (care.js `biomes`) is only offered in those biomes, so the need that points at it must
+  // list exactly the same ones: otherwise an animal gets a need whose task never shows up (or the reverse). A need
+  // may be narrower than a task that has no biome limit; that is harmless and not checked.
+  function checkBiomesAgree(n) {
+    var task = SA.data.get('careTasks', n.care);
+    if (!task.biomes) return;
+    var need = (n.biomes || []).slice().sort();
+    var theirs = task.biomes.slice().sort();
+    if (need.length !== theirs.length || need.some(function (b, i) { return b !== theirs[i]; })) {
+      fail('biomes', 'must match the biomes of care task "' + task.id + '" (' + JSON.stringify(task.biomes) + '), got ' + JSON.stringify(n.biomes || []));
+    }
   }
 
   SA.data.defineKind('needs', validateNeed);

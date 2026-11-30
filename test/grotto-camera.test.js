@@ -59,10 +59,24 @@ test('walking along the cliff beside the grotto (not through the curtain) never 
   const falls = { montana: SA.render.createWaterfall(THREE, { scene, grotto: GP.get('montana') }), selva: SA.render.createJungleWaterfall(THREE, { scene, grotto: GP.get('selva') }) };
   const grotto = SA.render.createGrotto(THREE, { scene, falls });
   for (const v of grotto.views) {
-    for (const [lx, lz] of [[-1.5, 2.6], [-1.5, -2.6], [-3, 3.5], [-3, -3.5], [2, 3], [0, -3]]) {
+    const back = v.site.chamber.lx - v.site.chamber.ringR;
+    for (const [lx, lz] of [[-1.5, 2.6], [-1.5, -2.6], [-3, 3.5], [-3, -3.5], [2, 3], [0, -3], [back - 1.5, 0], [back - 4, 0.5], [back - 1.5, -0.8]]) {
       const w = GP.toWorld(v.site, lx, lz);
       grotto.update(0.05, { x: w.x, z: w.z, heading: 0 });
       assert.equal(v.hidden, false, `${v.site.id}: at local (${lx}, ${lz}) beside the cliff the rock stays drawn`);
     }
+  }
+});
+
+test('standing on top of the cliff above the tunnel never hides the rock', () => {
+  const scene = new THREE.Scene();
+  const falls = { montana: SA.render.createWaterfall(THREE, { scene, grotto: GP.get('montana') }), selva: SA.render.createJungleWaterfall(THREE, { scene, grotto: GP.get('selva') }) };
+  const grotto = SA.render.createGrotto(THREE, { scene, falls });
+  for (const v of grotto.views) {
+    const w = GP.toWorld(v.site, -1.5, 0);
+    grotto.update(0.05, { x: w.x, z: w.z, y: v.site.tunnel.top + 0.5, heading: 0 });
+    assert.equal(v.hidden, false, `${v.site.id}: on the cliff top the rock stays drawn`);
+    grotto.update(0.05, { x: w.x, z: w.z, y: SA.map.groundHeight(w.x, w.z), heading: 0 });
+    assert.equal(v.hidden, true, `${v.site.id}: in the tunnel it hides`);
   }
 });

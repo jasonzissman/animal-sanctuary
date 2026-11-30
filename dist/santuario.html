@@ -40761,8 +40761,8 @@
           if (v.t >= 0) stepOpening(v, dt);
           var mine = z && z.site === v.site;
           // The rock hides from the curtain's back (lx <= HIDE_AT) down the tunnel strip and in the cave, so the camera, which trails 5 m behind (in the cave
-          // when you walk out, outside when you walk in), always sees you; the splash and drips cover the toggle. One threshold, no flicker at the cave mouth (AS-0574).
-          showHidden(v, !!(mine && (z.zone === 'chamber' || (z.lx <= HIDE_AT && Math.abs(z.lz) < GP.HALF_W + 0.3))));
+          // when you walk out, outside when you walk in), always sees you; not behind the cave's back wall (lx <= chamber.lx - ringR) nor on top of the cliff (y > tunnel.top); the splash and drips cover the toggle. One threshold, no flicker at the cave mouth (AS-0574).
+          showHidden(v, !!(mine && (z.zone === 'chamber' || (z.lx <= HIDE_AT && z.lx > v.site.chamber.lx - v.site.chamber.ringR && Math.abs(z.lz) < GP.HALF_W + 0.3 && !(player.y > v.site.tunnel.top)))));
           if (mine) {   // through the curtain: a splash and drips on the screen
             if (Math.abs(z.lz) < GP.HALF_W + 0.3 && ((v.lastLx > 0.2 && z.lx <= 0.2) || (v.lastLx < -0.1 && z.lx >= -0.1 && v.lastLx > -3))) { sfx('splash', 0.9); showDrips(); }
             v.lastLx = z.lx;

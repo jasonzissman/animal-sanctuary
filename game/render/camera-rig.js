@@ -83,7 +83,9 @@
       if (SA.station && SA.station.room && !player.climb) {
         var room = SA.station.room();
         // AS-0543: inside the station the camera rises (4 m), looks nearly level and widens its fov, so the high ceiling shows (eased in / out).
-        var rv = C.roomView ? C.roomView(player, room, { x: px, z: pz }, { x: state.x, z: state.z }) : null;
+        var rsize = { width: canvas.clientWidth || viewH() * 4 / 3, height: viewH() };   // AS-0577: pinned to a wall, keep head and legs above the hotbar
+        var rv = C.roomView ? C.roomView(player, room, { x: px, z: pz }, { x: state.x, z: state.z },
+          { hudTop: SA.cameraFit && SA.hud ? SA.cameraFit.hudTop(rsize) / rsize.height : undefined }) : null;
         if (rv) roomLast = rv;
         if (roomLast && roomK > 0.001) {
           py += (roomLast.eyeY - py) * roomK; lookAtY += (roomLast.lookY - lookAtY) * roomK; fovNow += (roomLast.fovDeg - baseFov) * roomK;

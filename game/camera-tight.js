@@ -2,7 +2,7 @@
  * no DOM); load after game/camera.js. Pulling the camera in scales its height down with it (SA.camera.pulledHeight keeps the view angle), so
  * against a tree the lens ends up ~1 m up and ~2 m back, looking along the ground: the avatar fills the frame and its torso drops behind the
  * hotbar. This solves a better pose from the geometry instead: the camera rises just enough, the view axis is aimed, and the fov widens a
- * little if needed, so the avatar's head AND torso (hips) sit on screen above the hotbar.
+ * little if needed, so the avatar's head AND torso (hips) sit on screen above the hotbar. (o.low replaces the hips height, AS-0577.)
  *
  *   SA.camera.tightView(back, o?) -> { camY, axisDeg, fovAdd, fits }
  *       back  horizontal distance (units) from the camera to the avatar (the pulled-in distance). o { fov, hudTop, camY }: the base vertical fov
@@ -39,11 +39,12 @@
   function tightView(back, o) {
     o = o || {};
     var b = Math.max(0.5, num(back, C.DEFAULTS.minClear)), fov = num(o.fov, C.DEFAULTS.fovDeg);
+    var low = num(o.low, TIGHT.hips);   // AS-0577: the lowest body height that must clear the hotbar (indoors the knees, so legs show too)
     var hudTop = Math.max(0.4, Math.min(1, num(o.hudTop, 0.7))), start = Math.min(TIGHT.maxCam, Math.max(TIGHT.minCam, num(o.camY, TIGHT.minCam))), best = null;   // start <= maxCam: a camera already higher than that (a slope) still solves, never a null `best`
     for (var add = 0; add <= TIGHT.maxFov + 1e-9; add += TIGHT.fovStep) {
       var T = Math.tan((fov + add) * RAD / 2);
       for (var H = start; H <= TIGHT.maxCam + 1e-9; H += TIGHT.camStep) {
-        var ax = axisFor(H, b, T, TIGHT.topPad), hips = screenY(H, b, ax, T, TIGHT.hips);
+        var ax = axisFor(H, b, T, TIGHT.topPad), hips = screenY(H, b, ax, T, low);
         if (hips <= hudTop - TIGHT.botPad) return { camY: H, axisDeg: ax / RAD, fovAdd: add, fits: true };
         if (!best || hips < best.hips) best = { camY: H, axisDeg: ax / RAD, fovAdd: add, fits: false, hips: hips };
       }

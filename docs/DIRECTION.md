@@ -100,7 +100,7 @@ current; when your change sets or changes something future tickets must follow, 
 - **The station inside is one open double-height room (AS-0543).** The 8.7 m walls' band, cornice and window frames are strips on the
   OUTSIDE faces only (`upperWalls`, `game/render/station.js`); nothing spans the room or juts from the inner faces below the roof underside.
   Indoors the chase camera rises to 4 m, looks nearly level and widens its fov so the high ceiling shows (`SA.camera.roomView`,
-  `game/camera-room.js`, eased in and out by the rig; `test/station-open.test.js`). The room is still wall to wall (`roomClear`).
+  `game/camera-room.js`, eased in and out by the rig; `test/station-open.test.js`). The room is still wall to wall (`roomClear`). Pinned within ~1.7 m of a wall (just after the door) `roomView` blends in a solved pose (`SA.camera.tightView` with the knees as the low point, AS-0577) so head, torso and legs stay above the hotbar; the wall is never faded or skipped.
   AS-0453: the indoor view dips 10 deg at fov 76, and the eye comes down when a wall pins the camera close (`ROOM.kneeRise`), so the avatar
   clears the hotbar indoors too whenever the camera is at least ~1.6 m behind it (`test/camera-verify.test.js`, desktop and tablet).
 - **Treetop framing (AS-0547).** Up a tree (a climb top) the camera pulls back and up until the avatar AND any animal perched within

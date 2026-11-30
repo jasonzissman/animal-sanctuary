@@ -25,7 +25,7 @@
  *   lies down and rests and says one line (`say.rest`, '¡Mañana estaré mejor!'). The scene lingers ~9 s after the mission ends.
  *   AS-0333 (slice 3): after the umbrella the mission sits on a 'recover' step (SA.missions parks it in the save, see game/missions.js `settle`):
  *   the camel stays poorly (droop, thermometer) while it rests, and is healthy on the next session load or once another mission is finished.
- *   Then the 'photo' step: SA.missionDoctor.snap(player?) (a tap on the healthy camel with la cámara, render/mission-doctor.js) takes the
+ *   Then the 'photo' step: SA.missionDoctor.snap(player?) (the shutter's photo of the healthy camel with la cámara in hand, SA.photoMissions.take, AS-0420) takes the
  *   picture -> album, completes the mission and logs one rescue row { kind: 'doctor' } for the sticker (badge 'camello-sano'); onSticker hook.
  *   view() also carries `healthy`. `say.healthy` is the camel's line when it is well ('¡Estoy sano!').
  *   SA.missionDoctor.locate(id)  -> { x, z, r } | null   the animal (for the 'deliver' step) or the loose bucket
@@ -283,7 +283,7 @@
         shade: st.shade ? st.shade.phase : '', rested: cur.rested, umbrella: cur.umbrella };
     }
 
-    // The photo of the healthy camel (AS-0333): a tap on it with la cámara in hand while the 'photo' step is current. It goes into the album,
+    // The photo of the healthy camel (AS-0333): the shutter's, with la cámara in hand, while the 'photo' step is current (AS-0420: no mesh tap). It goes into the album,
     // completes the mission (stars) and logs one rescue row { kind: 'doctor' } for the sticker (badge 'camello-sano', once).
     // AS-0417: the healthy camel while the photo step is current (SA.photoMissions frames it, then calls snap()).
     function photoSubjects() {

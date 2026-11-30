@@ -5,7 +5,7 @@
  * the animal ids (game/data/animals.js) of mamá, papá and the `babies` (1..5) of the family that sits inside, `say` vocab keys spoken once.
  * While that mission runs the tree stands somewhere hidden in the bosque (dry, flat, away from the station, the water and the other solids) and
  * the family waits in its hollow, facing the opening. The steps are the generic kinds: 'goTo' { place } (walk up to the tree) and 'photo'
- * { target: place } (a tap on the family with la cámara; a place, so a wild mouse photo never completes it). Nothing here knows a mission id
+ * { target: place } (the shutter's photo of the family; a place, so a wild mouse photo never completes it). Nothing here knows a mission id
  * or an animal id.
  *
  *   SA.missionPantry.place(spec, seed, opts?) -> { tree: { x, y, z, r, face }, family: [{ role, animal, x, y, z, rotY }] } | null
@@ -14,7 +14,7 @@
  *   SA.missionPantry.update(player)  polled each frame (SA.missionRuntime calls it): says `say.arrive` once when you reach the tree on the goTo step
  *   SA.missionPantry.locate(id)      -> { x, z, r } | null   the tree (the goTo place)
  *   SA.missionPantry.target(step)    -> { x, z, role, id } | null   compass: the tree on the goTo step, the family on the photo step
- *   SA.missionPantry.snap(player?)   a tap on the family with la cámara on the 'photo' step (render/mission-pantry.js), from near the tree:
+ *   SA.missionPantry.snap(player?)   the shutter's photo of the family (SA.photoMissions.take, AS-0420) on the 'photo' step, from near the tree:
  *                                    { status: 'none' | 'nocamera' | 'far' | 'complete' | 'step' }. It goes into the album (SA.photo.record), completes the
  *                                    mission (stars) and logs one rescue row { kind: 'pantry' } -> the sticker 'despensa-secreta' (onSticker hook for main.js)
  *   AS-0348 (slice 3): the 'give' step { item: 'fresa', to: <mamá's animal id>, n: 3 } (after a 'collect' of the strawberries, game/mission-bananas.js with
@@ -171,7 +171,7 @@
       return { ok: true, gift: gift || null };
     }
 
-    // The family photo (a tap on the mice with la cámara in hand, from near the tree). Never punishing: a far or camera-less tap just returns a status.
+    // The family photo (the shutter's, la cámara in hand, from near the tree). Never punishing: a far or camera-less call just returns a status.
     // AS-0417: the mouse family at the hollow tree while the photo step is current (SA.photoMissions frames them, then calls snap()).
     function photoSubjects() {
       sync();

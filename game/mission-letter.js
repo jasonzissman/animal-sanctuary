@@ -21,7 +21,7 @@
  *                                         and near it ("la carta")
  *   SA.missionLetter.locate(id)           -> { x, z, r } | null   a leg waypoint, or the tower once you are on top of it
  *   SA.missionLetter.hintTarget(step)     -> { x, z, role, id } | null   a listen-only step's waypoint (or the tower), for the faint pointer (AS-0365)
- *   SA.missionLetter.snap(player?)        the tower-top photo (a tap on the mailbox with la cámara): { status: 'none' | 'nocamera' | 'far' | 'complete' | 'step' }.
+ *   SA.missionLetter.snap(player?)        the tower-top photo (the shutter's photo of the mailbox, SA.photoMissions.take, AS-0420): { status: 'none' | 'nocamera' | 'far' | 'complete' | 'step' }.
  *                                         It completes the mission and logs one rescue row { kind: 'letter' } -> the sticker 'cartero-valiente' (onSticker hook)
  *   SA.missionLetter.view()               -> { box: {x,y,z}, give, photo, given } | null   what the renderer draws (the mailbox + its glow on the platform)
  *   SA.missionLetter.create({ missions?, audio?, report?, track?, carry?, inventory?, rescueLog? })   a separate instance (tests)

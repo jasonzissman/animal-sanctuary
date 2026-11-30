@@ -4,7 +4,7 @@
  * `place` is the id a 'goTo' step names, `family` the animal ids (game/data/animals.js) of the adult and its `babies` (1..5) kits, `biome` where the
  * scientist chose the spot (default 'bosque'), `say` vocab keys spoken once. While that mission runs a build spot stands on dry, flat, clear ground
  * (the render draws a ground marker and a glow ring, game/render/mission-home.js) and the family waits right beside it, facing it. The steps are the
- * generic kinds: 'goTo' { place } (walk onto the spot) and 'photo' { target: place } (a tap on the family with la cámara; a place, so a wild
+ * generic kinds: 'goTo' { place } (walk onto the spot) and 'photo' { target: place } (the shutter's photo of the family; a place, so a wild
  * rabbit photo never completes it). Nothing exists while another mission, or none, runs. Nothing here knows a mission id or an animal id.
  *
  *   SA.missionHome.place(spec, seed, opts?) -> { spot: { x, y, z, r, face }, family: [{ role, animal, x, y, z, rotY, scale }] } | null
@@ -13,7 +13,7 @@
  *   SA.missionHome.update(player)  polled each frame (SA.missionRuntime calls it): says `say.arrive` once when you reach the spot on the goTo step
  *   SA.missionHome.locate(id)      -> { x, z, r } | null   the spot (the goTo place)
  *   SA.missionHome.target(step)    -> { x, z, role, id } | null   compass: the spot on the goTo and photo steps
- *   SA.missionHome.snap(player?)   a tap on the family with la cámara on the 'photo' step (render/mission-home.js), from near the spot:
+ *   SA.missionHome.snap(player?)   the shutter's photo of the family (SA.photoMissions.take, AS-0420) on the 'photo' step, from near the spot:
  *                                  { status: 'none' | 'nocamera' | 'far' | 'complete' | 'step' }. It goes into the album (SA.photo.record), completes the
  *                                  mission (stars) and logs one rescue row { kind: 'home' } -> the sticker 'hogar-nuevo' (onSticker hook for main.js)
  *   AS-0352 (slice 3): 'place' steps { item, n?, layer: 'abajo'|'encima'|'dentro', place } (after the goTo). When one becomes current update() puts its
@@ -206,7 +206,7 @@
       return { ok: !!r && r.status !== 'none', layer: s.layer };
     }
 
-    // The family photo (a tap on the rabbits with la cámara in hand, from near the spot). Never punishing: a far or camera-less tap just returns a status.
+    // The family photo (the shutter's, la cámara in hand, from near the spot). Never punishing: a far or camera-less call just returns a status.
     // AS-0417: the rabbit family at the new home while the photo step is current (SA.photoMissions frames them, then calls snap()).
     function photoSubjects() {
       sync();

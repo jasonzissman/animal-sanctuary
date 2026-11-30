@@ -63,6 +63,8 @@ export function buildBundle({ root = ROOT, entry = 'index.html', classroom = tru
     const rel = /\brel\s*=\s*["']?([^"'\s>]+)/i.exec(tag);
     const href = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
     if (!rel || !href) return tag;
+    // An inline data: icon needs no file or network fetch, so it passes through untouched.
+    if (/^(?:shortcut|icon)$/i.test(rel[1]) && /^data:/i.test(href[1] ?? href[2])) return tag;
     if (rel[1].toLowerCase() !== 'stylesheet') throw new Error(`bundle: unsupported <link rel=${rel[1]}>`);
     const css = safeCss(readText(resolveLocal(root, href[1] ?? href[2])).replace(/\n+$/, ''));
     return `<style>\n${css}\n</style>`;

@@ -62,6 +62,14 @@ test('tightView: pulled right against a trunk the camera rises above the ~0.85 m
   assert.ok(v.camY > 0.85 && v.camY <= C.TIGHT.maxCam);
 });
 
+test('tightView: a camera already higher than maxCam (on a slope) still returns a finite view, never throws (AS-0508)', () => {
+  for (const camY of [C.TIGHT.maxCam + 0.01, 3, 12, 500]) {
+    const v = C.tightView(1.5, { fov: 45, hudTop: 0.7, camY });
+    assert.ok(isFinite(v.camY) && isFinite(v.axisDeg) && isFinite(v.fovAdd), 'camY ' + camY);
+    assert.ok(v.camY <= C.TIGHT.maxCam + 1e-9);
+  }
+});
+
 test('tightView never throws on junk and always returns finite numbers', () => {
   for (const junk of [undefined, null, NaN, -3, 0, Infinity, 'x']) {
     const v = C.tightView(junk, { fov: junk, hudTop: junk, camY: junk });

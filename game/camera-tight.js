@@ -38,7 +38,7 @@
   function tightView(back, o) {
     o = o || {};
     var b = Math.max(0.5, num(back, C.DEFAULTS.minClear)), fov = num(o.fov, C.DEFAULTS.fovDeg);
-    var hudTop = Math.max(0.4, Math.min(1, num(o.hudTop, 0.7))), start = Math.max(TIGHT.minCam, num(o.camY, TIGHT.minCam)), best = null;
+    var hudTop = Math.max(0.4, Math.min(1, num(o.hudTop, 0.7))), start = Math.min(TIGHT.maxCam, Math.max(TIGHT.minCam, num(o.camY, TIGHT.minCam))), best = null;   // start <= maxCam: a camera already higher than that (a slope) still solves, never a null `best`
     for (var add = 0; add <= TIGHT.maxFov + 1e-9; add += TIGHT.fovStep) {
       var T = Math.tan((fov + add) * RAD / 2);
       for (var H = start; H <= TIGHT.maxCam + 1e-9; H += TIGHT.camStep) {

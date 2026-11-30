@@ -30,10 +30,21 @@ test('giant spots stand on the top, outside the trunk, inside the climbable circ
     const g = giants[s.tree], d = Math.hypot(s.x - g.x, s.z - g.z);
     assert.ok(d > g.solidR + 0.3, `${g.id} spot clear of the trunk (${d})`);
     assert.ok(d < g.topR - 0.3, `${g.id} spot on the standable top (${d})`);
+    assert.ok(d <= g.topR * 0.82, `${g.id} spot on the rendered flat face, not over the sloped rim (${d}) (AS-0508)`);
     assert.ok(Math.abs(s.y - g.topY) < 1e-9, 'at the climb top height');
     assert.equal(typeof s.fruit, 'boolean');
   }
   trees.forEach((t, i) => assert.equal(spots.filter((s) => s.tree === i && s.fruit).length, t.fruit));
+});
+
+test('giant spots of one tree stay at least the 1.5 m animal gap apart for any seed, so perchers and fruit never overlap (AS-0508)', () => {
+  const trees = JP.canopyTrees();
+  for (let seed = 1; seed <= 60; seed++) {
+    const spots = SA.perch.spots(trees, 'selva', seed);
+    for (let i = 0; i < spots.length; i++) for (let j = i + 1; j < spots.length; j++) {
+      if (spots[i].tree === spots[j].tree) assert.ok(Math.hypot(spots[i].x - spots[j].x, spots[i].z - spots[j].z) >= 1.5, `seed ${seed} spots ${i}/${j} too close`);
+    }
+  }
 });
 
 test('pickups: each giant grows exactly its fruit count, on its fruit spots; plain trees are unchanged', () => {

@@ -119,3 +119,38 @@ test('heel.slot: sides alternate, every pair waits a row further back; leader(ba
   for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) assert.ok(Math.hypot(spots[i].x - spots[j].x, spots[i].z - spots[j].z) > 1.5, `${i}/${j} apart`);
   spots.forEach((q) => assert.ok(Math.abs(q.x) >= SA.heel.LANE - 1e-9, 'every lane is off the back line'));
 });
+
+// AS-0582: water is walkable, so a lane over the river is a fine heel spot (no flip, no collapse onto the player).
+test('heel.leader: a lane over water is kept (followers swim beside you); only solids and the map edge block it', () => {
+  const SA = setup();
+  const M = SA.map, z = 0, rx = M.riverX(z);
+  const p = { x: rx + SA.heel.LANE * 0.5, z, heading: 0, lift: 0 };   // facing +z, right = +x; a lane spot is inside the river
+  assert.ok(M.isWater(p.x + SA.heel.LANE, z) || M.isWater(p.x - SA.heel.LANE, z), 'fixture: a lane is wet');
+  const r = SA.heel.leader(p, [], 1), l = SA.heel.leader(p, [], -1);
+  assert.equal(r.side, 1);
+  assert.equal(l.side, -1);
+  assert.ok(Math.abs(r.x - (p.x + SA.heel.LANE)) < 1e-9);
+  const edge = { x: M.BOUNDS.maxX - 0.6, z: 0, heading: 0 };   // the right lane would be off the map: flip left
+  assert.equal(SA.heel.leader(edge, [], 1).side, -1);
+});
+
+test('a party of four heels through a narrow gap between trees: no clipping, no repeated flips, nobody lost', () => {
+  const SA = setup();
+  const trees = [[-11.4, 0, 0.7], [-8.6, 0, 0.7], [-11.4, 3.4, 0.7], [-8.6, 3.4, 0.7], [-12.2, 14, 0.7]];   // a 2.8-wide gap along x = -10, twice, then a tree by the path
+  const p = { x: -10, z: -6, heading: 0, lift: 0 };
+  const fs = [0, 1, 2, 3].map((k) => { const sl = SA.heel.slot(k); return SA.follow.create({ x: p.x + sl.side * 2, z: p.z - 3 - sl.back, heading: 0 }); });
+  const sides = fs.map((_, k) => SA.heel.slot(k).side), flips = [0, 0, 0, 0];
+  for (let t = 0; t < 9; t += DT) {
+    p.z += 4 * DT;
+    const leaders = fs.map((f, k) => {
+      const l = SA.heel.leader(p, trees, sides[k], SA.heel.slot(k).back);
+      if (l.side && l.side !== sides[k]) { flips[k]++; sides[k] = l.side; }
+      return l;
+    });
+    SA.follow.stepGroup(fs, p, trees, DT, leaders);
+    fs.forEach((f) => trees.forEach((s) => assert.ok(Math.hypot(f.x - s[0], f.z - s[1]) > s[2] + 0.2, `follower clipped a trunk at ${f.x.toFixed(2)},${f.z.toFixed(2)}`)));
+  }
+  flips.forEach((n, k) => assert.ok(n <= 2, `follower ${k} flipped ${n} times`));
+  const far = fs.map((f) => Math.hypot(f.x - p.x, f.z - p.z).toFixed(1));
+  assert.ok(far.every((d) => d < 8), `nobody was lost (distances ${far.join(', ')}; player ${p.z.toFixed(1)})`);
+});

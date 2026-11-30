@@ -304,6 +304,19 @@
   add('phrase', 'vamos', '¡Vamos!', "Let's go!");   // the start button of the scientist's intro card (SA.missionsDialogue.VAMOS)
   add('phrase', 'lograste', '¡Lo lograste!', 'You did it!');   // the celebration strip (SA.missionsDialogue.BRAVO)
 
+  // The Misiones board's spoken strings (AS-0586): each mission's name (`es` in game/data/missions.js) and SA.missionsBoard's CONTINUAR,
+  // CAMBIAR and ESPERA_NOCHE. SA.missionsBoard.keyFor finds the key; test/missions-board.test.js fails when a mission name has none.
+  [['donde-esta-mama', '¿Dónde está mamá?', 'Where is mama?'], ['el-huevo-perdido', 'El huevo perdido', 'The lost egg'],
+    ['rescate-en-el-rio', 'Rescate en el río', 'River rescue'], ['la-fiesta-del-mono', 'La fiesta del mono', "The monkey's party"],
+    ['doctor-del-santuario', 'Doctor del santuario', 'Sanctuary doctor'], ['el-nido-del-aguila', 'El nido del águila', "The eagle's nest"],
+    ['censo-de-animales', 'Censo de animales', 'Animal census'], ['los-ladrones-de-fresas', 'Los ladrones de fresas', 'The strawberry thieves'],
+    ['construir-un-hogar', 'Construir un hogar', 'Build a home'], ['la-carrera', 'La carrera', 'The race'],
+    ['mensaje-perdido', 'Mensaje perdido', 'The lost message'], ['noche-de-estrellas', 'Noche de estrellas', 'Starry night']
+  ].forEach(function (p) { add('phrase', 'mision-' + p[0], p[1], p[2]); });
+  add('phrase', 'continuar', 'Continuar', 'Continue');   // the running mission's button (SA.missionsBoard.CONTINUAR)
+  add('phrase', 'cambiar-mision', '¿Cambiar de misión?', 'Switch mission?');   // the gentle confirm (SA.missionsBoard.CAMBIAR)
+  add('phrase', 'espera-noche', 'Espera a la noche', 'Wait for night');   // a night mission tapped by day (SA.missionsBoard.ESPERA_NOCHE)
+
   SA.data.register('vocab', items);
   SA.vocab = {
     // Vocab key of the phrase: entry whose Spanish text is exactly `es` (a mission step line), or null. Lets the pill speak a recorded clip.

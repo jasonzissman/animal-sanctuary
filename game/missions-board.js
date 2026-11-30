@@ -13,6 +13,8 @@
  *       One column of rows sized to the screen: availW never exceeds the screen, rows are >= 64px tall, and when the rows are taller than
  *       maxH (half the screen, inside the station card's 90vh) the list scrolls inside the board (AS-0376, AS-0445).
  *   SA.missionsBoard.pointAndStartFirst() -> { ok, id?, reason? }   see below; the scientist's intro/celebration logic is SA.missionsDialogue.
+ *       row.key (AS-0586) is the vocab 'phrase:' key of the spoken name (mission names have keys in game/data/vocab.js; a locked "Misión N" has none
+ *       and stays text). SA.missionsBoard.keyFor(es) maps CONTINUAR / CAMBIAR / ESPERA_NOCHE the same way; the view speaks keys, not text.
  *   SA.missionsBoard.EN_CURSO / CONTINUAR / ABANDONAR / EMPEZAR / OTRA_VEZ / CAMBIAR   the short Spanish phrases.
  */
 (function (root) {
@@ -22,6 +24,14 @@
 
   var STATE_OF = { done: 'done', available: 'next', active: 'active', locked: 'locked' };
   var GLYPH = { done: '✓', next: '⭐', active: '▶️', locked: '🔒' };
+
+  // Vocab 'phrase:' key whose Spanish text is `es` (AS-0586), else `es` itself: what the board passes to SA.audio.say so the recorded clip
+  // plays (speechSynthesis only when a text has no key, e.g. a locked row's "Misión N").
+  function keyFor(es) {
+    var k = null;
+    try { k = SA.vocab && SA.vocab.keyForText ? SA.vocab.keyForText(es) : null; } catch (e) { k = null; }
+    return k || es;
+  }
 
   function cards(list, opts) {
     var english = !!(opts && opts.english);
@@ -34,6 +44,7 @@
         id: m.id, n: m.n, state: state, glyph: GLYPH[state],
         icon: locked ? '' : m.icon, es: locked ? '' : m.es, en: !locked && english ? m.en : null,
         speak: locked ? 'Misión ' + m.n : m.es,
+        key: keyFor(locked ? 'Misión ' + m.n : m.es),
         tappable: !locked, silhouette: locked,
         // AS-0371: a night mission that is open (next or done) while it is day waits for night: a 🌙 row that only says a gentle line when tapped
         waiting: m.night === true && (state === 'next' || state === 'done') && !!opts && opts.isNight === false,
@@ -72,7 +83,7 @@
   // (ui/missions-board-view.js) replaces this no-op once it is mounted; without a DOM it stays { ok: false, reason: 'no-board' }.
   function pointAndStartFirst() { return { ok: false, reason: 'no-board' }; }
 
-  SA.missionsBoard = { cards: cards, restartPlan: restartPlan, layout: layout, pointAndStartFirst: pointAndStartFirst, EN_CURSO: EN_CURSO,
+  SA.missionsBoard = { cards: cards, keyFor: keyFor, restartPlan: restartPlan, layout: layout, pointAndStartFirst: pointAndStartFirst, EN_CURSO: EN_CURSO,
     CONTINUAR: 'Continuar', ABANDONAR: 'Abandonar', EMPEZAR: EMPEZAR, OTRA_VEZ: OTRA_VEZ, CAMBIAR: '¿Cambiar de misión?',
     PROXIMAMENTE: 'Próximamente', ESPERA_NOCHE: 'Espera a la noche', ESPERA_NOCHE_EN: 'Wait for night' };
 })(typeof window !== 'undefined' ? window : globalThis);

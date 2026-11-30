@@ -33,7 +33,17 @@
 
     var page = el('div', 'position:fixed;inset:0;z-index:10;display:none;flex-direction:column;background:rgba(36,84,58,.94);padding:12px;box-sizing:border-box;overflow:auto;');
     var head = el('div', 'display:flex;align-items:center;gap:.6em;color:#fff8d6;font:700 2rem system-ui,sans-serif;margin-bottom:.6em;');
-    var title = el('div', 'flex:1;min-width:0;overflow-wrap:anywhere;', '🐾 ' + SA.friendsBoard.TITLE);
+    var title = el('div', 'flex:1;min-width:0;overflow-wrap:anywhere;', '');
+    // AS-0601: the header follows settings.english like the 3D poster (same title data); refreshed on open and on every redraw.
+    function english() {
+      if (SA.photoPoster && SA.photoPoster.english) return SA.photoPoster.english();
+      try { return !!(SA.save && SA.save.get().settings.english); } catch (e) { return false; }
+    }
+    function setTitle() {
+      var en = english();
+      title.textContent = '🐾 ' + (SA.posterLayout && SA.posterLayout.titleFor ? SA.posterLayout.titleFor('amigos', en) : (en ? SA.friendsBoard.TITLE_EN : SA.friendsBoard.TITLE));
+    }
+    setTitle();
     var closeBtn = el('button', BTN + 'width:64px;height:64px;font-size:1.8rem;flex:none;', '✕');
     closeBtn.type = 'button';
     closeBtn.setAttribute('aria-label', 'Cerrar');
@@ -76,6 +86,7 @@
     }
 
     function build() {
+      setTitle();
       clear(grid);
       SA.friendsBoard.cards().forEach(function (c) { grid.appendChild(cardEl(c)); });
     }

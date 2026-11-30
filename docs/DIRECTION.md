@@ -930,8 +930,8 @@ current; when your change sets or changes something future tickets must follow, 
   (72px slots, count badge, ringed equipped slot). Digits 0-9 belong to the hotbar; don't bind them elsewhere.
   Name chip (AS-0103): equipping shows a chip above the bar (icon + "el cepillo") and speaks `item:<id>` via
   `SA.audio.say`; unequipping hides it. `SA.hotbar.nameChip(id)` is the pure lookup (item data/vocab, no special cases).
-  Item in hand (AS-0104): every item needs a spec in `game/data/hand-models.js` (kind `handmodels`: boxes, cylinders,
-  spheres, cones, flat colours, validated; a test fails if an item has none). `SA.render.createHandItem` builds it on the
+  Item in hand (AS-0104): every item needs a spec in `game/data/hand-models.js` (kind `handmodels`: rounded capsules (a lathe; squash one
+  with `scale` for a flat slab), cylinders, spheres, cones, flat colours, validated; **no boxes** (AS-0597, same art pillar as the avatar); a test fails if an item has none). `SA.render.createHandItem` builds it on the
   avatar's right arm and swaps/removes it as `SA.inventory.equipped()` changes. It is never part of any pick volume.
 - **Collectible finds (AS-0080).** Pickups are data in `game/data/pickups.js` (rule: item, where `tree|ground|water`, biomes,
   count, respawn seconds; vocab `found:<item>` = "¡Una fresa!"). `SA.pickups` (game/pickups.js, pure, seeded) lays them out

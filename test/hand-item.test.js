@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { loadGame } from './helpers/vm.js';
 
 // Stub THREE: just enough scene graph to build a hand model (no WebGL).
@@ -9,12 +10,14 @@ function node() {
     add(c) { this.children.push(c); },
     remove(c) { this.children.splice(this.children.indexOf(c), 1); } };
 }
-let disposed = 0;
+let disposed = 0, boxesMade = 0;
 const geo = (kind) => function (...args) { return { kind, args, w: args[0], dispose() { disposed++; } }; };
 const THREE = {
   Group: function () { return node(); },
   Mesh: function (g, m) { return Object.assign(node(), { geometry: g, material: m }); },
-  BoxGeometry: geo('box'), CylinderGeometry: geo('cylinder'), SphereGeometry: geo('sphere'), ConeGeometry: geo('cone'), TorusGeometry: geo('torus'),
+  BoxGeometry: function () { boxesMade++; return { kind: 'box', dispose() {} }; },
+  LatheGeometry: geo('capsule'), Vector2: function (x, y) { return { x, y }; },
+  CylinderGeometry: geo('cylinder'), SphereGeometry: geo('sphere'), ConeGeometry: geo('cone'), TorusGeometry: geo('torus'),
   MeshLambertMaterial: function (o) { return Object.assign({ dispose() { disposed++; } }, o); },
 };
 const SA = loadGame(['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js', 'game/data/foods.js', 'game/data/items.js',
@@ -35,7 +38,7 @@ test('hand-model validation rejects bad specs with a clear error', () => {
     (sa) => { const orig = sa.data.defineKind; sa.data.defineKind = (k, v) => { if (k === 'handmodels') validate = v; return orig(k, v); }; },
     'game/data/hand-models.js']);
   assert.ok(validate && S.data.get('handmodels', 'camara'));
-  const ok = { shape: 'box', size: [0.1, 0.1, 0.1], color: 0xffffff, pos: [0, 0, 0] };
+  const ok = { shape: 'cylinder', size: [0.1, 0.1, 0.1], color: 0xffffff, pos: [0, 0, 0] };
   assert.doesNotThrow(() => validate({ id: 'camara', parts: [ok] }));
   const rejects = (m, re) => assert.throws(() => S.data.register('handmodels', [m]), re);
   rejects({ id: 'nonexistent', parts: [ok] }, /field "id"/);
@@ -64,7 +67,7 @@ test('the equipped item appears in the hand, swaps on change and is removed when
   const spec = SA.data.get('handmodels', 'cepillo');
   const model = h.group.children[0];
   assert.equal(model.children.length, spec.parts.length);
-  assert.equal(model.children[0].geometry.kind, 'box');
+  assert.equal(model.children[0].geometry.kind, 'capsule');
   assert.equal(model.userData.handItem, 'cepillo');
 
   h.update();   // unchanged: the same model stays
@@ -93,9 +96,36 @@ test('it builds every shape, and an item with no spec just shows nothing', () =>
     assert.equal(h.current(), id);
     h.group.children[0].children.forEach((mesh) => shapes.add(mesh.geometry.kind));
   }
-  assert.deepEqual([...shapes].sort(), ['box', 'cone', 'cylinder', 'sphere']);
+  assert.deepEqual([...shapes].sort(), ['capsule', 'cone', 'cylinder', 'sphere']);
   const h = SA.render.createHandItem(THREE, { hand: node(), getEquipped: () => 'unknown' });
   assert.equal(h.current(), null);
+});
+
+// AS-0597: held items are rounded like the avatar: no box shape in the data, no BoxGeometry in the builder.
+test('no held-item model uses a box (AS-0597)', () => {
+  boxesMade = 0;
+  for (const m of SA.data.all('handmodels')) {
+    assert.ok(m.parts.every((p) => p.shape !== 'box'), `${m.id}: no box part`);
+    SA.render.createHandItem(THREE, { hand: node(), getEquipped: () => m.id });
+    assert.ok(SA.render.buildItemModel(THREE, m.id), `${m.id}: ground model builds too`);
+  }
+  assert.equal(boxesMade, 0, 'no BoxGeometry for any held item');
+  const strip = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  assert.ok(!/BoxGeometry/.test(strip('../game/render/hand-item.js')), 'hand-item.js never builds a box');
+  assert.ok(!/shape: 'box'|\bbox\(/.test(strip('../game/data/hand-models.js')), 'hand-models.js has no box helper or part');
+});
+
+test('every hotbar item has a held model that fits in a hand', () => {
+  const hotbar = SA.data.all('items').filter((i) => i.kind !== 'hand').map((i) => i.id);
+  for (const id of hotbar) {
+    const m = SA.data.get('handmodels', id);
+    assert.ok(m, `${id} has a held model`);
+    for (const p of m.parts) {
+      const reach = Math.max(Math.abs(p.pos[0]), Math.abs(p.pos[1]), Math.abs(p.pos[2]));
+      assert.ok(reach <= 0.4, `${id}: part stays within hand scale`);
+      if (p.shape === 'capsule') assert.ok(p.size[1] >= 2 * p.size[0], `${id}: capsule length >= 2r`);
+    }
+  }
 });
 
 test('it follows the avatar: the holder hangs off the avatar hand pivot, outside any pick group', () => {

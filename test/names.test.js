@@ -221,6 +221,19 @@ test('name card: name card, adjective card, saved and greeted aloud', () => {
   assert.equal(card.offer('tortuga'), false, 'an animal that already has a name is not asked again');
 });
 
+test('name card: the grid keeps two columns on a 375px phone so all six cards fit without scrolling (AS-0605)', () => {
+  const { SA } = setup(fakeStorage());
+  const doc = fakeDoc();
+  SA.nameCard.create(doc, { audio: { say() {} } });
+  const grid = walk(doc.body).find((n) => /grid-template-columns/.test(n.style.cssText || ''));
+  assert.ok(grid, 'the card grid exists');
+  const m = /minmax\(min\((\d+)px,(\d+)vw\),1fr\)/.exec(grid.style.cssText);
+  assert.ok(m, 'the column minimum is min(Npx, Mvw)');
+  const col = Math.min(+m[1], (375 * +m[2]) / 100);
+  const inner = Math.min(0.92 * 375, 660) - 32 - 6;     // panel width minus its padding and borders
+  assert.ok(2 * col + 12 <= inner, 'two columns of ' + col + 'px fit in ' + inner + 'px');
+});
+
 test('name card: the ✕ skips, and an unresolvable animal opens nothing', () => {
   const { SA } = setup();
   const doc = fakeDoc();

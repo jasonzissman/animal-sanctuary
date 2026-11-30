@@ -255,3 +255,40 @@ test('a new hair colour paints the new hair style', () => {
   assert.ok(sig(a).includes(',' + 0x3a6fd8), 'blue curls');
   assert.ok(!sig(a).includes(',' + 0x5a3a22), 'no leftover brown');
 });
+
+// AS-0594: every hair style and the girl's lashes are rounded: no BoxGeometry, nothing floating, nothing through the face.
+test('no hair style, and not the girl build, creates a BoxGeometry (AS-0594)', () => {
+  const S = loadGame(STYLED);
+  for (const gender of ['boy', 'girl']) {
+    for (const o of S.avatar.options('hairStyle')) {
+      made.box = 0;
+      const look = S.avatar.apply(S.avatar.apply(S.avatar.defaults(), 'gender', gender), 'hairStyle', o.id);
+      const a = S.render.createAvatar(THREE, look);
+      assert.equal(made.box, 0, `${gender} ${o.id}: no BoxGeometry`);
+      a.setLook(S.avatar.apply(look, 'accessory', 'sombrero'));
+      assert.equal(made.box, 0, `${gender} ${o.id} + sombrero: no BoxGeometry`);
+    }
+  }
+});
+
+test('hair meshes sit on the head: a sculpted cap round it, and nothing in the eyes, brows or ears (AS-0594)', () => {
+  const S = loadGame(STYLED);
+  for (const o of S.avatar.options('hairStyle')) {
+    const a = S.render.createAvatar(THREE, S.avatar.apply(S.avatar.defaults(), 'hairStyle', o.id));
+    const group = a.group.children[0].children.find((g) => g.children.length >= 2 && g.children.every((m) => m.material && m.material.color === 0x5a3a22 || m.material && m.material.color === 0xf08bb0));
+    assert.ok(group, `${o.id}: a hair group in the hair colour`);
+    const cap = group.children.filter((m) => m.geometry.r === 1 && m.scale.x === m.scale.y && m.scale.x > 0.26 && m.position.y === 1.35);
+    assert.ok(cap.length === 2 && cap.every((m) => m.scale.x < 0.3), `${o.id}: a cap just larger than the head`);
+    assert.ok(!group.children.some((m) => Math.abs(m.position.x) < 0.15 && m.position.y > 1.36 && m.position.y < 1.47 && m.position.z > 0.2), `${o.id}: clear of the eyes and brows`);
+    assert.ok(!group.children.some((m) => Math.abs(m.position.x) > 0.2 && Math.abs(m.position.x) < 0.32 && Math.abs(m.position.z) < 0.04 && m.position.y > 1.28 && m.position.y < 1.42), `${o.id}: clear of the ears`);
+    assert.ok(group.children.every((m) => m.position.y > 0.85 && m.position.y < 1.65), `${o.id}: all on the head, none floating`);
+  }
+});
+
+test('the girl\'s lashes are thin round tubes at the outer eye corners (AS-0594)', () => {
+  const S = loadGame(STYLED);
+  const girl = S.render.createAvatar(THREE, S.avatar.apply(S.avatar.defaults(), 'gender', 'girl'));
+  const lashes = girl.group.children[0].children.flatMap((g) => g.children).filter((m) => m.material && m.material.color === 0x222222 && m.geometry.rt === 0.003);
+  assert.equal(lashes.length, 4);
+  assert.ok(lashes.every((m) => m.geometry.rb < 0.01 && Math.abs(m.position.x) > 0.13 && m.position.z > 0.2), 'tapered, at the outer corners, on the face');
+});

@@ -1116,6 +1116,11 @@ franchise copies), file:// with vendored three.js, data-driven content, privacy-
   top style** in `avatar-styles.js` (`camisa` = plain shirt with buttons, no ruff or badge). Backpack is rounded with straps over the shoulders. Hair, glasses, lashes and
   trims in `avatar-styles.js` still use a few boxes (later slices of AS-0522, as does the scientist's lab coat). Default kid meshes (draw calls): 46 before, 51 after (smile,
   thumbs, buttons and sleeves are new); distinct geometries 46 before, 10 after (one shared sphere, cached cylinders).
+- 2026-11-29: avatar hair and the girl's lashes are rounded, no boxes (AS-0594, slice 2 of AS-0522). Every hair style in `avatar-styles.js` starts from `cap()`: a
+  crown (`SphereGeometry` segment, theta 0..1.1, ends above the brows) plus a back shell to the nape that skips the ears, at r 0.27-0.285 over the r 0.26 head (the thin
+  buzz shell stays centred, r 0.27, so it never z-fights). Locks, ponytail and plaits are `strand([[x,y,z,r]...])`: round joints joined by tapered tubes (rotation.x/z from
+  the segment direction); curls are clusters of small balls; lashes are thin tapered tubes lying on the face. Only the glasses frames still use boxes (a test asserts no
+  `BoxGeometry` for any hair option, boy or girl, with or without the sombrero). Keep hair out of the eyes/brows box and the ears, and under the sombrero (curl tops <= 1.65).
 
 - 2026-11-22: mission compass (AS-0228): a HUD arrow points at the current mission step's target (the piglet, then mamá).
 

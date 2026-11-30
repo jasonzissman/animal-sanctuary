@@ -123,10 +123,38 @@
       api.title = buildTitle(THREE, m, B, lay, SA.posterLayout.linesFor(key, on), SA.posterLayout.specs[key].px);
       group.add(api.title);
     }
+    // AS-0636: the missions board only. While SA.boardCue is active (no mission running) its panel and frame glow warm, and a 📋 floats and bobs above it.
+    var cueIcon = null, cueOn = false;
+    function buildCueIcon() {
+      if (cueIcon || typeof document === 'undefined' || !THREE.CanvasTexture || !THREE.Sprite) return;
+      var c = document.createElement('canvas'); c.width = c.height = 128;
+      var g = c.getContext && c.getContext('2d');
+      if (!g) return;
+      g.font = '96px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(SA.boardCue.ICON, 64, 70);
+      cueIcon = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
+      cueIcon.scale.set(1.3, 1.3, 1);
+      cueIcon.renderOrder = 5;
+      group.add(cueIcon);
+    }
+    function updateCue() {
+      var s = SA.boardCue ? SA.boardCue.state() : { active: false, glow: 0 };
+      if (s.active) {
+        buildCueIcon();
+        [m.panel, m.frame].forEach(function (mat) { mat.emissive.setHex(0xffc933); mat.emissiveIntensity = 0.45 * s.glow; });
+        if (cueIcon) { cueIcon.visible = true; cueIcon.position.set(0, B.height / 2 + 0.9 + 0.12 * Math.sin(Date.now() / 1000 * 3), -0.3); }
+        cueOn = true;
+      } else if (cueOn) {
+        [m.panel, m.frame].forEach(function (mat) { mat.emissiveIntensity = 0; });
+        if (cueIcon) cueIcon.visible = false;
+        cueOn = false;
+      }
+    }
     function update() {
       var on = false;
       try { on = !!(SA.save && SA.save.get().settings.english); } catch (e) { on = false; }
       setEnglish(on);
+      if (!opts.badges && !opts.key) { try { updateCue(); } catch (e) { cueOn = false; } }
     }
     api.setEnglish = setEnglish; api.update = update;
     setEnglish(false);

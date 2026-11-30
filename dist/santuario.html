@@ -10689,10 +10689,38 @@
       api.title = buildTitle(THREE, m, B, lay, SA.posterLayout.linesFor(key, on), SA.posterLayout.specs[key].px);
       group.add(api.title);
     }
+    // AS-0636: the missions board only. While SA.boardCue is active (no mission running) its panel and frame glow warm, and a 📋 floats and bobs above it.
+    var cueIcon = null, cueOn = false;
+    function buildCueIcon() {
+      if (cueIcon || typeof document === 'undefined' || !THREE.CanvasTexture || !THREE.Sprite) return;
+      var c = document.createElement('canvas'); c.width = c.height = 128;
+      var g = c.getContext && c.getContext('2d');
+      if (!g) return;
+      g.font = '96px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(SA.boardCue.ICON, 64, 70);
+      cueIcon = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
+      cueIcon.scale.set(1.3, 1.3, 1);
+      cueIcon.renderOrder = 5;
+      group.add(cueIcon);
+    }
+    function updateCue() {
+      var s = SA.boardCue ? SA.boardCue.state() : { active: false, glow: 0 };
+      if (s.active) {
+        buildCueIcon();
+        [m.panel, m.frame].forEach(function (mat) { mat.emissive.setHex(0xffc933); mat.emissiveIntensity = 0.45 * s.glow; });
+        if (cueIcon) { cueIcon.visible = true; cueIcon.position.set(0, B.height / 2 + 0.9 + 0.12 * Math.sin(Date.now() / 1000 * 3), -0.3); }
+        cueOn = true;
+      } else if (cueOn) {
+        [m.panel, m.frame].forEach(function (mat) { mat.emissiveIntensity = 0; });
+        if (cueIcon) cueIcon.visible = false;
+        cueOn = false;
+      }
+    }
     function update() {
       var on = false;
       try { on = !!(SA.save && SA.save.get().settings.english); } catch (e) { on = false; }
       setEnglish(on);
+      if (!opts.badges && !opts.key) { try { updateCue(); } catch (e) { cueOn = false; } }
     }
     api.setEnglish = setEnglish; api.update = update;
     setEnglish(false);
@@ -36302,6 +36330,20 @@
       if (opened) return false;
       talk = SA.scientistTalk.reminder();
       try { if (root.SAT && root.SAT.track) root.SAT.track('scientist.talk', { source: source || 'api', state: talk.state }); } catch (e) { /* telemetry never blocks */ }
+      // AS-0636: no mission running -> she points the way instead of only repeating the prompt. Close to the board she opens it at once
+      // (after the spoken prompt starts); farther away the card shows and the board's glow + the compass arrow beat strongly (SA.boardCue.ping).
+      if (talk.state === 'choose' && SA.boardCue) {
+        var pl = null;
+        try { pl = o.getPlayer ? o.getPlayer() : null; } catch (e) { pl = null; }
+        if (SA.boardCue.isClose(pl) && SA.station && SA.station.open) {
+          if (SA.audio && SA.audio.sfx) { try { SA.audio.sfx('pop'); } catch (e) { /* silent */ } }
+          try { if (root.SAT && root.SAT.track) root.SAT.track('scientist.board', { how: 'open' }); } catch (e) { /* telemetry never blocks */ }
+          SA.station.open('scientist');
+          say({ key: 'phrase:eligemision' });
+          return true;
+        }
+        SA.boardCue.ping();
+      }
       show(true);
       render();
       if (SA.audio && SA.audio.sfx) { try { SA.audio.sfx('pop'); } catch (e) { /* silent */ } }
@@ -36713,6 +36755,72 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
+/* SA.boardCue (AS-0636): the non-text guide to the Misiones board for a player who has no mission running (pure, no THREE, no DOM;
+ * unit-tested in node:vm). Needs SA.station (+ game/station-board.js) and SA.missions; both are optional at runtime (no cue without them).
+ *
+ *   SA.boardCue.active(opts?)       -> true while NO mission is active, a mission is still left to start (SA.missions.next()) and the
+ *                                      missions card is closed. opts: { missions?, station? } (tests inject stubs). Goes false the moment
+ *                                      a mission starts, so every cue below disappears with it.
+ *   SA.boardCue.target(opts?)       -> { x, z, role: 'board', id: 'station-board' } | null: the floor spot in front of the board where the kid
+ *                                      stands to use it (the compass arrow points here; it hides once the kid is there, then the glow remains).
+ *   SA.boardCue.state(opts?)        -> { active, target, glow, icon } glow 0..1 (a slow pulse; stronger just after ping()); icon '📋' while active.
+ *   SA.boardCue.glow(nowMs?)        -> 0..1 soft pulse of the board (base 0.35..0.75; a ping adds up to 1 for PING_S seconds)
+ *   SA.boardCue.ping(nowMs?)        the scientist was used: the board glow beats strongly for PING_S seconds
+ *   SA.boardCue.isClose(player, opts?) -> true when the player is within AUTO_REACH of the board (the scientist then opens it straight away)
+ * The views: ui/compass-view.js (arrow, falls back to this target when no mission step has one) and render/station-board.js (glow + floating 📋).
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA;
+  var STAND = 2.0, AUTO_REACH = 6, PING_S = 6, ICON = '📋';
+  var pingAt = -Infinity;
+
+  function now(t) { return typeof t === 'number' && isFinite(t) ? t : Date.now(); }
+
+  function active(o) {
+    var m = (o && o.missions) || SA.missions, st = (o && o.station) || SA.station;
+    try {
+      if (!st || !st.layout || !st.layout().board) return false;
+      if (st.isOpen && st.isOpen()) return false;
+      if (!m || !m.active || !m.next) return false;
+      if (m.active()) return false;
+      return !!m.next();
+    } catch (e) { return false; }
+  }
+
+  function board(o) { var st = (o && o.station) || SA.station; try { return st.layout().board; } catch (e) { return null; } }
+
+  function target(o) {
+    var B = board(o);
+    if (!B) return null;
+    var f = B.facing || { x: 0, z: -1 };
+    return { x: B.x + f.x * STAND, z: B.z + f.z * STAND, role: 'board', id: 'station-board' };
+  }
+
+  function glow(t) {
+    var ms = now(t), base = 0.55 + 0.2 * Math.sin(ms / 1000 * 3);
+    var since = (ms - pingAt) / 1000;
+    if (since >= 0 && since < PING_S) return Math.min(1, base + 0.45 * Math.abs(Math.sin(since * Math.PI * 1.5)) + 0.2);
+    return base;
+  }
+
+  function ping(t) { pingAt = now(t); }
+
+  function state(o) {
+    var on = active(o);
+    return { active: on, target: on ? target(o) : null, glow: on ? glow(o && o.now) : 0, icon: on ? ICON : '' };
+  }
+
+  function isClose(player, o) {
+    var B = board(o);
+    if (!B || !player || !isFinite(player.x) || !isFinite(player.z)) return false;
+    return Math.hypot(player.x - B.x, player.z - B.z) <= AUTO_REACH;
+  }
+
+  SA.boardCue = { active: active, target: target, state: state, glow: glow, ping: ping, isClose: isClose, STAND: STAND, AUTO_REACH: AUTO_REACH, PING_S: PING_S, ICON: ICON };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
 /* SA.targetRing (AS-0626): pure logic for the soft ground ring under the current mission step's target. No THREE, no DOM.
  * When the compass arrow is hidden because the target is near and on screen (SA.compass reason 'near'), nothing else marks the
  * target in 3D, so a small ring fades in on the ground there. It never shows while the arrow shows; no text.
@@ -36843,6 +36951,8 @@
           if (!o.faint) target = runtime() && runtime().target ? runtime().target() : null;
           else if (directions() && directions().hint()) target = runtime() && runtime().hintTarget ? runtime().hintTarget() : null;   // faint: only after the repeats
         } catch (e) { target = null; }
+        // AS-0636: no mission running and one left to start -> the arrow points at the Misiones board (SA.boardCue; gone once a mission starts).
+        if (!target && !o.faint) { try { if (SA.boardCue && SA.boardCue.active()) target = SA.boardCue.target(); } catch (e) { target = null; } }
         var res = tracker.update(dt, { target: target, player: o.rig.getPlayer(), cam: o.rig.getState(), aspect: o.camera && o.camera.aspect });
         if (!res.show) { hide(); return res; }
         var vp = viewport(), key = vp.width + 'x' + vp.height;
@@ -42856,7 +42966,7 @@
     } catch (e) { report('greeting.start', e); }
     // Using the scientist (AS-0204): a one-line mission reminder plus the current mission (never starts a mission).
     try {
-      if (SA.scientistView) SA.scientistView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); } });
+      if (SA.scientistView) SA.scientistView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); }, getPlayer: function () { return stage.rig.getPlayer(); } });
     } catch (e) { report('scientist.start', e); }
     // The scientist cheers once per proof photo sent to the station when the kid walks near her (AS-0206).
     var cheer = null;

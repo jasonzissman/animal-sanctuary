@@ -44,6 +44,8 @@
           if (!o.faint) target = runtime() && runtime().target ? runtime().target() : null;
           else if (directions() && directions().hint()) target = runtime() && runtime().hintTarget ? runtime().hintTarget() : null;   // faint: only after the repeats
         } catch (e) { target = null; }
+        // AS-0636: no mission running and one left to start -> the arrow points at the Misiones board (SA.boardCue; gone once a mission starts).
+        if (!target && !o.faint) { try { if (SA.boardCue && SA.boardCue.active()) target = SA.boardCue.target(); } catch (e) { target = null; } }
         var res = tracker.update(dt, { target: target, player: o.rig.getPlayer(), cam: o.rig.getState(), aspect: o.camera && o.camera.aspect });
         if (!res.show) { hide(); return res; }
         var vp = viewport(), key = vp.width + 'x' + vp.height;

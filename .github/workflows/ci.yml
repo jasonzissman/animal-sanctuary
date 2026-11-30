@@ -13,3 +13,7 @@ jobs:
         with:
           node-version: 24
       - run: npm test
+      - name: Committed bundle is up to date
+        run: |
+          node scripts/bundle.js
+          git diff --exit-code --stat -- dist/santuario.html || { git diff -U0 -- dist/santuario.html | cut -c1-240 | head -80; echo "::error::dist/santuario.html is stale: run 'npm run bundle' and commit it (or enable the hook: git config core.hooksPath .githooks)"; exit 1; }

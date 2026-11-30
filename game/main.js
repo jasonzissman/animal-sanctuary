@@ -28,6 +28,11 @@
         friend: SA.friend, plan: SA.decorPlan.plan(), teleport: stage.rig.teleport, ref: stage.rig.getPlayer(),
         kindOf: function (id) { var d = SA.data.get('decor', id); return !d || !d.solid ? null : d.kind ? 'tree' : d.height && !d.prick ? 'rock' : null; } });
     } catch (e) { report('debug.follow', e); }
+    // AS-0628 debug: index.html#canopy=<animalId> starts up the nearest palm with that animal perched in it (combines with #at=).
+    try {
+      if (SA.debug && SA.debug.applyCanopy && stage.climbTargets && stage.ambient && stage.rig) SA.debug.applyCanopy(root.location && root.location.hash, {
+        trees: stage.climbTargets(), rig: stage.rig, ref: stage.rig.getPlayer(), perch: stage.ambient.debugPerch });
+    } catch (e) { report('debug.canopy', e); }
     var ctl = null, unlocks = null, hintFlow = null;
     // A soft pop on every animal / body-part pick (wrong picks also get their boing from the round/care controllers).
     try { SA.pickSfx.install(); } catch (e) { report('pickSfx.start', e); }

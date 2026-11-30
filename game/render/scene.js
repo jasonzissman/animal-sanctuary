@@ -455,7 +455,7 @@
     // stageApi.onTreeTap({ id, biome }) is set by main.js (easter-egg unlocks).
     stageApi = {
       scene: scene, camera: camera, renderer: renderer, rig: rig, picking: picking, props: props, fx: fx, careFx: careFx, biomeGlow: biomeGlow, ambient: ambient, resize: resize, taskRing: taskRing, getTask: null, needIcons: needIcons, getNeeds: null,
-      animals: animals, treeTap: treeTap, onTreeTap: null, skyView: skyView,
+      animals: animals, treeTap: treeTap, onTreeTap: null, skyView: skyView, climbTargets: function () { return climbables.slice(); },   // climbTargets: AS-0628 debug
       avatar: avatar, pickups: pickups, spaceUse: spaceUse,
       // The photo shutter (AS-0416, SA.photoShutter): the walk list (what hides an animal), the "¡Acércate!" bubble and the mission's animals.
       obstacles: obstacles, reachCue: reachCue, missionGroup: function () { return missionAnimals ? missionAnimals.group : null; },

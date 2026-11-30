@@ -100,6 +100,52 @@
     } catch (e) { return false; }
   }
 
+  // AS-0628: index.html#canopy=<animalId> starts with the avatar up the nearest palm canopy and that animal perched in the same palm, so a
+  // browser tool can capture the treetop camera (AS-0547 / 0608 / 0619). Pure parsing and spot-picking here; main.js wires the rig + ambient.
+
+  /** '#canopy=tucan' (also '#at=1,2&canopy=tucan') -> the animal id, or null when missing, malformed or not a known animal (same rules as parseFollow). */
+  function parseCanopy(hash, known) {
+    if (typeof hash !== 'string') return null;
+    var m = /(?:^#?|&)canopy=([a-z][a-z0-9_-]*)(?:&|$)/.exec(hash);
+    if (!m) return null;
+    var isKnown = typeof known === 'function' ? known : function (id) { return !!(SA.data && SA.data.get && SA.data.get('animals', id)); };
+    var ok = false;
+    try { ok = !!isKnown(m[1]); } catch (e) { ok = false; }
+    return ok ? m[1] : null;
+  }
+
+  /** The palm (`trees` = climbable { x, z, y?, scale?, kind }) nearest `ref`. Returns { tree, ground: { x, z } (2 m from the trunk, on the ref side,
+   *  inside climbing range), perch: { x, y, z } (a SA.perch branch spot of that palm) } or null when there is no palm. */
+  function canopySpot(trees, ref) {
+    if (!Array.isArray(trees)) return null;
+    var r = ref && isFinite(ref.x) && isFinite(ref.z) ? ref : { x: 0, z: 0 }, best = null;
+    trees.forEach(function (t) {
+      if (!t || t.kind !== 'palm' || !isFinite(t.x) || !isFinite(t.z)) return;
+      var d = Math.hypot(t.x - r.x, t.z - r.z);
+      if (!best || d < best.d) best = { d: d, tree: t };
+    });
+    if (!best) return null;
+    var t = best.tree, dx = r.x - t.x, dz = r.z - t.z, len = Math.hypot(dx, dz) || 1;
+    var ground = len < 1e-6 ? { x: t.x, z: t.z + 2 } : { x: t.x + dx / len * 2, z: t.z + dz / len * 2 };
+    var sp = SA.perch && SA.map ? SA.perch.spots([t], SA.map.biomeAt(t.x), 1)[0] : null;
+    return { tree: t, ground: ground, perch: sp ? { x: sp.x, y: sp.y, z: sp.z } : null };
+  }
+
+  /** Applies a hash's #canopy once at boot. deps: { trees (the climbables), rig: { teleport(x, z), climbTree(tree) }, perch(animalId, tree) -> bool
+   *  (puts that animal on the palm's branches), ref (default: the #at point, else the player) }. True only when the animal was perched. Never throws. */
+  function applyCanopy(hash, deps) {
+    try {
+      deps = deps || {};
+      var id = parseCanopy(hash, deps.known);
+      if (!id || !deps.rig || typeof deps.rig.teleport !== 'function' || typeof deps.rig.climbTree !== 'function' || typeof deps.perch !== 'function') return false;
+      var spot = canopySpot(deps.trees, parseAt(hash) || deps.ref);
+      if (!spot || !spot.perch || !deps.perch(id, spot.tree)) return false;
+      deps.rig.teleport(spot.ground.x, spot.ground.z);
+      deps.rig.climbTree(spot.tree);
+      return true;
+    } catch (e) { return false; }
+  }
+
   SA.debug = { parseAt: parseAt, teleport: teleport, setHandler: setHandler, applyHash: applyHash, boards: BOARDS.slice(), parseOpen: parseOpen, applyOpen: applyOpen, nameAnimal: nameAnimal,
-    parseFollow: parseFollow, followSpot: followSpot, applyFollow: applyFollow };
+    parseFollow: parseFollow, followSpot: followSpot, applyFollow: applyFollow, parseCanopy: parseCanopy, canopySpot: canopySpot, applyCanopy: applyCanopy };
 })(typeof window !== 'undefined' ? window : globalThis);

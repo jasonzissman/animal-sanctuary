@@ -1141,6 +1141,15 @@ malformed or unknown animal id -> null); `SA.debug.followSpot` picks the tree + 
 keeps the friend in memory only (never saved); picking a friend on the Mis amigos board replaces it. Combines with `#at=`
 and `#open=`; adds no UI or network calls; with no hash nothing changes.
 
+## Debug treetop (AS-0628)
+
+`index.html#canopy=<animalId>` starts the avatar up the nearest palm canopy with that animal perched in the same palm, so browser
+shots can capture the treetop camera. `SA.debug.parseCanopy(hash)` is the pure parser (missing, malformed or unknown animal id ->
+null; the game has no `crow`, use a tree dweller such as `tucan`, `mono` or `buho`); `SA.debug.canopySpot` picks the palm nearest
+the `#at=` point (else the player) and a `SA.perch` branch spot. `main.js` wires `stage.ambient.debugPerch(id, tree)` (swaps that
+species' first instance onto `SA.perch` hopping in that palm, any species) and `rig.teleport` + `rig.climbTree`. Never saved; no
+UI or network calls; with no hash nothing changes.
+
 ## Unchanged from the spec
 
 Visual-first and low-reading, correct Spanish grammar agreement, never punish, original Easter-egg creatures (no

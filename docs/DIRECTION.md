@@ -114,6 +114,9 @@ current; when your change sets or changes something future tickets must follow, 
   3.5 m, the look-at unchanged) until the line clears; 0 when nothing blocks. No animal-id cases; constants in `CANOPY_DEFAULTS`.
   AS-0619: hysteresis so a hopping animal does not flicker the slide: the rig passes the on-screen slide as `ctx.prevSide`; a slide
   under way is released only at clearance `blockRadius + releaseGap` (0.3) and keeps its side.
+- **The camera never gets lost (AS-0638).** `SA.camera.coverClear` (`game/camera-clear.js`, pure) pulls the chase camera in along its line
+  until trunks or station walls between it and the avatar cover at most 30% of the view width (`viewCover`); walls are ignored indoors. With no
+  mission target (or board cue) and the player over 30 m from the station door, the compass arrow points home with a 🏠 badge (`SA.homeCue`, `game/home-cue.js`).
 - **One camera: the chase camera.** Everything happens from behind the player: finding animals, care, reveals. No
   overhead, close-up or focus views, and no camera that leaves the player. To draw attention to something, turn the
   player and chase camera toward it. In code: `SA.render.createCameraRig` is chase-only (the classic top-down mode,

@@ -6,6 +6,8 @@ import { loadGame } from './helpers/vm.js';
 const SA = loadGame(['game/sa.js', 'game/hud.js']);
 const { hud } = SA;
 const SIZES = [[375, 667], [768, 1024], [1024, 768], [1280, 800], [1920, 1080]];
+// AS-0610: the overlap checks also run on short landscape phones (the stepCentre / pill-size tests keep SIZES: they are out of scope there).
+const CHECK_SIZES = SIZES.concat([[667, 375], [812, 375]]);
 const TRANSIENT = hud.ZONES.transient.concat(['snapshot', 'feedTray']);
 // The mission step pill (stepTop/stepCentre, AS-0422) replaces the free-roam prompt and shows for a moment: it has its own tests below.
 const STEP = hud.ZONES.step;
@@ -35,7 +37,7 @@ test('every known element has a rect; zones cover each id exactly once', () => {
 });
 
 test('no two visible rects overlap and all are on-screen, everything visible, at 4 sizes', () => {
-  for (const [w, h] of SIZES) check(w, h, hud.IDS.filter((id) => !STEP.includes(id)), `${w}x${h}`);
+  for (const [w, h] of CHECK_SIZES) check(w, h, hud.IDS.filter((id) => !STEP.includes(id)), `${w}x${h}`);
 });
 
 test('the step pill: stepTop is a small top-centre pill clear of everything but the prompt it replaces; stepCentre is a bigger centred rect', () => {
@@ -79,8 +81,8 @@ test('AS-0424: on a phone the step pill takes the whole top row left of the snap
   assert.equal(hud.layout({ width: 768, height: 1024 }, ['stars']).stars.top, 12);
 });
 
-test('every combination of transient overlays keeps the layout clean at 4 sizes', () => {
-  for (const [w, h] of SIZES) {
+test('every combination of transient overlays keeps the layout clean at 4 sizes (and 667x375 / 812x375, AS-0610)', () => {
+  for (const [w, h] of CHECK_SIZES) {
     for (let mask = 0; mask < 1 << TRANSIENT.length; mask++) {
       const vis = ALWAYS.concat(TRANSIENT.filter((_, i) => mask & (1 << i)));
       check(w, h, vis, `${w}x${h} mask ${mask}`);
@@ -219,6 +221,18 @@ test('AS-0584: at 667x375 no transient chip overlaps the joystick (or any other 
   const js = r.joystick;
   assert.ok(r.pickingChip.left >= js.left + js.width, 'pickingChip starts right of the joystick');
   assert.ok(r.pickingChip.width >= 180, `pickingChip stays wide enough for its text (${r.pickingChip.width}px)`);
+});
+
+test('AS-0610: at 667x375 and 812x375 pickingChip, reachCue and bedHint stay clear of the feed tray, joystick and buttons', () => {
+  for (const [w, h] of [[667, 375], [812, 375]]) {
+    const vis = ALWAYS.concat(hud.ZONES.transient, ['snapshot', 'feedTray']);
+    const r = check(w, h, vis, `${w}x${h} all chips + tray`);
+    for (const t of ['pickingChip', 'reachCue', 'bedHint']) {
+      assert.ok(!hud.overlaps(r[t], r.feedTray), `${w}x${h}: ${t} vs feedTray ${JSON.stringify([r[t], r.feedTray])}`);
+      assert.ok(!hud.overlaps(r[t], r.joystick), `${w}x${h}: ${t} vs joystick`);
+      assert.ok(r[t].width >= 180, `${w}x${h}: ${t} keeps room for its text (${r[t].width}px)`);
+    }
+  }
 });
 
 test('index.html and the manifest load hud.js before prompt.js', () => {

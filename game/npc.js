@@ -9,7 +9,8 @@
  *   SA.npc.create(cfg?)               -> a tracker { update(dt, player) -> { mode, wave, t }, state() }
  *       wave: 0..1 how far the wave pose has eased in (smooth blend), t: seconds of animation time for the idle/wave cycles
  *   SA.npc.distance(npc, player)      -> metres on the x/z plane (Infinity when the player has no finite x/z)
- *   SA.npc.obstacle()                 -> [x, z, r] a circle so the player walks around her
+ *   SA.npc.obstacle()                 -> [x, z, r] a circle so the player walks around her (AS-0656: r 0.85 + the player's 0.6 = a 1.45 m
+ *                                        separation so the kid's head never covers hers from the chase camera; the doorway stays clear, 1.7 m aside)
  *   SA.npc.useTarget() / useTargets() -> { id:'scientist', kind:'npc', x, z, reach } (stable; SA.spaceUse's npcs list takes it, E / Enter)
  *   SA.npc.canTap(player)             -> true within TAP_REACH of her (a tap on her generous pick volume may talk)
  *   SA.npc.talk(source) / onTalk(fn)  the hook: talk fires the listeners (game/ui/scientist-view.js shows the reminder card);
@@ -20,7 +21,7 @@
   'use strict';
   var SA = root.SA;
 
-  var NEAR = 4.2, FAR = 5.4, BLOCK_R = 0.45, EASE = 6, USE_REACH = 2.8, TAP_REACH = 7;
+  var NEAR = 4.2, FAR = 5.4, BLOCK_R = 0.85, EASE = 6, USE_REACH = 2.8, TAP_REACH = 7;
   var post = null;
 
   function scientist() {

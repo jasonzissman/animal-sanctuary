@@ -105,3 +105,34 @@ test('the rendered scientist has a lab coat, glasses and clipboard, stays at her
   assert.ok(sci.parts.head.rotation.x < idleHead, 'head lifts');
   assert.equal(sci.group.position.x, s.x);
 });
+
+// AS-0656: the player never stands inside the scientist, and the doorway beside her stays passable.
+test('the player cannot get closer to the scientist than the separation radius, but can still walk through the door', () => {
+  const SA = loadGame([...FILES, 'game/player.js']), L = SA.station.layout(), s = SA.npc.scientist();
+  const solids = SA.station.obstacles().concat([SA.npc.obstacle()]);
+  const sep = SA.npc.obstacle()[2] + SA.player.RADIUS;
+  assert.ok(sep >= 1.3, 'a roomy separation: ' + sep);
+
+  // Straight at her, then keep pushing: it slides round, never closer than sep.
+  let st = { x: s.x, z: s.z - 3, heading: 0 }, minD = Infinity;   // facing +z, straight at her
+  for (let i = 0; i < 120; i++) { st = SA.player.step(st, { forward: 1 }, 0.05, solids); minD = Math.min(minD, SA.npc.distance(s, st)); }
+  assert.ok(minD >= sep - 0.03, 'never inside the keep-out circle: ' + minD);
+  assert.ok(minD < sep + 0.3, 'but it does come right up to it: ' + minD);
+
+  // From the spawn to the door centre and in: steer at each waypoint.
+  st = SA.player.spawn(); minD = Infinity;
+  const way = [[L.door.x, L.door.z - 1.6], [L.door.x, L.door.z + 2.5]];
+  for (const [wx, wz] of way) {
+    for (let i = 0; i < 400 && Math.hypot(wx - st.x, wz - st.z) > 0.3; i++) {
+      st = SA.player.step({ x: st.x, z: st.z, heading: Math.atan2(wx - st.x, wz - st.z) }, { forward: 1 }, 0.05, solids);
+      minD = Math.min(minD, SA.npc.distance(s, st));
+    }
+  }
+  assert.ok(st.z > L.door.z + 2, 'got inside the station: z ' + st.z + ' vs door ' + L.door.z);
+  assert.ok(minD >= sep - 0.03, 'and never overlapped her on the way: ' + minD);
+});
+
+test('the kid spawns outside the scientist\'s keep-out circle', () => {
+  const SA = loadGame([...FILES, 'game/player.js']), [ox, oz, r] = SA.npc.obstacle(), p = SA.player.spawn();
+  assert.ok(Math.hypot(p.x - ox, p.z - oz) > r + SA.player.RADIUS, 'not pushed on the first frame');
+});

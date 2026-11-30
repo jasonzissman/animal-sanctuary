@@ -52,9 +52,9 @@ test('data: the place kind is a row; mission 9 has sticks abajo, leaves encima, 
   for (const k of ['phrase:abajo', 'phrase:encima', 'phrase:dentro', 'phrase:construir', m.home.say.built]) assert.ok(SA.vocab.get(k), k);
   SA.missionRun.validate(m.steps);
   assert.throws(() => SA.missionRun.validate([{ kind: 'place', item: 'palo', place: 'hogar', line: {} }]), /layer/);
-  const row = (step, home = { place: m.home.place, family: m.home.family }) =>({ id: 'x' + Math.random().toString(36).slice(2, 7), n: 99, es: 'X', en: 'X', icon: '🏡', intro: { es: 'Hola', icon: '🏡' }, home,
+  const row = (step, home = { place: m.home.place, family: m.home.family }) =>({ id: 'x' + Math.random().toString(36).slice(2, 7), n: 99, es: 'X', en: 'X', icon: '🏡', intro: { es: 'Hola', key: 'phrase:vamos', icon: '🏡' }, home,
     steps: [step], reward: { stars: 1 } });
-  const line = { es: 'Pon', icon: '🪵' };
+  const line = { es: 'Pon', key: 'phrase:vamos', icon: '🪵' };
   assert.doesNotThrow(() => SA.data.register('missions', [row({ kind: 'place', item: 'palo', layer: 'abajo', place: 'hogar', line })]));
   assert.throws(() => SA.data.register('missions', [row({ kind: 'place', item: 'palo', layer: 'arriba', place: 'hogar', line })]), /layer/);
   assert.throws(() => SA.data.register('missions', [row({ kind: 'place', item: 'palo', layer: 'abajo', place: 'otro', line })]), /place/);

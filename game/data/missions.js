@@ -5,10 +5,11 @@
  *   n       1-based position in the ordered list; rows are contiguous (1, 2, 3...). Mission n unlocks when n-1 is done.
  *   es, en  short title ('¿Dónde está mamá?'); en is scaffolding only
  *   icon    short emoji
- *   intro   ONE line on the start card (AS-0220): { es, icon, en? }; es <= 4 words with correct gender/number, icon is the
+ *   intro   ONE line on the start card (AS-0220): { es, key, icon, en? }; es <= 4 words with correct gender/number, key (AS-0649) is the 'phrase:' vocab key spoken for it, icon is the
  *           picture shown with it, en is the optional English toggle text. One press of "¡Vamos!" starts the mission.
  *   steps   ordered step objects { kind: 'find'|'help'|'follow'|..., line, ... }; the runner (AS-0178) owns the kinds' fields.
- *           line (required, AS-0223): { es, icon, en? } the ONE short line the prompt pill shows and speaks on that step;
+ *           line (required, AS-0223): { es, key, icon, en? } the ONE short line the prompt pill shows and speaks on that step; key (required,
+ *           AS-0649) is the 'phrase:' vocab key whose text equals es: what is SPOKEN (a recorded clip, never raw text);
  *           es <= 4 words with correct gender/number ('Llévalo con mamá'), icon is the picture beside it.
  *           at (optional, AS-0233): 'baby' | 'mama', which spawned animal is this step's world target (game/mission-spawn.js).
  *   keeps   optional [item id] (AS-0487): 'find' items the mission hands over that no step names; with the steps' own `item`s they decide what
@@ -92,6 +93,15 @@
   var fail = SA.data.fail;
   var MAX_WORDS = 4;
 
+  // AS-0649: a spoken line carries its vocab key. Fails when the key is missing, is not a 'phrase:' key, or (once vocab is loaded) is unknown.
+  // (test/missions-dialogue.test.js and test/mission-pill.test.js check that every shipped key's text equals its line.)
+  function checkKey(l, f) {
+    if (typeof l.key !== 'string' || l.key.indexOf('phrase:') !== 0) fail(f + '.key', 'is required: the "phrase:" vocab key spoken for ' + JSON.stringify(l.es) + ' (add it to game/data/vocab.js)');
+    var v;
+    try { v = SA.data.get('vocab', l.key); } catch (e) { v = undefined; }   // vocab not loaded (a test of this file alone): skip the cross-check
+    if (v === null) fail(f + '.key', 'unknown vocab key ' + JSON.stringify(l.key));
+  }
+
   function validateMission(m) {
     if (!/^[a-z][a-z0-9-]*$/.test(m.id)) fail('id', 'must be lowercase ASCII letters, digits or "-"');
     if (typeof m.n !== 'number' || m.n < 1 || m.n !== Math.floor(m.n)) fail('n', 'must be a whole number >= 1');
@@ -104,6 +114,7 @@
     if (l.es.trim().split(/\s+/).length > MAX_WORDS) fail('intro.es', 'must be at most ' + MAX_WORDS + ' words (kids do not read walls of text)');
     if (typeof l.icon !== 'string' || !l.icon.trim() || l.icon.length > 8) fail('intro.icon', 'must be a short emoji for the picture card');
     if (l.en !== undefined && (typeof l.en !== 'string' || !l.en.trim())) fail('intro.en', 'must be a non-empty string when present');
+    checkKey(l, 'intro');
     if (!Array.isArray(m.steps) || !m.steps.length) fail('steps', 'must be a non-empty array');
     m.steps.forEach(function (s, i) {
       var f = 'steps[' + i + ']';
@@ -114,6 +125,7 @@
       if (t.es.trim().split(/\s+/).length > MAX_WORDS) fail(f + '.line.es', 'must be at most ' + MAX_WORDS + ' words (kids do not read walls of text)');
       if (typeof t.icon !== 'string' || !t.icon.trim() || t.icon.length > 8) fail(f + '.line.icon', 'must be a short emoji for the pill');
       if (t.en !== undefined && (typeof t.en !== 'string' || !t.en.trim())) fail(f + '.line.en', 'must be a non-empty string when present');
+      checkKey(t, f + '.line');
       if (s.at !== undefined && s.at !== 'baby' && s.at !== 'mama') fail(f + '.at', 'must be "baby" or "mama" when present');
       if (s.at !== undefined && !m.spawn) fail(f + '.at', 'needs the mission to declare a spawn');
     });
@@ -310,72 +322,72 @@
   SA.data.register('missions', [
     // Mission 1 (AS-0173 builds it): a lost piglet follows you to mamá cerda. Later rows are added by their own tickets.
     { id: 'mama', n: 1, es: '¿Dónde está mamá?', en: 'Where is mama?', icon: '🐷',
-      intro: { es: '¡Ayuda al cerdito!', en: 'Help the piglet!', icon: '🐷' },
+      intro: { es: '¡Ayuda al cerdito!', key: 'phrase:intro-ayuda-al-cerdito', en: 'Help the piglet!', icon: '🐷' },
       spawn: { baby: 'cerdito', mama: 'cerda', minApart: 24 },   // the map is 2x (AS-0249): finding mamá takes a longer walk
-      steps: [{ kind: 'find', target: 'cerdito', at: 'baby', line: { es: 'Busca al cerdito', icon: '🐷', en: 'Find the piglet' } },
-        { kind: 'follow', animal: 'cerdito', at: 'mama', line: { es: 'Llévalo con mamá', icon: '🐖', en: 'Take him to mama' } },
-        { kind: 'photo', at: 'mama', line: { es: 'Toma una foto', icon: '📷', en: 'Take a photo' } }],
+      steps: [{ kind: 'find', target: 'cerdito', at: 'baby', line: { es: 'Busca al cerdito', key: 'phrase:paso-busca-al-cerdito', icon: '🐷', en: 'Find the piglet' } },
+        { kind: 'follow', animal: 'cerdito', at: 'mama', line: { es: 'Llévalo con mamá', key: 'phrase:paso-llevalo-con-mama', icon: '🐖', en: 'Take him to mama' } },
+        { kind: 'photo', at: 'mama', line: { es: 'Toma una foto', key: 'phrase:paso-toma-una-foto', icon: '📷', en: 'Take a photo' } }],
       reward: { stars: 2 } },
     // Mission 2 (AS-0313, slice 1 of AS-0181): a lost egg lies near a duck's nest by the pond; pick it up and set it in the nest.
     // The egg and nest are placed by game/mission-carry.js from `carry`; the steps are the generic carry / deliver kinds.
     { id: 'huevo', n: 2, es: 'El huevo perdido', en: 'The lost egg', icon: '🥚',
-      intro: { es: '¡Salva el huevo!', en: 'Save the egg!', icon: '🥚' },
+      intro: { es: '¡Salva el huevo!', key: 'phrase:intro-salva-el-huevo', en: 'Save the egg!', icon: '🥚' },
       // AS-0315: `hatch` = the placed egg cracks after `seconds` and `baby` appears next to `mama` (game/mission-hatch.js).
       carry: { item: 'huevo', to: 'nido', near: 'pond', hatch: { baby: 'patito', mama: 'pato', seconds: 5 } },
-      steps: [{ kind: 'carry', item: 'huevo', fragile: true, line: { es: 'Recoge el huevo', icon: '🥚', en: 'Pick up the egg' } },
-        { kind: 'deliver', item: 'huevo', to: 'nido', line: { es: 'Llévalo al nido', icon: '🪺', en: 'Take it to the nest' } },
-        { kind: 'hatch', item: 'huevo', line: { es: 'Espera un poquito', icon: '⏳', en: 'Wait a little' } },
-        { kind: 'photo', target: 'patito', line: { es: 'Foto de la familia', icon: '📷', en: 'Family photo' } }],
+      steps: [{ kind: 'carry', item: 'huevo', fragile: true, line: { es: 'Recoge el huevo', key: 'phrase:paso-recoge-el-huevo', icon: '🥚', en: 'Pick up the egg' } },
+        { kind: 'deliver', item: 'huevo', to: 'nido', line: { es: 'Llévalo al nido', key: 'phrase:paso-llevalo-al-nido', icon: '🪺', en: 'Take it to the nest' } },
+        { kind: 'hatch', item: 'huevo', line: { es: 'Espera un poquito', key: 'phrase:paso-espera-un-poquito', icon: '⏳', en: 'Wait a little' } },
+        { kind: 'photo', target: 'patito', line: { es: 'Foto de la familia', key: 'phrase:paso-foto-de-la-familia', icon: '📷', en: 'Family photo' } }],
       reward: { stars: 2 } },
     // Mission 3 (AS-0319, slice 2 of AS-0182): a puppy is stranded on a rock in the river. Push the fallen log across the water so it
     // locks as a bridge, then walk over it to the rock. game/mission-log.js places the rock, puppy and log from `river`.
     { id: 'rio', n: 3, es: 'Rescate en el río', en: 'River rescue', icon: '🐶',
-      intro: { es: '¡Salva al perrito!', en: 'Save the puppy!', icon: '🐶' },
+      intro: { es: '¡Salva al perrito!', key: 'phrase:intro-salva-al-perrito', en: 'Save the puppy!', icon: '🐶' },
       // AS-0320: `bank` is where the puppy is set down (a towel lies there), `rubs` the brush strokes (el cepillo, AS-0455) that dry it, `action` the care action used.
       river: { animal: 'perrito', rock: 'roca', log: 'tronco', bank: 'orilla', rubs: 3, action: 'cepillar' },
-      steps: [{ kind: 'push', item: 'tronco', line: { es: 'Empuja el tronco', icon: '🪵', en: 'Push the log' } },
-        { kind: 'goTo', place: 'roca', line: { es: 'Cruza el río', icon: '🌊', en: 'Cross the river' } },
-        { kind: 'carry', item: 'perrito', line: { es: 'Recoge al perrito', icon: '🐶', en: 'Pick up the puppy' } },
-        { kind: 'deliver', item: 'perrito', to: 'orilla', line: { es: 'Llévalo a la orilla', icon: '🏞️', en: 'Take it to the bank' } },
-        { kind: 'dry', item: 'perrito', line: { es: 'Cepilla al perrito', icon: '🪮', en: 'Brush the puppy' } },
+      steps: [{ kind: 'push', item: 'tronco', line: { es: 'Empuja el tronco', key: 'phrase:paso-empuja-el-tronco', icon: '🪵', en: 'Push the log' } },
+        { kind: 'goTo', place: 'roca', line: { es: 'Cruza el río', key: 'phrase:paso-cruza-el-rio', icon: '🌊', en: 'Cross the river' } },
+        { kind: 'carry', item: 'perrito', line: { es: 'Recoge al perrito', key: 'phrase:paso-recoge-al-perrito', icon: '🐶', en: 'Pick up the puppy' } },
+        { kind: 'deliver', item: 'perrito', to: 'orilla', line: { es: 'Llévalo a la orilla', key: 'phrase:paso-llevalo-a-la-orilla', icon: '🏞️', en: 'Take it to the bank' } },
+        { kind: 'dry', item: 'perrito', line: { es: 'Cepilla al perrito', key: 'phrase:paso-cepilla-al-perrito', icon: '🪮', en: 'Brush the puppy' } },
         // AS-0321: the dry puppy wags its tail; a photo of it ends the mission (and earns the sticker).
-        { kind: 'photo', target: 'perrito', line: { es: 'Foto del perrito', icon: '📷', en: 'Puppy photo' } }],
+        { kind: 'photo', target: 'perrito', line: { es: 'Foto del perrito', key: 'phrase:paso-foto-del-perrito', icon: '📷', en: 'Puppy photo' } }],
       reward: { stars: 2 } },
     // Mission 4 (AS-0326, slice 1 of AS-0183): the monkey's birthday. Collect 3 bananas in the selva (game/mission-bananas.js scatters them
     // only while this mission runs), then ask the scientist for the flower crown. Inviting friends, the party and the photo come later.
     { id: 'fiesta', n: 4, es: 'La fiesta del mono', en: "The monkey's party", icon: '🎂',
-      intro: { es: '¡Feliz cumpleaños, mono!', en: 'Happy birthday, monkey!', icon: '🐵' },
+      intro: { es: '¡Feliz cumpleaños, mono!', key: 'phrase:intro-feliz-cumpleanos-mono', en: 'Happy birthday, monkey!', icon: '🐵' },
       bananas: { item: 'platano', n: 3, biome: 'selva' },
       friends: { animals: ['conejo', 'ciervo'], tree: 'arbol-mono', monkey: 'mono', biome: 'selva', friendBiome: 'bosque', say: ['thing:fiesta', 'thing:regalo'] },
-      steps: [{ kind: 'collect', item: 'platano', n: 3, line: { es: 'Recoge 3 plátanos', icon: '🍌', en: 'Pick up 3 bananas' } },
-        { kind: 'talk', who: 'scientist', gives: 'corona', line: { es: 'Pide la corona', icon: '👑', en: 'Ask for the crown' } },
+      steps: [{ kind: 'collect', item: 'platano', n: 3, line: { es: 'Recoge 3 plátanos', key: 'phrase:paso-recoge-3-platanos', icon: '🍌', en: 'Pick up 3 bananas' } },
+        { kind: 'talk', who: 'scientist', gives: 'corona', line: { es: 'Pide la corona', key: 'phrase:paso-pide-la-corona', icon: '👑', en: 'Ask for the crown' } },
         // AS-0327 (slice 2): walk up to two friends (each then follows you), then take them both to the monkey's tree.
-        { kind: 'invite', animal: 'conejo', line: { es: 'Invita al conejo', icon: '🐰', en: 'Invite the rabbit' } },
-        { kind: 'invite', animal: 'ciervo', line: { es: 'Invita al ciervo', icon: '🦌', en: 'Invite the deer' } },
-        { kind: 'goTo', place: 'arbol-mono', line: { es: 'Al árbol del mono', icon: '🌳', en: "To the monkey's tree" } },
+        { kind: 'invite', animal: 'conejo', line: { es: 'Invita al conejo', key: 'phrase:paso-invita-al-conejo', icon: '🐰', en: 'Invite the rabbit' } },
+        { kind: 'invite', animal: 'ciervo', line: { es: 'Invita al ciervo', key: 'phrase:paso-invita-al-ciervo', icon: '🦌', en: 'Invite the deer' } },
+        { kind: 'goTo', place: 'arbol-mono', line: { es: 'Al árbol del mono', key: 'phrase:paso-al-arbol-del-mono', icon: '🌳', en: "To the monkey's tree" } },
         // AS-0328 (slice 3): the party plays by itself (confetti, balloons, dancing, the tune), then a photo of it ends the mission.
-        { kind: 'party', place: 'arbol-mono', line: { es: '¡A bailar!', icon: '🎉', en: 'Dance!' } },
-        { kind: 'photo', target: 'mono', line: { es: 'Foto de la fiesta', icon: '📷', en: 'Party photo' } }],
+        { kind: 'party', place: 'arbol-mono', line: { es: '¡A bailar!', key: 'phrase:paso-a-bailar', icon: '🎉', en: 'Dance!' } },
+        { kind: 'photo', target: 'mono', line: { es: 'Foto de la fiesta', key: 'phrase:paso-foto-de-la-fiesta', icon: '📷', en: 'Party photo' } }],
       party: { say: 'phrase:felizcumple' },
       reward: { stars: 2 } },
     // Mission 5 (AS-0331, slice 1 of AS-0184): the camel by the oasis is sick. Touch its forehead ('tiene fiebre'), then bring it water:
     // pick up the bucket at the pool, fill it, and take it to the camel. game/mission-doctor.js places the camel and the bucket from `doctor`.
     { id: 'doctor', n: 5, es: 'Doctor del santuario', en: 'Sanctuary doctor', icon: '🩺',
-      intro: { es: '¡El camello está enfermo!', en: 'The camel is sick!', icon: '🤒' },
+      intro: { es: '¡El camello está enfermo!', key: 'phrase:intro-camello-enfermo', en: 'The camel is sick!', icon: '🤒' },
       doctor: { animal: 'camello', part: 'frente', item: 'cubo', medicine: 'medicina', shade: 'sombrilla',
         say: { touch: 'phrase:tienefiebre', fill: 'thing:agua', give: 'thing:agua', med: 'thing:medicina', shade: 'thing:sombra', rest: 'phrase:mananamejor', healthy: 'phrase:estoysano' } },
-      steps: [{ kind: 'touch', animal: 'camello', part: 'frente', line: { es: 'Toca la frente', icon: '🤒', en: 'Touch the forehead' } },
-        { kind: 'carry', item: 'cubo', line: { es: 'Recoge el cubo', icon: '🪣', en: 'Pick up the bucket' } },
-        { kind: 'fill', item: 'cubo', line: { es: 'Llénalo de agua', icon: '💧', en: 'Fill it with water' } },
-        { kind: 'deliver', item: 'cubo', to: 'camello', line: { es: 'Dale agua al camello', icon: '🐫', en: 'Give the camel water' } },
+      steps: [{ kind: 'touch', animal: 'camello', part: 'frente', line: { es: 'Toca la frente', key: 'phrase:paso-toca-la-frente', icon: '🤒', en: 'Touch the forehead' } },
+        { kind: 'carry', item: 'cubo', line: { es: 'Recoge el cubo', key: 'phrase:paso-recoge-el-cubo', icon: '🪣', en: 'Pick up the bucket' } },
+        { kind: 'fill', item: 'cubo', line: { es: 'Llénalo de agua', key: 'phrase:paso-llenalo-de-agua', icon: '💧', en: 'Fill it with water' } },
+        { kind: 'deliver', item: 'cubo', to: 'camello', line: { es: 'Dale agua al camello', key: 'phrase:paso-dale-agua-al-camello', icon: '🐫', en: 'Give the camel water' } },
         // AS-0332 (slice 2): the medicine from the station bench, given to the camel; then the umbrella from the bench, put up beside it.
-        { kind: 'carry', item: 'medicina', line: { es: 'Busca la medicina', icon: '💊', en: 'Get the medicine' } },
-        { kind: 'deliver', item: 'medicina', to: 'camello', line: { es: 'Dale la medicina', icon: '🐫', en: 'Give the medicine' } },
-        { kind: 'carry', item: 'sombrilla', line: { es: 'Recoge la sombrilla', icon: '⛱️', en: 'Pick up the umbrella' } },
-        { kind: 'deliver', item: 'sombrilla', to: 'camello', line: { es: 'Haz sombra al camello', icon: '⛱️', en: 'Give the camel shade' } },
+        { kind: 'carry', item: 'medicina', line: { es: 'Busca la medicina', key: 'phrase:paso-busca-la-medicina', icon: '💊', en: 'Get the medicine' } },
+        { kind: 'deliver', item: 'medicina', to: 'camello', line: { es: 'Dale la medicina', key: 'phrase:paso-dale-la-medicina', icon: '🐫', en: 'Give the medicine' } },
+        { kind: 'carry', item: 'sombrilla', line: { es: 'Recoge la sombrilla', key: 'phrase:paso-recoge-la-sombrilla', icon: '⛱️', en: 'Pick up the umbrella' } },
+        { kind: 'deliver', item: 'sombrilla', to: 'camello', line: { es: 'Haz sombra al camello', key: 'phrase:paso-haz-sombra-al-camello', icon: '⛱️', en: 'Give the camel shade' } },
         // AS-0333 (slice 3): it rests until the next session (or the next finished mission), then the photo of the healthy camel.
-        { kind: 'recover', animal: 'camello', line: { es: 'Mañana estará mejor', icon: '🌙', en: 'Better tomorrow' } },
-        { kind: 'photo', target: 'camello', line: { es: 'Foto del camello sano', icon: '📷', en: 'Photo of the healthy camel' } }],
+        { kind: 'recover', animal: 'camello', line: { es: 'Mañana estará mejor', key: 'phrase:paso-manana-estara-mejor', icon: '🌙', en: 'Better tomorrow' } },
+        { kind: 'photo', target: 'camello', line: { es: 'Foto del camello sano', key: 'phrase:paso-foto-del-camello-sano', icon: '📷', en: 'Photo of the healthy camel' } }],
       reward: { stars: 2 } },
     // Mission 6 (AS-0336, slice 1 of AS-0185): the eagle's nest. Pick up la pluma near the mountain trail (it goes into the inventory), climb
     // the grey peak `nest.summit`, then cross the rope bridge to the nest peak `nest.peak`, where the chick and mamá sit in the nest.
@@ -384,28 +396,28 @@
     // family from the summit or the nest peak. AS-0338 (slice 3): that photo (target 'nido-aguila', a place so a wild eagle never completes it) is
     // SA.missionNest.snap: it completes the mission, goes into the album and earns the sticker 'aguilucho-volador'.
     { id: 'aguila', n: 6, es: 'El nido del águila', en: "The eagle's nest", icon: '🦅',
-      intro: { es: '¡Busca la pluma!', en: 'Find the feather!', icon: '🪶' },
+      intro: { es: '¡Busca la pluma!', key: 'phrase:intro-busca-la-pluma', en: 'Find the feather!', icon: '🪶' },
       nest: { item: 'pluma', summit: 'pico-n1', peak: 'pico-n2', summitPlace: 'cima', nestPlace: 'nido-aguila', chick: 'aguila', mama: 'aguila',
         say: { feather: 'item:pluma', summit: ['phrase:arriba', 'biome:montana'], bridge: 'thing:puente', nest: 'thing:nido', give: 'item:pluma', fly: 'phrase:volar' } },
-      steps: [{ kind: 'collect', item: 'pluma', n: 1, line: { es: 'Busca la pluma', icon: '🪶', en: 'Find the feather' } },
-        { kind: 'goTo', place: 'cima', line: { es: 'Sube la montaña', icon: '⛰️', en: 'Climb the mountain' } },
-        { kind: 'goTo', place: 'nido-aguila', line: { es: 'Cruza el puente', icon: '🌉', en: 'Cross the bridge' } },
-        { kind: 'give', item: 'pluma', to: 'aguila', line: { es: 'Dale la pluma', icon: '🪶', en: 'Give the feather' } },
-        { kind: 'photo', target: 'nido-aguila', line: { es: 'Foto de las águilas', icon: '📷', en: 'Photo of the eagles' } }],
+      steps: [{ kind: 'collect', item: 'pluma', n: 1, line: { es: 'Busca la pluma', key: 'phrase:paso-busca-la-pluma', icon: '🪶', en: 'Find the feather' } },
+        { kind: 'goTo', place: 'cima', line: { es: 'Sube la montaña', key: 'phrase:paso-sube-la-montana', icon: '⛰️', en: 'Climb the mountain' } },
+        { kind: 'goTo', place: 'nido-aguila', line: { es: 'Cruza el puente', key: 'phrase:paso-cruza-el-puente', icon: '🌉', en: 'Cross the bridge' } },
+        { kind: 'give', item: 'pluma', to: 'aguila', line: { es: 'Dale la pluma', key: 'phrase:paso-dale-la-pluma', icon: '🪶', en: 'Give the feather' } },
+        { kind: 'photo', target: 'nido-aguila', line: { es: 'Foto de las águilas', key: 'phrase:paso-foto-de-las-aguilas', icon: '📷', en: 'Photo of the eagles' } }],
       reward: { stars: 2 } },
     // Mission 7 (AS-0341, slice 2 of AS-0186): the animal census. One 'census' step: when it starts SA.missionCensus asks SA.census for a fresh list
     // (a replay draws a different one); every photo with la cámara that fits an entry ticks it and speaks the trait; the full list finishes the
     // mission and earns the sticker 'censo-completo'.
     { id: 'censo', n: 7, es: 'Censo de animales', en: 'Animal census', icon: '📋',
-      intro: { es: '¡Cuenta los animales!', en: 'Count the animals!', icon: '📋' },
-      steps: [{ kind: 'census', line: { es: 'Fotografía la lista', icon: '📷', en: 'Photograph the list' } }],
+      intro: { es: '¡Cuenta los animales!', key: 'phrase:intro-cuenta-los-animales', en: 'Count the animals!', icon: '📋' },
+      steps: [{ kind: 'census', line: { es: 'Fotografía la lista', key: 'phrase:paso-fotografia-la-lista', icon: '📷', en: 'Photograph the list' } }],
       reward: { stars: 2 } },
     // Mission 8 (AS-0346, slice 1 of AS-0187): the strawberry thieves. A hidden hollow tree in the bosque holds a pantry piled with strawberries
     // and a mouse family (mamá, papá, 3 babies), placed by game/mission-pantry.js only while this mission runs. Walk up to the tree (goTo), then
     // photograph the family with la cámara; the photo (target = the place, so a wild mouse never completes it) ends the mission and earns the
     // sticker 'despensa-secreta'. AS-0347: the first step follows the footprints and crumbs from the empty basket at the station to the tree (game/mission-trail.js).
     { id: 'ladrones', n: 8, es: 'Los ladrones de fresas', en: 'The strawberry thieves', icon: '🍓',
-      intro: { es: '¡Faltan fresas!', en: 'Strawberries are missing!', icon: '🍓' },
+      intro: { es: '¡Faltan fresas!', key: 'phrase:intro-faltan-fresas', en: 'Strawberries are missing!', icon: '🍓' },
       // AS-0348 (slice 3): the babies were just hungry. Pick up 3 strawberries (the bosque pickups of `bananas`, kept in the bag), tap the mice to share
       // them (the 'give' step), and they happily hop and hand back a shiny acorn (`pantry.gift`, into the inventory); then the family photo.
       keeps: ['bellota'],   // AS-0487: the gift acorn rides in the mission slot until the mission ends
@@ -413,43 +425,43 @@
       pantry: { tree: 'arbolhueco', place: 'despensa', family: { mama: 'ratoncampo', papa: 'ratoncampo', baby: 'ratoncito', babies: 3 }, gift: 'bellota',
         trail: { id: 'huellas', say: { start: ['thing:huellas', 'phrase:seguir'] } },
         say: { arrive: 'thing:ratones', give: 'phrase:compartir', gift: 'item:bellota', photo: 'thing:familia' } },
-      steps: [{ kind: 'trail', trail: 'huellas', line: { es: 'Sigue las huellas', icon: '🐾', en: 'Follow the tracks' } },
-        { kind: 'goTo', place: 'despensa', line: { es: 'Busca la despensa', icon: '🌳', en: 'Find the pantry' } },
-        { kind: 'collect', item: 'fresa', n: 3, line: { es: 'Recoge 3 fresas', icon: '🍓', en: 'Pick up 3 strawberries' } },
-        { kind: 'give', item: 'fresa', to: 'ratoncampo', n: 3, line: { es: 'Comparte las fresas', icon: '🐭', en: 'Share the strawberries' } },
-        { kind: 'photo', target: 'despensa', line: { es: 'Foto de la familia', icon: '📷', en: 'Family photo' } }],
+      steps: [{ kind: 'trail', trail: 'huellas', line: { es: 'Sigue las huellas', key: 'phrase:paso-sigue-las-huellas', icon: '🐾', en: 'Follow the tracks' } },
+        { kind: 'goTo', place: 'despensa', line: { es: 'Busca la despensa', key: 'phrase:paso-busca-la-despensa', icon: '🌳', en: 'Find the pantry' } },
+        { kind: 'collect', item: 'fresa', n: 3, line: { es: 'Recoge 3 fresas', key: 'phrase:paso-recoge-3-fresas', icon: '🍓', en: 'Pick up 3 strawberries' } },
+        { kind: 'give', item: 'fresa', to: 'ratoncampo', n: 3, line: { es: 'Comparte las fresas', key: 'phrase:paso-comparte-las-fresas', icon: '🐭', en: 'Share the strawberries' } },
+        { kind: 'photo', target: 'despensa', line: { es: 'Foto de la familia', key: 'phrase:paso-foto-de-la-familia', icon: '📷', en: 'Family photo' } }],
       reward: { stars: 2 } },
     // Mission 9 (AS-0350, slice 1 of AS-0188): build a home for a new rabbit family. The scientist chooses a build spot in the bosque; while this
     // mission runs game/mission-home.js marks it (ground marker + glow ring) and a rabbit family (an adult and 3 kits) waits beside it. For now: walk
     // to the spot (goTo), then photograph the family (target = the place, so a wild rabbit never completes it) for the reward and the sticker
     // 'hogar-nuevo'. Later slices add the building itself.
     { id: 'hogar', n: 9, es: 'Construir un hogar', en: 'Build a home', icon: '🏡',
-      intro: { es: 'Construye una casa', en: 'Build a house', icon: '🏡' },
+      intro: { es: 'Construye una casa', key: 'phrase:intro-construye-una-casa', en: 'Build a house', icon: '🏡' },
       // AS-0351 (slice 2): before walking to the spot, gather sticks, leaves and soft grass lying around it (`home.gather`, game/mission-gather.js):
       // each kind has its own 'collect' step, its pickups stand only while that step is current, and each goes into the bag and speaks its word.
       home: { place: 'hogar', biome: 'bosque', family: { adult: 'conejo', baby: 'conejito', babies: 3 }, say: { arrive: 'thing:casa', built: 'thing:casa', photo: 'thing:familia' },
         gather: [{ item: 'palo', n: 3 }, { item: 'hoja', n: 3 }, { item: 'hierba', n: 1 }] },
-      steps: [{ kind: 'collect', item: 'palo', n: 3, line: { es: 'Recoge 3 palos', icon: '🪵', en: 'Pick up 3 sticks' } },
-        { kind: 'collect', item: 'hoja', n: 3, line: { es: 'Recoge 3 hojas', icon: '🍃', en: 'Pick up 3 leaves' } },
-        { kind: 'collect', item: 'hierba', n: 1, line: { es: 'Recoge la hierba', icon: '🌾', en: 'Pick up the soft grass' } },
-        { kind: 'goTo', place: 'hogar', line: { es: 'Ve al lugar', icon: '📍', en: 'Go to the spot' } },
+      steps: [{ kind: 'collect', item: 'palo', n: 3, line: { es: 'Recoge 3 palos', key: 'phrase:paso-recoge-3-palos', icon: '🪵', en: 'Pick up 3 sticks' } },
+        { kind: 'collect', item: 'hoja', n: 3, line: { es: 'Recoge 3 hojas', key: 'phrase:paso-recoge-3-hojas', icon: '🍃', en: 'Pick up 3 leaves' } },
+        { kind: 'collect', item: 'hierba', n: 1, line: { es: 'Recoge la hierba', key: 'phrase:paso-recoge-la-hierba', icon: '🌾', en: 'Pick up the soft grass' } },
+        { kind: 'goTo', place: 'hogar', line: { es: 'Ve al lugar', key: 'phrase:paso-ve-al-lugar', icon: '📍', en: 'Go to the spot' } },
         // AS-0352 (slice 3): tap the build spot with the right item in hand (it is put in hand for you), one layer of the home per step:
         // sticks below, leaves on top, soft grass inside. The family then moves in and the photo ends the mission.
-        { kind: 'place', item: 'palo', n: 3, layer: 'abajo', place: 'hogar', line: { es: 'Pon los palos abajo', icon: '🪵', en: 'Put the sticks below' } },
-        { kind: 'place', item: 'hoja', n: 3, layer: 'encima', place: 'hogar', line: { es: 'Pon las hojas encima', icon: '🍃', en: 'Put the leaves on top' } },
-        { kind: 'place', item: 'hierba', n: 1, layer: 'dentro', place: 'hogar', line: { es: 'Pon la hierba dentro', icon: '🌾', en: 'Put the grass inside' } },
-        { kind: 'photo', target: 'hogar', line: { es: 'Foto de la familia', icon: '📷', en: 'Family photo' } }],
+        { kind: 'place', item: 'palo', n: 3, layer: 'abajo', place: 'hogar', line: { es: 'Pon los palos abajo', key: 'phrase:paso-pon-los-palos-abajo', icon: '🪵', en: 'Put the sticks below' } },
+        { kind: 'place', item: 'hoja', n: 3, layer: 'encima', place: 'hogar', line: { es: 'Pon las hojas encima', key: 'phrase:paso-pon-las-hojas-encima', icon: '🍃', en: 'Put the leaves on top' } },
+        { kind: 'place', item: 'hierba', n: 1, layer: 'dentro', place: 'hogar', line: { es: 'Pon la hierba dentro', key: 'phrase:paso-pon-la-hierba-dentro', icon: '🌾', en: 'Put the grass inside' } },
+        { kind: 'photo', target: 'hogar', line: { es: 'Foto de la familia', key: 'phrase:paso-foto-de-la-familia', icon: '📷', en: 'Family photo' } }],
       reward: { stars: 2 } },
     // Mission 10 (AS-0354, slice 1 of AS-0189): the race. A rabbit waits at a start line in the bosque; a path of small flags leads about 50 m to the
     // big tree (game/mission-race.js places them only while this mission runs). Talk to the rabbit, run to the tree (goTo: the flags are a guide, any
     // shortcut counts, so jumping rocks is fine), then a photo of the tree (target = the place) ends the mission and earns the sticker 'buen-corredor'.
     // AS-0355: the goTo step is a race (spoken countdown, a fast rabbit that stops for a carrot halfway; if it wins: "¡Otra vez!" and the countdown restarts).
     { id: 'carrera', n: 10, es: 'La carrera', en: 'The race', icon: '🏁',
-      intro: { es: '¡Una carrera!', en: 'A race!', icon: '🏁' },
+      intro: { es: '¡Una carrera!', key: 'phrase:intro-una-carrera', en: 'A race!', icon: '🏁' },
       race: { place: 'arbol-grande', rabbit: 'conejo', biome: 'bosque', flags: 6, pace: { speed: 8, stopAt: 0.5, stopFor: 12 }, say: { talk: 'thing:carrera', flag: 'thing:bandera', arrive: 'thing:arbol', photo: 'thing:carrera' } },
-      steps: [{ kind: 'talk', who: 'conejo', line: { es: 'Habla con el conejo', icon: '🐰', en: 'Talk to the rabbit' } },
-        { kind: 'goTo', place: 'arbol-grande', line: { es: 'Sigue las banderas', icon: '🚩', en: 'Follow the flags' } },
-        { kind: 'photo', target: 'arbol-grande', line: { es: 'Foto del árbol', icon: '📷', en: 'Photo of the tree' } }],
+      steps: [{ kind: 'talk', who: 'conejo', line: { es: 'Habla con el conejo', key: 'phrase:paso-habla-con-el-conejo', icon: '🐰', en: 'Talk to the rabbit' } },
+        { kind: 'goTo', place: 'arbol-grande', line: { es: 'Sigue las banderas', key: 'phrase:paso-sigue-las-banderas', icon: '🚩', en: 'Follow the flags' } },
+        { kind: 'photo', target: 'arbol-grande', line: { es: 'Foto del árbol', key: 'phrase:paso-foto-del-arbol', icon: '📷', en: 'Photo of the tree' } }],
       reward: { stars: 2 } },
     // Mission 11 (AS-0364, slice 1 of AS-0190): the lost message. The scientist hands you a letter (it goes in your hand), then you only HEAR where to
     // go: each leg is a goTo step whose short Spanish line is spoken when it starts (the pill speaks it; its 🔊 repeats it). `noArrow: true` hides the mission
@@ -457,31 +469,31 @@
     // (game/mission-letter.js, from `letter`); the 'goTo' step { place: letter.place } only counts once you stand on the tower's platform, where the letter is
     // handed over (a 'give' step, automatic near the mailbox) and a photo from the top (target = the place) ends the mission with the sticker 'cartero-valiente'.
     { id: 'mensaje', n: 11, es: 'Mensaje perdido', en: 'The lost message', icon: '✉️',
-      intro: { es: '¡Lleva la carta!', en: 'Deliver the letter!', icon: '✉️' },
+      intro: { es: '¡Lleva la carta!', key: 'phrase:intro-lleva-la-carta', en: 'Deliver the letter!', icon: '✉️' },
       letter: { item: 'carta', place: 'torre', box: 'buzon', biome: 'bosque',
         legs: [{ place: 'puente', bridge: 'near' }, { place: 'rio', bridge: 'far' }, { place: 'izquierda', at: 0.5, turn: 'left' },
           { place: 'derecha', at: 0.6, turn: 'right', swing: 7 }, { place: 'cerca', at: 0.9, closeTo: 6 }],   // AS-0366: a real right turn, then "near the tower"
         say: { give: 'thing:carta', photo: 'thing:torre' } },
-      steps: [{ kind: 'talk', who: 'scientist', gives: 'carta', line: { es: 'Toma la carta', icon: '✉️', en: 'Take the letter' } },
-        { kind: 'goTo', place: 'puente', noArrow: true, line: { es: 'Ve al puente', icon: '🌉', en: 'Go to the bridge' } },
-        { kind: 'goTo', place: 'rio', noArrow: true, line: { es: 'Cruza el río', icon: '🌊', en: 'Cross the river' } },
-        { kind: 'goTo', place: 'izquierda', noArrow: true, line: { es: 'A la izquierda', icon: '⬅️', en: 'To the left' } },
-        { kind: 'goTo', place: 'derecha', noArrow: true, line: { es: 'A la derecha', icon: '➡️', en: 'To the right' } },
-        { kind: 'goTo', place: 'cerca', noArrow: true, line: { es: 'Cerca de la torre', icon: '🗼', en: 'Near the tower' } },
-        { kind: 'goTo', place: 'torre', noArrow: true, line: { es: 'Sube la torre', icon: '🗼', en: 'Climb the tower' } },
-        { kind: 'give', item: 'carta', to: 'buzon', line: { es: 'Entrega la carta', icon: '📬', en: 'Hand over the letter' } },
-        { kind: 'photo', target: 'torre', line: { es: 'Foto desde arriba', icon: '📷', en: 'Photo from the top' } }],
+      steps: [{ kind: 'talk', who: 'scientist', gives: 'carta', line: { es: 'Toma la carta', key: 'phrase:paso-toma-la-carta', icon: '✉️', en: 'Take the letter' } },
+        { kind: 'goTo', place: 'puente', noArrow: true, line: { es: 'Ve al puente', key: 'phrase:paso-ve-al-puente', icon: '🌉', en: 'Go to the bridge' } },
+        { kind: 'goTo', place: 'rio', noArrow: true, line: { es: 'Cruza el río', key: 'phrase:paso-cruza-el-rio', icon: '🌊', en: 'Cross the river' } },
+        { kind: 'goTo', place: 'izquierda', noArrow: true, line: { es: 'A la izquierda', key: 'phrase:paso-a-la-izquierda', icon: '⬅️', en: 'To the left' } },
+        { kind: 'goTo', place: 'derecha', noArrow: true, line: { es: 'A la derecha', key: 'phrase:paso-a-la-derecha', icon: '➡️', en: 'To the right' } },
+        { kind: 'goTo', place: 'cerca', noArrow: true, line: { es: 'Cerca de la torre', key: 'phrase:paso-cerca-de-la-torre', icon: '🗼', en: 'Near the tower' } },
+        { kind: 'goTo', place: 'torre', noArrow: true, line: { es: 'Sube la torre', key: 'phrase:paso-sube-la-torre', icon: '🗼', en: 'Climb the tower' } },
+        { kind: 'give', item: 'carta', to: 'buzon', line: { es: 'Entrega la carta', key: 'phrase:paso-entrega-la-carta', icon: '📬', en: 'Hand over the letter' } },
+        { kind: 'photo', target: 'torre', line: { es: 'Foto desde arriba', key: 'phrase:paso-foto-desde-arriba', icon: '📷', en: 'Photo from the top' } }],
       reward: { stars: 2 } },
     // Mission 12 (AS-0371, slice 1 of AS-0191): Noche de estrellas. It can only START at night (`night: true`; by day the board says "wait for night").
     // Climb the station roof and tap the telescope (the 'look' step opens the night-sky view: drag, tap or arrows / WASD to aim, a big exit button), aim at the
     // 3 animal constellations (the 'stargaze' step: each lights up with lines and is spoken, AS-0372), then take a
     // photo of the sky with the camera button in that view: it goes into the album ('el cielo' page) and ends the mission with the sticker 'noche-de-estrellas'.
     { id: 'estrellas', n: 12, es: 'Noche de estrellas', en: 'Starry night', icon: '🔭', night: true,
-      intro: { es: '¡Mira las estrellas!', en: 'Look at the stars!', icon: '🌟' },
+      intro: { es: '¡Mira las estrellas!', key: 'phrase:intro-mira-las-estrellas', en: 'Look at the stars!', icon: '🌟' },
       sky: { place: 'cielo', say: { night: 'thing:noche', sky: 'thing:cielo', moon: 'thing:luna', stars: 'thing:estrellas' } },
-      steps: [{ kind: 'look', target: 'cielo', line: { es: 'Mira el telescopio', icon: '🔭', en: 'Look through the telescope' } },
-        { kind: 'stargaze', target: 'cielo', n: 3, line: { es: 'Busca las constelaciones', icon: '✨', en: 'Find the constellations' } },   // AS-0372: 🐢 🐰 🦅 (game/data/constellations.js)
-        { kind: 'photo', target: 'cielo', line: { es: 'Foto del cielo', icon: '📷', en: 'Photo of the sky' } }],
+      steps: [{ kind: 'look', target: 'cielo', line: { es: 'Mira el telescopio', key: 'phrase:paso-mira-el-telescopio', icon: '🔭', en: 'Look through the telescope' } },
+        { kind: 'stargaze', target: 'cielo', n: 3, line: { es: 'Busca las constelaciones', key: 'phrase:paso-busca-las-constelaciones', icon: '✨', en: 'Find the constellations' } },   // AS-0372: 🐢 🐰 🦅 (game/data/constellations.js)
+        { kind: 'photo', target: 'cielo', line: { es: 'Foto del cielo', key: 'phrase:paso-foto-del-cielo', icon: '📷', en: 'Photo of the sky' } }],
       reward: { stars: 2 } }
   ]);
 })(typeof window !== 'undefined' ? window : globalThis);

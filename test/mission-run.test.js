@@ -139,6 +139,6 @@ test('step-kind rows are validated at load; a new kind is just a new row', () =>
 
 test('the shipped mission rows with extra params still validate once given params (engine ignores `line`)', () => {
   const SA = load();
-  const st = SA.missionRun.start([{ kind: 'find', target: 'cerdito', line: { es: 'Busca al cerdito', icon: '🐷' } }]);
+  const st = SA.missionRun.start([{ kind: 'find', target: 'cerdito', line: { es: 'Busca al cerdito', key: 'phrase:vamos', icon: '🐷' } }]);
   assert.equal(SA.missionRun.step(st, { type: 'found', target: 'cerdito' }).done, true);
 });

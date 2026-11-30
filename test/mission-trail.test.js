@@ -145,7 +145,7 @@ test('data and words: las huellas and seguir are vocabulary; the trail step vali
   assert.equal(m.steps[0].line.es, 'Sigue las huellas');
   assert.equal(m.steps[0].line.icon, '🐾');
   for (const k of m.pantry.trail.say.start) assert.ok(SA.vocab.get(k), k);
-  const ok = { id: 'zz', n: 99, es: 'Prueba', en: 'Test', icon: '🐾', intro: { es: 'Hola', icon: '🐾' }, steps: [{ kind: 'photo', line: { es: 'Foto', icon: '📷' } }], reward: { stars: 1 } };
+  const ok = { id: 'zz', n: 99, es: 'Prueba', en: 'Test', icon: '🐾', intro: { es: 'Hola', key: 'phrase:vamos', icon: '🐾' }, steps: [{ kind: 'photo', line: { es: 'Foto', key: 'phrase:vamos', icon: '📷' } }], reward: { stars: 1 } };
   const bad = (trail) => () => SA.data.register('missions', [{ ...ok, pantry: { ...m.pantry, trail } }]);
   assert.throws(bad('x'), /pantry\.trail/);
   assert.throws(bad({ id: 'Bad Id' }), /pantry\.trail/);

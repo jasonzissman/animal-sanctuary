@@ -144,10 +144,10 @@ test('controller: begin shows the clue and speaks it; replay speaks it again', (
   assert.deepEqual(log[0].slice(0, 1), ['showRound']);
   assert.equal(log[0][1].text, r.clue.text);
   assert.equal(log[0][1].hintShown, true);
-  assert.deepEqual(log.find((l) => l[0] === 'say'), ['say', r.clue.text]);
+  assert.deepEqual(log.filter((l) => l[0] === 'say'), [...r.clue.vocabKeys].map((k) => ['say', k]), 'the clue is spoken as its vocab keys (AS-0649)');
   log.length = 0;
   ctl.replay();
-  assert.deepEqual(log, [['say', r.clue.text]]);
+  assert.deepEqual(log, [...r.clue.vocabKeys].map((k) => ['say', k]));
 });
 
 test('controller: wrong pick = boing + wobble + toast, no new round scheduled', () => {

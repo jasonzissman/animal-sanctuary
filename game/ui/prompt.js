@@ -25,6 +25,16 @@
     var later = o.later || function (fn, ms) { return typeof root.setTimeout === 'function' ? root.setTimeout(fn, ms) : null; };
 
     function say(key) { try { if (audio && audio.say) audio.say(key); } catch (e) { /* silent */ } }
+    // AS-0649: a clue is spoken as its vocab keys, one clip after another (clue.vocabKeys: lead phrase, part, adjective...), never as raw text.
+    var clueSeq = null;
+    function sayClue(clue) {
+      if (clueSeq) { clueSeq.cancel(); clueSeq = null; }
+      var keys = clue && clue.vocabKeys;
+      if (!keys || !keys.length || !audio || !audio.say) return;
+      if (!SA.wordSeq) { keys.forEach(function (k) { say(k); }); return; }
+      clueSeq = SA.wordSeq.play(keys, { later: later, pauseMs: 80,
+        say: function (k, done) { try { audio.say(k, done); } catch (e) { if (done) done(); } } });
+    }
     function sfx(name) { try { if (audio && audio.sfx) audio.sfx(name); } catch (e) { /* silent */ } }
 
     var biomeFx = o.biomeFx || null;    // optional { show(biomeId), hide() }: the second-stage biome glow
@@ -56,7 +66,7 @@
       var r = game.start();
       if (!r) { view.clear(); return null; }
       view.showRound({ text: r.clue.text, icon: iconFor(r.answerId), hintShown: r.hintShown, stars: SA.save.get().stars, camera: false });
-      say(r.clue.text);
+      sayClue(r.clue);
       if (biomeFx) biomeFx.hide();
       scheduleHint(r, AUTO_HINT_MS / 1000);
       return r;
@@ -94,6 +104,7 @@
         view.shake();
       } else if (res.status === 'correct') {
         if (biomeFx) biomeFx.hide();
+        if (clueSeq) { clueSeq.cancel(); clueSeq = null; }   // a clue still being spoken stops when the answer is found
         sfx('chime');
         if (fx) fx.play(res.animalId, 'boing');
         view.celebrate({ icon: iconFor(res.animalId), stars: res.stars });
@@ -109,7 +120,7 @@
     function replay() {
       if (care && care.active()) { care.replay(); return; }
       var r = game.current();
-      if (r) say(r.clue.text);
+      if (r) sayClue(r.clue);
     }
 
     function hint() {

@@ -81,8 +81,8 @@ test('data: the row ends goTo -> party -> photo of the monkey, short lines, a sp
 
 test('data: a bad party row is rejected with a clear error', () => {
   const { SA } = setup();
-  const row = (party, friends = { animals: ['a'], tree: 't' }) => ({ id: 'x', n: 9, es: 'X', en: 'X', icon: '🎉', intro: { es: 'Hola', icon: '🎉' }, party, friends,
-    steps: [{ kind: 'find', target: 'pato', line: { es: 'Busca', icon: '🎉' } }], reward: { stars: 1 } });
+  const row = (party, friends = { animals: ['a'], tree: 't' }) => ({ id: 'x', n: 9, es: 'X', en: 'X', icon: '🎉', intro: { es: 'Hola', key: 'phrase:vamos', icon: '🎉' }, party, friends,
+    steps: [{ kind: 'find', target: 'pato', line: { es: 'Busca', key: 'phrase:vamos', icon: '🎉' } }], reward: { stars: 1 } });
   assert.throws(() => SA.data.register('missions', [row({})]), /party\.say/);
   assert.throws(() => SA.data.register('missions', [row({ say: 'phrase:felizcumple', seconds: 99 })]), /party\.seconds/);
   assert.throws(() => SA.data.register('missions', [Object.assign(row({ say: 'phrase:felizcumple' }), { friends: undefined })]), /party/);

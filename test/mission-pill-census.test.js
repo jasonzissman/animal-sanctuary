@@ -84,10 +84,10 @@ test('other steps never show a checklist; a broken census or view never throws',
   const { SA } = setup();
   const calls = [];
   const mama = SA.missionPill.create({ view: { showStep: () => calls.push('step'), showChecklist: () => calls.push('list') }, audio: { say() {} },
-    focus: { active: () => 'mission' }, missions: { active: () => ({ id: 'mama', seed: 1, step: 0, stepData: { kind: 'find', line: { es: 'Hola', icon: '👋' } } }) } });
+    focus: { active: () => 'mission' }, missions: { active: () => ({ id: 'mama', seed: 1, step: 0, stepData: { kind: 'find', line: { es: 'Hola', key: 'phrase:vamos', icon: '👋' } } }) } });
   mama.update();
   assert.deepEqual(calls, ['step']);
-  const act = { id: 'censo', seed: 1, step: 0, stepData: { kind: 'census', line: { es: 'Hola', icon: '👋' } } };
+  const act = { id: 'censo', seed: 1, step: 0, stepData: { kind: 'census', line: { es: 'Hola', key: 'phrase:vamos', icon: '👋' } } };
   const bad = SA.missionPill.create({ view: { showStep() {}, showChecklist() { throw new Error('x'); } }, audio: { say() {} }, focus: { active: () => 'mission' },
     missions: { active: () => act }, census: { view: () => ({ list: { key: 'k' }, progress: [{ entry: { icon: '🩶' }, have: 0, need: 2, done: false }] }) } });
   assert.doesNotThrow(() => bad.update());

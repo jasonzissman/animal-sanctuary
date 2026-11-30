@@ -76,7 +76,7 @@
         if (task.kind !== 'beber' && SA.picking && SA.picking.setRubTarget) SA.picking.setRubTarget(task.animalId, task.part);
         view.showCare({ text: task.text, icon: toolIcon(task), stars: stars() });
       }
-      if (!quiet) say(task.text);       // quiet: SA.encounterFlow speaks the animal's call and hint first, then replay()
+      if (!quiet) speakTask(task);      // quiet: SA.encounterFlow speaks the animal's call and hint first, then replay()
       return true;
     }
 
@@ -236,8 +236,13 @@
     function replay() {
       var t = care.current();
       if (!t || !care.active()) return;
+      speakTask(t);
+    }
+    // AS-0649: every task is spoken as its vocab keys (task.words: a feed ask's number/food words, else the verb phrase + the part), word by word.
+    function speakTask(t) {
       stopSeq();
-      if (t.kind !== 'alimentar' || !t.words || !t.words.length || !SA.wordSeq) { say(t.text); return; }
+      if (!t || !t.words || !t.words.length) return;
+      if (!SA.wordSeq) { t.words.forEach(function (key) { say(key); }); return; }   // no sequencer (a bare context): the keys in order
       if (!audio || !audio.say || muted()) return;
       var mine = seq = SA.wordSeq.play(t.words, {
         say: say, later: later,

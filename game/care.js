@@ -143,7 +143,7 @@
       var action = SA.data.get('actions', def.action);
       return { id: 'c' + seq + ':' + animal.id + ':' + part, taskId: def.id, kind: def.kind, animalId: animal.id, part: part,
         action: action.id, item: action.item, sfx: action.sfx, reaction: action.reaction, cue: action.cue || null, tangled: action.cue === 'tangled',
-        text: def.prompt.replace('{part}', SA.data.get('parts', part).label.es), rubs: def.rubs, remaining: def.rubs,
+        text: def.prompt.replace('{part}', SA.data.get('parts', part).label.es), words: [def.voice, 'part:' + part], rubs: def.rubs, remaining: def.rubs,
         spots: def.rubs * def.spotsPerRub, spotsPerRub: def.spotsPerRub, misses: 0, done: false };
     }
 

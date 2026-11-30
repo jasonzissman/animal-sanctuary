@@ -6,7 +6,7 @@ import { seededRng } from './helpers/rng.js';
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/save.js', 'game/photo.js', 'game/data/step-kinds.js', 'game/mission-run.js',
   'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js', 'game/mission-runtime.js'];
 
-const line = (es, icon) => ({ es, icon });
+const line = (es, icon) => ({ es, key: 'phrase:vamos', icon });
 const ROWS = [{ id: 'm1', n: 1, es: 'Uno', en: 'One', icon: '1', reward: { stars: 2 },
   steps: [{ kind: 'find', target: 'cerdo', line: line('Busca al cerdito', '🐷') },
     { kind: 'collect', item: 'fresa', n: 2, line: line('Dos fresas', '🍓') },
@@ -131,13 +131,13 @@ test('the pill shows and speaks each step as it starts, and the small tasks stay
   pill.update();
   assert.equal(shown[0].text, 'Busca al cerdito');
   assert.equal(shown[0].icon, '🐷');
-  assert.equal(said.join('|'), 'Busca al cerdito');
+  assert.equal(said.join('|'), 'phrase:vamos');
   rt.report({ type: 'found', target: 'cerdo' });
   assert.equal(focus.allowsSmall(), false);
   pill.update(); pill.update();
   assert.equal(shown.length, 2);
   assert.equal(shown[1].icon, '🍓');
-  assert.equal(said.join('|'), 'Busca al cerdito|Dos fresas');
+  assert.equal(said.join('|'), 'phrase:vamos|phrase:vamos');
   for (const e of [{ type: 'collected', item: 'fresa' }, { type: 'collected', item: 'fresa' }, { type: 'arrived', place: 'nido' },
     { type: 'talked', who: 'scientist' }]) rt.report(e);
   pill.update();

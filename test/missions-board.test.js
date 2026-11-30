@@ -5,7 +5,7 @@ import { loadGame } from './helpers/vm.js';
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/save.js', 'game/data/vocab.js', 'game/map.js', 'game/station.js', 'game/station-board.js', 'game/data/missions.js', 'game/missions.js',
   'game/missions-board.js', 'game/missions-dialogue.js', 'game/ui/station-menu-view.js', 'game/ui/missions-board-view.js'];
 
-const row = (n) => ({ id: 'm' + n, n, es: 'Misión ' + n + ' nombre', en: 'Mission ' + n, icon: '🐷', intro: { es: 'Hola ' + n + '.', icon: '👋', en: 'Hi ' + n },
+const row = (n) => ({ id: 'm' + n, n, es: 'Misión ' + n + ' nombre', en: 'Mission ' + n, icon: '🐷', intro: { es: 'Hola ' + n + '.', key: 'phrase:vamos', icon: '👋', en: 'Hi ' + n },
   steps: [{ kind: 'find' }, { kind: 'photo' }], reward: { stars: n } });
 const plain = (o) => JSON.parse(JSON.stringify(o));
 
@@ -148,10 +148,10 @@ test('tapping the next card shows ONE start card; one press of ¡Vamos! starts i
   assert.equal(menu.isOpen(), true);
   assert.equal(shown(panel), true);
   assert.equal(shown(view.element), false, 'the talk replaces the grid: nothing overlaps');
-  assert.deepEqual(said, ['Hola 1.']);
+  assert.deepEqual(said, ['phrase:vamos']);
   assert.ok(texts(panel).includes('🐷') && texts(panel).includes('Hola 1.'), 'picture card + phrase');
   clickText(panel, /Otra vez/);
-  assert.deepEqual(said, ['Hola 1.', 'Hola 1.'], 'Replay says the line again');
+  assert.deepEqual(said, ['phrase:vamos', 'phrase:vamos'], 'Replay says the line again');
   assert.ok(texts(panel).includes('Misión 1 nombre'), 'the title is on the card');
   assert.equal(texts(panel).some((t) => /Siguiente|Empezar/.test(t)), false, 'no next step');
   assert.equal(SA.missions.active(), null);
@@ -246,7 +246,7 @@ test('pointAndStartFirst opens the board, points at mission 1 and runs its intro
   const r = SA.missionsBoard.pointAndStartFirst();
   assert.deepEqual(plain(r), { ok: true, id: 'm1' });
   assert.equal(menu.isOpen(), true);
-  assert.deepEqual(said, ['Hola 1.']);
+  assert.deepEqual(said, ['phrase:vamos']);
   const panel = menu.element.children[0].children[1].children[1];
   clickText(panel, /¡Vamos!/);
   assert.equal(SA.missions.active().id, 'm1');

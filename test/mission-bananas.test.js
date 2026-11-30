@@ -50,8 +50,8 @@ test('data: mission 4 follows mission 3, a one-line intro of <= 4 words, steps c
 
 test('data: validation rejects a bad bananas spec and a bad gives', () => {
   const { SA } = setup();
-  const row = (extra, stepExtra) => ({ id: 'x', n: 9, es: 'X', en: 'X', icon: '🍌', intro: { es: 'Hola', icon: '🍌' },
-    steps: [Object.assign({ kind: 'collect', item: 'a', n: 1, line: { es: 'Recoge', icon: '🍌' } }, stepExtra)], reward: { stars: 1 }, ...extra });
+  const row = (extra, stepExtra) => ({ id: 'x', n: 9, es: 'X', en: 'X', icon: '🍌', intro: { es: 'Hola', key: 'phrase:vamos', icon: '🍌' },
+    steps: [Object.assign({ kind: 'collect', item: 'a', n: 1, line: { es: 'Recoge', key: 'phrase:vamos', icon: '🍌' } }, stepExtra)], reward: { stars: 1 }, ...extra });
   assert.throws(() => SA.data.register('missions', [row({ bananas: { item: 'a', n: 0 } })]), /bananas\.n/);
   assert.throws(() => SA.data.register('missions', [row({ bananas: { item: 'A b', n: 2 } })]), /bananas\.item/);
   assert.throws(() => SA.data.register('missions', [row({ bananas: [] })]), /bananas/);

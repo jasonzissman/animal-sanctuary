@@ -69,8 +69,8 @@ test('data: the race field is validated with clear errors', () => {
   const { SA } = setup();
   const good = { place: 'arbol-grande', rabbit: 'conejo' };
   let n = 0;
-  const row = (race) => ({ id: 'x10' + (n++), n: 99, es: 'X', en: 'X', icon: '🏁', intro: { es: 'Hola', icon: '🏁' }, race,
-    steps: [{ kind: 'photo', line: { es: 'Foto', icon: '📷' } }], reward: { stars: 1 } });
+  const row = (race) => ({ id: 'x10' + (n++), n: 99, es: 'X', en: 'X', icon: '🏁', intro: { es: 'Hola', key: 'phrase:vamos', icon: '🏁' }, race,
+    steps: [{ kind: 'photo', line: { es: 'Foto', key: 'phrase:vamos', icon: '📷' } }], reward: { stars: 1 } });
   assert.doesNotThrow(() => SA.data.register('missions', [row({ ...good, biome: 'bosque', flags: 4, say: { talk: 'thing:carrera', flag: 'thing:bandera', arrive: 'thing:arbol', photo: 'thing:carrera' } })]));
   assert.doesNotThrow(() => SA.data.register('missions', [row(good)]), 'biome, flags and say are optional');
   assert.throws(() => SA.data.register('missions', [row({ ...good, place: 'Arbol' })]), /race\.place/);

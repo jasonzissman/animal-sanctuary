@@ -52,7 +52,7 @@
       var st = act.stepData && STEPS[act.stepData.kind];
       var own = act.stepData && act.stepData.line;   // AS-0483: a kind missing in STEPS falls back to the step's own short line
       if (st) lines.push({ role: 'step', es: st.es, en: enOf(st.key), icon: st.icon, key: st.key });
-      else if (own && own.es) lines.push({ role: 'step', es: own.es, en: own.en || enOf(own.key), icon: own.icon || act.mission.icon, key: own.key || own.es });
+      else if (own && own.es) lines.push({ role: 'step', es: own.es, en: own.en || enOf(own.key), icon: own.icon || act.mission.icon, key: own.key });   // AS-0649: the line's own vocab key
     } else {
       try { nxt = m && m.next ? m.next() : null; } catch (e) { nxt = null; }
       if (nxt) { state = 'choose'; lines.push(copy(BOARD)); } else lines.push(copy(ALL_DONE));

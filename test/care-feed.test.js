@@ -374,7 +374,7 @@ test('flow (feed): shows the tray, counts aloud, bounces wrong food with a giggl
   assert.equal(shown.count, task.count);
   assert.deepEqual(shown.tray.map((x) => x.id), task.tray);
   assert.ok(shown.tray.every((x) => x.icon && x.label));
-  assert.ok(f.calls.some((c) => c[0] === 'say' && c[1] === task.text));
+  assert.deepEqual(f.calls.filter((c) => c[0] === 'say').map((c) => c[1]), [...task.words], 'the ask is spoken as its number / food keys (AS-0649)');
   assert.equal(f.SA.picking.hasRubTarget(), false);
 
   f.calls.length = 0;

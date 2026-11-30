@@ -126,14 +126,14 @@ test('AS-0329: talk and collect (and goTo) steps have a step line keyed by the r
 test('AS-0483: a kind missing in STEPS falls back to the step\'s own line; kinds in STEPS and line-less steps are unchanged', () => {
   const SA = setup();
   const miss = (stepData) => ({ active: () => ({ id: 'x', mission: { es: 'Una misión', icon: '⭐' }, stepData }), next: () => null });
-  let r = SA.scientistTalk.reminder({ missions: miss({ kind: 'hatch', line: { es: 'Espera un poquito', icon: '⏳', en: 'Wait a little' } }) });
+  let r = SA.scientistTalk.reminder({ missions: miss({ kind: 'hatch', line: { es: 'Espera un poquito', key: 'phrase:vamos', icon: '⏳', en: 'Wait a little' } }) });
   assert.deepEqual(roles(r), ['general', 'mission', 'step']);
-  assert.deepEqual([r.lines[2].es, r.lines[2].icon, r.lines[2].en, r.lines[2].key], ['Espera un poquito', '⏳', 'Wait a little', 'Espera un poquito']);
+  assert.deepEqual([r.lines[2].es, r.lines[2].icon, r.lines[2].en, r.lines[2].key], ['Espera un poquito', '⏳', 'Wait a little', 'phrase:vamos']);
   r = SA.scientistTalk.reminder({ missions: miss({ kind: 'push', line: { es: '¡Busca!', key: 'phrase:busca' } }) });
   assert.equal(r.lines[2].key, 'phrase:busca', 'uses the line vocab key when present');
   assert.equal(r.lines[2].icon, '⭐', 'no line icon: the mission icon');
   assert.equal(r.lines[2].en, SA.vocab.get('phrase:busca').en);
-  r = SA.scientistTalk.reminder({ missions: miss({ kind: 'talk', line: { es: 'Otra cosa', icon: '❓' } }) });
+  r = SA.scientistTalk.reminder({ missions: miss({ kind: 'talk', line: { es: 'Otra cosa', key: 'phrase:vamos', icon: '❓' } }) });
   assert.equal(r.lines[2].es, '¡Habla!', 'kinds in STEPS keep their own card');
   assert.deepEqual(roles(SA.scientistTalk.reminder({ missions: miss({ kind: 'hatch' }) })), ['general', 'mission'], 'no line, no step line');
 });

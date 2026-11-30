@@ -145,12 +145,12 @@ function biomeCtl(audio) {
 test('controller: the biome glow says its vocab key once', () => {
   const said = [];
   const { SA, timers, glow, r } = biomeCtl({ say: (k) => said.push(k) });
-  assert.deepEqual(said, [r.clue.text]);
+  assert.deepEqual(said, [...r.clue.vocabKeys]);   // AS-0649: the clue is spoken as its keys
   timers.shift()();
   assert.equal(glow.length, 1);
-  assert.deepEqual(said.slice(1), ['biome:' + SA.data.get('animals', r.answerId).biome]);
+  assert.deepEqual(said.slice(r.clue.vocabKeys.length), ['biome:' + SA.data.get('animals', r.answerId).biome]);
   assert.equal(timers.length, 0);
-  assert.equal(said.length, 2);
+  assert.equal(said.length, r.clue.vocabKeys.length + 1);
 });
 
 test('controller: biome hint is silent when muted and safe without SA.audio', () => {

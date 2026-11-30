@@ -7,7 +7,7 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/save.js', 'game/data
   'game/mission-run.js', 'game/data/missions.js', 'game/missions.js', 'game/mission-runtime.js', 'game/map.js', 'game/station.js', 'game/npc.js', 'game/proofs.js',
   'game/ui/scientist-cheer.js'];
 const plain = (o) => JSON.parse(JSON.stringify(o));
-const line = (es, icon) => ({ es, icon });
+const line = (es, icon) => ({ es, key: 'phrase:vamos', icon });
 const ROWS = [
   { id: 'a', n: 1, es: 'Uno', en: 'One', icon: '1️⃣', reward: { stars: 1 }, steps: [{ kind: 'photo', line: line('Foto', '📷') }] },
   { id: 'b', n: 2, es: 'Dos', en: 'Two', icon: '2️⃣', reward: { stars: 1 }, steps: [{ kind: 'find', target: 'cerdo', line: line('Busca', '🔍') }] },

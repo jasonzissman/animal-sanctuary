@@ -331,6 +331,13 @@
   add('phrase', 'hola', '¡Hola!', 'Hello!');
   add('phrase', 'ninguno', 'Ninguno', 'None');
 
+  // AS-0649: the verb part of each care task's prompt (game/data/care.js `voice`); the task is spoken as this phrase + the part's key
+  // ('Cepilla' + 'el pelo'), so the spoken words equal the shown prompt. The feed ask is spoken as its number/food keys (care.js words).
+  add('phrase', 'cuida-dale-agua-a', 'Dale agua a', 'Give water to');
+  add('phrase', 'cuida-cepilla', 'Cepilla', 'Brush');
+  add('phrase', 'cuida-acaricia', 'Acaricia', 'Pet');
+  add('phrase', 'cuida-quita-la-hoja-de', 'Quita la hoja de', 'Take the leaf off');
+  add('phrase', 'cuida-quita-la-espina-de', 'Quita la espina de', 'Pull the thorn out of');
   SA.data.register('vocab', items);
   SA.vocab = {
     // Vocab key of the phrase: entry whose Spanish text is exactly `es` (a mission step line), or null. Lets the pill speak a recorded clip.

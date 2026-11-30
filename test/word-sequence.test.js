@@ -166,18 +166,22 @@ test('feed replay does nothing extra when muted or without audio.say', () => {
   assert.equal(none.timers.length, 0);
 });
 
-test('non-feed replay still speaks the whole phrase', () => {
+test('non-feed replay speaks the task as its vocab keys: the verb phrase, then the part (AS-0649)', () => {
   const SA = loadGame(FILES);
   SA.save.reset();
   const care = SA.care.create({ rng: SA.clues.makeRng(5), now: () => 1000, level: 1, track() {} });
-  const said = [];
+  const said = [], timers = [];
   const only = { ...care, maybeStart: (id) => care.maybeStart(id, true, 'desenredar') };
   const flow = SA.careFlow.create({ care: only, view: { showCare() {} }, fx: { show() {} }, audio: { say: (k) => said.push(k), sfx() {} },
-    later() {} });
+    later: (fn, ms) => timers.push([fn, ms]) });
+  const drain = () => { for (let i = 0; i < 30 && timers.length; i++) timers.splice(0).forEach(([fn]) => fn()); };
   flow.offer('tucan');
+  drain();
   said.length = 0;
   flow.replay();
-  assert.deepEqual(J(said), [care.current().text]);
+  drain();
+  assert.deepEqual(J(said), ['phrase:cuida-quita-la-hoja-de', 'part:alas']);
+  assert.deepEqual(J(care.current().words), J(said));
 });
 
 test('prompt view pulseFood animates the tray button and ignores unknown foods', () => {

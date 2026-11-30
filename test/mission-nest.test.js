@@ -65,8 +65,8 @@ test('data: validation rejects a bad nest spec', () => {
   const { SA } = setup();
   const good = { item: 'pluma', summit: 'pico-n1', peak: 'pico-n2', summitPlace: 'cima', nestPlace: 'nido-aguila', chick: 'aguila', mama: 'aguila' };
   let n = 0;
-  const row = (nest) => ({ id: 'x6' + (n++), n: 99, es: 'X', en: 'X', icon: '🦅', intro: { es: 'Hola', icon: '🦅' }, nest,
-    steps: [{ kind: 'photo', line: { es: 'Foto', icon: '📷' } }], reward: { stars: 1 } });
+  const row = (nest) => ({ id: 'x6' + (n++), n: 99, es: 'X', en: 'X', icon: '🦅', intro: { es: 'Hola', key: 'phrase:vamos', icon: '🦅' }, nest,
+    steps: [{ kind: 'photo', line: { es: 'Foto', key: 'phrase:vamos', icon: '📷' } }], reward: { stars: 1 } });
   assert.doesNotThrow(() => SA.data.register('missions', [row({ ...good, say: { feather: 'item:pluma', summit: ['phrase:arriba'] } })]));
   assert.throws(() => SA.data.register('missions', [row({ ...good, item: 'Pluma' })]), /nest\.item/);
   assert.throws(() => SA.data.register('missions', [row({ ...good, peak: 'pico-n1' })]), /nest\.peak/);

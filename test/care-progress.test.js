@@ -43,7 +43,8 @@ test('desenredar (3 tugs): one dot per tug; each good tug fills the next dot and
   assert.deepEqual([...P.dots(P.state())], [true, true, false]);
   assert.equal(P.state().cheer.es, '¡Casi!', 'one tug left');
   assert.equal(P.state().cheer.last, true);
-  assert.equal(t.calls.filter((c) => c[0] === 'say' && c[1] === t.task.text).length, 1, 'the instruction was said once (at the offer), not repeated after a success');
+  for (let i = 0; i < 30 && t.timers.length; i++) t.timers.splice(0).forEach(([fn]) => fn());   // the instruction is a word sequence (AS-0649)
+  assert.equal(t.calls.filter((c) => c[0] === 'say' && c[1] === t.task.words[0]).length, 1, 'the instruction was said once (at the offer), not repeated after a success');
 
   assert.equal(tug().status, 'done');
   assert.deepEqual([...P.dots(P.state())], [true, true, true]);

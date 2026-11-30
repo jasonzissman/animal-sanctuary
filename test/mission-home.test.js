@@ -78,8 +78,8 @@ test('data: the home field is validated with clear errors', () => {
   const { SA } = setup();
   const good = { place: 'hogar', biome: 'bosque', family: { adult: 'conejo', baby: 'conejito', babies: 3 } };
   let n = 0;
-  const row = (home) => ({ id: 'x9' + (n++), n: 99, es: 'X', en: 'X', icon: '🏡', intro: { es: 'Hola', icon: '🏡' }, home,
-    steps: [{ kind: 'photo', line: { es: 'Foto', icon: '📷' } }], reward: { stars: 1 } });
+  const row = (home) => ({ id: 'x9' + (n++), n: 99, es: 'X', en: 'X', icon: '🏡', intro: { es: 'Hola', key: 'phrase:vamos', icon: '🏡' }, home,
+    steps: [{ kind: 'photo', line: { es: 'Foto', key: 'phrase:vamos', icon: '📷' } }], reward: { stars: 1 } });
   assert.doesNotThrow(() => SA.data.register('missions', [row({ ...good, say: { arrive: 'thing:casa', photo: 'thing:familia' } })]));
   assert.doesNotThrow(() => SA.data.register('missions', [row({ place: 'hogar', family: good.family })]), 'biome and say are optional');
   assert.throws(() => SA.data.register('missions', [row({ ...good, place: 'Hogar' })]), /home\.place/);

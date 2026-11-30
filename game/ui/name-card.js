@@ -32,9 +32,10 @@
     var wrap = el('div', 'position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35);');
     var panel = el('div', 'position:relative;box-sizing:border-box;width:min(92vw,660px);max-height:96vh;overflow:auto;padding:14px 16px 16px;background:#fff;border:.15em solid #24543a;' +
       'border-radius:1em;display:flex;flex-direction:column;align-items:center;gap:12px;font:700 1.8rem system-ui,sans-serif;color:#24543a;');
-    var head = el('div', 'display:flex;align-items:center;gap:12px;');
-    var title = el('div', '', '🐾 ¿Cómo se llama?');
-    var speaker = el('button', BTN + 'width:56px;height:56px;font-size:1.6rem;', '🔊');
+    // max-width keeps a 52px lane free on each side so the title and 🔊 never sit under the corner ✕ on a phone (AS-0568).
+    var head = el('div', 'display:flex;align-items:center;justify-content:center;gap:12px;box-sizing:border-box;max-width:calc(100% - 104px);text-align:center;');
+    var title = el('div', 'font-size:clamp(1.3rem,5.4vw,1.8rem);', '🐾 ¿Cómo se llama?');
+    var speaker = el('button', BTN + 'width:56px;height:56px;flex:none;font-size:1.6rem;', '🔊');
     var close = el('button', BTN + 'width:56px;height:56px;font-size:1.6rem;position:absolute;top:8px;right:8px;', '✕');
     [speaker, close].forEach(function (b) { b.type = 'button'; });
     speaker.setAttribute('aria-label', 'Escuchar');

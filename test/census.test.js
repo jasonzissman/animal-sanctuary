@@ -142,3 +142,23 @@ test('the documented sentence builds from its parts', () => {
   assert.equal(`${SA.census.numberWord(2, 'm', false).text} ${forced('movement', 'nada', 'm', true).text}`, 'dos que nadan');
   assert.equal(`${SA.census.numberWord(1, 'm', false).text} ${forced('movement', 'salta', 'm', false).text}`, 'uno que salta');
 });
+
+test('every census trait/value pair has its tick key (trait:value) in vocab, so mission-census speaks a clip, not speechSynthesis (AS-0589)', () => {
+  const SA = load();
+  let total = 0;
+  for (const trait of SA.census.TRAITS) {
+    const values = Object.keys(SA.census.ICONS[trait]);
+    assert.ok(values.length > 0, trait + ' has values');
+    for (const value of values) {
+      total++;
+      const key = trait + ':' + value;
+      const v = SA.data.get('vocab', key);
+      assert.ok(v && v.es === value, key + ' is a vocab key speaking ' + value);
+    }
+  }
+  assert.equal(total, 24);   // 10 colours + 7 movements + 3 sizes + 4 diets
+  // Every pair a real sanctuary pool can produce is among them.
+  for (const c of SA.census.candidates(SA.census.pool(SA.data.all('animals')))) {
+    assert.ok(SA.data.get('vocab', c.trait + ':' + c.value), c.trait + ':' + c.value);
+  }
+});

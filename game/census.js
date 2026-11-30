@@ -237,7 +237,7 @@
 
   function isDone(state) { return !!state && progress(state).every(function (p) { return p.done; }); }
 
-  SA.census = { TRAITS: TRAITS, MAX_N: MAX_N, makeRng: makeRng, numberWord: numberWord, agree: agree, matches: matches,
+  SA.census = { TRAITS: TRAITS, ICONS: ICONS, MAX_N: MAX_N, makeRng: makeRng, numberWord: numberWord, agree: agree, matches: matches,
     pool: pool, candidates: candidates, build: build, generate: generate, newState: newState, fromEntries: fromEntries, restoreState: restoreState, tick: tick, progress: progress,
     isDone: isDone };
 })(typeof window !== 'undefined' ? window : globalThis);

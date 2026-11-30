@@ -31,7 +31,7 @@ export const CENSUS_KEYS = [
 ];
 // Census tick keys (AS-0503): when a photo ticks a census entry, mission-census speaks `trait:value` ('color:gris',
 // 'movement:nada'). Derived from game/data so new colours or animal movements are picked up automatically: every
-// color: key in vocab.js, and the singular form of each movement an animal has (traits.movement and alsoMoves).
+// color:, size: and diet: key in vocab.js (AS-0589), and the singular form of each movement an animal has (traits.movement and alsoMoves).
 export function censusTickKeys(root = ROOT) {
   const ctx = vm.createContext({ console });
   ctx.window = ctx;
@@ -45,7 +45,7 @@ export function censusTickKeys(root = ROOT) {
     if (t.movement) moves.add(t.movement);
     for (const m of t.alsoMoves || []) moves.add(m);
   }
-  const colors = data.all('vocab').map((v) => v.key).filter((k) => k.startsWith('color:'));
+  const colors = data.all('vocab').map((v) => v.key).filter((k) => /^(color|size|diet):/.test(k));
   return [...colors, ...[...moves].sort().map((m) => 'movement:' + m)];
 }
 export const CENSUS_TICK_KEYS = censusTickKeys();

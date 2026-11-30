@@ -5101,6 +5101,8 @@
  *       lookY absolute height of the look point: the view axis dips only ROOM.dipDeg below level, so with the wider fov the frame's top
  *             edge reaches the ceiling (the roof underside) well inside the room instead of staring at the floor.
  *       fovDeg the wider indoor vertical fov (ROOM.fovDeg); the avatar's head stays in frame from about 3 m away.
+ *       Pinned within ROOM.pinFrom (1.7 m) of a wall the pose is solved by SA.camera.tightView so head, torso and legs stay above the hotbar (AS-0577);
+ *       o.hudTop (fraction of the height) says where the hotbar starts.
  *   SA.camera.ROOM  the tuning numbers.
  */
 (function (root) {
@@ -5110,7 +5112,7 @@
   // AS-0453: dipDeg 10 and fovDeg 76 (were 7 / 70): from 4 m up the avatar sat low and its hips / knees hid behind the hotbar; this lifts it
   // clear of the HUD (tablet and desktop) while the frame's top edge still reaches the ceiling inside the room (test/camera-verify.test.js).
   // minEye / kneeRise: pinned against a wall the camera comes down (kneeRise m of height per metre behind the avatar, never below minEye).
-  var ROOM = { eyeAbove: 4.0, dipDeg: 10, fovDeg: 76, minEye: 1.5, kneeRise: 0.85 };
+  var ROOM = { eyeAbove: 4.0, dipDeg: 10, fovDeg: 76, minEye: 1.5, kneeRise: 0.85, pinFrom: 1.7, pinTo: 1.2, kneeY: 0.28 };
 
   function num(v, fallback) { return typeof v === 'number' && isFinite(v) ? v : fallback; }
 
@@ -5123,10 +5125,26 @@
     var above = Math.min(num(o.eyeAbove, ROOM.eyeAbove), Math.max(ROOM.minEye, 0.28 + ROOM.kneeRise * pd));
     var eyeY = Math.min(room.y0 + above, room.y1 - num(C.DEFAULTS.ceilMargin, 0.5));
     var hd = Math.hypot(num(look && look.x, 0) - num(eye && eye.x, 0), num(look && look.z, 0) - num(eye && eye.z, 0));
-    return { eyeY: eyeY, lookY: eyeY - Math.max(hd, 1) * Math.tan(num(o.dipDeg, ROOM.dipDeg) * RAD), fovDeg: num(o.fovDeg, ROOM.fovDeg) };
+    var res = { eyeY: eyeY, lookY: eyeY - Math.max(hd, 1) * Math.tan(num(o.dipDeg, ROOM.dipDeg) * RAD), fovDeg: num(o.fovDeg, ROOM.fovDeg) };
+    // AS-0577: pinned closer than ~1.7 m to a wall no plain height shows the whole body, so solve the pose (SA.camera.tightView) for head AND
+    // knees above the hotbar, eased in as the camera gets closer. o.hudTop: the top of the bottom HUD as a fraction of the height.
+    var w = pinWeight(pd);
+    if (w > 0 && C.tightView) {
+      var tv = C.tightView(pd, { fov: res.fovDeg, hudTop: o.hudTop, low: ROOM.kneeY });
+      var ty = Math.min(room.y0 + tv.camY, room.y1 - num(C.DEFAULTS.ceilMargin, 0.5)), tl = ty - Math.max(hd, 1) * Math.tan(tv.axisDeg * RAD);   // under the ceiling
+      res = { eyeY: eyeY + (ty - eyeY) * w, lookY: res.lookY + (tl - res.lookY) * w, fovDeg: res.fovDeg + tv.fovAdd * w };
+    }
+    return res;
+  }
+
+  /** 0 while the camera is >= ROOM.pinFrom behind the avatar, 1 at ROOM.pinTo or closer; smooth in between. */
+  function pinWeight(back) {
+    var t = Math.max(0, Math.min(1, (ROOM.pinFrom - num(back, ROOM.pinFrom)) / (ROOM.pinFrom - ROOM.pinTo)));
+    return t * t * (3 - 2 * t);
   }
 
   C.roomView = roomView;
+  C.roomPinWeight = pinWeight;
   C.ROOM = ROOM;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -5135,7 +5153,7 @@
  * no DOM); load after game/camera.js. Pulling the camera in scales its height down with it (SA.camera.pulledHeight keeps the view angle), so
  * against a tree the lens ends up ~1 m up and ~2 m back, looking along the ground: the avatar fills the frame and its torso drops behind the
  * hotbar. This solves a better pose from the geometry instead: the camera rises just enough, the view axis is aimed, and the fov widens a
- * little if needed, so the avatar's head AND torso (hips) sit on screen above the hotbar.
+ * little if needed, so the avatar's head AND torso (hips) sit on screen above the hotbar. (o.low replaces the hips height, AS-0577.)
  *
  *   SA.camera.tightView(back, o?) -> { camY, axisDeg, fovAdd, fits }
  *       back  horizontal distance (units) from the camera to the avatar (the pulled-in distance). o { fov, hudTop, camY }: the base vertical fov
@@ -5172,11 +5190,12 @@
   function tightView(back, o) {
     o = o || {};
     var b = Math.max(0.5, num(back, C.DEFAULTS.minClear)), fov = num(o.fov, C.DEFAULTS.fovDeg);
+    var low = num(o.low, TIGHT.hips);   // AS-0577: the lowest body height that must clear the hotbar (indoors the knees, so legs show too)
     var hudTop = Math.max(0.4, Math.min(1, num(o.hudTop, 0.7))), start = Math.min(TIGHT.maxCam, Math.max(TIGHT.minCam, num(o.camY, TIGHT.minCam))), best = null;   // start <= maxCam: a camera already higher than that (a slope) still solves, never a null `best`
     for (var add = 0; add <= TIGHT.maxFov + 1e-9; add += TIGHT.fovStep) {
       var T = Math.tan((fov + add) * RAD / 2);
       for (var H = start; H <= TIGHT.maxCam + 1e-9; H += TIGHT.camStep) {
-        var ax = axisFor(H, b, T, TIGHT.topPad), hips = screenY(H, b, ax, T, TIGHT.hips);
+        var ax = axisFor(H, b, T, TIGHT.topPad), hips = screenY(H, b, ax, T, low);
         if (hips <= hudTop - TIGHT.botPad) return { camY: H, axisDeg: ax / RAD, fovAdd: add, fits: true };
         if (!best || hips < best.hips) best = { camY: H, axisDeg: ax / RAD, fovAdd: add, fits: false, hips: hips };
       }
@@ -13074,7 +13093,9 @@
       if (SA.station && SA.station.room && !player.climb) {
         var room = SA.station.room();
         // AS-0543: inside the station the camera rises (4 m), looks nearly level and widens its fov, so the high ceiling shows (eased in / out).
-        var rv = C.roomView ? C.roomView(player, room, { x: px, z: pz }, { x: state.x, z: state.z }) : null;
+        var rsize = { width: canvas.clientWidth || viewH() * 4 / 3, height: viewH() };   // AS-0577: pinned to a wall, keep head and legs above the hotbar
+        var rv = C.roomView ? C.roomView(player, room, { x: px, z: pz }, { x: state.x, z: state.z },
+          { hudTop: SA.cameraFit && SA.hud ? SA.cameraFit.hudTop(rsize) / rsize.height : undefined }) : null;
         if (rv) roomLast = rv;
         if (roomLast && roomK > 0.001) {
           py += (roomLast.eyeY - py) * roomK; lookAtY += (roomLast.lookY - lookAtY) * roomK; fovNow += (roomLast.fovDeg - baseFov) * roomK;

@@ -9,6 +9,8 @@
  *       lookY absolute height of the look point: the view axis dips only ROOM.dipDeg below level, so with the wider fov the frame's top
  *             edge reaches the ceiling (the roof underside) well inside the room instead of staring at the floor.
  *       fovDeg the wider indoor vertical fov (ROOM.fovDeg); the avatar's head stays in frame from about 3 m away.
+ *       Pinned within ROOM.pinFrom (1.7 m) of a wall the pose is solved by SA.camera.tightView so head, torso and legs stay above the hotbar (AS-0577);
+ *       o.hudTop (fraction of the height) says where the hotbar starts.
  *   SA.camera.ROOM  the tuning numbers.
  */
 (function (root) {
@@ -18,7 +20,7 @@
   // AS-0453: dipDeg 10 and fovDeg 76 (were 7 / 70): from 4 m up the avatar sat low and its hips / knees hid behind the hotbar; this lifts it
   // clear of the HUD (tablet and desktop) while the frame's top edge still reaches the ceiling inside the room (test/camera-verify.test.js).
   // minEye / kneeRise: pinned against a wall the camera comes down (kneeRise m of height per metre behind the avatar, never below minEye).
-  var ROOM = { eyeAbove: 4.0, dipDeg: 10, fovDeg: 76, minEye: 1.5, kneeRise: 0.85 };
+  var ROOM = { eyeAbove: 4.0, dipDeg: 10, fovDeg: 76, minEye: 1.5, kneeRise: 0.85, pinFrom: 1.7, pinTo: 1.2, kneeY: 0.28 };
 
   function num(v, fallback) { return typeof v === 'number' && isFinite(v) ? v : fallback; }
 
@@ -31,9 +33,25 @@
     var above = Math.min(num(o.eyeAbove, ROOM.eyeAbove), Math.max(ROOM.minEye, 0.28 + ROOM.kneeRise * pd));
     var eyeY = Math.min(room.y0 + above, room.y1 - num(C.DEFAULTS.ceilMargin, 0.5));
     var hd = Math.hypot(num(look && look.x, 0) - num(eye && eye.x, 0), num(look && look.z, 0) - num(eye && eye.z, 0));
-    return { eyeY: eyeY, lookY: eyeY - Math.max(hd, 1) * Math.tan(num(o.dipDeg, ROOM.dipDeg) * RAD), fovDeg: num(o.fovDeg, ROOM.fovDeg) };
+    var res = { eyeY: eyeY, lookY: eyeY - Math.max(hd, 1) * Math.tan(num(o.dipDeg, ROOM.dipDeg) * RAD), fovDeg: num(o.fovDeg, ROOM.fovDeg) };
+    // AS-0577: pinned closer than ~1.7 m to a wall no plain height shows the whole body, so solve the pose (SA.camera.tightView) for head AND
+    // knees above the hotbar, eased in as the camera gets closer. o.hudTop: the top of the bottom HUD as a fraction of the height.
+    var w = pinWeight(pd);
+    if (w > 0 && C.tightView) {
+      var tv = C.tightView(pd, { fov: res.fovDeg, hudTop: o.hudTop, low: ROOM.kneeY });
+      var ty = Math.min(room.y0 + tv.camY, room.y1 - num(C.DEFAULTS.ceilMargin, 0.5)), tl = ty - Math.max(hd, 1) * Math.tan(tv.axisDeg * RAD);   // under the ceiling
+      res = { eyeY: eyeY + (ty - eyeY) * w, lookY: res.lookY + (tl - res.lookY) * w, fovDeg: res.fovDeg + tv.fovAdd * w };
+    }
+    return res;
+  }
+
+  /** 0 while the camera is >= ROOM.pinFrom behind the avatar, 1 at ROOM.pinTo or closer; smooth in between. */
+  function pinWeight(back) {
+    var t = Math.max(0, Math.min(1, (ROOM.pinFrom - num(back, ROOM.pinFrom)) / (ROOM.pinFrom - ROOM.pinTo)));
+    return t * t * (3 - 2 * t);
   }
 
   C.roomView = roomView;
+  C.roomPinWeight = pinWeight;
   C.ROOM = ROOM;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -129,7 +129,7 @@ test('every feed vocab key (number:un/una, phrase:y, foodsg:*, foodpl:*) is in t
     assert.ok(isCoreKey(k), k + ' is a core key');
     assert.ok(planned.clips[k], k + ' is planned');
   }
-  assert.ok(!isCoreKey('number:3'));
+  assert.ok(isCoreKey('number:3'), 'counts are spoken by clues, care asks and the census (AS-0646)');
 });
 
 test('day/night greeting keys are in the manifest, core and planned (AS-0370)', () => {
@@ -145,7 +145,7 @@ test('day/night greeting keys are in the manifest, core and planned (AS-0370)', 
     assert.equal(planned.clips[k], 'assets/voice/' + clipName(k) + '.m4a', k + ' is planned in --core');
     assert.ok(full.clips[k], k + ' is planned in a full run');
   }
-  assert.ok(!isCoreKey('thing:huevo'), 'other thing: keys stay full-run only');
+  assert.ok(isCoreKey('thing:huevo'), 'every thing: key is spoken by a mission step (AS-0646)');
 });
 
 test('item:, found: and phrase:yapuedevolar keys are in the manifest, core and planned', () => {
@@ -222,7 +222,7 @@ test('manifest includes vocab keys from props.js, clues.js and clue-levels.js, w
   const gameKeys = SA.data.all('vocab').map((v) => v.key).filter((k) => /^(prop|adj):/.test(k));
   assert.ok(gameKeys.length >= 5);
   for (const k of gameKeys) assert.ok(keys.includes(k), k + ' is in the voice manifest');
-  assert.ok(!isCoreKey('prop:arbol') && !isCoreKey('adj:largas'));
+  assert.ok(isCoreKey('prop:arbol') && isCoreKey('adj:largas'), 'prop: and adj: keys are spoken at run time (AS-0646)');
 });
 
 test('generate falls back to aiff + afconvert when say cannot write AAC', () => {
@@ -470,7 +470,9 @@ test('the planned core clip set fits SIZE_BUDGET at the committed per-clip size 
   assert.ok(k > 0 && base > 0, 'the fit has a positive base and slope: ' + fit);
   // Committed clips count at their real size; only the clips still to render use the fitted estimate.
   const sizeOf = new Map(files.map((f, i) => ['assets/voice/' + f, bufs[i].length]));
-  const total = MARGIN * keys.reduce((s, key) => s + (sizeOf.get(planned.clips[key]) ?? base + k * spoken(es.get(key))), 0);
+  // Keys that say the same words share one clip file (AS-0646), so each planned path counts once.
+  const uniq = [...new Map(keys.map((key) => [planned.clips[key], key])).values()];
+  const total = MARGIN * uniq.reduce((s, key) => s + (sizeOf.get(planned.clips[key]) ?? base + k * spoken(es.get(key))), 0);
   assert.ok(total <= SIZE_BUDGET, `estimated core set ${Math.round(total)} B > ${SIZE_BUDGET} (${fit})`);
 });
 

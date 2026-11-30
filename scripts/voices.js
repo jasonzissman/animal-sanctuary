@@ -3,7 +3,8 @@
 // (game/data/vocab.js) with the macOS `say` command to assets/voice/<file>.m4a and writes the clip paths into
 // the generated game/data/voice-clips.js, which SA.vocab.applyClips() turns into entry.clip so SA.audio.say plays
 // the clip (keys without a clip keep falling back to speechSynthesis).
-//   node scripts/voices.js [--force] [--core] [--voice Paulina] [--list] [--only key,key,...]
+//   node scripts/voices.js [--force] [--core] [--voice Paulina] [--list [--missing]] [--only key,key,...]
+//   --list --missing  print each planned key (with its clip path) that has no clip file on disk, then a count; renders nothing
 //   --force  re-render clips that already exist      --core  only parts, animals, biomes, phrases, foods, items and finds (plus a few
 //            single keys: number:un/una and the census plural verbs, diet adjectives, colours and singular movement verbs)
 //   --voice  use this voice instead of auto-picking  --list  print the planned clips and exit
@@ -22,7 +23,12 @@ import { stripFree } from './voice-trim.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const CLIP_DIR = 'assets/voice';
 export const CLIPS_FILE = 'game/data/voice-clips.js';
-export const CORE_GROUPS = ['part', 'partbare', 'animal', 'animalbare', 'biome', 'phrase', 'foodsg', 'foodpl', 'item', 'found', 'avatar'];
+// Every vocab group the game speaks (AS-0646). Besides the groups say() names literally, the runtime builds keys in these
+// families: adj: agreement forms (clues, census, avatar), number: counts, thing: mission nouns, prop: habitat props and
+// food: care foods. The shipped manifest has no group the game never speaks, so --core plans every key; the size budget
+// below is met by the trimmed clips, not by leaving a spoken key to the speechSynthesis fallback.
+export const CORE_GROUPS = ['part', 'partbare', 'animal', 'animalbare', 'biome', 'phrase', 'foodsg', 'foodpl', 'food', 'item', 'found', 'avatar',
+  'thing', 'number', 'adj', 'prop', 'size', 'color', 'movement', 'diet'];
 // Single keys of otherwise non-core groups that feed prompts speak ("una zanahoria"); other numbers stay full-run only.
 // Census keys (AS-0340/0343): the plural movement verbs and the four agreeing forms of each diet adjective are spoken
 // in the census mission list ("dos que nadan"); phrase:animal/animales/que are already core through the phrase group.
@@ -61,9 +67,12 @@ export const AVATAR_KEYS = [
   ...['azul', 'verde', 'rosa', 'naranja', 'gris'].flatMap((w) => ['adj:' + w, 'adj:' + w + (/[ae]$/.test(w) ? 's' : 'es')]),
   'adj:marrón', 'adj:marrones'
 ];
+// Keys in a spoken group that the game provably never says (a test checks that no game/ source names them), so they stay out of the
+// plan: the puppy is only ever called "mojado" then "seco" (mission-log), never the other wet/dry forms, and counts start at 1.
+export const UNSPOKEN_KEYS = ['number:0', ...['mojada', 'mojados', 'mojadas', 'seca', 'secos', 'secas'].map((w) => 'adj:' + w)];
 export const CORE_KEYS = ['number:un', 'number:una', ...CENSUS_KEYS, ...CENSUS_TICK_KEYS, ...NIGHT_KEYS, ...AVATAR_KEYS];
 /** True when a vocab key belongs in the core (classroom) clip set. */
-export const isCoreKey = (key) => CORE_GROUPS.includes(key.split(':')[0]) || CORE_KEYS.includes(key);
+export const isCoreKey = (key) => !UNSPOKEN_KEYS.includes(key) && (CORE_GROUPS.includes(key.split(':')[0]) || CORE_KEYS.includes(key));
 // Unchanged (AS-0588): the core set fits it by trimming padding from each clip (scripts/voice-trim.js), not by raising it.
 export const SIZE_BUDGET = 3 * 1024 * 1024;
 const PREFERRED = ['paulina', 'monica'];
@@ -155,6 +164,18 @@ export function renderClip({ exec, voice, text, dest, tmpDir }) {
 }
 
 /**
+ * Keys that say the same words share one clip (AS-0646): "el árbol" is item:arbol, prop:arbol and thing:arbol. Returns a Map of
+ * aliased key -> the key whose clip it reuses. A key that already has its own clip keeps it; otherwise the first key of a text owns it.
+ */
+export function sharedClips(entries, hasClip) {
+  const text = (e) => e.es.trim().toLowerCase();
+  const owner = new Map(), alias = new Map();
+  for (const e of entries) if (!owner.has(text(e)) || (hasClip(e) && !hasClip(owner.get(text(e))))) owner.set(text(e), e);
+  for (const e of entries) { const o = owner.get(text(e)); if (o !== e && !hasClip(e)) alias.set(e.key, o.key); }
+  return alias;
+}
+
+/**
  * Generates missing clips and rewrites game/data/voice-clips.js.
  * Options: root, force, core, voice, only, listOnly, exec (default child_process.execFileSync), log.
  * Returns { voice, rendered, skipped, failed, bytes, clips }.
@@ -171,11 +192,13 @@ export function generate({ root = ROOT, force = false, core = false, voice = nul
   }
   const outDir = path.join(root, CLIP_DIR);
   const result = { voice: null, rendered: 0, skipped: 0, failed: [], bytes: 0, clips: {} };
+  const exists = (e) => fs.existsSync(path.join(outDir, clipName(e.key) + '.m4a'));
+  const alias = core ? sharedClips(entries, exists) : new Map();
   if (listOnly) {
-    entries.forEach((e) => { result.clips[e.key] = `${CLIP_DIR}/${clipName(e.key)}.m4a`; });
+    entries.forEach((e) => { result.clips[e.key] = `${CLIP_DIR}/${clipName(alias.get(e.key) || e.key)}.m4a`; });
     return result;
   }
-  const exists = (e) => fs.existsSync(path.join(outDir, clipName(e.key) + '.m4a'));
+  entries = entries.filter((e) => !alias.has(e.key));   // an aliased key reuses its twin's clip: nothing to render
   const wanted = (k) => !only || only.some((p) => (p.endsWith("*") ? k.startsWith(p.slice(0, -1)) : k === p));
   const todo = entries.filter((e) => wanted(e.key) && (force || !exists(e)));
   if (todo.length) {
@@ -208,21 +231,34 @@ export function generate({ root = ROOT, force = false, core = false, voice = nul
   }
   // The generated file lists every clip that exists on disk (not just the ones rendered this run).
   for (const e of loadManifest(root)) {
-    const file = path.join(outDir, clipName(e.key) + '.m4a');
+    const file = path.join(outDir, clipName(alias.get(e.key) || e.key) + '.m4a');
     if (fs.existsSync(file)) {
       const raw = fs.readFileSync(file);
       const slim = stripFree(raw); // clips rendered before AS-0588 still carry the padding box
       if (slim !== raw) fs.writeFileSync(file, slim);
-      result.clips[e.key] = `${CLIP_DIR}/${clipName(e.key)}.m4a`;
-      result.bytes += fs.statSync(file).size;
+      result.clips[e.key] = `${CLIP_DIR}/${clipName(alias.get(e.key) || e.key)}.m4a`;
+      if (!alias.has(e.key)) result.bytes += fs.statSync(file).size;
     }
   }
   fs.writeFileSync(path.join(root, CLIPS_FILE), renderClipsJs(result.clips));
   return result;
 }
 
+/** Planned keys whose clip file is not on disk: [{ key, path }] (the "still to render" list, e.g. before a re-render). */
+export function missingClips(opts = {}) {
+  const root = opts.root || ROOT;
+  const plan = generate({ ...opts, root, listOnly: true, exec: () => { throw new Error('voices: --missing never renders'); } });
+  return Object.entries(plan.clips).filter(([, p]) => !fs.existsSync(path.join(root, p))).map(([key, p]) => ({ key, path: p }));
+}
+
 function main(argv) {
   const opts = { force: argv.includes('--force'), core: argv.includes('--core'), listOnly: argv.includes('--list'), log: console.log };
+  if (opts.listOnly && argv.includes('--missing')) {   // node scripts/voices.js --list --missing [--core]: planned keys with no clip file
+    const missing = missingClips({ core: opts.core });
+    missing.forEach((m) => console.log(m.key + '\t' + m.path));
+    console.log(missing.length + ' planned keys have no clip');
+    return 0;
+  }
   const oi = argv.indexOf('--only');
   if (oi >= 0) opts.only = String(argv[oi + 1] || '').split(',').filter(Boolean);
   const vi = argv.indexOf('--voice');

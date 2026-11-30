@@ -57,6 +57,7 @@ globalThis.SA_MANIFEST = {
     'game/sleep.js',
     'game/npc.js',
     'game/player.js',
+    'game/debug.js',
     'game/forest-paths.js',
     'game/forest-streams.js',
     'game/fallen-logs.js',

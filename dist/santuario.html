@@ -6221,6 +6221,37 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
+// Debug-only teleport (AS-0590): open index.html#at=x,z to start the player at that ground point (so a browser tool can
+// reach e.g. the giant canopies). Pure parsing here; the camera rig registers the real teleport. No network, no UI, and
+// with no (or a malformed) hash nothing happens, so normal play is unchanged.
+(function (root) {
+  'use strict';
+  var SA = root.SA = root.SA || {};
+  var handler = null;
+
+  /** '#at=10.4,9.2' (also '#a=1&at=-3,4') -> { x, z }, or null for anything missing, malformed or non-finite. */
+  function parseAt(hash) {
+    if (typeof hash !== 'string') return null;
+    var m = /(?:^#?|&)at=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:&|$)/.exec(hash);
+    if (!m) return null;
+    var x = parseFloat(m[1]), z = parseFloat(m[2]);
+    return isFinite(x) && isFinite(z) ? { x: x, z: z } : null;
+  }
+
+  /** The camera rig registers fn(x, z); until then (and for bad input) teleport does nothing and returns false. */
+  function setHandler(fn) { handler = typeof fn === 'function' ? fn : null; }
+  function teleport(x, z) {
+    if (!handler || typeof x !== 'number' || typeof z !== 'number' || !isFinite(x) || !isFinite(z)) return false;
+    handler(x, z);
+    return true;
+  }
+  /** Applies a location hash once at boot; true when it teleported. */
+  function applyHash(hash) { var p = parseAt(hash); return p ? teleport(p.x, p.z) : false; }
+
+  SA.debug = { parseAt: parseAt, teleport: teleport, setHandler: setHandler, applyHash: applyHash };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
 /* SA.forestPaths: pure, seeded layout of the winding dirt paths through the bosque (no THREE, no DOM; node:vm tested). AS-0300.
  * Load after game/map.js. game/station.js and game/player.js are optional (the paths keep clear of the station and the spawn).
  *
@@ -13340,6 +13371,12 @@
       /** 'up' | 'down' | null: which climb button to show right now (the icon-only UI polls this each frame). */
       climbPrompt: function () { return SA.climb.prompt(player, trees()); },
       toggleClimb: toggleClimb,
+      /** AS-0590 debug: stand on the ground at (x, z) (pushed out of solids) and re-seat the chase camera behind. */
+      teleport: function (x, z) {
+        if (!isFinite(x) || !isFinite(z)) return;
+        player = SA.climb.step({ x: x, z: z, heading: player.heading }, {}, 0, obstacles());
+        state = C.chaseStart(player, B); offset = 0; camY = player.y || 0; clearK = 1;
+      },
       /** { tree, progress 0..1 } while the player pushes into a climbable trunk (the filling ring), else null. */
       autoClimb: function () { return autoTimer && autoTimer.tree && autoTimer.progress > 0 ? { tree: autoTimer.tree, progress: autoTimer.progress } : null; },
       /** The touch jump button: a fresh Space press (two taps = hop + double jump). None up a tree or once both hops are used. */
@@ -41614,6 +41651,10 @@
     function report(source, e) {
       if (root.SAT) root.SAT.track('error', { message: String(e && e.message).slice(0, 200), source: source, line: 0, stack: String(e && e.stack).slice(0, 500) });
     }
+    // AS-0590 debug: index.html#at=x,z starts the player there (no hash, or a malformed one: nothing changes).
+    try {
+      if (SA.debug && stage.rig && stage.rig.teleport) { SA.debug.setHandler(stage.rig.teleport); SA.debug.applyHash(root.location && root.location.hash); }
+    } catch (e) { report('debug.teleport', e); }
     var ctl = null, unlocks = null, hintFlow = null;
     // A soft pop on every animal / body-part pick (wrong picks also get their boing from the round/care controllers).
     try { SA.pickSfx.install(); } catch (e) { report('pickSfx.start', e); }

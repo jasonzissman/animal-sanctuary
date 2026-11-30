@@ -18,6 +18,10 @@
     function report(source, e) {
       if (root.SAT) root.SAT.track('error', { message: String(e && e.message).slice(0, 200), source: source, line: 0, stack: String(e && e.stack).slice(0, 500) });
     }
+    // AS-0590 debug: index.html#at=x,z starts the player there (no hash, or a malformed one: nothing changes).
+    try {
+      if (SA.debug && stage.rig && stage.rig.teleport) { SA.debug.setHandler(stage.rig.teleport); SA.debug.applyHash(root.location && root.location.hash); }
+    } catch (e) { report('debug.teleport', e); }
     var ctl = null, unlocks = null, hintFlow = null;
     // A soft pop on every animal / body-part pick (wrong picks also get their boing from the round/care controllers).
     try { SA.pickSfx.install(); } catch (e) { report('pickSfx.start', e); }

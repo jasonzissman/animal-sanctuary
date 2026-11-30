@@ -1113,6 +1113,12 @@ current; when your change sets or changes something future tickets must follow, 
   step an `at` (or by extending `SA.missionSpawn.target`); never special-case a mission here.** It is separate from the Scout & Spot hint
   arrow (`SA.hintFlow`), which is idle while a mission runs.
 
+## Debug teleport (AS-0590)
+
+`index.html#at=x,z` starts the player on the ground at that point (`SA.debug.teleport(x, z)` does the same at runtime;
+`game/debug.js`, registered by `camera-rig.js`'s `teleport`). No hash or a malformed one changes nothing. For browser
+checks of the giant canopies at (10.4, 9.2), (30.6, -5.6), (45.4, -22.9), (46.6, 25.8); it adds no UI or network calls.
+
 ## Unchanged from the spec
 
 Visual-first and low-reading, correct Spanish grammar agreement, never punish, original Easter-egg creatures (no

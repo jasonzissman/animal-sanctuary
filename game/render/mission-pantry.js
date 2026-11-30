@@ -31,6 +31,7 @@
         tree.position.set(cur.tree.x, cur.tree.y, cur.tree.z);
         tree.rotation.y = cur.tree.face;
         group.add(tree);
+        if (opts.onProp) opts.onProp(tree);   // AS-0587: the hollow tree casts the sun shadow (optional hook)
       }
       cur.family.forEach(function (f, i) {
         var spec = SA.data.get('animals', f.animal);

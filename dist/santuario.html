@@ -36666,6 +36666,90 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
+/* SA.targetRing (AS-0626): pure logic for the soft ground ring under the current mission step's target. No THREE, no DOM.
+ * When the compass arrow is hidden because the target is near and on screen (SA.compass reason 'near'), nothing else marks the
+ * target in 3D, so a small ring fades in on the ground there. It never shows while the arrow shows; no text.
+ *
+ *   SA.targetRing.wanted({ target, arrow, reason }) -> bool   target = SA.missionRuntime.target() ({x,z,role,id}) | null;
+ *       arrow = the compass result's `show`; reason = its `reason`. True only with a target, the arrow hidden AND reason 'near'
+ *       (near and on screen: 'reached' / 'none' / off-screen / far all say no).
+ *   SA.targetRing.create() -> r;  r.update(dt, { target, arrow, reason }) -> { opacity, x, z, visible }
+ *       fades opacity 0..MAX in (FADE_IN s) and out (FADE_OUT s); a different target (role + id) or no target drops the ring at once,
+ *       so it never lingers into the next step or after the mission ends.
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA = root.SA || {};
+  var MAX = 0.6, FADE_IN = 0.5, FADE_OUT = 0.35;
+
+  function finite(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
+  function valid(t) { return !!t && typeof t.x === 'number' && isFinite(t.x) && typeof t.z === 'number' && isFinite(t.z); }
+
+  function wanted(o) {
+    return !!o && valid(o.target) && o.arrow === false && o.reason === 'near';
+  }
+
+  function create() {
+    var op = 0, key = null, x = 0, z = 0;
+    return {
+      update: function (dt, o) {
+        dt = Math.max(0, finite(dt, 0));
+        var t = o && o.target, k = valid(t) ? String(t.role) + ':' + String(t.id) : null;
+        if (k !== key) { key = k; op = 0; }
+        if (valid(t)) { x = t.x; z = t.z; }
+        if (wanted(o)) op = Math.min(MAX, op + MAX * dt / FADE_IN);
+        else op = Math.max(0, op - MAX * dt / FADE_OUT);
+        return { opacity: op, x: x, z: z, visible: op > 0.001 };
+      },
+    };
+  }
+
+  SA.targetRing = { MAX: MAX, FADE_IN: FADE_IN, FADE_OUT: FADE_OUT, wanted: wanted, create: create };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* SA.render.createTargetRing(THREE, { scene }) -> { mesh, update(state, dt) }   (AS-0626)
+ * A soft flat warm-yellow ground ring (a faint disc under a thin ring) at the current mission target while the compass arrow
+ * is hidden. `state` is SA.targetRing's { opacity, x, z, visible }; it breathes gently. Made once, never raycast, no text.
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA;
+  SA.render = SA.render || {};
+  var INNER = 1.1, OUTER = 1.5, DISC = 1.5, LIFT = 0.1, SEGMENTS = 40;
+
+  SA.render.createTargetRing = function (THREE, opts) {
+    var group = new THREE.Group();
+    function flat(geo, color, k) {
+      var m = new THREE.MeshBasicMaterial({ color: color, side: THREE.DoubleSide, transparent: true, opacity: 0, depthWrite: false, fog: false });
+      var mesh = new THREE.Mesh(geo, m);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.raycast = function () {};
+      mesh.userData.k = k;
+      group.add(mesh);
+      return mesh;
+    }
+    var parts = [flat(new THREE.RingGeometry(INNER, OUTER, SEGMENTS), 0xffe27a, 1), flat(new THREE.CircleGeometry(DISC, SEGMENTS), 0xfff3b0, 0.35)];
+    group.visible = false;
+    opts.scene.add(group);
+    var clock = 0;
+    return {
+      mesh: group,
+      update: function (st, dt) {
+        clock += Math.max(0, dt || 0);
+        if (!st || !st.visible) { group.visible = false; return; }
+        var y = SA.map && SA.map.groundHeight ? SA.map.groundHeight(st.x, st.z) : 0;
+        group.position.set(st.x, y + LIFT, st.z);
+        var s = 1 + 0.06 * Math.sin(clock * 3);
+        group.scale.set(s, 1, s);
+        parts.forEach(function (p) { p.material.opacity = st.opacity * p.userData.k; });
+        group.visible = true;
+      },
+    };
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
 /* SA.compassView.create({ doc, runtime?, rig, camera, track? }) -> { update(dt) }: the mission compass arrow (AS-0228).
  * One big soft arrow near the top centre that points toward the current mission step's world target (SA.missionRuntime.target()),
  * turning with the camera every frame (pure maths: SA.compass). It pulses and shrinks a little when the target is close, hides when
@@ -42201,7 +42285,7 @@
         });
       }
     } catch (e) { report('idle.start', e); }
-    var nudge = { pulse: false, t: 0 }, arrowShown = false, idleDrive = null;
+    var nudge = { pulse: false, t: 0 }, arrowShown = false, arrowReason = 'none', idleDrive = null;
     // AS-0625: when the arrow is hidden (a noArrow step, or the target is near and on screen) the same pulse glows the target or beats the 🔊 pill.
     try {
       if (SA.idleNudge && SA.idleNudge.driver && SA.stuckNudge) {
@@ -42216,6 +42300,14 @@
     var compass = null;
     try { if (SA.compassView) compass = SA.compassView.create({ doc: root.document, runtime: rt, rig: stage.rig, camera: stage.camera, nudge: function () { return nudge; } }); }
     catch (e) { report('compass.start', e); }
+    // Target ring (AS-0626): a soft ground ring at the step's target while the arrow is hidden because the target is near and on screen.
+    var ringLogic = null, ringView = null, ringTarget = null;
+    try {
+      if (SA.targetRing && SA.render && SA.render.createTargetRing && root.THREE) {
+        ringLogic = SA.targetRing.create();
+        ringView = SA.render.createTargetRing(root.THREE, { scene: stage.scene });
+      }
+    } catch (e) { report('targetRing.start', e); }
     // Your animal friend also leads the way to the compass target and the faint hint pointer's target (AS-0385).
     var friendLead = null;
     try { if (SA.friendLead) friendLead = SA.friendLead.create({ runtime: rt, getPlayer: function () { return stage.rig.getPlayer(); } }); }
@@ -42461,7 +42553,14 @@
       if (ctl && ctl.updateTasks) { try { ctl.updateTasks(); } catch (e) { ctl.updateTasks = null; report('taskGate.update', e); } }
       if (ctl && ctl.updatePill) { try { ctl.updatePill(); } catch (e) { ctl.updatePill = null; report('missionPill.update', e); } }
       if (idle) { try { nudge = idle.update(dt, { pos: stage.rig.getPlayer(), busy: SA.picking.isPaused() }); } catch (e) { idle = null; nudge = { pulse: false, t: 0 }; report('idle.update', e); } }
-      if (compass) { try { var cres = compass.update(dt); arrowShown = !!(cres && cres.show); } catch (e) { compass = null; arrowShown = false; report('compass.update', e); } }
+      if (compass) { try { var cres = compass.update(dt); arrowShown = !!(cres && cres.show); arrowReason = cres && cres.reason || 'none'; } catch (e) { compass = null; arrowShown = false; arrowReason = 'none'; report('compass.update', e); } }
+      if (ringLogic && ringView) {
+        try {
+          ringTarget = rt && rt.target ? rt.target() : null;
+          var rs = ringLogic.update(dt, { target: ringTarget, arrow: arrowShown, reason: arrowReason });
+          ringView.update(rs, dt);
+        } catch (e) { ringLogic = null; if (ringView) ringView.mesh.visible = false; report('targetRing.update', e); }
+      }
       if (idleDrive) { try { idleDrive.update(nudge, arrowShown); } catch (e) { idleDrive = null; report('idle.drive', e); } }
       if (hintCompass) { try { hintCompass.update(dt); } catch (e) { hintCompass = null; report('hintCompass.update', e); } }
       if (friendLead) { try { friendLead.update(dt); } catch (e) { friendLead = null; report('friendLead.update', e); } }

@@ -159,7 +159,7 @@
         });
       }
     } catch (e) { report('idle.start', e); }
-    var nudge = { pulse: false, t: 0 }, arrowShown = false, idleDrive = null;
+    var nudge = { pulse: false, t: 0 }, arrowShown = false, arrowReason = 'none', idleDrive = null;
     // AS-0625: when the arrow is hidden (a noArrow step, or the target is near and on screen) the same pulse glows the target or beats the 🔊 pill.
     try {
       if (SA.idleNudge && SA.idleNudge.driver && SA.stuckNudge) {
@@ -174,6 +174,14 @@
     var compass = null;
     try { if (SA.compassView) compass = SA.compassView.create({ doc: root.document, runtime: rt, rig: stage.rig, camera: stage.camera, nudge: function () { return nudge; } }); }
     catch (e) { report('compass.start', e); }
+    // Target ring (AS-0626): a soft ground ring at the step's target while the arrow is hidden because the target is near and on screen.
+    var ringLogic = null, ringView = null, ringTarget = null;
+    try {
+      if (SA.targetRing && SA.render && SA.render.createTargetRing && root.THREE) {
+        ringLogic = SA.targetRing.create();
+        ringView = SA.render.createTargetRing(root.THREE, { scene: stage.scene });
+      }
+    } catch (e) { report('targetRing.start', e); }
     // Your animal friend also leads the way to the compass target and the faint hint pointer's target (AS-0385).
     var friendLead = null;
     try { if (SA.friendLead) friendLead = SA.friendLead.create({ runtime: rt, getPlayer: function () { return stage.rig.getPlayer(); } }); }
@@ -419,7 +427,14 @@
       if (ctl && ctl.updateTasks) { try { ctl.updateTasks(); } catch (e) { ctl.updateTasks = null; report('taskGate.update', e); } }
       if (ctl && ctl.updatePill) { try { ctl.updatePill(); } catch (e) { ctl.updatePill = null; report('missionPill.update', e); } }
       if (idle) { try { nudge = idle.update(dt, { pos: stage.rig.getPlayer(), busy: SA.picking.isPaused() }); } catch (e) { idle = null; nudge = { pulse: false, t: 0 }; report('idle.update', e); } }
-      if (compass) { try { var cres = compass.update(dt); arrowShown = !!(cres && cres.show); } catch (e) { compass = null; arrowShown = false; report('compass.update', e); } }
+      if (compass) { try { var cres = compass.update(dt); arrowShown = !!(cres && cres.show); arrowReason = cres && cres.reason || 'none'; } catch (e) { compass = null; arrowShown = false; arrowReason = 'none'; report('compass.update', e); } }
+      if (ringLogic && ringView) {
+        try {
+          ringTarget = rt && rt.target ? rt.target() : null;
+          var rs = ringLogic.update(dt, { target: ringTarget, arrow: arrowShown, reason: arrowReason });
+          ringView.update(rs, dt);
+        } catch (e) { ringLogic = null; if (ringView) ringView.mesh.visible = false; report('targetRing.update', e); }
+      }
       if (idleDrive) { try { idleDrive.update(nudge, arrowShown); } catch (e) { idleDrive = null; report('idle.drive', e); } }
       if (hintCompass) { try { hintCompass.update(dt); } catch (e) { hintCompass = null; report('hintCompass.update', e); } }
       if (friendLead) { try { friendLead.update(dt); } catch (e) { friendLead = null; report('friendLead.update', e); } }

@@ -315,6 +315,8 @@ globalThis.SA_MANIFEST = {
     'game/ui/envelope-fly.js',
     'game/idle-nudge.js',
     'game/compass.js',
+    'game/target-ring.js',
+    'game/render/target-ring.js',
     'game/ui/compass-view.js',
     'game/ui/race-count-view.js',
     'game/render/pop-puff.js',

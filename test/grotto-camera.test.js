@@ -45,9 +45,11 @@ for (const dirName of ['in', 'out']) {
         assert.equal(v.tunnel.every((m) => m.visible), !hidden);
         if (last !== null && hidden !== last) flips++;
         last = hidden;
-        if (Math.abs(lx + 0.5) > 0.01) assert.equal(hidden, lx < -0.5, `${s.id} ${dirName} lx ${lx}: the rock is hidden behind the curtain and shown in front of it (no flicker at the cave mouth)`);
+        // Hysteresis (AS-0606): walking in the rock hides at the curtain's back (-0.5); walking out it shows again only SHOW_SLACK (0.5) further out.
+        const edge = sgn < 0 ? -0.5 : 0;
+        if (Math.abs(lx - edge) > 0.01) assert.equal(hidden, lx < edge, `${s.id} ${dirName} lx ${lx}: the rock is hidden behind the curtain and shown in front of it (no flicker at the cave mouth)`);
         const eye = eyeAt(s, lx, sgn), head = { x: lx, y: eye.groundY + 1.45, z: 0 };
-        if (!hidden && lx >= -0.25) assert.equal(SH.blocked(s, eye, head), false, `${s.id} ${dirName} lx ${lx}: drawn rock does not hide the player from the camera (eye ${JSON.stringify(eye)})`);
+        if (!hidden && lx >= -0.5) assert.equal(SH.blocked(s, eye, head), false, `${s.id} ${dirName} lx ${lx}: drawn rock does not hide the player from the camera (eye ${JSON.stringify(eye)})`);
       }
       assert.equal(flips, 1, `${s.id} ${dirName}: one toggle, at the curtain`);
     }

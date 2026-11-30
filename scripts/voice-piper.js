@@ -7,7 +7,7 @@ import path from 'node:path';
 
 export const DEFAULT_LENGTH_SCALE = 1.1;       // Piper speaking speed: >1 is slower; kids need it a touch slow
 export const DEFAULT_SENTENCE_SILENCE = 0.15;  // seconds of silence Piper adds after each sentence (keeps clips short)
-export const AAC_BITRATE = '40000';            // mono speech at 22.05 kHz: small, still clean
+export const AAC_BITRATE = '28000';            // mono speech at 22.05 kHz: keeps the full 580-clip set inside SIZE_BUDGET
 
 /** Validates the piper options; throws a clear Error (never a crash deeper in) when --piper/--model are missing. */
 export function checkPiper(opts = {}) {

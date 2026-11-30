@@ -5292,13 +5292,14 @@
  *       that sit between the camera and the avatar (nearer than `aim`, the point the camera looks at). Solids the avatar hugs (a tree it
  *       stands next to, the station it is inside) are skipped, so they never push the camera into the avatar.
  *   SA.camera.coverClear(player, want, obstacles, walls, o?) -> distance (0..full) along the player -> want line the camera may go and
- *       still cover <= o.maxCover (COVER.max) of the view; shorter only when needed (never below COVER.minKeep of the full distance).
- *   SA.camera.COVER  { max: 0.3, steps: 10, minKeep: 0.25, hug: 0.6 }
+ *       still cover <= o.maxCover (COVER.max) of the view; shorter only when needed (never below COVER.minKeep of the full distance, nor
+ *       below min(full, o.minDist = COVER.minDist) so the avatar's head stays in frame, AS-0655).
+ *   SA.camera.COVER  { max: 0.3, steps: 10, minKeep: 0.25, hug: 0.6, minDist: 2.2 }
  */
 (function (root) {
   'use strict';
   var SA = root.SA, C = SA.camera, RAD = Math.PI / 180;
-  var COVER = { max: 0.3, steps: 10, minKeep: 0.25, hug: 0.6 };
+  var COVER = { max: 0.3, steps: 10, minKeep: 0.25, hug: 0.6, minDist: 2.2 };
 
   function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
 
@@ -5362,11 +5363,15 @@
     (Array.isArray(obstacles) ? obstacles : []).forEach(function (ob) {
       if (ob && Math.hypot(num(ob[0], 1e9) - px, num(ob[1], 1e9) - pz) < full + num(ob[2], 0) + 2) near.push(ob);
     });
+    // AS-0655: foliage never pulls the camera closer than minDist (SA.camera.tightView keeps head + torso above the hotbar from there);
+    // a camera that close is better than one so close the head leaves the top of the screen.
+    var floor = Math.min(full, Math.max(full * COVER.minKeep, num(o && o.minDist, COVER.minDist)));
     for (var i = 0; i <= COVER.steps; i++) {
       var f = 1 - i / COVER.steps * (1 - COVER.minKeep), cam = { x: px + dx * f, z: pz + dz * f };
+      if (full * f <= floor) return floor;
       if (viewCover(cam, player, player, near, walls, o) <= max) return full * f;
     }
-    return full * COVER.minKeep;
+    return floor;
   }
 
   C.viewCover = viewCover;
@@ -13421,6 +13426,8 @@
   SA.render.createCameraRig = function (THREE, canvas, camera, hooks) {
     var C = SA.camera, B = SA.map.BOUNDS;
     var CLIMB_EASE = { clearInRate: C.DEFAULTS.clearInRate, clearOutRate: 8 };   // AS-0547: up a tree the camera reaches back out fast
+    // AS-0655: trunks and props never pull the camera closer than COVER.minDist (the head would leave the top of the screen); walls still can.
+    var CLEAR_OPTS = C.COVER ? Object.assign({}, C.DEFAULTS, { minClear: Math.max(C.DEFAULTS.minClear, C.COVER.minDist) }) : null;
     var threshold = (SA.picking && SA.picking.DRAG_THRESHOLD) || 10;
     // hooks.chase = { obstacles() -> [[x, z, r], ...] }: WASD/arrows walk the SA.player avatar (up/down = walk,
     // left/right = turn), the camera follows from behind, Q/E/R/F and drags swing it round the player, and pan gestures
@@ -13697,7 +13704,7 @@
         var inside = !!(SA.station && SA.station.room && !player.climb && C.inRoom(player, SA.station.room()));
         roomK += ((inside ? 1 : 0) - roomK) * (1 - Math.exp(-4 * Math.min(dt, 0.1)));
         var want = C.chasePosition(framed(), player), full = Math.hypot(want.x - player.x, want.z - player.z);
-        var kept = full > 1e-6 ? C.clearPath(player, want, player.climb ? [] : obs, null, player.climb || !SA.station ? [] : SA.station.layout().walls) / full : 1;   // up a tree: nothing in the way
+        var kept = full > 1e-6 ? C.clearPath(player, want, player.climb ? [] : obs, CLEAR_OPTS, player.climb || !SA.station ? [] : SA.station.layout().walls) / full : 1;   // up a tree: nothing in the way
         if (kept > 0 && full > 1e-6 && SA.station && SA.station.room && !player.climb) kept = Math.min(kept, C.roomClear(player, want, SA.station.room()) / full);   // AS-0519: inside the room, wall to wall
         // AS-0638: a trunk or wall beside the camera must never fill the view: pull in until it covers only a small part of it.
         if (kept > 0 && full > 1e-6 && C.coverClear && !player.climb) {

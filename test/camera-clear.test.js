@@ -42,6 +42,24 @@ test('coverClear: pulls the camera in until the trunk covers only a small part, 
   assert.ok(wall < 8 * 0.6, 'a wall behind the camera line is left behind: the camera stays on the avatar side: ' + wall);
 });
 
+test('coverClear: foliage never pulls the camera closer than the minimum distance (AS-0655)', () => {
+  const C = load().camera, min = C.COVER.minDist;
+  assert.ok(min > C.DEFAULTS.minClear, 'above the old circle floor');
+  // a thicket right in front of the avatar covers the view from every distance: the camera stops at the minimum, not at minKeep
+  const thicket = [[0, 1.8, 0.9], [-1, 1.8, 0.9], [1, 1.8, 0.9]];
+  assert.equal(C.coverClear(P, { x: 0, z: 6 }, thicket, []), min);
+  assert.ok(6 * C.COVER.minKeep < min, 'the old floor (25% of the reach) was closer than the minimum');
+  assert.equal(C.coverClear(P, { x: 0, z: 6 }, thicket, [], { minDist: 3 }), 3, 'custom minimum');
+  assert.equal(C.coverClear(P, { x: 0, z: 2 }, thicket, []), 2, 'never beyond the full reach');
+  assert.equal(C.coverClear(P, { x: 0, z: 6 }, [], []), 6, 'open ground is untouched');
+});
+
+test('the minimum distance still frames the head: tightView fits head and torso above the hotbar at COVER.minDist', () => {
+  const T = loadGame(['game/sa.js', 'game/data-registry.js', 'game/map.js', 'game/station.js', 'game/camera.js', 'game/camera-clear.js', 'game/camera-tight.js']).camera;
+  const v = T.tightView(T.COVER.minDist, { hudTop: 0.8 });
+  assert.ok(v.fits, 'head and hips fit at the minimum distance');
+});
+
 test('homeCue: shows only far from the station door, with hysteresis; nothing without a station', () => {
   const SA = load(), H = SA.homeCue, d = SA.station.layout().door;
   const at = (dz) => ({ x: d.x, z: d.z + dz });

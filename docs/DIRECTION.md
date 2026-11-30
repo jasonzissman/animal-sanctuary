@@ -114,6 +114,11 @@ current; when your change sets or changes something future tickets must follow, 
   3.5 m, the look-at unchanged) until the line clears; 0 when nothing blocks. No animal-id cases; constants in `CANOPY_DEFAULTS`.
   AS-0619: hysteresis so a hopping animal does not flicker the slide: the rig passes the on-screen slide as `ctx.prevSide`; a slide
   under way is released only at clearance `blockRadius + releaseGap` (0.3) and keeps its side.
+- **The avatar must stay framed, in foliage too (AS-0655, standing preference; see AS-0531, AS-0546).** The head and torso stay on screen above the
+  hotbar whatever is around the camera. Foliage, trunks and props never pull the chase camera closer than `SA.camera.COVER.minDist` (2.2 m;
+  `coverClear` floors there instead of at 25% of its reach, and the rig's `clearPath` circle floor is raised to match; walls may still pull in
+  closer). `tightView` is proven to frame head and torso from there (`test/camera-clear.test.js`). Never add a camera effect that lets
+  scenery push the camera in until the avatar's head is cropped.
 - **The camera never gets lost (AS-0638).** `SA.camera.coverClear` (`game/camera-clear.js`, pure) pulls the chase camera in along its line
   until trunks or station walls between it and the avatar cover at most 30% of the view width (`viewCover`); walls are ignored indoors. With no
   mission target (or board cue) and the player over 30 m from the station door, the compass arrow points home with a 🏠 badge (`SA.homeCue`, `game/home-cue.js`).

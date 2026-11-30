@@ -27,6 +27,8 @@
   SA.render.createCameraRig = function (THREE, canvas, camera, hooks) {
     var C = SA.camera, B = SA.map.BOUNDS;
     var CLIMB_EASE = { clearInRate: C.DEFAULTS.clearInRate, clearOutRate: 8 };   // AS-0547: up a tree the camera reaches back out fast
+    // AS-0655: trunks and props never pull the camera closer than COVER.minDist (the head would leave the top of the screen); walls still can.
+    var CLEAR_OPTS = C.COVER ? Object.assign({}, C.DEFAULTS, { minClear: Math.max(C.DEFAULTS.minClear, C.COVER.minDist) }) : null;
     var threshold = (SA.picking && SA.picking.DRAG_THRESHOLD) || 10;
     // hooks.chase = { obstacles() -> [[x, z, r], ...] }: WASD/arrows walk the SA.player avatar (up/down = walk,
     // left/right = turn), the camera follows from behind, Q/E/R/F and drags swing it round the player, and pan gestures
@@ -303,7 +305,7 @@
         var inside = !!(SA.station && SA.station.room && !player.climb && C.inRoom(player, SA.station.room()));
         roomK += ((inside ? 1 : 0) - roomK) * (1 - Math.exp(-4 * Math.min(dt, 0.1)));
         var want = C.chasePosition(framed(), player), full = Math.hypot(want.x - player.x, want.z - player.z);
-        var kept = full > 1e-6 ? C.clearPath(player, want, player.climb ? [] : obs, null, player.climb || !SA.station ? [] : SA.station.layout().walls) / full : 1;   // up a tree: nothing in the way
+        var kept = full > 1e-6 ? C.clearPath(player, want, player.climb ? [] : obs, CLEAR_OPTS, player.climb || !SA.station ? [] : SA.station.layout().walls) / full : 1;   // up a tree: nothing in the way
         if (kept > 0 && full > 1e-6 && SA.station && SA.station.room && !player.climb) kept = Math.min(kept, C.roomClear(player, want, SA.station.room()) / full);   // AS-0519: inside the room, wall to wall
         // AS-0638: a trunk or wall beside the camera must never fill the view: pull in until it covers only a small part of it.
         if (kept > 0 && full > 1e-6 && C.coverClear && !player.climb) {

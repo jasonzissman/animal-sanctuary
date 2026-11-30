@@ -11,7 +11,8 @@
  *   SA.names.get(individualId)           { id, animalId, name, adj, gender, icon, text } or null     SA.names.has(id)
  *   SA.names.text(id)                    'Luna la rápida' or ''      SA.names.greeting(id)   '¡Hola, Luna la rápida!' or ''
  *   SA.names.friends()                   every named animal [{ id, animalId, icon, text }] (what the album lists)
- *   SA.names.session(individualId, rng?) the two-card flow: { step: 'name'|'adj'|'done', options(), choose(i), skip(), text(), result }
+ *   SA.names.session(individualId, rng?) the two-card flow: { step: 'name'|'adj'|'done', options(), choose(i), skip(), text(), voice(), result }
+ *       (AS-0648: each option carries speak = the vocab keys to say (SA.nameVoice.items); voice() is the picked name's keys; a typed name is { text })
  *       choose(i) on 'name' moves to 'adj'; on 'adj' it saves and finishes. skip() ends at once; a name already chosen is kept alone.
  *   SA.names.rescued(animalId)           tells the listeners that a rescue photo was just taken (mission-flow); onRescued(fn) subscribes
  *   SA.names.rescuedOnce(animalId)       the story missions' (3 to 6) photo step: rescued() at most once per animal id per session (AS-0369)
@@ -112,10 +113,11 @@
     var animalId = animalOf(id), g = genderOf(animalId);
     var st = { step: 'name', result: null }, chosen = null, typed = false, opts = offerNames(animalId, rng);
     function label() { return typed ? { id: '', es: chosen, g: 'x' } : chosen; }     // what compose() takes for the picked name
+    function voice(entry) { return SA.nameVoice ? SA.nameVoice.items(entry) : []; }   // AS-0648: what a card speaks, as vocab keys (name-voice.js)
     function pickedName() { return typed ? { custom: chosen } : chosen; }            // what give() takes
     function options() {
-      if (st.step === 'name') return opts.map(function (n) { return { id: n.id, icon: '🏷️', es: n.es, speak: n.es }; });
-      if (st.step === 'adj') return opts.map(function (a) { return { id: a.id, icon: a.icon, es: g === 'f' ? a.f : a.m, speak: compose(label(), a, g) }; });
+      if (st.step === 'name') return opts.map(function (n) { return { id: n.id, icon: '🏷️', es: n.es, speak: voice({ name: n.id }) }; });
+      if (st.step === 'adj') return opts.map(function (a) { return { id: a.id, icon: a.icon, es: g === 'f' ? a.f : a.m, speak: voice(typed ? { custom: chosen, adj: a.id, gender: g } : { name: chosen, adj: a.id, gender: g }) }; });
       return [];
     }
     function choose(i) {
@@ -137,7 +139,8 @@
       return true;
     }
     return { get step() { return st.step; }, get result() { return st.result; }, options: options, choose: choose, skip: skip, type: type,
-      text: function () { return chosen ? compose(label(), null, g) : ''; }, individualId: id, animalId: animalId };
+      text: function () { return chosen ? compose(label(), null, g) : ''; },
+      voice: function () { return chosen ? voice(typed ? { custom: chosen } : { name: chosen }) : []; }, individualId: id, animalId: animalId };
   }
 
   function onRescued(fn) { if (typeof fn === 'function') listeners.push(fn); }

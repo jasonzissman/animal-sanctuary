@@ -8,7 +8,8 @@
  *       text  '✅' when earned, else 'have/need' (have is capped at need, so it never reads 5/1)
  *       goal  a short Spanish goal phrase from the badge rule ('Rescata 5 conejos'); numbers are digits, so only the noun agrees
  *             (plural when n != 1, 'tucán' -> 'tucanes'); no article before the number, so 'águila' needs no un/una
- *       say   what a tap speaks: es + '. ' + goal
+ *       say   the full line as text (es + '. ' + goal); it is no longer spoken as text (AS-0648)
+ *       keys  what a tap speaks, in order: [keyOf('badge', es), keyOf('goal', goal)]; game/data/badge-vocab.js registers both for every badge
  *       fraction  have/need in 0..1 (the progress bar width); state 'earned' | 'progress' (have > 0) | 'locked' (not started: grey)
  *   SA.badgesBoard.goal(rule)               -> the goal phrase for one badge rule
  *   SA.badgesBoard.summary(rows)            -> { earned, total } for a header such as "3/20"
@@ -34,6 +35,13 @@
     return w + 'es';
   }
   function lower(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
+  // AS-0648: the vocab key of a badge's spoken name ('badge:amigo-de-los-conejos') or goal ('goal:rescata-5-conejos'): the group + the text without
+  // accents, lower case, words joined by '-'. Same text, same key (the bronce/plata/oro badges of one species share a name key).
+  function keyOf(group, text) {
+    var slug = String(text).toLowerCase().replace(/[áéíóúü]/g, function (c) { return { 'á': 'a', 'é': 'e', 'í': 'i', 'ó': 'o', 'ú': 'u', 'ü': 'u' }[c]; })
+      .replace(/ñ/g, 'n').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    return group + ':' + slug;
+  }
 
   function create(deps) {
     deps = deps || {};
@@ -92,7 +100,7 @@
           id: p.id,
           icon: d.icon || '🏅',
           name: english && d.en ? d.en : es,
-          es: es, goal: g, say: es + '. ' + g,
+          es: es, goal: g, say: es + '. ' + g, keys: [keyOf('badge', es), keyOf('goal', g)],
           have: p.have, need: p.need, earned: earned,
           fraction: earned ? 1 : (p.need > 0 ? Math.max(0, Math.min(1, p.have / p.need)) : 0),
           state: earned ? 'earned' : (p.have > 0 ? 'progress' : 'locked'),
@@ -109,7 +117,7 @@
       return { earned: list.filter(function (r) { return r.earned; }).length, total: list.length };
     }
 
-    return { TITLE: 'Insignias', TITLE_EN: 'Badges', rows: rows, summary: summary, goal: goal, build: create };
+    return { TITLE: 'Insignias', TITLE_EN: 'Badges', rows: rows, summary: summary, goal: goal, keyOf: keyOf, build: create };
   }
 
   SA.badgesBoard = create();

@@ -6,6 +6,8 @@
  *                 m / f are the masculine / feminine forms (invariant adjectives such as valiente and grande use the same word in both).
  *                 traits (optional) lists the animal traits (SA.animals values) this adjective fits; those adjectives are offered first.
  * SA.names (game/names.js) composes 'Luna la rápida' / 'Coco el rápido' from them.
+ * AS-0648 voice keys (game/data/vocab.js kind, spoken by SA.nameVoice): 'petname:<id>' says the name ('Luna'); 'petadj:<id>-m' / '-f' says the
+ * article + agreeing adjective ('el rápido' / 'la rápida'). A typed (custom) name has no key.
  */
 (function (root) {
   'use strict';
@@ -32,15 +34,16 @@
   });
 
   function name(id, es, g) { return { id: id, es: es, g: g }; }
-  SA.data.register('names', [
+  var NAMES = [
     name('luna', 'Luna', 'f'), name('sol', 'Sol', 'x'), name('coco', 'Coco', 'x'), name('nube', 'Nube', 'f'),
     name('canela', 'Canela', 'f'), name('chispa', 'Chispa', 'f'), name('pipo', 'Pipo', 'm'), name('lola', 'Lola', 'f'),
     name('tito', 'Tito', 'm'), name('mango', 'Mango', 'm'), name('estrella', 'Estrella', 'f'), name('bombon', 'Bombón', 'x'),
     name('rayo', 'Rayo', 'm'), name('pelusa', 'Pelusa', 'f'), name('toby', 'Toby', 'm'), name('mimi', 'Mimi', 'f')
-  ]);
+  ];
+  SA.data.register('names', NAMES);
 
   // Invariant adjectives (valiente, grande) keep one form for both genders.
-  SA.data.register('nameAdjectives', [
+  var ADJECTIVES = [
     { id: 'rapido', icon: '💨', m: 'rápido', f: 'rápida', traits: { movement: ['corre', 'salta', 'vuela'] } },
     { id: 'lento', icon: '🐌', m: 'lento', f: 'lenta', traits: { movement: ['camina lento', 'repta'] } },
     { id: 'pequeno', icon: '🐭', m: 'pequeño', f: 'pequeña', traits: { size: ['pequeño'] } },
@@ -53,5 +56,16 @@
     { id: 'carinoso', icon: '💕', m: 'cariñoso', f: 'cariñosa' },
     { id: 'fuerte', icon: '💪', m: 'fuerte', f: 'fuerte' },
     { id: 'travieso', icon: '😜', m: 'travieso', f: 'traviesa' }
-  ]);
+  ];
+  SA.data.register('nameAdjectives', ADJECTIVES);
+
+  // AS-0648: the voice keys (see the header). Registered here, next to the words, so a new name or adjective always gets its keys.
+  var voice = NAMES.map(function (n) { return { id: 'petname:' + n.id, key: 'petname:' + n.id, es: n.es, clip: null }; });
+  ADJECTIVES.forEach(function (a) {
+    voice.push({ id: 'petadj:' + a.id + '-m', key: 'petadj:' + a.id + '-m', es: 'el ' + a.m, clip: null });
+    voice.push({ id: 'petadj:' + a.id + '-f', key: 'petadj:' + a.id + '-f', es: 'la ' + a.f, clip: null });
+  });
+  var hasVocab = true;
+  try { SA.data.all('vocab'); } catch (e) { hasVocab = false; }   // a test that loads only the names data has no vocab kind: nothing to register
+  if (hasVocab) SA.data.register('vocab', voice);
 })(typeof window !== 'undefined' ? window : globalThis);

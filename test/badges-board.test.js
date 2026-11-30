@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/map.js', 'game/peaks.js', 'game/camera.js', 'game/station.js', 'game/station-board.js',
-  'game/player.js', 'game/perch.js', 'game/climb.js', 'game/space-target.js', 'game/badges-board.js', 'game/ui/badges-board-view.js'];
+  'game/player.js', 'game/perch.js', 'game/climb.js', 'game/space-target.js', 'game/badges-board.js', 'game/word-sequence.js', 'game/name-voice.js', 'game/ui/badges-board-view.js'];
 
 function boot(extra = []) {
   const events = [];
@@ -28,8 +28,8 @@ test('rows: one per badge with icon, Spanish name, n/m text, ✅ when earned', (
   const rows = board.rows();
   assert.equal(rows.length, 3);
   assert.deepEqual(JSON.parse(JSON.stringify(rows[0])), { id: 'a', icon: '🐷', name: 'Amigo de los cerdos', es: 'Amigo de los cerdos', goal: 'Rescata 1 animal',
-    say: 'Amigo de los cerdos. Rescata 1 animal', have: 1, need: 1, earned: true, fraction: 1, state: 'earned', locked: false, text: '✅', tier: 'bronce' });
-  assert.deepEqual(JSON.parse(JSON.stringify(rows[1])), { id: 'b', icon: '🌙', name: 'Noche', es: 'Noche', goal: 'Rescata 1 animal', say: 'Noche. Rescata 1 animal',
+    say: 'Amigo de los cerdos. Rescata 1 animal', keys: ['badge:amigo-de-los-cerdos', 'goal:rescata-1-animal'], have: 1, need: 1, earned: true, fraction: 1, state: 'earned', locked: false, text: '✅', tier: 'bronce' });
+  assert.deepEqual(JSON.parse(JSON.stringify(rows[1])), { id: 'b', icon: '🌙', name: 'Noche', es: 'Noche', goal: 'Rescata 1 animal', say: 'Noche. Rescata 1 animal', keys: ['badge:noche', 'goal:rescata-1-animal'],
     have: 2, need: 5, earned: false, fraction: 0.4, state: 'progress', locked: false, text: '2/5' });
   assert.equal(rows[2].icon, '🏅', 'a fallback medal when the data has no icon');
   assert.equal(rows[2].text, '0/12');
@@ -152,7 +152,7 @@ test('view: shows icon + name + n/m rows only for source badges, spoken on tap, 
   assert.ok(!texts.some((t) => /⚛|estaci|Insignias/i.test(t)), 'the title lives on the ✕ row, not in the body');
   const row = flat(view.element).find((e) => e.listeners.click);
   row.listeners.click({});
-  assert.deepEqual(spoken, ['Amigo de los cerdos. Rescata 1 animal']);
+  assert.deepEqual(spoken, ['badge:amigo-de-los-cerdos', 'goal:rescata-1-animal'], 'AS-0648: a tap speaks the name key, then the goal key');
   SA.station.close();
   assert.match(view.element.style.cssText, /display:none/);
 });
@@ -253,7 +253,7 @@ test('view: rows have a progress bar; locked rows are grey; a tap speaks the nam
   assert.match(all.find((e) => e.style.cssText && /overflow-y:auto/.test(e.style.cssText)).style.cssText, /max-height:\d+px/, 'scrolls');
   clickable[0].listeners.click({});
   clickable[1].listeners.click({ stopPropagation() {} });
-  assert.deepEqual(spoken, ['Chef del santuario. Alimenta 5 animales', 'Noche. Rescata 3 animales de noche']);
+  assert.deepEqual(spoken, ['badge:chef-del-santuario', 'goal:alimenta-5-animales', 'badge:noche', 'goal:rescata-3-animales-de-noche']);
 });
 
 test('view: a missing DOM or body is a quiet no-op', () => {

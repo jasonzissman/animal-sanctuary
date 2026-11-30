@@ -24,7 +24,9 @@
       if (text !== undefined) e.textContent = text;
       return e;
     }
-    function say(text) { if (text && SA.audio && SA.audio.say) SA.audio.say(text); }
+    // AS-0648: every caller passes a vocab key (a row's c.key, SA.missionsBoard.keyFor(label), the scientist line's key): test/missions-board-keys.test.js
+    // checks that each mission name, each fixed label and each locked "Misión N" resolves to a registered key, so no raw text reaches the speech engine.
+    function say(key) { if (key && SA.audio && SA.audio.say) SA.audio.say(key); }
     // Speaks several keys one after another (the celebration's two phrases): each starts when the last clip ends (or after 2.5 s).
     function sayAll(keys, i) {
       i = i || 0;

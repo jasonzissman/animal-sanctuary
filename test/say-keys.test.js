@@ -45,6 +45,9 @@ const KEY_CARRIERS = [
   { file: 'game/main.js', arg: "night ? 'phrase:buenasnoches' : 'phrase:buenosdias'", reason: 'two keys' },
   { file: 'game/main.js', arg: "night ? 'thing:luna' : 'thing:sol'", reason: 'two keys' },
   { file: 'game/ui/album-view.js', arg: 'p.speak', reason: 'album picture .speak is a vocab key' },
+  // AS-0648: the ONE documented exception. A typed (✏️) pet name is a child's own text, so no clip can exist for it: SA.nameVoice.speak says the keyed
+  // words around it ('¡Hola!', 'la rápida') as clips and hands only the typed name itself ({ text }) to the speech engine.
+  { file: 'game/name-voice.js', arg: 'w.text', reason: 'a typed custom pet name (free text, never a key); everything around it is a key' },
 ];
 
 // Raw Spanish text still handed to say(): the speech engine falls back to speechSynthesis for these. Each one
@@ -52,24 +55,13 @@ const KEY_CARRIERS = [
 const PENDING = [
   // Spoken after the picked animal's own word: SA.names.greeting() builds '¡Hola, <name>!' from a player-chosen name.
   { file: 'game/main.js', arg: 'text', reason: 'name greeting built at run time (names are free text), no key' },
-  { file: 'game/ui/friend-card.js', arg: 't', reason: 'wrapper: forwards a name greeting (raw text) to SA.audio.say' },
-  { file: 'game/ui/friend-card.js', arg: 'SA.names.greeting(r.id)', reason: "'¡Hola, <name>!' built from the player's chosen name" },
-  { file: 'game/ui/name-card.js', arg: 'text', reason: 'wrapper: forwards session.text(), opt.speak and greetings (raw text)' },
-  { file: 'game/ui/name-card.js', arg: 'session.text()', reason: "speaks the picked 'Luna la rápida' name text" },
-  { file: 'game/ui/name-card.js', arg: 'opt.speak', reason: 'the picked name / adjective word, raw Spanish' },
-  { file: 'game/ui/name-card.js', arg: 'SA.names.greeting(r.id)', reason: "'¡Hola, <name>!' built from the player's chosen name" },
   // Step lines: lineKey()/keyFor() return the phrase key when the line's text is registered, else the raw text.
   { file: 'game/mission-pill.js', arg: 'text', reason: 'wrapper for lineKey(l), which falls back to the raw step line (l.es) when it has no phrase key' },
-  { file: 'game/ui/missions-board-view.js', arg: 'text', reason: 'wrapper; most callers pass keyFor(), which falls back to the raw text (missions-dialogue line.es)' },
   // Badge and sticker names.
-  { file: 'game/ui/badges-board-view.js', arg: 'text', reason: 'wrapper: forwards r.say || r.name (raw badge name)' },
-  { file: 'game/ui/badges-board-view.js', arg: 'r.say || r.name', reason: 'badge row has no vocab key; speaks its name' },
   { file: 'game/ui/stickers-page.js', arg: 'r.say || r.name', reason: 'sticker row has no vocab key; speaks its name' },
   { file: 'game/ui/sticker-pop.js', arg: 'text', reason: 'wrapper: forwards the sticker celebration line (raw)' },
   { file: 'game/ui/sticker-pop.js', arg: 'stickers.lines(cur)', reason: "'¡Amigo de las tortugas!' built from the sticker name" },
   // Friends board, album facts, clues and care tasks.
-  { file: 'game/ui/friends-board-view.js', arg: 'text', reason: 'wrapper: forwards friend names / board text (raw)' },
-  { file: 'game/ui/friends-board-view.js', arg: 'c.none ? c.name : (c.text || c.es)', reason: "a friend's chosen name or the board's raw label" },
   { file: 'game/ui/album-view.js', arg: 'f.text', reason: 'album fact button speaks its raw Spanish text' },
   { file: 'game/ui/prompt.js', arg: 'r.clue.text', reason: 'a generated clue sentence (gender/number agreeing), no key per clue yet' },
   { file: 'game/ui/care-flow.js', arg: 'task.text', reason: 'the care task phrase, raw text' },

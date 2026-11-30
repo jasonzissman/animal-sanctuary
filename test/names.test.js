@@ -4,7 +4,7 @@ import { loadGame } from './helpers/vm.js';
 
 // AS-0169: naming a rescued animal ('Luna la rápida'): pure compose/offers/session, the save, the name card, the floating label, the album list.
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
-  'game/save.js', 'game/data/names.js', 'game/names.js', 'game/ui/name-card.js', 'game/render/instances.js', 'game/render/name-labels.js'];
+  'game/save.js', 'game/data/names.js', 'game/word-sequence.js', 'game/name-voice.js', 'game/names.js', 'game/ui/name-card.js', 'game/render/instances.js', 'game/render/name-labels.js'];
 
 function fakeStorage(initial = {}) {
   const m = new Map(Object.entries(initial));
@@ -15,6 +15,12 @@ function setup(storage = fakeStorage(), extra = {}) {
   const SA = loadGame(FILES, { localStorage: storage, SAT: { track: (t, f) => events.push([t, f]) }, ...extra });
   SA.save.reset();
   return { SA, events, storage };
+}
+// AS-0648: a speech double: audio.say records what is spoken and finishes at once; later() queues timers so a test flushes them in order.
+function speech(said) {
+  const queue = [];
+  return { audio: { say: (k, done) => { said.push(k); if (done) done(); } }, later: (f) => { queue.push(f); return queue.length; },
+    flush: () => { while (queue.length) queue.shift()(); } };
 }
 const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
 
@@ -130,10 +136,13 @@ test('session: pick a name, pick an adjective, saved; the options speak the agre
   assert.match(s.text(), new RegExp('^' + name.es + '$'));
   const opts = s.options();
   assert.equal(opts.length, 5);
-  opts.forEach((o) => assert.match(o.speak, new RegExp('^' + name.es + ' la ')));
+  // AS-0648: the options speak keys: the name, then the article + adjective in the animal's gender (a tortuga is feminine: 'la ...')
+  opts.forEach((o) => assert.deepEqual(Array.from(o.speak), ['petname:' + name.id, 'petadj:' + o.id + '-f']));
+  assert.ok(SA.data.get('vocab', opts[0].speak[1]).es.startsWith('la '));
   assert.equal(s.choose(0), 'done');
-  assert.equal(s.result.text, opts[0].speak);
-  assert.equal(SA.names.text('tortuga#0'), opts[0].speak);
+  const spoken = SA.names.compose(name.id, opts[0].id, 'f');
+  assert.equal(s.result.text, spoken);
+  assert.equal(SA.names.text('tortuga#0'), spoken);
   assert.equal(events.filter((e) => e[0] === 'names.given').length, 1);
 });
 
@@ -199,7 +208,8 @@ test('name card: name card, adjective card, saved and greeted aloud', () => {
   const timers = [];
   const { SA } = setup(fakeStorage(), { setTimeout: (f) => { timers.push(f); return timers.length; } });
   const doc = fakeDoc();
-  const card = SA.nameCard.create(doc, { onToggle: (on) => toggles.push(on), audio: { say: (t) => said.push(t) }, resolve: (a) => a + '#1' });
+  const sp = speech(said);
+  const card = SA.nameCard.create(doc, { onToggle: (on) => toggles.push(on), audio: sp.audio, later: sp.later, resolve: (a) => a + '#1' });
   assert.equal(card.isOpen(), false);
   assert.equal(card.offer('tortuga'), true);
   assert.deepEqual(toggles, [true]);
@@ -213,8 +223,10 @@ test('name card: name card, adjective card, saved and greeted aloud', () => {
   cards()[0].click();
   const result = SA.names.get('tortuga#1');
   assert.ok(result, 'saved for that individual');
-  assert.match(said[said.length - 1], /^¡Hola, \S+ la \S+!$/);
-  assert.equal(SA.names.greeting('tortuga#1'), said[said.length - 1]);
+  sp.flush();
+  // AS-0648: the greeting is keys only: ¡Hola! + the name + the feminine article/adjective (a tortuga is feminine)
+  assert.deepEqual(said.slice(-3), ['phrase:hola', 'petname:' + result.name, 'petadj:' + result.adj + '-f']);
+  assert.ok(said.every((k) => SA.vocab.get(k)), 'every spoken word is a registered vocab key');
   timers.forEach((f) => f());
   assert.equal(card.isOpen(), false);
   assert.deepEqual(toggles, [true, false]);
@@ -351,7 +363,9 @@ test('session.type moves a typed name on to the adjective step; bad text is refu
   assert.equal(s.type('otra'), false, 'adjectives are pick-only');
   assert.equal(s.text(), 'Pipa');
   const opt = s.options()[0];
-  assert.match(opt.speak, /^Pipa la \S+$/);
+  assert.deepEqual(JSON.parse(JSON.stringify(opt.speak.slice(0, 1))), [{ text: 'Pipa' }], 'a typed name has no key: it is the one { text } item');
+  assert.equal(opt.speak.length, 2);
+  assert.match(opt.speak[1], /^petadj:[a-z]+-f$/);
   s.choose(0);
   assert.equal(s.step, 'done');
   assert.match(SA.names.text('tortuga#1'), /^Pipa la /);
@@ -364,7 +378,8 @@ test('name card: ✏️ Escribe opens a text field, ✔ is disabled until the na
   const said = [];
   const { SA } = setup(fakeStorage(), { setTimeout: () => 1 });
   const doc = fakeDoc();
-  const card = SA.nameCard.create(doc, { audio: { say: (t) => said.push(t) }, resolve: (a) => a + '#1' });
+  const sp = speech(said);
+  const card = SA.nameCard.create(doc, { audio: sp.audio, later: sp.later, resolve: (a) => a + '#1' });
   card.offer('tortuga');
   buttons(doc).find((b) => b.attrs['aria-label'] === 'Escribe').click();
   const input = walk(doc.body).find((n) => n.tag === 'input');
@@ -378,11 +393,13 @@ test('name card: ✏️ Escribe opens a text field, ✔ is disabled until the na
   assert.equal(SA.names.has('tortuga#1'), false, 'a disabled ✔ does nothing');
   type('Ana-Luz'); assert.equal(ok().disabled, false);
   ok().click();
-  assert.equal(said[said.length - 1], 'Ana-Luz');
+  sp.flush();
+  assert.equal(said[said.length - 1], 'Ana-Luz', 'a typed name is the one thing spoken as text');
   assert.equal(walk(doc.body).some((n) => n.tag === 'input'), false, 'adjectives have no typing');
   const cards = buttons(doc).filter((b) => b.children.length === 2);
   assert.equal(cards.length, 5);
   cards[0].click();
   assert.match(SA.names.text('tortuga#1'), /^Ana-Luz la \S+$/);
-  assert.equal(said[said.length - 1], SA.names.greeting('tortuga#1'));
+  sp.flush();
+  assert.deepEqual(said.slice(-3), ['phrase:hola', 'Ana-Luz', 'petadj:' + SA.names.get('tortuga#1').adj + '-f'], 'the greeting keeps the typed name as text between keys');
 });

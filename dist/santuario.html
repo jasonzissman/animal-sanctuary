@@ -1345,6 +1345,10 @@
   add('phrase', 'escribe', 'Escribe', 'Write');   // the ✏️ card: type your own name
   add('phrase', 'como-se-llama', '¿Cómo se llama?', 'What is it called?');   // the name card's title
 
+  // AS-0648: the name greeting ('¡Hola!' + the name's own keys, game/name-voice.js) and the friends board's final card.
+  add('phrase', 'hola', '¡Hola!', 'Hello!');
+  add('phrase', 'ninguno', 'Ninguno', 'None');
+
   SA.data.register('vocab', items);
   SA.vocab = {
     // Vocab key of the phrase: entry whose Spanish text is exactly `es` (a mission step line), or null. Lets the pill speak a recorded clip.
@@ -34144,7 +34148,9 @@
       if (text !== undefined) e.textContent = text;
       return e;
     }
-    function say(text) { if (text && SA.audio && SA.audio.say) SA.audio.say(text); }
+    // AS-0648: every caller passes a vocab key (a row's c.key, SA.missionsBoard.keyFor(label), the scientist line's key): test/missions-board-keys.test.js
+    // checks that each mission name, each fixed label and each locked "Misión N" resolves to a registered key, so no raw text reaches the speech engine.
+    function say(key) { if (key && SA.audio && SA.audio.say) SA.audio.say(key); }
     // Speaks several keys one after another (the celebration's two phrases): each starts when the last clip ends (or after 2.5 s).
     function sayAll(keys, i) {
       i = i || 0;
@@ -34419,7 +34425,8 @@
  *       text  '✅' when earned, else 'have/need' (have is capped at need, so it never reads 5/1)
  *       goal  a short Spanish goal phrase from the badge rule ('Rescata 5 conejos'); numbers are digits, so only the noun agrees
  *             (plural when n != 1, 'tucán' -> 'tucanes'); no article before the number, so 'águila' needs no un/una
- *       say   what a tap speaks: es + '. ' + goal
+ *       say   the full line as text (es + '. ' + goal); it is no longer spoken as text (AS-0648)
+ *       keys  what a tap speaks, in order: [keyOf('badge', es), keyOf('goal', goal)]; game/data/badge-vocab.js registers both for every badge
  *       fraction  have/need in 0..1 (the progress bar width); state 'earned' | 'progress' (have > 0) | 'locked' (not started: grey)
  *   SA.badgesBoard.goal(rule)               -> the goal phrase for one badge rule
  *   SA.badgesBoard.summary(rows)            -> { earned, total } for a header such as "3/20"
@@ -34445,6 +34452,13 @@
     return w + 'es';
   }
   function lower(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
+  // AS-0648: the vocab key of a badge's spoken name ('badge:amigo-de-los-conejos') or goal ('goal:rescata-5-conejos'): the group + the text without
+  // accents, lower case, words joined by '-'. Same text, same key (the bronce/plata/oro badges of one species share a name key).
+  function keyOf(group, text) {
+    var slug = String(text).toLowerCase().replace(/[áéíóúü]/g, function (c) { return { 'á': 'a', 'é': 'e', 'í': 'i', 'ó': 'o', 'ú': 'u', 'ü': 'u' }[c]; })
+      .replace(/ñ/g, 'n').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    return group + ':' + slug;
+  }
 
   function create(deps) {
     deps = deps || {};
@@ -34503,7 +34517,7 @@
           id: p.id,
           icon: d.icon || '🏅',
           name: english && d.en ? d.en : es,
-          es: es, goal: g, say: es + '. ' + g,
+          es: es, goal: g, say: es + '. ' + g, keys: [keyOf('badge', es), keyOf('goal', g)],
           have: p.have, need: p.need, earned: earned,
           fraction: earned ? 1 : (p.need > 0 ? Math.max(0, Math.min(1, p.have / p.need)) : 0),
           state: earned ? 'earned' : (p.have > 0 ? 'progress' : 'locked'),
@@ -34520,10 +34534,37 @@
       return { earned: list.filter(function (r) { return r.earned; }).length, total: list.length };
     }
 
-    return { TITLE: 'Insignias', TITLE_EN: 'Badges', rows: rows, summary: summary, goal: goal, build: create };
+    return { TITLE: 'Insignias', TITLE_EN: 'Badges', rows: rows, summary: summary, goal: goal, keyOf: keyOf, build: create };
   }
 
   SA.badgesBoard = create();
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* Badge voice keys (AS-0648): registers a vocab entry for every badge's spoken name ('badge:primer-rescate') and goal ('goal:rescata-5-conejos'),
+ * so a tap on an Insignias row speaks two clips (the name, then its goal) instead of raw Spanish text. Pure data; no THREE, no DOM.
+ * Needs game/data/vocab.js, game/data/badges.js and game/badges-board.js (it builds the goal phrase and the key). The text equals what the row
+ * shows and used to speak ('Amigo de los conejos' / 'Rescata 5 conejos'), so the spoken words are unchanged. The bronce / plata / oro badges
+ * of one species share a name key (same text). The rules: SA.badgesBoard.keyOf(group, text).
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA;
+  var board = SA.badgesBoard, seen = {}, items = [];
+  if (!board || !board.keyOf) return;
+  try { SA.data.all('vocab'); SA.data.all('badges'); } catch (e) { return; }   // a test that loads only some data kinds: nothing to register
+
+  function add(group, es) {
+    var key = board.keyOf(group, es);
+    if (seen[key]) return;
+    seen[key] = true;
+    items.push({ id: key, key: key, es: es, clip: null });
+  }
+  SA.data.all('badges').forEach(function (b) {
+    add('badge', b.es);
+    add('goal', board.goal(b.rule));
+  });
+  SA.data.register('vocab', items);
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -34550,7 +34591,8 @@
       return e;
     }
     function english() { try { return !!(SA.settings && SA.settings.get().english); } catch (e) { return false; } }
-    function say(text) { if (text && SA.audio && SA.audio.say) SA.audio.say(text); }
+    // AS-0648: a tap speaks the row's vocab keys (badge name, then goal) one after another
+    function speak(keys) { try { if (SA.nameVoice) SA.nameVoice.speak(keys, SA.audio); } catch (e) { /* sound never breaks play */ } }
 
     var panel = el('div', 'display:none;');
     o.body.appendChild(panel);
@@ -34571,7 +34613,7 @@
       mid.appendChild(bar);
       row.appendChild(mid);
       row.appendChild(el('span', 'font-size:1.4rem;', r.text));
-      row.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); say(r.say || r.name); });
+      row.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); speak(r.keys); });
       return row;
     }
 
@@ -35246,6 +35288,8 @@
  *                 m / f are the masculine / feminine forms (invariant adjectives such as valiente and grande use the same word in both).
  *                 traits (optional) lists the animal traits (SA.animals values) this adjective fits; those adjectives are offered first.
  * SA.names (game/names.js) composes 'Luna la rápida' / 'Coco el rápido' from them.
+ * AS-0648 voice keys (game/data/vocab.js kind, spoken by SA.nameVoice): 'petname:<id>' says the name ('Luna'); 'petadj:<id>-m' / '-f' says the
+ * article + agreeing adjective ('el rápido' / 'la rápida'). A typed (custom) name has no key.
  */
 (function (root) {
   'use strict';
@@ -35272,15 +35316,16 @@
   });
 
   function name(id, es, g) { return { id: id, es: es, g: g }; }
-  SA.data.register('names', [
+  var NAMES = [
     name('luna', 'Luna', 'f'), name('sol', 'Sol', 'x'), name('coco', 'Coco', 'x'), name('nube', 'Nube', 'f'),
     name('canela', 'Canela', 'f'), name('chispa', 'Chispa', 'f'), name('pipo', 'Pipo', 'm'), name('lola', 'Lola', 'f'),
     name('tito', 'Tito', 'm'), name('mango', 'Mango', 'm'), name('estrella', 'Estrella', 'f'), name('bombon', 'Bombón', 'x'),
     name('rayo', 'Rayo', 'm'), name('pelusa', 'Pelusa', 'f'), name('toby', 'Toby', 'm'), name('mimi', 'Mimi', 'f')
-  ]);
+  ];
+  SA.data.register('names', NAMES);
 
   // Invariant adjectives (valiente, grande) keep one form for both genders.
-  SA.data.register('nameAdjectives', [
+  var ADJECTIVES = [
     { id: 'rapido', icon: '💨', m: 'rápido', f: 'rápida', traits: { movement: ['corre', 'salta', 'vuela'] } },
     { id: 'lento', icon: '🐌', m: 'lento', f: 'lenta', traits: { movement: ['camina lento', 'repta'] } },
     { id: 'pequeno', icon: '🐭', m: 'pequeño', f: 'pequeña', traits: { size: ['pequeño'] } },
@@ -35293,7 +35338,86 @@
     { id: 'carinoso', icon: '💕', m: 'cariñoso', f: 'cariñosa' },
     { id: 'fuerte', icon: '💪', m: 'fuerte', f: 'fuerte' },
     { id: 'travieso', icon: '😜', m: 'travieso', f: 'traviesa' }
-  ]);
+  ];
+  SA.data.register('nameAdjectives', ADJECTIVES);
+
+  // AS-0648: the voice keys (see the header). Registered here, next to the words, so a new name or adjective always gets its keys.
+  var voice = NAMES.map(function (n) { return { id: 'petname:' + n.id, key: 'petname:' + n.id, es: n.es, clip: null }; });
+  ADJECTIVES.forEach(function (a) {
+    voice.push({ id: 'petadj:' + a.id + '-m', key: 'petadj:' + a.id + '-m', es: 'el ' + a.m, clip: null });
+    voice.push({ id: 'petadj:' + a.id + '-f', key: 'petadj:' + a.id + '-f', es: 'la ' + a.f, clip: null });
+  });
+  var hasVocab = true;
+  try { SA.data.all('vocab'); } catch (e) { hasVocab = false; }   // a test that loads only the names data has no vocab kind: nothing to register
+  if (hasVocab) SA.data.register('vocab', voice);
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* SA.nameVoice (AS-0648): what the name card, the friend card and the friends board SPEAK, as vocab keys instead of runtime-built Spanish.
+ * Pure (no THREE, no DOM; node:vm tested). Needs game/data/names.js (the 'petname:' / 'petadj:' keys), game/data/vocab.js and game/word-sequence.js.
+ *
+ *   SA.nameVoice.items({ name?, custom?, adj?, gender? }) -> the words of 'Luna la rápida' as a list: 'petname:luna', 'petadj:rapido-f'
+ *       (the article + the adjective agreeing with the ANIMAL's gender: 'el rápido' / 'la rápida'). A typed (✏️) name has no clip, so it is
+ *       the item { text: 'Max' } (the one documented exception: SA.nameVoice.speak hands it to the speech engine; see test/say-keys.test.js).
+ *   SA.nameVoice.greeting(entry)  ['phrase:hola'].concat(items(entry))     entry = SA.names.get(id) | { name, custom, adj, gender }
+ *   SA.nameVoice.forId(id, greeting?)  the same from a saved individual id ('conejo#2'); [] for an unnamed animal
+ *   SA.nameVoice.speak(items, audio?, o?) -> { cancel }  speaks the list word after word (SA.wordSeq): each starts when the last has ended
+ *       (or after its safety wait). o.later(fn, ms) is the timer (tests pass an immediate one).
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA;
+
+  function known(key) { try { return !!(SA.data && SA.data.get('vocab', key)); } catch (e) { return false; } }
+  function nameKey(nameId) { var k = 'petname:' + nameId; return typeof nameId === 'string' && known(k) ? k : null; }
+  function adjKey(adjId, gender) { var k = 'petadj:' + adjId + '-' + (gender === 'f' ? 'f' : 'm'); return typeof adjId === 'string' && known(k) ? k : null; }
+
+  function items(entry) {
+    var out = [];
+    if (!entry) return out;
+    var custom = typeof entry.custom === 'string' ? entry.custom : '';
+    if (custom) out.push({ text: custom });
+    else if (nameKey(entry.name)) out.push(nameKey(entry.name));
+    var a = entry.adj ? adjKey(entry.adj, entry.gender) : null;
+    if (a && out.length) out.push(a);
+    return out;
+  }
+
+  function greeting(entry) { var w = items(entry); return w.length ? ['phrase:hola'].concat(w) : []; }
+  function forId(id, withGreeting) {
+    var e = SA.names && SA.names.get ? SA.names.get(id) : null;
+    return withGreeting ? greeting(e) : items(e);
+  }
+
+  var current = null;   // the sequence being spoken: a new one replaces it (a tap during a greeting never mixes the two)
+
+  function speak(list, audio, o) {
+    if (current) { current.cancel(); current = null; }
+    var h = start(list, audio, o);
+    current = h;
+    return h;
+  }
+
+  function start(list, audio, o) {
+    audio = audio || SA.audio;
+    var words = Array.isArray(list) ? list : (list ? [list] : []);
+    if (!audio || typeof audio.say !== 'function' || !words.length) return { cancel: function () {} };
+    var later = (o && o.later) || (typeof root.setTimeout === 'function' ? function (fn, ms) { return root.setTimeout(fn, ms); } : null);
+    var byKey = {};
+    var keys = words.map(function (w, i) { var k = typeof w === 'string' ? w : '\u0000typed' + i; byKey[k] = w; return k; });
+    function say(k, done) {
+      try {
+        var w = byKey[k];
+        if (w && typeof w === 'object') audio.say(w.text, done);   // a typed pet name: no clip is possible, so the speech engine reads the child's own text
+        else audio.say(k, done);
+      } catch (e) { if (done) done(); }   // sound never breaks play
+    }
+    if (SA.wordSeq && SA.wordSeq.play && later) return SA.wordSeq.play(keys, { say: say, later: later });
+    keys.forEach(function (k) { say(k); });   // no timer (a bare test context): just say them in order
+    return { cancel: function () {} };
+  }
+
+  SA.nameVoice = { nameKey: nameKey, adjKey: adjKey, items: items, greeting: greeting, forId: forId, speak: speak };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -35310,7 +35434,8 @@
  *   SA.names.get(individualId)           { id, animalId, name, adj, gender, icon, text } or null     SA.names.has(id)
  *   SA.names.text(id)                    'Luna la rápida' or ''      SA.names.greeting(id)   '¡Hola, Luna la rápida!' or ''
  *   SA.names.friends()                   every named animal [{ id, animalId, icon, text }] (what the album lists)
- *   SA.names.session(individualId, rng?) the two-card flow: { step: 'name'|'adj'|'done', options(), choose(i), skip(), text(), result }
+ *   SA.names.session(individualId, rng?) the two-card flow: { step: 'name'|'adj'|'done', options(), choose(i), skip(), text(), voice(), result }
+ *       (AS-0648: each option carries speak = the vocab keys to say (SA.nameVoice.items); voice() is the picked name's keys; a typed name is { text })
  *       choose(i) on 'name' moves to 'adj'; on 'adj' it saves and finishes. skip() ends at once; a name already chosen is kept alone.
  *   SA.names.rescued(animalId)           tells the listeners that a rescue photo was just taken (mission-flow); onRescued(fn) subscribes
  *   SA.names.rescuedOnce(animalId)       the story missions' (3 to 6) photo step: rescued() at most once per animal id per session (AS-0369)
@@ -35411,10 +35536,11 @@
     var animalId = animalOf(id), g = genderOf(animalId);
     var st = { step: 'name', result: null }, chosen = null, typed = false, opts = offerNames(animalId, rng);
     function label() { return typed ? { id: '', es: chosen, g: 'x' } : chosen; }     // what compose() takes for the picked name
+    function voice(entry) { return SA.nameVoice ? SA.nameVoice.items(entry) : []; }   // AS-0648: what a card speaks, as vocab keys (name-voice.js)
     function pickedName() { return typed ? { custom: chosen } : chosen; }            // what give() takes
     function options() {
-      if (st.step === 'name') return opts.map(function (n) { return { id: n.id, icon: '🏷️', es: n.es, speak: n.es }; });
-      if (st.step === 'adj') return opts.map(function (a) { return { id: a.id, icon: a.icon, es: g === 'f' ? a.f : a.m, speak: compose(label(), a, g) }; });
+      if (st.step === 'name') return opts.map(function (n) { return { id: n.id, icon: '🏷️', es: n.es, speak: voice({ name: n.id }) }; });
+      if (st.step === 'adj') return opts.map(function (a) { return { id: a.id, icon: a.icon, es: g === 'f' ? a.f : a.m, speak: voice(typed ? { custom: chosen, adj: a.id, gender: g } : { name: chosen, adj: a.id, gender: g }) }; });
       return [];
     }
     function choose(i) {
@@ -35436,7 +35562,8 @@
       return true;
     }
     return { get step() { return st.step; }, get result() { return st.result; }, options: options, choose: choose, skip: skip, type: type,
-      text: function () { return chosen ? compose(label(), null, g) : ''; }, individualId: id, animalId: animalId };
+      text: function () { return chosen ? compose(label(), null, g) : ''; },
+      voice: function () { return chosen ? voice(typed ? { custom: chosen } : { name: chosen }) : []; }, individualId: id, animalId: animalId };
   }
 
   function onRescued(fn) { if (typeof fn === 'function') listeners.push(fn); }
@@ -35486,7 +35613,9 @@
       if (text !== undefined) e.textContent = text;
       return e;
     }
-    function say(text) { try { var a = o.audio || SA.audio; if (a && a.say && text) a.say(text); } catch (e) { /* sound never breaks play */ } }
+    function say(key) { try { var a = o.audio || SA.audio; if (a && a.say && key) a.say(key); } catch (e) { /* sound never breaks play */ } }
+    // AS-0648: a name / name + adjective / greeting is a list of vocab keys (SA.nameVoice); a typed name is the one item with no clip.
+    function speak(items) { try { if (SA.nameVoice) SA.nameVoice.speak(items, o.audio || SA.audio, o.later ? { later: o.later } : undefined); } catch (e) { /* sound never breaks play */ } }
     function later(fn, ms) { return typeof root.setTimeout === 'function' ? root.setTimeout(fn, ms) : (fn(), null); }
 
     var wrap = el('div', 'position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35);');
@@ -35539,7 +35668,7 @@
     function typeName(raw) {
       if (!session || busy || !session.type(raw)) return;
       typing = false;
-      say(session.text());
+      speak(session.voice());
       render();
     }
 
@@ -35572,7 +35701,7 @@
 
     function pick(i, opt) {
       if (!session || busy) return;
-      say(opt.speak);
+      speak(opt.speak);
       var step = session.choose(i);
       if (step === 'done') { finish(); return; }
       render();
@@ -35585,7 +35714,7 @@
       if (r) {
         title.textContent = '🎉 ' + r.text;
         chosenLine.textContent = '';
-        say(SA.names.greeting(r.id));
+        speak(SA.nameVoice ? SA.nameVoice.forId(r.id, true) : []);
         later(function () { busy = false; shut(); }, CLOSE_MS);
       } else { busy = false; shut(); }
     }
@@ -35959,7 +36088,8 @@
  *
  *   SA.friendsBoard.TITLE / TITLE_EN     'Mis amigos' / 'My friends'
  *   SA.friendsBoard.NONE_ID              'none' (the id of the final 'Ninguno' card)
- *   SA.friendsBoard.cards()  -> [{ id, animalId, icon, es, text, name, named, none, current }]
+ *   SA.friendsBoard.cards()  -> [{ id, animalId, icon, es, text, name, named, voice, none, current }]
+ *       voice (AS-0648) is what a tap speaks as vocab keys: ['phrase:ninguno'], ['animal:conejo'], or a named friend's SA.nameVoice items
  *       one per rescued animal (SA.friend.candidates(): a named animal carries its name in text / name), then a final 'Ninguno' card
  *       (none: true, animalId ''). current is true on the card of the present choice (the follower, or Ninguno after choosing nobody);
  *       no card is current before the player has chosen anything.
@@ -35976,6 +36106,13 @@
     deps = deps || {};
     function friend() { return 'friend' in deps ? deps.friend : SA.friend; }
 
+    // AS-0648: what a tap speaks, as vocab keys: a named friend's name (SA.nameVoice; a typed name is a { text } item), else its species word.
+    function voiceOf(c) {
+      var named = [];
+      if (c.named && SA.nameVoice && SA.names && SA.names.get) { try { named = SA.nameVoice.items(SA.names.get(c.id)); } catch (e) { named = []; } }
+      return named.length ? named : ['animal:' + c.animalId];
+    }
+
     function cards() {
       var fr = friend(), cur = null, none = false, list = [];
       if (!fr) return [];
@@ -35984,9 +36121,9 @@
       try { list = fr.candidates() || []; } catch (e) { list = []; }
       var out = list.map(function (c) {
         return { id: c.id, animalId: c.animalId, icon: c.icon, es: c.es, text: c.text || '', name: c.text || c.es, named: !!c.named,
-          none: false, current: !!cur && cur.id === c.id };
+          voice: voiceOf(c), none: false, current: !!cur && cur.id === c.id };
       });
-      out.push({ id: NONE_ID, animalId: '', icon: '🏠', es: 'Ninguno', text: '', name: 'Ninguno', named: false, none: true, current: none && !cur });
+      out.push({ id: NONE_ID, animalId: '', icon: '🏠', es: 'Ninguno', text: '', name: 'Ninguno', named: false, voice: ['phrase:ninguno'], none: true, current: none && !cur });
       return out;
     }
 
@@ -36020,12 +36157,13 @@
     var none = { open: function () { return false; }, rename: function () { return false; }, close: function () {}, isOpen: function () { return false; }, element: null };
     if (!doc || typeof doc.createElement !== 'function' || !doc.body || !SA.friend) return none;
     o = o || {};
-    function say(t) { try { var a = o.audio || SA.audio; if (a && a.say && t) a.say(t); } catch (e) { /* sound never breaks play */ } }
+    // AS-0648: the greeting is the keys of '¡Hola!' + the friend's name (SA.nameVoice); a typed name is the one item with no clip.
+    function greet(id) { try { if (SA.nameVoice) SA.nameVoice.speak(SA.nameVoice.forId(id, true), o.audio || SA.audio); } catch (e) { /* sound never breaks play */ } }
 
     function rename() {
       var cur = SA.friend.current(), nc = o.nameCard;
       if (!cur || !nc || !nc.offer) return false;
-      return nc.offer(cur.id, { exact: true, force: true, done: function (r) { if (r) say(SA.names.greeting(r.id)); } });
+      return nc.offer(cur.id, { exact: true, force: true, done: function (r) { if (r) greet(r.id); } });
     }
 
     var api = { open: function () { return false; }, rename: rename, close: function () {}, isOpen: function () { return false; }, element: null };
@@ -36066,7 +36204,8 @@
       if (text !== undefined) e.textContent = text;
       return e;
     }
-    function say(text) { try { if (text && SA.audio && SA.audio.say) SA.audio.say(text); } catch (e) { /* sound never breaks play */ } }
+    // AS-0648: a tap speaks the card's voice keys (friends-board.js), word after word; a typed friend name is the one item with no clip
+    function speak(items) { try { if (SA.nameVoice) SA.nameVoice.speak(items, SA.audio); } catch (e) { /* sound never breaks play */ } }
     function later(fn, ms) { return typeof root.setTimeout === 'function' ? root.setTimeout(fn, ms) : (fn(), null); }
     function clear(n) { while (n.children && n.children.length) { if (n.removeChild) n.removeChild(n.children[0]); else n.children.shift(); } }
 
@@ -36118,7 +36257,7 @@
       }
       card.addEventListener('click', function () {
         if (!SA.friendsBoard.choose(c.id)) return;
-        say(c.none ? c.name : (c.text || c.es));
+        speak(c.voice);
         build();
       });
       return card;

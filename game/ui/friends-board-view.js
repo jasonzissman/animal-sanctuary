@@ -27,7 +27,8 @@
       if (text !== undefined) e.textContent = text;
       return e;
     }
-    function say(text) { try { if (text && SA.audio && SA.audio.say) SA.audio.say(text); } catch (e) { /* sound never breaks play */ } }
+    // AS-0648: a tap speaks the card's voice keys (friends-board.js), word after word; a typed friend name is the one item with no clip
+    function speak(items) { try { if (SA.nameVoice) SA.nameVoice.speak(items, SA.audio); } catch (e) { /* sound never breaks play */ } }
     function later(fn, ms) { return typeof root.setTimeout === 'function' ? root.setTimeout(fn, ms) : (fn(), null); }
     function clear(n) { while (n.children && n.children.length) { if (n.removeChild) n.removeChild(n.children[0]); else n.children.shift(); } }
 
@@ -79,7 +80,7 @@
       }
       card.addEventListener('click', function () {
         if (!SA.friendsBoard.choose(c.id)) return;
-        say(c.none ? c.name : (c.text || c.es));
+        speak(c.voice);
         build();
       });
       return card;

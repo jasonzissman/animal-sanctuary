@@ -26,7 +26,9 @@
       if (text !== undefined) e.textContent = text;
       return e;
     }
-    function say(text) { try { var a = o.audio || SA.audio; if (a && a.say && text) a.say(text); } catch (e) { /* sound never breaks play */ } }
+    function say(key) { try { var a = o.audio || SA.audio; if (a && a.say && key) a.say(key); } catch (e) { /* sound never breaks play */ } }
+    // AS-0648: a name / name + adjective / greeting is a list of vocab keys (SA.nameVoice); a typed name is the one item with no clip.
+    function speak(items) { try { if (SA.nameVoice) SA.nameVoice.speak(items, o.audio || SA.audio, o.later ? { later: o.later } : undefined); } catch (e) { /* sound never breaks play */ } }
     function later(fn, ms) { return typeof root.setTimeout === 'function' ? root.setTimeout(fn, ms) : (fn(), null); }
 
     var wrap = el('div', 'position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35);');
@@ -79,7 +81,7 @@
     function typeName(raw) {
       if (!session || busy || !session.type(raw)) return;
       typing = false;
-      say(session.text());
+      speak(session.voice());
       render();
     }
 
@@ -112,7 +114,7 @@
 
     function pick(i, opt) {
       if (!session || busy) return;
-      say(opt.speak);
+      speak(opt.speak);
       var step = session.choose(i);
       if (step === 'done') { finish(); return; }
       render();
@@ -125,7 +127,7 @@
       if (r) {
         title.textContent = '🎉 ' + r.text;
         chosenLine.textContent = '';
-        say(SA.names.greeting(r.id));
+        speak(SA.nameVoice ? SA.nameVoice.forId(r.id, true) : []);
         later(function () { busy = false; shut(); }, CLOSE_MS);
       } else { busy = false; shut(); }
     }

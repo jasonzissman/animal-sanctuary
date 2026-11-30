@@ -88,6 +88,20 @@
       if (opened) return false;
       talk = SA.scientistTalk.reminder();
       try { if (root.SAT && root.SAT.track) root.SAT.track('scientist.talk', { source: source || 'api', state: talk.state }); } catch (e) { /* telemetry never blocks */ }
+      // AS-0636: no mission running -> she points the way instead of only repeating the prompt. Close to the board she opens it at once
+      // (after the spoken prompt starts); farther away the card shows and the board's glow + the compass arrow beat strongly (SA.boardCue.ping).
+      if (talk.state === 'choose' && SA.boardCue) {
+        var pl = null;
+        try { pl = o.getPlayer ? o.getPlayer() : null; } catch (e) { pl = null; }
+        if (SA.boardCue.isClose(pl) && SA.station && SA.station.open) {
+          if (SA.audio && SA.audio.sfx) { try { SA.audio.sfx('pop'); } catch (e) { /* silent */ } }
+          try { if (root.SAT && root.SAT.track) root.SAT.track('scientist.board', { how: 'open' }); } catch (e) { /* telemetry never blocks */ }
+          SA.station.open('scientist');
+          say({ key: 'phrase:eligemision' });
+          return true;
+        }
+        SA.boardCue.ping();
+      }
       show(true);
       render();
       if (SA.audio && SA.audio.sfx) { try { SA.audio.sfx('pop'); } catch (e) { /* silent */ } }

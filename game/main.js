@@ -330,7 +330,7 @@
     } catch (e) { report('greeting.start', e); }
     // Using the scientist (AS-0204): a one-line mission reminder plus the current mission (never starts a mission).
     try {
-      if (SA.scientistView) SA.scientistView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); } });
+      if (SA.scientistView) SA.scientistView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); }, getPlayer: function () { return stage.rig.getPlayer(); } });
     } catch (e) { report('scientist.start', e); }
     // The scientist cheers once per proof photo sent to the station when the kid walks near her (AS-0206).
     var cheer = null;

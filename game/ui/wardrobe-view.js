@@ -3,7 +3,8 @@
  *   o.onToggle(isOpen) optional, e.g. main.js pauses picking while it is open
  *   o.onSave(avatar)   optional, called after ✓ with the saved avatar (main.js repaints the in-game kid)
  * No reading: the left side is the avatar on a slowly turning disc (render/wardrobe-preview.js); the right side is one row per choice, each a
- * row icon then big round buttons (a coloured swatch, 👦 / 👧 for gender, or an emoji for a hair/top/bottom style, shoes (on their colour) or accessory; AS-0432). Tapping a button changes the preview at once and says its Spanish
+ * row icon then big round buttons (a coloured swatch, 👦 / 👧 for gender, or for a hair/top/bottom style, shoes or accessory a small rendered picture of that
+ * option on the avatar in the current colours: SA.avatarThumbs + render/avatar-thumbs.js, cached by key, AS-0598; the emoji icon only shows when there is no WebGL; AS-0432). Tapping a button changes the preview at once and says its Spanish
  * word or phrase (SA.audio.say per vocab key; colours as "camisa roja"). A big ✓ saves and returns to the game; a smaller ✕ or Escape leaves
  * without saving. The aria-label of every button carries the Spanish phrase. Rows wrap and the panel scrolls on short screens, so nothing overflows.
  */
@@ -48,7 +49,11 @@
     shade.appendChild(panel); shade.appendChild(ok); shade.appendChild(no);
     doc.body.appendChild(shade);
 
-    var preview = null, buttons = {}, previewTried = false;
+    var preview = null, buttons = {}, previewTried = false, thumbs = null, thumbsTried = false;
+    function thumb(rowId, op) {   // the cached picture of this option in the draft's colours, or null (no THREE/WebGL: the emoji stays)
+      if (!thumbs) return null;
+      try { return thumbs.get(SA.avatarThumbs.spec(rowId, op.id, SA.wardrobe.draft())); } catch (e) { return null; }
+    }
     function say(keys) {
       if (!keys || !keys.length || !SA.audio || !SA.audio.say) return;
       try {
@@ -65,6 +70,11 @@
           b.style.transform = op.picked ? 'scale(1.1)' : 'none';
           b.setAttribute('aria-pressed', op.picked ? 'true' : 'false');
           b.setAttribute('aria-label', op.es);   // a colour's phrase follows its garment's style (camisa azul, then sudadera azul)
+          var url = SA.avatarThumbs && SA.avatarThumbs.ROWS.indexOf(r.id) >= 0 ? thumb(r.id, op) : null;
+          if (url && b._thumb !== url) {   // only a changed picture touches the button: rows whose colours did not change keep theirs
+            b._thumb = url; b.textContent = '';
+            b.style.backgroundColor = '#eef7f1'; b.style.backgroundImage = 'url(' + url + ')'; b.style.backgroundSize = 'cover'; b.style.backgroundPosition = 'center';
+          }
         });
       });
       if (preview) preview.setLook(SA.wardrobe.draft());
@@ -79,7 +89,7 @@
           var b = el('button', 'box-sizing:border-box;width:' + BTN + ';height:' + BTN + ';border-radius:50%;border:.1em solid #fff;padding:0;cursor:pointer;' +
             'touch-action:manipulation;overflow:hidden;line-height:1;font-size:clamp(1.4rem,5.4vmin,2.4rem);background:' + (op.hex !== undefined ? hexCss(op.hex) : '#fff') + ';');
           if (r.id === 'gender') b.textContent = GENDER_ICON[op.id] || '';
-          else if (op.icon) b.textContent = op.icon;   // styles, shoes (on their colour) and accessories show an emoji
+          else if (op.icon) b.textContent = op.icon;   // styles, shoes and accessories: an emoji until (or unless) their picture is drawn (paint)
           b.type = 'button';
           b.setAttribute('aria-label', op.es);
           b.addEventListener('click', function () {
@@ -111,6 +121,10 @@
           try { preview = SA.render.createWardrobePreview(o.THREE, canvas); } catch (e) { preview = null; }
         }
         if (preview) preview.start();
+        if (!thumbsTried && o.THREE && SA.render && SA.render.createAvatarThumbs) {
+          thumbsTried = true;
+          try { thumbs = SA.render.createAvatarThumbs(o.THREE, doc); } catch (e) { thumbs = null; }
+        }
         paint();
         if (SA.audio && SA.audio.sfx) { try { SA.audio.sfx('pop'); } catch (e) { /* silent */ } }
       } else if (preview) preview.stop();

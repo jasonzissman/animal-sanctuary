@@ -24,7 +24,7 @@
  *   SA.missionLog.useTargets()    -> [{ id, kind: 'npc', source: 'pup', x, z, reach }] (AS-0324) the wet puppy as the E / Enter target, only during the
  *       'dry' step once it is on the bank; SA.missionLog.use(player) is the same action as a tap (rub; equips el cepillo first if another item is in hand)
  *   Finale (AS-0321, slice 4 of AS-0182): once dry the puppy wags its tail (SA.wag, drawn by the render). The row ends with a 'photo' step
- *       (target = the animal id): SA.missionLog.snap(player?) is a tap on the puppy with la cámara in hand, within 9 of the bank. It sends
+ *       (target = the animal id): SA.missionLog.snap(player?) is the shutter's photo of the puppy with la cámara in hand (SA.photoMissions.take, AS-0420), within 9 of the bank. It sends
  *       the photo event (the runtime completes the mission and pays the reward), keeps the picture in the album (SA.photo.record) and
  *       logs one rescue row { kind: 'river', key: <mission id> } for the sticker (badge 'perrito-feliz', once, never again on a replay).
  *       -> { status: 'none' | 'nocamera' | 'far' | 'complete' | ... }. SA.missionLog.onSticker({ mission, badges }) is the hook for main.js.
@@ -254,7 +254,7 @@
     // (never punishing, and the tool's name is spoken). True when something happened.
     function use(player) {
       var a0 = active(), s0 = a0 && a0.stepData;
-      if (s0 && s0.kind === 'photo') {   // AS-0482: the finale photo, the same action as a tap (without la cámara in hand it is equipped: press again)
+      if (s0 && s0.kind === 'photo') {   // AS-0482: the finale photo, E / Enter with la cámara NOT in hand (with it in hand the shutter takes the key first): it is equipped, press again for the shutter
         var ph = snap(player), inv0 = opts.inventory || SA.inventory;
         if (ph.status === 'nocamera') {
           if (inv0 && inv0.equip((SA.photo && SA.photo.CAMERA) || 'camara')) { say('item:camara'); return true; }
@@ -267,7 +267,7 @@
       return res.status === 'rub' || res.status === 'done';
     }
 
-    // The finale (AS-0321): a tap on the dry, wagging puppy with la cámara in hand while the 'photo' step is current takes its photo.
+    // The finale (AS-0321): the shutter's photo of the dry, wagging puppy (la cámara in hand) while the 'photo' step is current (AS-0420: no mesh tap).
     // It goes into the album (SA.photo.record), completes the mission (stars) and logs the mission sticker (rescue kind 'river').
     // AS-0417: the dry puppy on the towel while the photo step is current (SA.photoMissions frames it, then calls snap()).
     function photoSubjects() {

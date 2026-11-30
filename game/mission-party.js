@@ -9,8 +9,8 @@
  *                                through SA.audio.melody, silent when muted; `say` is spoken), reports { type: 'partied', place } when
  *                                the tune has played out. Resuming (a reload) on the photo step goes straight to 'photo' without the show.
  *   SA.missionParty.view()       -> { key, phase, t, tree: { x, z, y }, monkey, animals: [ids] } | null (null while there is no party to draw)
- *   SA.missionParty.snap(player?) a tap on the monkey or a friend with la cámara in hand while the 'photo' step is current, within SNAP_REACH
- *                                of the tree: takes the picture -> { status: 'none' | 'nocamera' | 'far' | 'complete' | 'step' | ... }.
+ *   SA.missionParty.snap(player?) the shutter's photo of the monkey or a friend (SA.photoMissions.take, AS-0420; la cámara in hand) while the
+ *                                'photo' step is current, within SNAP_REACH of the tree: takes the picture -> { status: 'none' | 'nocamera' | 'far' | 'complete' | 'step' | ... }.
  *                                It goes into the album (SA.photo.record), completes the mission (stars) and logs one rescue row
  *                                { kind: 'party', key: <mission id> } for the sticker (badge 'fiesta-feliz', once, never again on a replay).
  *                                AS-0330: when the photo completes the mission, the party scene (confetti, dancing, balloons) lingers for the

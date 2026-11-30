@@ -5,7 +5,7 @@
  * (default 'bosque'), `flags` how many small flags mark the way (3..10, default 6), `say` vocab keys spoken once. While that mission runs a start point
  * (with the rabbit beside it), a path of flags and the big tree exist (game/render/mission-race.js draws them); nothing exists while another mission, or none, runs.
  * The steps are the generic kinds: 'talk' { who: rabbit id } (tap the rabbit), 'goTo' { place } (walk into the goal circle; the flags are a guide, not a rail:
- * any shortcut over rocks or round the pond counts) and 'photo' { target: place } (a tap on the big tree with la cámara; a place, so a wild rabbit photo never
+ * any shortcut over rocks or round the pond counts) and 'photo' { target: place } (the shutter's photo of the big tree; a place, so a wild rabbit photo never
  * completes it). AS-0355: on the goTo step it is a real race (game/mission-race-pace.js, pure): "¡Tres, dos, uno, ya!" is spoken, nobody can win before "ya", the
  * rabbit runs the flag path fast but stops for a carrot halfway, and if it still gets to the tree first it says "¡Otra vez!" and the countdown starts again at once
  * (nothing is lost). Reaching the tree while the race runs says "¡Ganaste!". Nothing here knows a mission id or an animal id.
@@ -22,7 +22,7 @@
  *                                  'lost', game/mission-race-react.js) and waits there for a tap on the bubble or for you to walk back to the start line; then the countdown restarts.
  *                                  view().retry is true while the bubble shows; view().reaction = { kind: 'celebrate' | 'sad', x, y, z, rotY } while the rabbit reacts (a win by you: sad, through the photo step).
  *   SA.missionRace.talk(player?)   a tap on the rabbit on the 'talk' step, from near it: { status: 'none' | 'far' | 'step' | ... }; speaks `say.talk` (la carrera)
- *   SA.missionRace.snap(player?)   a tap on the big tree with la cámara on the 'photo' step, from near it: { status: 'none' | 'nocamera' | 'far' | 'complete' | 'step' }.
+ *   SA.missionRace.snap(player?)   the shutter's photo of the big tree (SA.photoMissions.take, AS-0420) on the 'photo' step, from near it: { status: 'none' | 'nocamera' | 'far' | 'complete' | 'step' }.
  *                                  It goes into the album (SA.photo.record), completes the mission (stars) and logs one rescue row { kind: 'race' } -> the sticker
  *                                  'buen-corredor' (onSticker hook for main.js)
  *   SA.missionRace.onMedal = fn({ losses })   AS-0356 hook for main.js: called once when the race is won (fanfare + "¡Ganaste!" are already played here;
@@ -268,7 +268,7 @@
       return report({ type: 'talked', who: cur.spec.rabbit }) || { status: 'none' };
     }
 
-    // The finish photo (a tap on the big tree with la cámara in hand, from near it). Never punishing: a far or camera-less tap just returns a status.
+    // The finish photo (the shutter's, la cámara in hand, from near it). Never punishing: a far or camera-less call just returns a status.
     // AS-0417: the big tree (a place: id 'place:<place>') while the photo step is current (SA.photoMissions frames it, then calls snap()).
     function photoSubjects() {
       sync();

@@ -8,13 +8,14 @@
  *                                        current and the egg rests in the nest, and reports { type: 'hatched', item } when it ends.
  *                                        Resuming (a reload) on the photo step goes straight to 'hatched' without the show.
  *   SA.missionHatch.view()      -> { key, phase, crack (0..1), t, spec, nest {x,z,y}, mama {x,z,y,rotY}, baby {x,z,y,rotY} } | null
- *   SA.missionHatch.snap(player?) a tap on the family with la cámara: while the 'photo' step is current, the camera is in hand and the kid
- *                                        is near the nest, takes the family photo -> { status: 'none' | 'nocamera' | 'far' | 'ignored' |
+ *   SA.missionHatch.snap(player?) the family photo, finished by the camera's shutter (SA.photoMissions.take, AS-0420; the shutter only fires with la
+ *                                        cámara in hand, so 'nocamera' only reaches use() below or a direct call): while the 'photo' step is current, the camera is in
+ *                                        hand and the kid is near the nest, takes the family photo -> { status: 'none' | 'nocamera' | 'far' | 'ignored' |
  *                                        'complete' | ... } (the runtime's result). The finish logs the mission sticker (badge 'patito-nuevo').
  *   SA.missionHatch.useTargets() -> [{ id, kind: 'npc', source: 'hatch', role: 'baby'|'mama', x, z, reach }] (AS-0317) the duckling and mamá as E / Enter
  *                                        targets for SA.spaceTarget (its npcs list) while the photo step is current and the family is out; else []. Stable objects.
- *   SA.missionHatch.use(player?)          E / Enter on either: the same action as a tap (snap); with no camera in hand it puts la cámara in hand
- *                                        (a tap does too) and returns true; otherwise true when the photo step moved on
+ *   SA.missionHatch.use(player?)          E / Enter on either with la cámara NOT in hand (with it in hand the shutter takes E / Enter first): snap; with no
+ *                                        camera in hand it puts la cámara in hand (press again for the shutter) and returns true; otherwise true when the photo step moved on
  *   SA.missionHatch.pickSize(role)        [w, h, d] of the enlarged invisible pick volume (touch) for 'baby' / 'mama' (the renderer builds it)
  *   SA.missionHatch.trail(from, to, o?) -> [{ x, z, rot, kind: 'foot' | 'feather' }]  PURE: tiny tracks from the nest edge to the egg
  *   SA.missionHatch.family(nest, seed?) -> { mama, baby }  PURE: where mamá and the hatchling stand beside the nest
@@ -120,7 +121,7 @@
       return [{ id: spec.baby, x: fam.baby.x, z: fam.baby.z, y: fam.baby.y }, { id: spec.mama, x: fam.mama.x, z: fam.mama.z, y: fam.mama.y }];
     }
 
-    // AS-0317: the duckling and mamá as keyboard targets, only while a tap on them would take the photo (stable objects per family).
+    // AS-0317: the duckling and mamá as keyboard targets, only while the family photo step is current (stable objects per family).
     var targets = null, targetsKey = null;
     function useTargets() {
       var a = active(), s = a && a.stepData;

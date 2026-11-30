@@ -19,7 +19,7 @@
  *   { type: 'gave', item, to } (the step moves on to the photo) and starts the chick's first flight (SA.flight, pure path / timing math):
  *   flap, one small loop beside mamá, land back in the nest. `say.fly` ('volar') is spoken when the loop begins. Early, far or empty-handed taps
  *   never fail: the chick just wobbles (view().nudge) and a short cue is spoken ('¡Acércate!', or la pluma when you hold none) -> { ok, reason? }.
- *   AS-0338 (slice 3): SA.missionNest.snap(player?) is a tap on the eagles (render/mission-nest.js) with la cámara in hand on the 'photo' step
+ *   AS-0338 (slice 3): SA.missionNest.snap(player?) is the shutter's photo of the eagles (SA.photoMissions.take, AS-0420) with la cámara in hand on the 'photo' step
  *   (target 'nido-aguila'), from the summit peak or the nest peak (never from the ground): { status: 'none' | 'nocamera' | 'far' | 'complete' | 'step' }.
  *   It goes into the album (SA.photo.record), completes the mission (stars) and logs one rescue row { kind: 'nest' } -> the sticker 'aguilucho-volador'
  *   (onSticker hook for main.js). A replay is a fresh seed: sync() rebuilds the feather and chick state (and puts away a stale feather in the bag).
@@ -233,7 +233,7 @@
     // The same action as a tap on the chick (render/mission-nest.js tapAt). True when the feather was given.
     function use(player) { return !!give(player).ok; }
 
-    // The summit photo (AS-0338): a tap on the eagles (render/mission-nest.js) with la cámara in hand, from the summit peak or the nest peak (never from
+    // The summit photo (AS-0338): the shutter's photo of the eagles (la cámara in hand; AS-0420: no mesh tap), from the summit peak or the nest peak (never from
     // the ground below). It goes into the album, completes the mission (stars) and logs one rescue row { kind: 'nest' } for the sticker (once).
     function framed(p) {
       return [cur.summit, cur.nest].some(function (t) { return Math.hypot(p.x - t.x, p.z - t.z) <= t.r + PHOTO_SLACK && !(isFinite(p.y) && p.y < t.y - 2.5); });

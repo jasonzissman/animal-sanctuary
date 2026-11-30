@@ -314,6 +314,12 @@
       /** 'up' | 'down' | null: which climb button to show right now (the icon-only UI polls this each frame). */
       climbPrompt: function () { return SA.climb.prompt(player, trees()); },
       toggleClimb: toggleClimb,
+      /** AS-0590 debug: stand on the ground at (x, z) (pushed out of solids) and re-seat the chase camera behind. */
+      teleport: function (x, z) {
+        if (!isFinite(x) || !isFinite(z)) return;
+        player = SA.climb.step({ x: x, z: z, heading: player.heading }, {}, 0, obstacles());
+        state = C.chaseStart(player, B); offset = 0; camY = player.y || 0; clearK = 1;
+      },
       /** { tree, progress 0..1 } while the player pushes into a climbable trunk (the filling ring), else null. */
       autoClimb: function () { return autoTimer && autoTimer.tree && autoTimer.progress > 0 ? { tree: autoTimer.tree, progress: autoTimer.progress } : null; },
       /** The touch jump button: a fresh Space press (two taps = hop + double jump). None up a tree or once both hops are used. */

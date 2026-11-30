@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadGame } from './helpers/vm.js';
+
+const load = () => loadGame(['game/sa.js', 'game/debug.js']).debug;
+
+test('parseAt reads #at=x,z (negatives, decimals, other params)', () => {
+  const D = load();
+  assert.deepEqual({ ...D.parseAt('#at=10.4,9.2') }, { x: 10.4, z: 9.2 });
+  assert.deepEqual({ ...D.parseAt('at=-5.6,-22.9') }, { x: -5.6, z: -22.9 });
+  assert.deepEqual({ ...D.parseAt('#q=1&at=3,-4&r=2') }, { x: 3, z: -4 });
+});
+
+test('parseAt ignores malformed or missing input', () => {
+  const D = load();
+  for (const bad of [undefined, null, 42, '', '#', '#at=', '#at=1', '#at=a,b', '#at=1,2,3x', '#at=1;2', '#at=1e999,2', '#flat=1,2', '#at=NaN,1'])
+    assert.equal(D.parseAt(bad), null, String(bad));
+});
+
+test('teleport does nothing without a handler or with bad numbers', () => {
+  const D = load();
+  assert.equal(D.teleport(1, 2), false);
+  assert.equal(D.applyHash('#at=1,2'), false);
+  const calls = [];
+  D.setHandler((x, z) => calls.push([x, z]));
+  assert.equal(D.teleport(NaN, 2), false);
+  assert.equal(D.teleport('1', 2), false);
+  assert.equal(D.applyHash('#at=x,y'), false);
+  assert.equal(D.applyHash(''), false);
+  assert.deepEqual(calls, []);
+  assert.equal(D.applyHash('#at=10.4,9.2'), true);
+  assert.equal(D.teleport(-3, 4), true);
+  assert.deepEqual(calls, [[10.4, 9.2], [-3, 4]]);
+});

@@ -12,6 +12,8 @@ const THREE = {
   Mesh: function (g, m) { return Object.assign(node(), { geometry: g, material: m }); },
   BoxGeometry: function (w, h, d) { return { w, h, d }; },
   SphereGeometry: function (r) { return { r }; },
+  CylinderGeometry: function () { return {}; },
+  TorusGeometry: function () { return {}; },
   MeshLambertMaterial: function (o) { return o; },
   MeshBasicMaterial: function (o) { return o; },
 };

@@ -165,7 +165,7 @@ function node() {
 const THREE = {
   Group: function () { return node(); }, Scene: function () { return node(); },
   Mesh: function (g, m) { return Object.assign(node(), { geometry: g, material: m }); },
-  BoxGeometry: function (w, h, d) { return { w, h, d }; }, SphereGeometry: function (r) { return { r }; }, CylinderGeometry: function () { return {}; },
+  BoxGeometry: function (w, h, d) { return { w, h, d }; }, SphereGeometry: function (r) { return { r }; }, CylinderGeometry: function () { return {}; }, TorusGeometry: function () { return {}; },
   MeshLambertMaterial: function (o) { return o; }, MeshPhongMaterial: function (o) { return o; },
   AmbientLight: function () { return node(); }, DirectionalLight: function () { return node(); },
   PerspectiveCamera: function () { return Object.assign(node(), { lookAt() {}, updateProjectionMatrix() {} }); },

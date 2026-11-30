@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { loadGame } from './helpers/vm.js';
 
 // Minimal stub THREE: just enough scene-graph to build and animate the kid avatar (no WebGL).
@@ -8,11 +9,14 @@ function node() {
     scale: { x: 1, y: 1, z: 1, set(x, y, z) { this.x = x; this.y = y; this.z = z; } },
     add(c) { this.children.push(c); } };
 }
+const made = { box: 0, cylinder: 0, torus: 0 };   // geometries created, to check the kid is round (AS-0593)
 const THREE = {
   Group: function () { return node(); },
   Mesh: function (g, m) { return Object.assign(node(), { geometry: g, material: m }); },
-  BoxGeometry: function (w, h, d) { return { w, h, d }; },
+  BoxGeometry: function (w, h, d) { made.box++; return { w, h, d }; },
   SphereGeometry: function (r) { return { r }; },
+  CylinderGeometry: function (rt, rb, h) { made.cylinder++; return { rt, rb, h }; },
+  TorusGeometry: function (r, tube, rs, ts, arc) { made.torus++; return { r, tube, arc }; },
   MeshLambertMaterial: function (o) { return o; },
 };
 const SA = loadGame(['game/sa.js', 'game/render/avatar-styles.js', 'game/render/avatar.js']);
@@ -71,12 +75,30 @@ test('the kid has a face, hair, hands, shoes and a backpack (AS-0138)', () => {
   const a = SA.render.createAvatar(THREE);
   const body = a.group.children[0];
   const colours = new Set(body.children.filter((c) => c.material).map((c) => c.material.color));
-  for (const c of [0x222222 /* eyes */, 0x5a3a22 /* hair + brows */, 0xb4423a /* smile */, 0x3fa56b /* backpack */]) assert.ok(colours.has(c), c.toString(16));
+  for (const c of [0x222222 /* eyes */, 0x5a3a22 /* hair + brows */, 0x6a3028 /* smile */, 0x3fa56b /* backpack */]) assert.ok(colours.has(c), c.toString(16));
   assert.ok(a.parts.eyes[0].position.z > 0.2 && a.parts.eyes[0].position.x < 0 && a.parts.eyes[1].position.x > 0, 'eyes on the front of the head');
   assert.ok(a.parts.hands.every((h) => h.position.y < -0.35 && h.position.y > -0.5), 'hands at the end of the arm');
   assert.ok(a.parts.armR.children.includes(a.parts.hands[1]), 'hand rides on the swinging arm');
+  assert.ok(a.parts.hands.every((h) => h.scale.x < 0.07), 'small hands');
   assert.ok(a.parts.shoes.every((s) => s.scale.z > s.scale.y), 'shoes are longer than tall');
-  assert.ok(body.children.some((c) => c.position.z < -0.15 && c.geometry.w > 0.25), 'a backpack behind the shoulders');
+  assert.ok(body.children.some((c) => c.position.z < -0.15 && c.scale.x > 0.12 && c.geometry.r > 0), 'a rounded backpack behind the shoulders');
+});
+
+// AS-0593: the kid is a friendly living thing: no clown cheeks, no red nose or lips, no ruff or shoulder balls, no boxes.
+test('the default kid has no cheeks, red nose or lips, ruff, shoulder balls or diamond, and no boxes (AS-0593)', () => {
+  made.box = made.cylinder = made.torus = 0;
+  const a = SA.render.createAvatar(THREE);
+  assert.equal(made.box, 0, 'no BoxGeometry for the default kid');
+  assert.ok(made.cylinder > 0 && made.torus === 1, 'round limbs and a one-arc smile');
+  const body = a.group.children[0], all = [];
+  (function walk(n) { if (n.visible !== false) { all.push(n); n.children.forEach(walk); } })(body);
+  const colours = all.filter((n) => n.material).map((n) => n.material.color);
+  for (const bad of [0xf29a9a /* cheeks */, 0xe8a98a /* pink nose */, 0xb4423a /* red lips */, 0xffd447 /* diamond */]) assert.ok(!colours.includes(bad), bad.toString(16) + ' is gone');
+  assert.ok(!all.some((n) => n.geometry && n.geometry.r === 1 && n.material.color === 0xffffff && n.position.y > 1.05 && n.position.y < 1.15), 'no white ruff at the neck');
+  const nose = all.find((n) => n.geometry && n.position.z > 0.24 && Math.abs(n.position.x) < 1e-9 && n.position.y > 1.28 && n.position.y < 1.33);
+  assert.equal(nose.material.color, 0xf2c9a0, 'the nose is the skin colour');
+  assert.ok(a.parts.armL.children.filter((c) => c.material).every((c) => c.material.color === 0xf2c9a0), 'the bare arm has no shoulder ball of shirt colour');
+  assert.ok(!/BoxGeometry/.test(fs.readFileSync(new URL('../game/render/avatar.js', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), 'avatar.js never builds a box');
 });
 
 test('the avatar keeps its old height and its soles touch the ground', () => {
@@ -137,7 +159,7 @@ test('createAvatar paints skin, hair, shirt, shorts and shoes from the avatar ob
 test('with no avatar given the kid keeps its classic colours (with or without the avatar module)', () => {
   for (const files of [LOOKS, ['game/sa.js', 'game/render/avatar.js']]) {
     const used = colorsOf(loadGame(files).render.createAvatar(THREE));
-    for (const hex of [0xf2c9a0, 0x5a3a22, 0xe8553d, 0x3a5fa8, 0xf5f0e6]) assert.ok(used.has(hex), hex.toString(16));
+    for (const hex of [0xf2c9a0, 0x5a3a22, 0x3a5fa8, 0xf5f0e6]) assert.ok(used.has(hex), hex.toString(16));   // (the shirt itself comes from avatar-styles.js)
   }
 });
 
@@ -215,10 +237,10 @@ test('a skirt hides the shorts and shows thighs; boots add a shaft; a hoodie add
   const S = loadGame(STYLED);
   const make = (cat, id) => S.render.createAvatar(THREE, S.avatar.apply(S.avatar.defaults(), cat, id));
   const skirt = make('bottomStyle', 'skirt'), shorts = make('bottomStyle', 'shorts');
-  const shaft = (leg) => leg.children.some((g) => g.children.some((m) => m.geometry && m.geometry.h === 0.2 && m.geometry.w === 0.14) && g.visible !== false);
+  const shaft = (leg) => leg.children.some((g) => g.children.some((m) => m.geometry && m.geometry.h === 0.2 && m.geometry.rt === 0.075) && g.visible !== false);
   assert.equal(skirt.parts.legL.children[0].visible, false);
   assert.notEqual(shorts.parts.legL.children[0].visible, false);
-  assert.ok(skirt.parts.legL.children.some((g) => g.children.some((m) => m.geometry && m.geometry.h === 0.2 && m.geometry.w === 0.12) && g.visible !== false), 'bare thigh');
+  assert.ok(skirt.parts.legL.children.some((g) => g.children.some((m) => m.geometry && m.geometry.h === 0.2 && m.geometry.rt === 0.065) && g.visible !== false), 'bare thigh');
   assert.ok(shaft(make('shoes', 'botasnegras').parts.legL), 'boot shaft');
   assert.ok(!shaft(make('shoes', 'zaprojas').parts.legL), 'a sneaker has no shaft');
   const sleeve = (a) => a.parts.armL.children.some((g) => g.children.some((m) => m.geometry && m.geometry.h === 0.26) && g.visible !== false);

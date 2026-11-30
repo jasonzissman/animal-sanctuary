@@ -312,7 +312,7 @@ test('the avatar rises with the hop and squashes and stretches', () => {
   const node = () => ({ children: [], position: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } }, rotation: { x: 0, y: 0, z: 0 },
     scale: { x: 1, y: 1, z: 1, set(x, y, z) { this.x = x; this.y = y; this.z = z; } }, add(c) { this.children.push(c); } });
   const THREE = { Group: function () { return node(); }, Mesh: function (g, m) { return Object.assign(node(), { geometry: g, material: m }); },
-    BoxGeometry: function () { return {}; }, SphereGeometry: function () { return {}; }, MeshLambertMaterial: function (o) { return o; } };
+    BoxGeometry: function () { return {}; }, SphereGeometry: function () { return {}; }, CylinderGeometry: function () { return {}; }, TorusGeometry: function () { return {}; }, MeshLambertMaterial: function (o) { return o; } };
   const SA = loadGame(['game/sa.js', 'game/jump.js', 'game/render/avatar.js']);
   const a = SA.render.createAvatar(THREE);
   const body = a.group.children[0];

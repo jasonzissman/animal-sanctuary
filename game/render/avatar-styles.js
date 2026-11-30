@@ -1,5 +1,5 @@
 /* SA.render.createAvatarStyles(THREE, c) -> { apply(look) }: the hair, top, bottom, shoe, accessory and boy/girl-build variants of the kid avatar
- * (AS-0432, slice 3 of AS-0144). Boxes and squashed spheres with flat materials only. The data's option ids pick the part (SA.avatar.style(look)):
+ * (AS-0432, slice 3 of AS-0144). Squashed spheres and tapered tubes for the body and clothes (rounded, AS-0593); a few boxes remain for hair and glasses (to be rounded, AS-0522). The data's option ids pick the part (SA.avatar.style(look)):
  *   hair: short | long | curly | ponytail | braids | buzz     top: camisa | camiseta | sudadera     bottom: shorts | trousers | skirt
  *   shoes: sneaker | boot     accessory: nada | sombrero | gafas     gender: boy (broader) | girl (slimmer, eyelashes)
  * A variant is built the first time it is shown, then only hidden or shown (the model is never rebuilt, so setLook stays cheap).
@@ -16,6 +16,10 @@
 
   SA.render.createAvatarStyles = function (THREE, c) {
     var built = { hair: {}, top: {}, bottom: {}, shoes: {}, accessory: {}, gender: {} };
+    function box(w, h, d, col, x, y, z, parent) { return c.mesh(new THREE.BoxGeometry(w, h, d), col, x, y, z, parent); }   // only hair, glasses and trims: limbs and clothes are round (AS-0593)
+    function sleeves(len, rb) {   // a round sleeve over each arm: a capsule from the shoulder (the top's colour)
+      return eachArm(function (a) { c.ball(0.072, 0.072, 0.072, TOP, 0, -0.01, 0, a); c.tube(0.072, rb, len, TOP, 0, -0.01 - len / 2, 0, a); });
+    }
     function grp(parent) { var g = new THREE.Group(); parent.add(g); return g; }
     function eachLeg(fn) { return c.legs.map(function (l) { var g = grp(l); fn(g); return g; }); }
     function eachArm(fn) { return c.arms.map(function (a) { var g = grp(a); fn(g); return g; }); }
@@ -26,15 +30,14 @@
       return g;
     }
     function hair(fn) { return function () { var g = grp(c.body); fn(g); return [g]; }; }
-    function torso(fn) { return function () { var g = grp(c.torso); fn(g); return [g]; }; }
 
     var BUILD = {
       hair: {
         short: hair(cap),
         long: hair(function (g) {   // a curtain down the back and a lock at each side
           cap(g);
-          c.box(0.5, 0.36, 0.1, HAIR, 0, 1.27, -0.27, g);
-          c.box(0.07, 0.26, 0.14, HAIR, -0.25, 1.24, 0, g); c.box(0.07, 0.26, 0.14, HAIR, 0.25, 1.24, 0, g);   // locks end above the shoulders (y 1.11)
+          box(0.5, 0.36, 0.1, HAIR, 0, 1.27, -0.27, g);
+          box(0.07, 0.26, 0.14, HAIR, -0.25, 1.24, 0, g); box(0.07, 0.26, 0.14, HAIR, 0.25, 1.24, 0, g);   // locks end above the shoulders (y 1.11)
         }),
         curly: hair(function (g) {   // a smaller cap under a fluffy ring of curls
           c.ball(0.27, 0.2, 0.28, HAIR, 0, 1.43, -0.05, g);
@@ -59,37 +62,40 @@
         buzz: hair(function (g) { c.ball(0.265, 0.15, 0.265, HAIR, 0, 1.48, -0.03, g); })   // a thin shell on top, no fringe
       },
       top: {
-        camisa: torso(function (g) {   // collar and a chest badge
+        camisa: function () {   // a plain round shirt: short sleeves and a row of little buttons, no collar ruff and no badge
+          var g = grp(c.torso);
           c.ball(0.27, 0.3, 0.19, TOP, 0, 0.82, 0, g);
-          c.ball(0.16, 0.06, 0.16, WHITE, 0, 1.09, 0.02, g);
-          c.box(0.13, 0.13, 0.03, 0xffd447, 0, 0.9, 0.175, g).rotation.z = Math.PI / 4;
-        }),
-        camiseta: torso(function (g) {   // a round neck and a big yellow star-spot
+          [[0.98, 0.163], [0.9, 0.185], [0.82, 0.192]].forEach(function (p) { c.ball(0.014, 0.014, 0.01, WHITE, 0, p[0], p[1], g); });
+          return [g].concat(sleeves(0.15, 0.07));
+        },
+        camiseta: function () {   // a round neck, short sleeves and a big yellow star-spot
+          var g = grp(c.torso);
           c.ball(0.27, 0.3, 0.19, TOP, 0, 0.82, 0, g);
           c.ball(0.12, 0.04, 0.12, WHITE, 0, 1.1, 0.03, g);
           c.ball(0.1, 0.1, 0.03, 0xffd447, 0, 0.88, 0.18, g);
-        }),
+          return [g].concat(sleeves(0.15, 0.07));
+        },
         sudadera: function () {   // a longer, rounder hoodie: hood behind the neck, pocket, strings and long sleeves with cuffs
           var g = grp(c.torso);
           c.ball(0.29, 0.34, 0.21, TOP, 0, 0.79, 0, g);
           c.ball(0.2, 0.1, 0.12, TOP, 0, 1.12, -0.14, g);
           c.ball(0.16, 0.07, 0.04, TOP, 0, 0.66, 0.2, g);
-          c.box(0.02, 0.12, 0.02, 0xf5f0e6, -0.045, 1.02, 0.19, g); c.box(0.02, 0.12, 0.02, 0xf5f0e6, 0.045, 1.02, 0.19, g);
-          return [g].concat(eachArm(function (a) { c.box(0.12, 0.26, 0.13, TOP, 0, -0.19, 0, a); c.ball(0.07, 0.04, 0.07, 0xf5f0e6, 0, -0.33, 0, a); }));
+          c.ball(0.012, 0.06, 0.012, 0xf5f0e6, -0.045, 1.02, 0.19, g); c.ball(0.012, 0.06, 0.012, 0xf5f0e6, 0.045, 1.02, 0.19, g);
+          return [g].concat(eachArm(function (a) { c.ball(0.075, 0.075, 0.075, TOP, 0, -0.01, 0, a); c.tube(0.075, 0.066, 0.26, TOP, 0, -0.14, 0, a); c.ball(0.065, 0.03, 0.065, 0xf5f0e6, 0, -0.29, 0, a); }));
         }
       },
       bottom: {
         shorts: function () { return []; },   // the legs already carry them
-        trousers: function () { return eachLeg(function (g) { c.box(0.2, 0.36, 0.22, BOTTOM, 0, -0.17, 0, g); }); },
+        trousers: function () { return eachLeg(function (g) { c.tube(0.105, 0.09, 0.36, BOTTOM, 0, -0.17, 0, g); }); },
         skirt: function () {   // a flared skirt on the hips (it does not swing with the legs); bare thighs show below it
           var g = grp(c.body);
           c.ball(0.27, 0.1, 0.21, BOTTOM, 0, 0.53, 0, g); c.ball(0.33, 0.1, 0.26, BOTTOM, 0, 0.42, 0, g);
-          return [g].concat(eachLeg(function (l) { c.box(0.12, 0.2, 0.13, SKIN, 0, -0.1, 0, l); }));
+          return [g].concat(eachLeg(function (l) { c.tube(0.065, 0.06, 0.2, SKIN, 0, -0.1, 0, l); }));
         }
       },
       shoes: {
-        sneaker: function () { return eachLeg(function (g) { c.box(0.08, 0.02, 0.1, WHITE, 0, -0.39, 0.07, g); }); },   // laces over the toe
-        boot: function () { return eachLeg(function (g) { c.box(0.14, 0.2, 0.15, SHOES, 0, -0.34, 0, g); c.box(0.16, 0.04, 0.17, 0xd9c7a0, 0, -0.25, 0, g); }); }
+        sneaker: function () { return eachLeg(function (g) { c.ball(0.05, 0.012, 0.05, WHITE, 0, -0.395, 0.08, g); }); },   // a lace patch over the toe
+        boot: function () { return eachLeg(function (g) { c.tube(0.075, 0.08, 0.2, SHOES, 0, -0.34, 0, g); c.tube(0.085, 0.085, 0.04, 0xd9c7a0, 0, -0.25, 0, g); }); }
       },
       accessory: {
         nada: function () { return []; },
@@ -103,13 +109,13 @@
           var PATH = [[0.015, 0.25], [0.09, 0.238], [0.165, 0.198]];
           function seg(s, a, b, y) {   // a bar from PATH point a to b (mirrored for the left lens)
             var dx = b[0] - a[0], dz = b[1] - a[1];
-            c.box(Math.sqrt(dx * dx + dz * dz) + 0.01, 0.018, 0.02, FRAME, s * (a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, g).rotation.y = s * Math.atan2(-dz, dx);
+            box(Math.sqrt(dx * dx + dz * dz) + 0.01, 0.018, 0.02, FRAME, s * (a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, g).rotation.y = s * Math.atan2(-dz, dx);
           }
           [-1, 1].forEach(function (s) {
             [1.43, 1.325].forEach(function (y) { seg(s, PATH[0], PATH[1], y); seg(s, PATH[1], PATH[2], y); });   // the top bar sits under the eyebrows (1.44+)
-            c.box(0.018, 0.12, 0.02, FRAME, s * PATH[0][0], 1.38, PATH[0][1], g); c.box(0.018, 0.12, 0.02, FRAME, s * PATH[2][0], 1.38, PATH[2][1], g);   // inner and outer verticals
+            box(0.018, 0.12, 0.02, FRAME, s * PATH[0][0], 1.38, PATH[0][1], g); box(0.018, 0.12, 0.02, FRAME, s * PATH[2][0], 1.38, PATH[2][1], g);   // inner and outer verticals
           });
-          c.box(0.06, 0.018, 0.02, FRAME, 0, 1.39, 0.25, g);
+          box(0.06, 0.018, 0.02, FRAME, 0, 1.39, 0.25, g);
           var ARM = [[0.165, 0.2], [0.205, 0.162], [0.245, 0.087], [0.257, 0.03]];   // from the frame's outer corner round the temple to the ear, on the head's curve
           [-1, 1].forEach(function (s) { for (var i = 0; i < ARM.length - 1; i++) seg(s, ARM[i], ARM[i + 1], 1.39); });
         })
@@ -117,7 +123,7 @@
       gender: {
         boy: function () { return []; },
         girl: hair(function (g) {   // eyelashes at the outer corner of each eye
-          [-1, 1].forEach(function (s) { [0, 1].forEach(function (i) { c.box(0.035, 0.012, 0.02, DARK, s * (0.12 + i * 0.01), 1.41 + i * 0.025, 0.24, g).rotation.z = s * (0.5 + i * 0.4); }); });
+          [-1, 1].forEach(function (s) { [0, 1].forEach(function (i) { box(0.035, 0.012, 0.02, DARK, s * (0.12 + i * 0.01), 1.41 + i * 0.025, 0.24, g).rotation.z = s * (0.5 + i * 0.4); }); });
         })
       }
     };

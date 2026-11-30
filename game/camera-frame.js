@@ -9,7 +9,7 @@
  * AS-0547: up a canopy with an animal perched within ~4 m, game/camera-canopy.js solves the pull-back so the avatar AND the animal fit
  * on screen above the bottom HUD (ctx.aspect, ctx.hudTop = HUD top as a fraction of the height; the rig passes both).
  *
- *   SA.camera.frameAbove(player, points, o?, ctx?) -> { weight, addDist, addPitch, addLookY, addFov }
+ *   SA.camera.frameAbove(player, points, o?, ctx?) -> { weight, addDist, addPitch, addLookY, addFov, addSide? }  (addSide: AS-0608, camera-canopy.js)
  *       player { x, z, y?, heading?, climb? }  points [{ x, y, z }] (perched animals, canopy pickups: world positions)
  *       ctx { ground, still, dist, pitch, fov }: ground = a Use target (animal, pickup, NPC) is in reach on the ground -> no
  *       framing (the animal at the foot of the tree wins); still = seconds standing still (framing waits for 0.6 s; default: no
@@ -86,7 +86,7 @@
       // AS-0547: an animal perched within ~4 m: pull back and up until the avatar AND the animal are on screen above the HUD.
       if (C.canopyFrame && C.canopyPoints(player, list).length > 2) {
         var cf = C.canopyFrame(player, list, ctx);
-        return { weight: 1, addDist: cf.addDist, addPitch: cf.addPitch, addLookY: cf.addLookY, addFov: cf.addFov };
+        return { weight: 1, addDist: cf.addDist, addPitch: cf.addPitch, addLookY: cf.addLookY, addFov: cf.addFov, addSide: cf.addSide || 0 };   // AS-0608: addSide slides the camera past a blocking animal
       }
       var look = Math.max(o.canopyLook, Math.min(o.maxLook, bestUp * o.lookPerUnit));
       return { weight: bestW, addDist: o.addDist * bestW, addPitch: o.addPitch * bestW, addLookY: look * bestW, addFov: o.addFov * bestW };
@@ -98,7 +98,8 @@
 
   function easeFrame(cur, target, dt, rate) {
     var k = 1 - Math.exp(-(rate || 6) * Math.max(0, num(dt, 0))), c = cur || NO_FRAME, t = target || NO_FRAME, r = {};
-    Object.keys(NO_FRAME).forEach(function (f) { r[f] = num(c[f], 0) + (num(t[f], 0) - num(c[f], 0)) * k; });
+    // addSide (AS-0608) eases too; absent = 0
+    Object.keys(NO_FRAME).concat(c.addSide || t.addSide ? ['addSide'] : []).forEach(function (f) { r[f] = num(c[f], 0) + (num(t[f], 0) - num(c[f], 0)) * k; });
     return r;
   }
 

@@ -108,3 +108,51 @@ test('rig: a pull-in from the trunk on the ground is gone within half a second o
   assert.ok(squeezed < away(free) * 0.6, 'the trunk squeezed the camera on the ground: ' + squeezed + ' vs ' + away(free));
   assert.ok(now > away(free) * 0.9 - 2, 'half a second up the tree: ' + now + ' vs ' + away(free));
 });
+
+// ---- AS-0608: a perched animal between the camera and the avatar: the camera slides sideways so the avatar stays visible ----
+const behind = (pl, f) => { const p = framedPose(pl, f).eye; return { x: p.x - pl.x, z: p.z - pl.z }; };
+
+test('AS-0608: an animal on the camera-avatar line makes the camera slide sideways until the avatar is clear', () => {
+  for (const [name, size] of Object.entries(SIZES)) {
+    const pl = top(0), f0 = C.frameAbove(pl, [], null, ctxFor(size));
+    const cam = behind(pl, f0), l = Math.hypot(cam.x, cam.z);
+    // a crow on the line, ~3 m from the avatar toward the camera, at about the height the line passes
+    const crow = { x: pl.x + cam.x / l * 3, y: pl.y + 1.5, z: pl.z + cam.z / l * 3 };
+    const f = C.frameAbove(pl, [crow], null, ctxFor(size));
+    assert.ok(f.addSide !== 0 && Math.abs(f.addSide) <= C.CANOPY_DEFAULTS.maxSide, name + ' ' + JSON.stringify(f));
+    // the pose the rig draws: pulled back by the frame, slid sideways by addSide
+    const pose = framedPose(pl, f), dx = pose.eye.x - pl.x, dz = pose.eye.z - pl.z, dl = Math.hypot(dx, dz);
+    const eye = { x: pose.eye.x - dz / dl * f.addSide, y: pose.eye.y, z: pose.eye.z + dx / dl * f.addSide };
+    const chest = { x: pl.x, y: pl.y + 0.8, z: pl.z }, m = { x: crow.x, y: crow.y + 0.4, z: crow.z };
+    const vx = eye.x - chest.x, vy = eye.y - chest.y, vz = eye.z - chest.z;
+    const tt = Math.max(0, Math.min(1, ((m.x - chest.x) * vx + (m.y - chest.y) * vy + (m.z - chest.z) * vz) / (vx * vx + vy * vy + vz * vz)));
+    const d = Math.hypot(m.x - chest.x - vx * tt, m.y - chest.y - vy * tt, m.z - chest.z - vz * tt);
+    assert.ok(d >= C.CANOPY_DEFAULTS.blockRadius - 1e-6, name + ' the crow still hides the avatar: ' + d);
+    const res = F.fit({ eye, look: pose.look, fovDeg: pose.fovDeg }, size, F.avatarPoints(pl));
+    assert.ok(res.ok, name + ' the avatar stays on screen above the HUD after the slide ' + JSON.stringify(res.items.map((i) => [i.name, Math.round(i.x), Math.round(i.y)])));
+    assert.equal(C.canopySide(pl, [crow], { dist: D.chaseDist + f.addDist, pitch: D.chasePitch + f.addPitch }), f.addSide);
+  }
+});
+
+test('AS-0608: nothing blocking means no sideways shift, and the rest of the framing is unchanged', () => {
+  const size = SIZES['tablet 1024x768'], pl = top(1);
+  assert.equal(C.frameAbove(pl, [], null, ctxFor(size)).addSide || 0, 0);
+  const beside = animalAt(pl, 3, Math.PI / 2 + 1), f = C.frameAbove(pl, [beside], null, ctxFor(size));
+  assert.equal(f.addSide, 0, 'an animal off to the side does not move the camera');
+  assert.equal(C.frameAbove(pl, [animalAt(pl, 9, 0)], null, ctxFor(size)).addSide || 0, 0);
+  assert.equal(C.canopySide({ x: 0, z: 0, y: 0, heading: 0 }, [null, 'x'], { dist: 8, pitch: 20 }), 0, 'junk animals are ignored');
+  assert.equal(C.easeFrame(C.NO_FRAME, { weight: 1, addSide: 2 }, 1, 6).addSide > 1.9, true, 'addSide eases like the other offsets');
+  assert.equal(C.easeFrame(C.NO_FRAME, C.NO_FRAME, 1).addSide || 0, 0);
+  assert.ok(Math.abs(C.easeFrame({ addSide: 2 }, C.NO_FRAME, 1, 6).addSide) < 0.1, 'and eases back to 0 when the animal leaves');
+  // an animal far above the line (not between camera and avatar) does not shift the camera either
+  const cam = behind(pl, f), high = { x: pl.x + cam.x * 0.4, y: pl.y + 6, z: pl.z + cam.z * 0.4 };
+  assert.equal(C.canopySide(pl, [high], { dist: D.chaseDist + f.addDist, pitch: D.chasePitch + f.addPitch }), 0);
+});
+
+test('AS-0608: rig: the camera slides sideways when a perched animal is on the camera-avatar line', () => {
+  const open = rigOnTop(() => [], () => []);
+  const p = open.rig.getPlayer(), cx = open.placed.pos.x - p.x, cz = open.placed.pos.z - p.z, l = Math.hypot(cx, cz);
+  const blocked = rigOnTop(() => [], (pl) => [{ x: pl.x + cx / l * 3, y: pl.y + 1.5, z: pl.z + cz / l * 3 }]), q = blocked.rig.getPlayer();
+  const lateral = Math.abs(((blocked.placed.pos.x - q.x) * cz - (blocked.placed.pos.z - q.z) * cx) / l);
+  assert.ok(lateral > 0.3, 'the camera slid sideways: ' + lateral);
+});

@@ -87,7 +87,7 @@ test('with the real three.js: water has a moving wave, foam and instanced pebble
     vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
   }
   const { THREE } = ctx, world = ctx.SA.render.buildWorld(THREE), scene = new THREE.Scene();
-  assert.equal(world.children.length, 3, 'ground, river, pond');
+  assert.equal(world.children.length, 4, 'ground, river, pond, shallow patches (AS-0512)');
   const t0 = world.userData.uTime.value;
   world.userData.update(0.5);
   assert.equal(world.userData.uTime.value, t0 + 0.5);

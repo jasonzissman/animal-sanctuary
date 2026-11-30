@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FILES = [
   'game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js',
-  'game/map.js', 'game/peaks.js', 'game/terrain-color.js', 'game/camera.js', 'game/player.js', 'game/render/world.js', 'game/decor-plan.js', 'game/rocks.js', 'game/render/rocks.js', 'game/render/decor-dry.js', 'game/render/trees.js', 'game/render/decor.js',
+  'game/map.js', 'game/peaks.js', 'game/water-patches.js', 'game/terrain-color.js', 'game/camera.js', 'game/player.js', 'game/render/world.js', 'game/decor-plan.js', 'game/rocks.js', 'game/render/rocks.js', 'game/render/decor-dry.js', 'game/render/trees.js', 'game/render/decor.js',
   'game/data/decor.js', 'game/perch.js',
 ];
 
@@ -24,7 +24,13 @@ function load() {
 test('buildWorld makes ground, river and pond coloured from biome data', () => {
   const ctx = load();
   const world = ctx.SA.render.buildWorld(ctx.THREE);
-  assert.equal(world.children.length, 3);
+  assert.equal(world.children.length, 4, 'ground, river, pond and the shallow patches (AS-0512)');
+  const patches = world.children[3];
+  assert.equal(patches.name, 'water-patches');
+  assert.equal(patches.geometry.attributes.position.count, ctx.SA.waterPatches.cells().length * 4, 'one quad per patch cell');
+  assert.equal(patches.geometry.index.count, ctx.SA.waterPatches.cells().length * 6);
+  const pp = patches.geometry.attributes.position;
+  for (let i = 0; i < pp.count; i++) assert.ok(Math.abs(pp.getY(i) - ctx.SA.map.WATER_LEVEL) < 1e-6);
   const ground = world.children[0].geometry;
   assert.ok(ground.attributes.color, 'ground has per-face colours');
   assert.ok(ground.attributes.position.count > 1000);

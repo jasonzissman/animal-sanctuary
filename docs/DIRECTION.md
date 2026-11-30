@@ -412,6 +412,9 @@ current; when your change sets or changes something future tickets must follow, 
   allocation; constants in `SA.waterBanks.WAVE`, kept to a few cm so wading is unchanged). `SA.waterBanks` (pure, `game/water-banks-plan.js`)
   finds the real shore lines only on the water meshes (low ground elsewhere has no water) and seeds pebbles and reeds along them;
   `render/water-banks.js` draws a foam ribbon on the same wave plus one `InstancedMesh` each for pebbles and reeds. All soft, static.
+  **Anything `SA.map.isWater` calls water is drawn (AS-0512):** other low natural spots (e.g. the basin north of the spawn) get a flat
+  surface at `WATER_LEVEL` from `SA.waterPatches` (pure, `game/water-patches.js`: unit cells with a wet corner, not already under the
+  river/pond), built as one extra mesh in `buildWorld`. New terrain that dips below `WATER_LEVEL` is covered automatically.
 - **Water never blocks the player (AS-0109, replaces the AS-0077 soft wall).** `SA.player.step` has no shore/nearestDry
   rule any more: only obstacle circles and the map edge stop the player. `SA.player.heightAt(x, z)` is the feet-height
   helper; the avatar follows the floor (so it can sink under the surface) and `SA.map.cameraHeight` keeps the chase camera

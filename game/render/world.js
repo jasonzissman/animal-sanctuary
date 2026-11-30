@@ -81,7 +81,27 @@
     return new THREE.Mesh(geo, waterMaterial(THREE, color, uTime));
   }
 
-  /** Returns a THREE.Group with ground, river and pond. group.userData.update(dt) advances the water wave; userData.uTime is its clock. */
+  // AS-0512: one flat surface over every other spot SA.map.isWater counts as shallow (SA.waterPatches: the basin north of the spawn...), so
+  // wading, splash footsteps and the picture agree. Unit quads at the water level; the ground hides them wherever it is higher.
+  function buildPatches(THREE, color, uTime) {
+    var cells = SA.waterPatches ? SA.waterPatches.cells() : [], S = SA.waterPatches ? SA.waterPatches.STEP : 1, Y = SA.map.WATER_LEVEL;
+    var pos = new Float32Array(cells.length * 12), nrm = new Float32Array(cells.length * 12), idx = new Uint32Array(cells.length * 6);
+    cells.forEach(function (c, i) {
+      var x = c[0], z = c[1], p = i * 12, v = i * 4;
+      pos.set([x, Y, z, x + S, Y, z, x, Y, z + S, x + S, Y, z + S], p);
+      nrm.set([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], p);
+      idx.set([v, v + 2, v + 1, v + 1, v + 2, v + 3], i * 6);
+    });
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    var mesh = new THREE.Mesh(geo, waterMaterial(THREE, color, uTime));
+    mesh.name = 'water-patches';
+    return mesh;
+  }
+
+  /** Returns a THREE.Group with ground, river, pond and the shallow patches. group.userData.update(dt) advances the water wave; userData.uTime is its clock. */
   SA.render.buildWorld = function (THREE) {
     var biomes = {};
     SA.data.all('biomes').forEach(function (b) { biomes[b.id] = b; });
@@ -94,6 +114,7 @@
     group.userData.update = function (dt) { uTime.value += dt || 0; };   // the wave clock; allocates nothing
     group.add(buildRiver(THREE, river, uTime));
     group.add(buildPond(THREE, '#3f9fb0', uTime));
+    group.add(buildPatches(THREE, '#3f9fb0', uTime));
     return group;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

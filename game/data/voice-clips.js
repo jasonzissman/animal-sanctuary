@@ -41,7 +41,25 @@
     "phrase:dondeesta": "assets/voice/phrase-dondeesta.m4a",
     "phrase:busca": "assets/voice/phrase-busca.m4a",
     "phrase:toca": "assets/voice/phrase-toca.m4a",
-    "phrase:casi": "assets/voice/phrase-casi.m4a"
+    "phrase:casi": "assets/voice/phrase-casi.m4a",
+    "phrase:mision-numero-1": "assets/voice/phrase-mision-numero-1.m4a",
+    "phrase:mision-numero-2": "assets/voice/phrase-mision-numero-2.m4a",
+    "phrase:mision-numero-3": "assets/voice/phrase-mision-numero-3.m4a",
+    "phrase:mision-numero-4": "assets/voice/phrase-mision-numero-4.m4a",
+    "phrase:mision-numero-5": "assets/voice/phrase-mision-numero-5.m4a",
+    "phrase:mision-numero-6": "assets/voice/phrase-mision-numero-6.m4a",
+    "phrase:mision-numero-7": "assets/voice/phrase-mision-numero-7.m4a",
+    "phrase:mision-numero-8": "assets/voice/phrase-mision-numero-8.m4a",
+    "phrase:mision-numero-9": "assets/voice/phrase-mision-numero-9.m4a",
+    "phrase:mision-numero-10": "assets/voice/phrase-mision-numero-10.m4a",
+    "phrase:mision-numero-11": "assets/voice/phrase-mision-numero-11.m4a",
+    "phrase:mision-numero-12": "assets/voice/phrase-mision-numero-12.m4a",
+    "phrase:mision-numero-13": "assets/voice/phrase-mision-numero-13.m4a",
+    "phrase:mision-numero-14": "assets/voice/phrase-mision-numero-14.m4a",
+    "phrase:mision-numero-15": "assets/voice/phrase-mision-numero-15.m4a",
+    "phrase:empezar": "assets/voice/phrase-empezar.m4a",
+    "phrase:otra-vez-mision": "assets/voice/phrase-otra-vez-mision.m4a",
+    "phrase:proximamente": "assets/voice/phrase-proximamente.m4a"
   });
   }
 })(typeof window !== 'undefined' ? window : globalThis);

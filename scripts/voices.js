@@ -3,10 +3,11 @@
 // (game/data/vocab.js) with the macOS `say` command to assets/voice/<file>.m4a and writes the clip paths into
 // the generated game/data/voice-clips.js, which SA.vocab.applyClips() turns into entry.clip so SA.audio.say plays
 // the clip (keys without a clip keep falling back to speechSynthesis).
-//   node scripts/voices.js [--force] [--core] [--voice Paulina] [--list]
+//   node scripts/voices.js [--force] [--core] [--voice Paulina] [--list] [--only key,key,...]
 //   --force  re-render clips that already exist      --core  only parts, animals, biomes, phrases, foods, items and finds (plus a few
 //            single keys: number:un/una and the census plural verbs, diet adjectives, colours and singular movement verbs)
 //   --voice  use this voice instead of auto-picking  --list  print the planned clips and exit
+//   --only   render just these vocab keys (comma-separated; a trailing * matches a prefix, e.g. phrase:mision-numero-*)
 // Voice preference: Paulina (es-MX), then Mónica (es-ES), then any other es_* voice.
 // Clips are written as AAC with `say --data-format=aac`; if that fails, as AIFF converted with `afconvert`.
 // Idempotent: existing clips are skipped, and game/data/voice-clips.js lists every clip present on disk.
@@ -155,10 +156,10 @@ export function renderClip({ exec, voice, text, dest, tmpDir }) {
 
 /**
  * Generates missing clips and rewrites game/data/voice-clips.js.
- * Options: root, force, core, voice, listOnly, exec (default child_process.execFileSync), log.
+ * Options: root, force, core, voice, only, listOnly, exec (default child_process.execFileSync), log.
  * Returns { voice, rendered, skipped, failed, bytes, clips }.
  */
-export function generate({ root = ROOT, force = false, core = false, voice = null, listOnly = false,
+export function generate({ root = ROOT, force = false, core = false, voice = null, only = null, listOnly = false,
   exec = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8' }), log = () => {} } = {}) {
   let entries = loadManifest(root);
   if (core) entries = entries.filter((e) => isCoreKey(e.key));
@@ -175,7 +176,8 @@ export function generate({ root = ROOT, force = false, core = false, voice = nul
     return result;
   }
   const exists = (e) => fs.existsSync(path.join(outDir, clipName(e.key) + '.m4a'));
-  const todo = entries.filter((e) => force || !exists(e));
+  const wanted = (k) => !only || only.some((p) => (p.endsWith("*") ? k.startsWith(p.slice(0, -1)) : k === p));
+  const todo = entries.filter((e) => wanted(e.key) && (force || !exists(e)));
   if (todo.length) {
     result.voice = voice || pickVoice(parseVoices(exec('say', ['-v', '?'])));
     if (!result.voice) throw new Error('voices: no Spanish voice installed (try System Settings > Accessibility > Spoken Content)');
@@ -221,6 +223,8 @@ export function generate({ root = ROOT, force = false, core = false, voice = nul
 
 function main(argv) {
   const opts = { force: argv.includes('--force'), core: argv.includes('--core'), listOnly: argv.includes('--list'), log: console.log };
+  const oi = argv.indexOf('--only');
+  if (oi >= 0) opts.only = String(argv[oi + 1] || '').split(',').filter(Boolean);
   const vi = argv.indexOf('--voice');
   if (vi >= 0) opts.voice = argv[vi + 1];
   const r = generate(opts);

@@ -263,6 +263,22 @@ test('AS-0472: invited friends heel in different lanes beside the player, off th
   assert.ok(d(views[0], views[1]) > 2, 'not stacked');
 });
 
+test('AS-0620: a flipped friend waits half a row further back; unflipped slots are unchanged', () => {
+  const { SA } = setup();
+  const H = SA.heel, L = SA.missionFriends.lane;
+  for (let k = 0; k < 4; k++) {
+    assert.deepEqual({ ...L(k) }, { ...H.slot(k) }, 'no heelSide yet: the slot');
+    assert.deepEqual({ ...L(k, H.slot(k).side) }, { ...H.slot(k) }, 'on its own side: the slot');
+  }
+  // 4 followers, the tree wall on the left: followers 0 and 2 (left slots) flip right, into the lane of 1 and 3
+  const right = [L(0, 1), L(1, 1), L(2, 1), L(3, 1)];
+  assert.ok(right.every((l) => l.side === 1));
+  assert.equal(right[0].back, H.ROW / 2);
+  assert.equal(right[2].back, H.ROW + H.ROW / 2);
+  const backs = right.map((l) => l.back).sort((a, b) => a - b);
+  for (let i = 1; i < backs.length; i++) assert.ok(Math.abs(backs[i] - backs[i - 1] - H.ROW / 2) < 1e-9, 'half a row apart, all distinct');
+});
+
 test('AS-0472: stepGroup follows per-follower leaders when given, the player otherwise', () => {
   const { SA } = setup();
   const p = { x: 0, z: 0, heading: 0, lift: 0 };

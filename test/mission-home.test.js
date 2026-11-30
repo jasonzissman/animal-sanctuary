@@ -192,6 +192,59 @@ test('place: 80 seeds with a scatter of solids: the spot is dry, inside the map,
   assert.deepEqual(bad, [], 'failing seeds');
 });
 
+// AS-0611: the relaxed-gap and free-placement tails (same pattern as mission-pantry.js) so place never returns null.
+function scatter(SA, spec, seed, count, rad) {
+  const M = SA.map, B = M.BOUNDS, range = M.biomeRange(spec.biome || 'bosque'), rng = seededRng(seed), solids = [];
+  for (let i = 0; i < count; i++) solids.push([range.lo + rng() * (range.hi - range.lo), B.minZ + rng() * (B.maxZ - B.minZ), rad * (0.5 + rng())]);
+  return solids;
+}
+
+test('place: seeds that placed before AS-0611 place at identical coordinates (the 30-solid scatter of AS-0489, incl. seed 733592)', () => {
+  const { SA } = setup();
+  const spec = SA.data.get('missions', 'hogar').home, M = SA.map, B = M.BOUNDS, solidRng = seededRng(489), solids = [], range = M.biomeRange('bosque');
+  for (let i = 0; i < 30; i++) solids.push([range.lo + solidRng() * (range.hi - range.lo), B.minZ + solidRng() * (B.maxZ - B.minZ), 0.6 + solidRng() * 2.4]);
+  const expected = { 733592: [-10.602, -17.226], 105218: [-12.948, -17.489], 314676: [-8.262, 21.429], 628863: [-40.392, -8.802] };   // captured from the code before AS-0611
+  for (const [seed, [x, z]] of Object.entries(expected)) {
+    const r = SA.missionHome.place(spec, Number(seed), { solids });
+    assert.ok(r, 'seed ' + seed);
+    assert.equal(r.spot.x.toFixed(3), x.toFixed(3), 'seed ' + seed + ' x');
+    assert.equal(r.spot.z.toFixed(3), z.toFixed(3), 'seed ' + seed + ' z');
+  }
+});
+
+test('place: a dense solid scatter never returns null (the free tail ignores the solids, the relaxed tail shrinks the gap), and stays deterministic and on dry ground', () => {
+  const { SA } = setup();
+  const spec = SA.data.get('missions', 'hogar').home, M = SA.map, sp = SA.station.spawn();
+  for (const [count, rad] of [[150, 4], [400, 6]]) {
+    const solids = scatter(SA, spec, 611, count, rad);
+    for (let n = 1; n <= 12; n++) {
+      const seed = n * 104729 + 611, r = SA.missionHome.place(spec, seed, { solids });
+      assert.ok(r, 'seed ' + seed + ' with ' + count + ' solids');
+      assert.equal(M.biomeAt(r.spot.x), 'bosque');
+      assert.equal(M.isWater(r.spot.x, r.spot.z), false);
+      assert.ok(Math.hypot(r.spot.x - sp.x, r.spot.z - sp.z) >= 16, 'a walk from the station');
+      assert.equal(r.family.length, 1 + spec.family.babies);
+      assert.deepEqual(json(SA.missionHome.place(spec, seed, { solids })), json(r), 'deterministic');
+    }
+  }
+});
+
+test('place: a solid covering the whole forest falls through to the free tail; a small solid still keeps the early full gap', () => {
+  const { SA } = setup();
+  const spec = SA.data.get('missions', 'hogar').home, free = SA.missionHome.place(spec, 5, {});
+  assert.ok(free);
+  // A solid on top of every free-placement candidate is not possible to build here, so cover the whole bosque with one giant solid: only the free tail can place.
+  const range = SA.map.biomeRange('bosque'), B = SA.map.BOUNDS;
+  const giant = [[(range.lo + range.hi) / 2, (B.minZ + B.maxZ) / 2, 1000]];
+  const r = SA.missionHome.place(spec, 5, { solids: giant });
+  assert.ok(r, 'the free tail places even when every spot is inside a solid');
+  assert.equal(SA.map.biomeAt(r.spot.x), 'bosque');
+  assert.equal(SA.map.isWater(r.spot.x, r.spot.z), false);
+  // A solid of radius 3 at the first (full-gap) spot is skipped by the full gap (r + 6) but would still be fine with the gap shrunk: the early tries are untouched.
+  const near = SA.missionHome.place(spec, 5, { solids: [[free.spot.x, free.spot.z, 3]] });
+  assert.ok(Math.hypot(near.spot.x - free.spot.x, near.spot.z - free.spot.z) >= 9, 'early tries still keep the full gap');
+});
+
 test('the whole mission: walk to the spot (goTo), then photograph the family with la cámara: sticker, stars, album, spoken words', () => {
   const ctx = startHogar(setup());
   const { SA, home, said, cheers, photos, missions } = ctx, s = home.current().spot;

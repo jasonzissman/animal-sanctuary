@@ -35462,7 +35462,8 @@
     var opened = false;
 
     function cardEl(c) {
-      var card = el('div', CARD + (c.current ? CURRENT : ''));
+      // AS-0581: the current friend's card keeps its picture below the 48px ✏️ row, so the button never touches it in a narrow (360px) card.
+      var card = el('div', CARD + (c.current ? CURRENT : '') + (c.current && !c.none ? 'padding-top:52px;' : ''));
       card.setAttribute('role', 'button');
       card.setAttribute('aria-label', c.name);
       card.setAttribute('aria-pressed', c.current ? 'true' : 'false');

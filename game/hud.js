@@ -47,7 +47,7 @@
   // AS-0621: never below minHeight px (a readable, tappable pill on a short landscape phone, where 6% of 375 px is only 22 px).
   var PILL = { height: 0.06, width: 0.45, maxWidth: 480, minHeight: 32 };
   function pill(W, H) { return [Math.min(Math.floor(W * PILL.width), PILL.maxWidth), Math.max(Math.floor(H * PILL.height), PILL.minHeight)]; }
-  var HOTBAR_SLOTS = 10, HOTBAR_MIN = 44, HOTBAR_GAP = 8;   // the hotbar's most slots, smallest tap target (px) and its gap (px)
+  var HOTBAR_SLOTS = 10, HOTBAR_MIN = 48, HOTBAR_GAP = 8;   // AS-0639: 48 (was 44)   // the hotbar's most slots, smallest tap target (px) and its gap (px)
   var STRIP_MIN = 180;   // narrowest a transient text box may be squeezed beside the touch buttons (AS-0475)
   var GAP = { regular: 8, compact: 6 };
   var MARGIN = 12;

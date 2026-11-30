@@ -187,12 +187,12 @@ test('portrait phones (375 and 360 wide): every hotbar slot is at least 44px in 
   assert.equal(hud.slotSize(r375.hotbar, 5, 8), hud.slotSize(r375.hotbar, 9, 8));
 });
 
-test('560px wide and up: the hotbar is the single row it was (AS-0549: ✋ + nine = ten slots of 44px+ wrap below ~530px)', () => {
-  for (const [w, h] of [ [560, 800], [768, 1024], [1280, 800]]) {
+test('600px wide and up: the hotbar is the single row it was (AS-0549/AS-0639: ✋ + nine = ten slots of 48px+ wrap below ~576px)', () => {
+  for (const [w, h] of [ [600, 800], [768, 1024], [1280, 800]]) {
     const r = hud.layout({ width: w, height: h });
     assert.equal(hud.hotbarRows(r.hotbar, 9, 8), 1, `${w}x${h}`);
-    assert.equal(r.hotbar.height, w < 560 ? 48 : 72, `${w}x${h}: hotbar height`);
-    assert.ok(hud.slotSize(r.hotbar, 9, 8) >= 44);
+    assert.equal(r.hotbar.height, 72, `${w}x${h}: hotbar height`);
+    assert.ok(hud.slotSize(r.hotbar, 9, 8) >= 48, `${w}x${h}: 48px touch target`);
   }
 });
 

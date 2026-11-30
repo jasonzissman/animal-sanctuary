@@ -310,6 +310,8 @@ globalThis.SA_MANIFEST = {
     'game/ui/friend-card.js',
     'game/ui/friends-board-view.js',
     'game/ui/greeting-view.js',
+    'game/move-hint.js',
+    'game/ui/move-hint-view.js',
     'game/ui/sky-view-ui.js',
     'game/ui/scientist-view.js',
     'game/ui/scientist-cheer.js',

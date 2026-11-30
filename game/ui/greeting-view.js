@@ -62,6 +62,7 @@
       var en = english();
       current.forEach(function (l) {
         var row = el('div', 'display:flex;flex-direction:column;align-items:center;');
+        if (l.icon) row.appendChild(el('div', 'font-size:3.4rem;line-height:1.1;', l.icon));   // AS-0639: the intro line is paired with a big icon
         row.appendChild(el('div', 'font-size:1.7rem;line-height:1.2;overflow-wrap:anywhere;', l.es));
         if (en && l.en) row.appendChild(el('div', 'font-size:1rem;font-weight:400;line-height:1.15;', l.en));
         card.appendChild(row);

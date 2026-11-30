@@ -328,6 +328,9 @@
       if (SA.greetingView) greeting = SA.greetingView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); },
         player: function () { return stage.rig.getPlayer(); } });
     } catch (e) { report('greeting.start', e); }
+    // First-seconds movement hint (AS-0639): animated arrow keys (or a touch finger) until the first step; never returns this session.
+    var moveHint = null;
+    try { if (SA.moveHintView) moveHint = SA.moveHintView.create(root.document, root, {}); } catch (e) { report('moveHint.start', e); }
     // Using the scientist (AS-0204): a one-line mission reminder plus the current mission (never starts a mission).
     try {
       if (SA.scientistView) SA.scientistView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); }, getPlayer: function () { return stage.rig.getPlayer(); } });
@@ -446,6 +449,7 @@
           ringView.update(rs, dt);
         } catch (e) { ringLogic = null; if (ringView) ringView.mesh.visible = false; report('targetRing.update', e); }
       }
+      if (moveHint) { try { moveHint.update(dt, stage.rig.getPlayer()); } catch (e) { moveHint = null; report('moveHint.update', e); } }
       if (idleDrive) { try { idleDrive.update(nudge, arrowShown); } catch (e) { idleDrive = null; report('idle.drive', e); } }
       if (hintCompass) { try { hintCompass.update(dt); } catch (e) { hintCompass = null; report('hintCompass.update', e); } }
       if (friendLead) { try { friendLead.update(dt); } catch (e) { friendLead = null; report('friendLead.update', e); } }

@@ -271,6 +271,10 @@ test('hotbar view: one big icon button per item, count badge, highlighted equipp
   assert.ok(ch().slice(5).every((b) => b.style.opacity === '0.45'), 'AS-0451: with 0 stars every habitat slot is dimmed');
   assert.equal(ch()[0].attrs['aria-label'], 'la cámara');
   assert.ok(bar.children.every((b) => b.style.width === '72px' && b.style.height === '72px'));
+  // AS-0639: big icons (55% of the slot) and cost numbers (30%, at least 16px); a slot is at least a 48px touch target
+  assert.ok(bar.children.every((b) => b.style.fontSize === '40px'), 'icons are 55% of the 72px slot');
+  assert.ok(ch().slice(5).every((b) => b.children[0].style.fontSize === '22px'), 'cost numbers are 30% of the slot');
+  assert.ok(bar.children.every((b) => parseInt(b.style.width, 10) >= 48 && parseInt(b.style.height, 10) >= 48), '48px touch target');
   assert.ok(ch().slice(0, 4).every((b) => b.children.length === 0));
   assert.ok(ch().every((b) => b.attrs['aria-pressed'] === 'false'));
   ch()[4].on.pointerdown({ preventDefault() {}, stopPropagation() {} });   // tap the empty strawberry: nothing happens

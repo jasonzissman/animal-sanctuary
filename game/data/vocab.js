@@ -234,6 +234,7 @@
   add('phrase', 'ay','¡Ay! ¡Pica!', 'Ouch! Prickly!');   // the cactus prick (SA.prick)
   // What the scientist says (SA.scientistTalk), at every load (SA.greeting) and when you use her: the one-line mission and what the current step asks.
   add('phrase', 'recuerdo', 'Ayuda a los animales: busca, ayuda, foto', 'Help the animals: find, help, photo');
+  add('phrase', 'ayudaanimales', '¡Ayuda a los animales!', 'Help the animals!');   // AS-0639: the short intro (4 words) SA.scientistTalk now says instead of 'recuerdo'
   add('phrase', 'eligemision', 'Elige una misión en la estación', 'Pick a mission at the station');
   add('phrase', 'masmisiones', '¡Muy bien! Pronto, más misiones.', 'Well done! More missions soon.');
   add('phrase', 'pasoayuda', '¡Ayuda!', 'Help!');

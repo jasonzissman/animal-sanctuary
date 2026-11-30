@@ -9,7 +9,7 @@
  *   Each line also has `en` (scaffold text, '' when none). `icon` stays in the data (board cards etc.) but NO card draws it next to the
  *   message (AS-0227): the startup greeting (ui/greeting-view.js) and the talk card (ui/scientist-view.js) both render exactly these
  *   lines, so what she says at startup and when you talk to her always match.
- *   Line 1 is always the one-line general mission ("Ayuda a los animales: busca, ayuda, foto"). Then the current mission's title
+ *   Line 1 is always the one-line general mission ("¡Ayuda a los animales!", 4 words, AS-0639). Then the current mission's title
  *   card (its icon) plus the step it is on (find / help / follow / photo ...), or "choose a mission at the board" when none runs.
  *   It only reads SA.missions (active / next); it never starts, advances or abandons anything: missions start only at the
  *   Misiones board.
@@ -18,7 +18,8 @@
   'use strict';
   var SA = root.SA;
 
-  var GENERAL = { role: 'general', es: 'Ayuda a los animales: busca, ayuda, foto', icon: '🔍🥢📷', key: 'phrase:recuerdo' };
+  // AS-0639: 4 words (was 7), paired with a big icon on the cards; a new key (the old 'phrase:recuerdo' stays in vocab.js, unused).
+  var GENERAL = { role: 'general', es: '¡Ayuda a los animales!', icon: '🐾', key: 'phrase:ayudaanimales' };
   var BOARD = { role: 'board', es: 'Elige una misión en la estación', icon: '📋', key: 'phrase:eligemision' };
   var AMIGOS = { role: 'amigos', es: '¡Elige un amigo en el tablero!', icon: '🐾', key: 'phrase:eligeamigo' };
   var ALL_DONE = { role: 'board', es: '¡Muy bien! Pronto, más misiones.', icon: '🌟', key: 'phrase:masmisiones' };

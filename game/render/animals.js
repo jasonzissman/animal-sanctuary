@@ -24,7 +24,7 @@
   var GLINT_POS = [0.1, 0.12, 0.55];   // on the pupil's front surface, up and toward the animal's left
 
   // AS-0404: rounded limb profiles, revolved around y in unit space (height 1, widest radius 0.5), so scale gives any limb size.
-  var TAPER = 0.62;           // bottom radius of a tapered limb, as a fraction of its top radius
+  var TAPER = 0.76;          // bottom radius of a tapered limb, as a fraction of its top radius
   var CAP_H = { tapered: 0.14, capsule: 0.22 };   // height of each rounded end, as a fraction of the limb length
   var CAP_STEPS = 3;
   var QUARTER = Math.PI / 2;

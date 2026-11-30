@@ -17,6 +17,28 @@ test('parseAt ignores malformed or missing input', () => {
     assert.equal(D.parseAt(bad), null, String(bad));
 });
 
+test('parseOpen maps #open=<board> to a board id and ignores unknown or missing values (AS-0600)', () => {
+  const D = load();
+  for (const id of ['grownup', 'missions', 'badges', 'friends', 'photos', 'seen', 'wardrobe']) assert.equal(D.parseOpen('#open=' + id), id);
+  assert.equal(D.parseOpen('open=grownup'), 'grownup');
+  assert.equal(D.parseOpen('#at=1,2&open=friends'), 'friends');
+  assert.equal(D.parseOpen('#open=grownup&at=1,2'), 'grownup');
+  for (const bad of [undefined, null, 7, '', '#', '#open=', '#open=nope', '#open=Grownup', '#open=grownup2', '#open=grownup;x', '#reopen=grownup', '#open=__proto__'])
+    assert.equal(D.parseOpen(bad), null, String(bad));
+});
+
+test('applyOpen calls the opener only for a known board and never throws (AS-0600)', () => {
+  const D = load();
+  const seen = [];
+  assert.equal(D.applyOpen('#open=grownup', (id) => { seen.push(id); return true; }), true);
+  assert.equal(D.applyOpen('#open=nope', (id) => { seen.push(id); return true; }), false);
+  assert.equal(D.applyOpen('', (id) => { seen.push(id); return true; }), false);
+  assert.equal(D.applyOpen('#open=seen', () => false), false);
+  assert.equal(D.applyOpen('#open=seen', () => { throw new Error('boom'); }), false);
+  assert.equal(D.applyOpen('#open=seen', null), false);
+  assert.deepEqual(seen, ['grownup']);
+});
+
 test('teleport does nothing without a handler or with bad numbers', () => {
   const D = load();
   assert.equal(D.teleport(1, 2), false);

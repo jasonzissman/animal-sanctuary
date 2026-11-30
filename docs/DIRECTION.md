@@ -1119,6 +1119,13 @@ current; when your change sets or changes something future tickets must follow, 
 `game/debug.js`, registered by `camera-rig.js`'s `teleport`). No hash or a malformed one changes nothing. For browser
 checks of the giant canopies at (10.4, 9.2), (30.6, -5.6), (45.4, -22.9), (46.6, 25.8); it adds no UI or network calls.
 
+## Debug open-a-board (AS-0600)
+
+`index.html#open=<board>` opens a station board or page at boot: `grownup` (Para grandes), `missions`, `badges`, `friends`
+(Mis amigos), `photos` (Mis fotos), `seen` (Animales vistos) or `wardrobe`. `SA.debug.parseOpen(hash)` is the pure parser
+(unknown or missing -> null); `main.js` wires each id to its view. It combines with `#at=` (`#at=1,2&open=grownup`), adds no
+UI or network calls, and with no or an unknown hash normal play is unchanged.
+
 ## Unchanged from the spec
 
 Visual-first and low-reading, correct Spanish grammar agreement, never punish, original Easter-egg creatures (no

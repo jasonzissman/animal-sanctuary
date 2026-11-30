@@ -6,7 +6,7 @@ import { loadGame } from './helpers/vm.js';
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/save.js',
   'game/map.js', 'game/peaks.js', 'game/station.js', 'game/npc.js', 'game/player.js', 'game/photo.js', 'game/data/step-kinds.js', 'game/mission-run.js',
   'game/data/missions.js', 'game/missions.js', 'game/camera.js', 'game/hud.js', 'game/hint-pointer.js', 'game/mission-spawn.js',
-  'game/mission-runtime.js', 'game/compass.js', 'game/ui/compass-view.js'];
+  'game/mission-runtime.js', 'game/compass.js', 'game/home-cue.js', 'game/ui/compass-view.js'];
 const load = () => { const SA = loadGame(FILES); SA.save.reset(); return SA; };
 const cam = (yaw = 0) => ({ x: 0, z: 0, dist: 20, yaw, pitch: 35, lookY: 1 });
 const P = { x: 0, z: 0 };
@@ -147,6 +147,31 @@ test('view: shows and rotates the arrow, hides when reached, and is a no-op with
   assert.ok(!/text|<text/i.test(doc.el.innerHTML), 'no text in the arrow');
   player = { x: cur.baby.x + 0.5, z: cur.baby.z }; v.update(0.016);
   assert.equal(doc.el.style.display, 'none');
+});
+
+test('view (AS-0638): with no mission target and far from the station the arrow points home with a 🏠 badge', () => {
+  const SA = load(), d = SA.station.layout().door;
+  const els = [];
+  const doc = { createElement: () => { const e = { style: {}, setAttribute() {}, innerHTML: '' }; els.push(e); return e; }, body: { appendChild() {} } };
+  let player = { x: d.x, z: d.z + 80 };
+  const rig = { getPlayer: () => player, getState: () => ({ ...cam(0), x: player.x, z: player.z }) };
+  const v = SA.compassView.create({ doc, runtime: { target: () => null }, rig, camera: { aspect: 1.6 }, track: () => {} });
+  SA.homeCue.reset();
+  const r = v.update(0.016), badge = els[1];
+  assert.equal(r.show, true);
+  assert.equal(els[0].style.display, 'block');
+  assert.equal(badge.style.display, 'block');
+  assert.equal(badge.textContent, '🏠');
+  player = { x: d.x, z: d.z + 3 }; v.update(0.016);
+  assert.equal(els[0].style.display, 'none', 'near the station: no arrow');
+  assert.equal(badge.style.display, 'none', 'and no badge');
+  const rt = { target: () => ({ x: d.x + 5, z: d.z + 90, role: 'baby' }) };
+  player = { x: d.x, z: d.z + 80 };
+  const v2 = SA.compassView.create({ doc, runtime: rt, rig, camera: { aspect: 1.6 }, track: () => {} });
+  const n = els.length;
+  v2.update(0.016);
+  assert.equal(els[n - 1].style.display, 'block', 'the mission arrow shows');
+  assert.equal(els.length, n, 'a mission target wins: no home badge is made');
 });
 
 test('index.html loads the compass after hint-pointer and the hud', () => {

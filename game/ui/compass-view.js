@@ -25,6 +25,15 @@
     el.style.cssText = CSS;
     el.innerHTML = SVG;
     doc.body.appendChild(el);
+    // AS-0638: the 🏠 badge sits on the arrow (not rotated with it) while the arrow points home.
+    var badge = null, badgeOn = false;   // made the first time the arrow points home
+    function makeBadge() {
+      badge = doc.createElement('div');
+      badge.setAttribute('aria-hidden', 'true');
+      badge.style.cssText = 'position:fixed;z-index:4;display:none;margin:0;padding:0;pointer-events:none;text-align:center;line-height:1;';
+      badge.textContent = SA.homeCue ? SA.homeCue.ICON : '🏠';
+      doc.body.appendChild(badge);
+    }
     if (o.faint) el.style.opacity = String(FAINT);
     var tracker = SA.compass.create({ track: o.faint ? function () {} : o.track }), shown = false, clock = 0, spot = null, spotKey = '', nudging = false;
 
@@ -34,7 +43,7 @@
       var hp = SA.hudPlace;
       return hp && hp.viewport ? hp.viewport() : { width: root.innerWidth || 1280, height: root.innerHeight || 800 };
     }
-    function hide() { if (shown) { el.style.display = 'none'; shown = false; } }
+    function hide() { if (shown) { el.style.display = 'none'; shown = false; } if (badgeOn) { badge.style.display = 'none'; badgeOn = false; } }
 
     return {
       update: function (dt) {
@@ -46,6 +55,8 @@
         } catch (e) { target = null; }
         // AS-0636: no mission running and one left to start -> the arrow points at the Misiones board (SA.boardCue; gone once a mission starts).
         if (!target && !o.faint) { try { if (SA.boardCue && SA.boardCue.active()) target = SA.boardCue.target(); } catch (e) { target = null; } }
+        // AS-0638: nothing else to point at and the player is far from the station -> the arrow points home, with a 🏠 badge (SA.homeCue).
+        if (!target && !o.faint) { try { if (SA.homeCue) target = SA.homeCue.target(o.rig.getPlayer()); } catch (e) { target = null; } }
         var res = tracker.update(dt, { target: target, player: o.rig.getPlayer(), cam: o.rig.getState(), aspect: o.camera && o.camera.aspect });
         if (!res.show) { hide(); return res; }
         var vp = viewport(), key = vp.width + 'x' + vp.height;
@@ -60,6 +71,15 @@
         el.style.transform = 'rotate(' + (-res.angle) + 'rad) scale(' + (res.scale * pulse).toFixed(3) + ')';
         el.style.display = 'block';
         shown = true;
+        var home = !!(target && target.role === 'home');
+        if (home) {
+          if (!badge) makeBadge();
+          var bs = Math.round(spot.size * 0.42);
+          badge.style.left = Math.round(spot.left + (spot.size - bs) / 2) + 'px'; badge.style.top = Math.round(spot.top + (spot.size - bs) / 2) + 'px';
+          badge.style.width = bs + 'px'; badge.style.height = bs + 'px'; badge.style.fontSize = bs + 'px';
+          badge.style.display = 'block';
+        } else if (badgeOn) badge.style.display = 'none';
+        badgeOn = home;
         return res;
       },
     };

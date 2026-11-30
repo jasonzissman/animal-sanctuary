@@ -305,6 +305,11 @@
         var want = C.chasePosition(framed(), player), full = Math.hypot(want.x - player.x, want.z - player.z);
         var kept = full > 1e-6 ? C.clearPath(player, want, player.climb ? [] : obs, null, player.climb || !SA.station ? [] : SA.station.layout().walls) / full : 1;   // up a tree: nothing in the way
         if (kept > 0 && full > 1e-6 && SA.station && SA.station.room && !player.climb) kept = Math.min(kept, C.roomClear(player, want, SA.station.room()) / full);   // AS-0519: inside the room, wall to wall
+        // AS-0638: a trunk or wall beside the camera must never fill the view: pull in until it covers only a small part of it.
+        if (kept > 0 && full > 1e-6 && C.coverClear && !player.climb) {
+          var cw = canvas.clientWidth || viewH() * 4 / 3;
+          kept = Math.min(kept, C.coverClear(player, want, obs, SA.station && !inside ? SA.station.layout().walls : [], { fovDeg: baseFov, aspect: cw / viewH() }) / full);
+        }
         // AS-0547: a pull-in left over from the trunk on the ground relaxes quickly once you are up the tree (nothing there to hit).
         clearK = C.easeClearance(clearK, kept, dt, player.climb ? CLIMB_EASE : null);
         apply();

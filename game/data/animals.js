@@ -406,8 +406,10 @@
         tail('tube', '#b89058', [0.12, 1.15, 0.12], [0, 1.7, -1.11], [Math.PI + 0.3, 0, 0]),   // hangs from the rump (thick end up), tip flicking back
         { part: 'patas', color: '#b8864a', scale: [0.17, 1.85, 0.17], count: 4, offset: [0.32, 0.925, 0], row: 0.7, builder: 'cylinder',
           also: [
-            { scale: [0.24, 0.24, 0.3], count: 4, offset: [0.32, 0.8, 0.06], row: 0.7, color: '#a8794a', builder: 'sphere' },   // knees
-            { scale: [0.3, 0.1, 0.44], count: 4, offset: [0.32, 0.05, 0.07], row: 0.7, color: '#8f6a3c', builder: 'ellipsoid' }  // wide flat rounded feet
+            // AS-0591: knees are a barely-wider, tall oval in the leg's own colour (a soft bulge, not a ball); feet a small rounded
+            // hoof (about 1.6x the ankle, as tall as it is long) instead of a wide flat disc.
+            { scale: [0.2, 0.34, 0.23], count: 4, offset: [0.32, 0.8, 0.04], row: 0.7, color: '#b8864a', builder: 'ellipsoid' },   // knees
+            { scale: [0.22, 0.17, 0.3], count: 4, offset: [0.32, 0.085, 0.04], row: 0.7, color: '#a07a44', builder: 'ellipsoid' }   // feet
           ] },
         eyes(0.1, [0.17, 3.76, 2.28]),
         p('pelo', '#d6ab6a', [0.4, 0.14, 0.5], 1, [0, 2.9, -0.1]),
@@ -531,7 +533,7 @@
         { part: 'patas', color: '#4a2f1a', builder: 'cylinder', scale: [0.35, 0.75, 0.35], count: 4, offset: [0.4, 0.375, 0], row: 0.6 },
         p('pelo', '#3f2916', [1.0, 0.3, 1.3], 1, [0, 1.75, -0.1]), p('barriga', '#7a5232', [0.9, 0.4, 1.0], 1, [0, 0.7, 0.2])
       ], easterEgg: false },
-    { id: 'llama', feet: 'hoof', name: { es: 'llama', en: 'llama', gender: 'f' }, icon: '🦙', biome: 'montana', herd: 4,
+    { id: 'llama', feet: 'none', name: { es: 'llama', en: 'llama', gender: 'f' }, icon: '🦙', biome: 'montana', herd: 4,
       traits: { size: 'mediano', color: 'blanco', movement: 'camina lento', diet: 'herbívoro', legs: 4 },
       parts: [
         // Slim cream body on long legs, a long straight neck (part cuello, 1.0: "cuello largo" names it), a small head with tall
@@ -541,7 +543,10 @@
         p('cabeza', '#efe6d2', [0.35, 0.35, 0.5], 1, [0, 2.5, 0.75]), p('hocico', '#cdbfa5', 0.2, 1, [0, 2.42, 1.02]),
         p('orejas', '#e2d6bd', [0.14, 0.55, 0.14], 2, [0.12, 2.9, 0.7]), eyes(0.09, [0.14, 2.55, 0.92]),
         tail('tube', '#efe6d2', [0.16, 0.16, 0.4], [0, 1.35, -0.75]),
-        p('patas', '#d9ceb4', [0.14, 0.95, 0.14], 4, [0.25, 0.475, 0]),
+        // AS-0591: no flat dark hoof disc (feet 'none'): each leg ends in a small rounded oval foot in a slightly darker cream (one
+        // extra piece per leg, as before, so no more draw calls). The slim legs have no knee bumps to blend.
+        { part: 'patas', color: '#d9ceb4', scale: [0.14, 0.95, 0.14], count: 4, offset: [0.25, 0.475, 0], builder: 'cylinder',
+          also: [{ scale: [0.18, 0.12, 0.24], count: 4, offset: [0.25, 0.06, 0.03], color: '#c4b698', builder: 'ellipsoid' }] },
         p('pelo', '#fbf5e6', [0.75, 0.35, 0.9], 1, [0, 1.55, -0.05]), p('barriga', '#d9ceb4', [0.55, 0.3, 0.8], 1, [0, 0.8, 0.1])
       ], easterEgg: false },
     { id: 'condor', feet: 'claw', name: { es: 'cóndor', en: 'condor', gender: 'm' }, icon: '🐦‍⬛', biome: 'montana', herd: 3,

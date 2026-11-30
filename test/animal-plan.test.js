@@ -122,10 +122,16 @@ test('camello: long forward neck, head held high, hump on the back, thin legs wi
   const legs = of('patas').filter((s) => s.builder === 'cylinder');
   assert.equal(legs.length, 4);
   for (const l of legs) assert.ok(l.size[0] <= 0.2 && l.size[1] > 1.2, 'thin and long');
-  assert.equal(of('patas').filter((s) => s.builder === 'sphere').length, 4, 'knee bumps');
-  const feet = of('patas').filter((s) => s.builder === 'ellipsoid');   // AS-0535: rounded, no longer boxes
+  // AS-0591: knees and feet are rounded ovals that blend into the leg: the knee is tall (not a ball) and only a little wider than
+  // the shaft; the foot is a small rounded hoof, not a wide flat disc.
+  const ovals = of('patas').filter((s) => s.builder === 'ellipsoid');
+  assert.equal(ovals.length, 8, '4 knees + 4 feet');
+  assert.equal(of('patas').filter((s) => s.builder === 'sphere').length, 0, 'no knee balls');
+  const knees = ovals.filter((s) => s.position[1] > 0.5), feet = ovals.filter((s) => s.position[1] <= 0.5);
+  assert.equal(knees.length, 4);
   assert.equal(feet.length, 4);
-  for (const f of feet) assert.ok(f.size[0] > legs[0].size[0] && f.size[1] < 0.2, 'wide flat feet');
+  for (const k of knees) assert.ok(k.size[1] > 1.4 * k.size[0] && k.size[0] < 1.35 * legs[0].size[0], 'a tall soft bulge, not a ball');
+  for (const f of feet) assert.ok(f.size[0] < 1.8 * legs[0].size[0] && f.size[1] > 0.6 * f.size[0] && f.size[1] < 0.2, 'a small rounded foot, not a flat disc');
   const belly = of('barriga')[0];
   assert.equal(belly.color, body.color, 'barriga is not a separate pale blob');
   for (const k of ['cuerpo', 'joroba', 'cabeza', 'hocico', 'orejas', 'cola', 'patas', 'pelo', 'barriga', 'ojos']) assert.ok(of(k).length, k);

@@ -132,8 +132,8 @@ test('controls: opening shows the layer, the exit button closes, drag and keys a
 });
 
 // AS-0417: the shutter keys take the sky photo inside the view, like the 📷 button.
-test('shutter keys: Enter / E / Space inside the sky view take the sky photo once and close the view; they do nothing off the photo step', () => {
-  for (const k of [{ key: 'Enter' }, { key: 'e' }, { key: 'E' }, { key: ' ', code: 'Space' }]) {
+test('shutter keys: Enter / E / NumpadEnter inside the sky view take the sky photo once and close the view; they do nothing off the photo step', () => {
+  for (const k of [{ key: 'Enter' }, { key: 'e' }, { key: 'E' }, { key: 'Enter', code: 'NumpadEnter' }]) {
     const { SA, ctx } = world();
     let snaps = 0, photoStep = false;
     const M = { onView: null, view: () => ({ open: true, photo: photoStep }), aim() {}, close() {}, snap: () => { snaps++; return photoStep ? { status: 'complete' } : { status: 'none' }; } };
@@ -160,5 +160,24 @@ test('shutter keys: Enter / E / Space inside the sky view take the sky photo onc
     assert.equal(ui.isOpen(), false);
     keyHandlers.keydown(ev());
     assert.equal(snaps, 2, 'closed: the key is not ours');
+  }
+});
+
+// AS-0537: Space is not a shutter (it jumps outside the view); inside it takes no photo and does not reach the walking rig.
+test('Space inside the sky view takes no photo and is swallowed', () => {
+  for (const k of [{ key: ' ', code: 'Space' }, { key: ' ' }, { code: 'Space' }]) {
+    const { SA, ctx } = world();
+    let snaps = 0;
+    const M = { onView: null, view: () => ({ open: true, photo: true }), aim() {}, close() {}, snap: () => { snaps++; return { status: 'complete' }; } };
+    const keyHandlers = {};
+    ctx.addEventListener = (t, f) => { keyHandlers[t] = f; };
+    const ui = SA.skyViewUi.create(fakeDoc(), { mission: M, raf: () => 1 });
+    M.onView(true);
+    const e = { ...k, stopped: 0, prevented: 0 };
+    e.stopPropagation = () => e.stopped++; e.preventDefault = () => e.prevented++;
+    keyHandlers.keydown(e);
+    assert.equal(snaps, 0, 'no photo');
+    assert.equal(ui.isOpen(), true);
+    assert.deepEqual([e.stopped, e.prevented], [1, 1], 'the avatar does not jump behind the view');
   }
 });

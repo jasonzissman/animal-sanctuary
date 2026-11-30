@@ -35554,7 +35554,7 @@
 /* SA.skyViewUi.create(doc, { onToggle?, mission?, raf? }) -> { show(), hide(), isOpen(), aimBy(dx, dy), element } (DOM only; AS-0371, Mission 12).
  * The controls over the telescope's night-sky view (the sky itself is game/render/sky-view.js): a full-screen layer that takes drags (the sky follows the
  * finger or mouse), the arrow keys / WASD (they never walk the player while it is open), a BIG exit button (✕, top right; Escape too) and, on the photo step,
- * a big 📷 button or Enter / E / Space (the shutter keys, AS-0417: a flash, then SA.missionSky.snap(); a finished mission closes the view after a moment). Hooked to SA.missionSky.onView, so it shows and
+ * a big 📷 button or Enter / E (the shutter keys, AS-0417: a flash, then SA.missionSky.snap(); a finished mission closes the view after a moment). Hooked to SA.missionSky.onView, so it shows and
  * hides itself. onToggle(open) lets main.js pause the world's taps. No text but icons.
  */
 (function (root) {
@@ -35649,7 +35649,7 @@
     function exitNow() { M.close(); hide(); }
 
     exit.addEventListener('click', function (e) { if (e.stopPropagation) e.stopPropagation(); exitNow(); });
-    // The shutter inside the view (AS-0417): the 📷 button and the shutter keys (Enter / E / Space, like the camera outside) take the sky photo.
+    // The shutter inside the view (AS-0417): the 📷 button and the shutter keys (Enter / E, like the camera outside) take the sky photo.
     function shoot() {
       var r = M.snap();
       if (!r || (r.status !== 'complete' && r.status !== 'step')) return false;
@@ -35683,7 +35683,9 @@
         if (!opened || !e) return;
         var k = e.key && e.key.length === 1 ? e.key.toLowerCase() : e.key;
         if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); exitNow(); return; }
-        if ((k === 'Enter' || k === 'e' || k === ' ' || e.code === 'Space' || e.code === 'KeyE' || e.code === 'NumpadEnter') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        // Space is not a shutter (AS-0526/AS-0537): it is swallowed so the avatar does not jump behind the sky view, and takes no photo.
+        if (k === ' ' || e.code === 'Space') { e.preventDefault(); e.stopPropagation(); return; }
+        if ((k === 'Enter' || k === 'e' || e.code === 'KeyE' || e.code === 'NumpadEnter') && !e.ctrlKey && !e.metaKey && !e.altKey) {
           e.preventDefault(); e.stopPropagation();
           if (!snapped && !e.repeat) shoot();
           return;

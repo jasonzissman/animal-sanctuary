@@ -169,7 +169,7 @@
       last = cur.friends.map(function (fr) {
         var p = pos(fr);
         return { id: fr.id, x: p.x, z: p.z, heading: fr.f ? fr.f.heading : fr.rotY, lift: fr.f ? fr.f.lift || 0 : 0, moving: !!(fr.f && fr.f.moving),
-          swim: !!(fr.f && fr.f.swim), following: !!fr.f && isInvited(a, fr), pop: fr.f && fr.f.pop || null, dancing: party && !!fr.f };
+          swim: !!(fr.f && fr.f.swim), ghost: !!(fr.f && fr.f.ghost), following: !!fr.f && isInvited(a, fr), pop: fr.f && fr.f.pop || null, dancing: party && !!fr.f };
       });
       return last;
     }

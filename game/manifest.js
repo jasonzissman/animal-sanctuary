@@ -331,6 +331,7 @@ globalThis.SA_MANIFEST = {
     'game/render/mission-letter.js',
     'game/render/sky-view.js',
     'game/render/mission-trail.js',
+    'game/render/ghost-squash.js',
     'game/render/mission-friends.js',
     'game/render/friend.js',
     'game/render/friend-twin.js',

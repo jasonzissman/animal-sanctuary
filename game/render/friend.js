@@ -19,7 +19,7 @@
     var group = new THREE.Group();
     group.name = 'animalFriend';
     opts.scene.add(group);
-    var key = null, node = null, t = 0, zs = [], butterfly = null, top = 1.2, ring = null, ringClock = 0;
+    var key = null, node = null, t = 0, zs = [], butterfly = null, top = 1.2, ring = null, ringClock = 0, squash = null;
     var puff = SA.render.createPopPuff ? SA.render.createPopPuff(THREE, { parent: group }) : null;   // AS-0497: sparkles where the friend pops behind you
 
     function makeZs() {
@@ -97,7 +97,12 @@
       if (v.swim && SA.follow && SA.follow.swimY) { y = SA.follow.swimY(t, 0); bob = 0; }   // AS-0551: swims low in the water with a small bob
       node.position.set(v.x, y + bob + (v.swim ? 0 : v.lift || 0), v.z);
       node.rotation.y = v.heading + spin;
-      node.scale.set(m === 'sleep' ? 1.06 : 1, sy, m === 'sleep' ? 1.06 : 1);
+      var sx = m === 'sleep' ? 1.06 : 1, sq = SA.render.ghostSquash;
+      if (sq) {   // AS-0559: squashed flat while it slips through scenery (v.ghost); exactly the normal scale once the ghosting ends
+        squash = squash || sq.create();
+        var s = sq.scale(squash.update(v.ghost, dt), { x: sx, y: sy, z: sx });
+        node.scale.set(s.x, s.y, s.z);
+      } else node.scale.set(sx, sy, sx);
       if (v.pop) {
         if (puff) {   // AS-0497: a sparkle puff at both ends of the pop-behind teleport
           puff.spawn(v.pop.fromX, (SA.map ? SA.map.groundHeight(v.pop.fromX, v.pop.fromZ) : 0) + 0.6, v.pop.fromZ);

@@ -109,7 +109,9 @@ current; when your change sets or changes something future tickets must follow, 
 - **Treetop framing (AS-0547).** Up a tree (a climb top) the camera pulls back and up until the avatar AND any animal perched within
   ~4 m are on screen above the bottom HUD (`SA.camera.canopyFrame`, `game/camera-canopy.js`, solved from the chase geometry and the
   viewport the rig passes; `test/camera-canopy.test.js` at desktop, tablet and landscape-phone sizes). Leaves/branches never collide with
-  the camera up a tree, and a trunk pull-in left from the ground relaxes within ~0.5 s of climbing.
+  the camera up a tree, and a trunk pull-in left from the ground relaxes within ~0.5 s of climbing. AS-0608: when a perched animal
+  stands on the camera-avatar line (it would hide the avatar), the frame carries `addSide` and the rig slides the camera sideways (up to
+  3.5 m, the look-at unchanged) until the line clears; 0 when nothing blocks. No animal-id cases; constants in `CANOPY_DEFAULTS`.
 - **One camera: the chase camera.** Everything happens from behind the player: finding animals, care, reveals. No
   overhead, close-up or focus views, and no camera that leaves the player. To draw attention to something, turn the
   player and chase camera toward it. In code: `SA.render.createCameraRig` is chase-only (the classic top-down mode,

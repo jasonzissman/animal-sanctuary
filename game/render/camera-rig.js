@@ -75,6 +75,10 @@
       var fr = framed(), p = C.chasePosition(fr, player);   // never in front of the player, whatever the zoom or tilt (AS-0393)
       // Pull the camera in along the line from the player when a tree/prop/big animal would be between them (or around it).
       var px = player.x + (p.x - player.x) * clearK, pz = player.z + (p.z - player.z) * clearK;
+      if (frame.addSide) {   // AS-0608: slide sideways (the look-at stays) so a perched animal on the camera-avatar line does not hide the avatar
+        var sx = p.x - player.x, sz = p.z - player.z, sl = Math.hypot(sx, sz) || 1;
+        px += -sz / sl * frame.addSide; pz += sx / sl * frame.addSide;
+      }
       // camY: the chase camera rises with the player (up a tree, up a hill); it never dips below the terrain under it.
       // When collision pulls the camera in, its height shrinks too (SA.camera.pulledHeight) so the view never steepens (AS-0393).
       var look = C.DEFAULTS.lookY + frame.addLookY;

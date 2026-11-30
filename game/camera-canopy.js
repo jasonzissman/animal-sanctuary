@@ -9,6 +9,9 @@
  *       (default 4:3, the narrowest tested) and the top of the bottom HUD as a fraction of the height (default 0.7).
  *       Offsets are added to the chase dist / pitch (degrees) / look-at height / fov (degrees). fits=false: even the farthest view
  *       cannot hold everything (the best effort is returned). Never throws; junk animals are ignored.
+ *       AS-0608: addSide = a small sideways slide (units, + = right of the player->camera line) when a perched animal stands between the
+ *       camera and the avatar and would hide it; 0 when nothing blocks. The rig moves the camera (not the look-at) by that much.
+ *   SA.camera.canopySide(player, animals, { dist, pitch }) -> addSide  the same slide for an already-framed view.
  *   SA.camera.canopyPoints(player, animals) -> [{ x, y, z }]  the world points the solver keeps in view.
  */
 (function (root) {
@@ -20,6 +23,8 @@
     addPitch: -6, addFov: 8, baseDist: 4, maxAdd: 18, step: 1, minLook: 1.5, lookStep: 0.25, maxLook: 7,   // the search space (maxAdd: farthest pull-back)
     head: 1.45, animalTop: 1.0, animalLow: -0.2,   // body extents (above the feet / the perch) that must be on screen
     pad: 0.05,          // keep every point this fraction of the screen inside the edges and above the HUD
+    chest: 0.8, blockRadius: 0.7,   // AS-0608: an animal within this of the camera->avatar-chest line hides the avatar; the camera slides sideways
+    sideStep: 0.25, maxSide: 3.5,   // ... in these steps, never more than this far (a nearer animal needs a bigger slide: the line pivots on the avatar)
   };
 
   function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
@@ -56,6 +61,42 @@
     return true;
   }
 
+  /** Distance (3D) from point m to the segment a-b. */
+  function segDist(a, b, m) {
+    var vx = b.x - a.x, vy = b.y - a.y, vz = b.z - a.z, l2 = vx * vx + vy * vy + vz * vz || 1;
+    var t = Math.max(0, Math.min(1, ((m.x - a.x) * vx + (m.y - a.y) * vy + (m.z - a.z) * vz) / l2));
+    return Math.hypot(m.x - a.x - vx * t, m.y - a.y - vy * t, m.z - a.z - vz * t);
+  }
+
+  /** AS-0608: how far (units, + = to the right of the player->camera line, - = left) the camera must slide sideways so no perched animal
+   *  hides the avatar. 0 when nothing is on the camera-avatar line. `view` = the framed { dist, pitch } (the chase view plus the pull-back). */
+  function sideShift(pl, animals, view) {
+    var near = [];
+    (animals || []).forEach(function (a) {
+      if (!a || !isFinite(num(a.x, NaN) + num(a.y, NaN) + num(a.z, NaN)) || Math.hypot(a.x - pl.x, a.z - pl.z) > K.near) return;
+      near.push({ x: a.x, y: a.y + (K.animalLow + K.animalTop) / 2, z: a.z });
+    });
+    if (!near.length) return 0;
+    var h = pl.heading, s = { x: pl.x + Math.sin(h) * D.lookAhead, z: pl.z + Math.cos(h) * D.lookAhead, dist: view.dist, yaw: h / RAD + 180, pitch: C.clampPitch(view.pitch) };
+    var p = C.chasePosition(s, pl), dx = p.x - pl.x, dz = p.z - pl.z, dl = Math.hypot(dx, dz) || 1, rx = -dz / dl, rz = dx / dl;
+    var chest = { x: pl.x, y: pl.y + K.chest, z: pl.z };
+    function clearance(shift) {
+      var eye = { x: p.x + rx * shift, y: pl.y + p.y, z: p.z + rz * shift }, c = Infinity;
+      near.forEach(function (m) { c = Math.min(c, segDist(chest, eye, m)); });
+      return c;
+    }
+    if (clearance(0) >= K.blockRadius) return 0;
+    var best = 0, bestC = clearance(0);
+    for (var m = K.sideStep; m <= K.maxSide + 1e-9; m += K.sideStep) {
+      for (var sg = 1; sg >= -1; sg -= 2) {
+        var c = clearance(m * sg);
+        if (c >= K.blockRadius) return m * sg;
+        if (c > bestC) { bestC = c; best = m * sg; }
+      }
+    }
+    return best;
+  }
+
   function canopyFrame(player, animals, ctx) {
     ctx = ctx || {};
     var pl = { x: num(player && player.x, 0), z: num(player && player.z, 0), y: num(player && player.y, 0), heading: num(player && player.heading, 0) };
@@ -70,10 +111,13 @@
         }
       }
     }
-    return best || { addDist: K.maxAdd, addPitch: K.addPitch, addLookY: Math.min(K.maxLook, 2), addFov: K.addFov, fits: false };
+    best = best || { addDist: K.maxAdd, addPitch: K.addPitch, addLookY: Math.min(K.maxLook, 2), addFov: K.addFov, fits: false };
+    best.addSide = sideShift(pl, animals, { dist: dist + best.addDist, pitch: pitch + best.addPitch });
+    return best;
   }
 
   C.canopyFrame = canopyFrame;
   C.canopyPoints = canopyPoints;
+  C.canopySide = sideShift;
   C.CANOPY_DEFAULTS = K;
 })(typeof window !== 'undefined' ? window : globalThis);

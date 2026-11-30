@@ -307,7 +307,7 @@ test('the active mission shows En curso with Continuar and Abandonar that work',
   assert.equal(SA.missions.active(), null);
   assert.equal(plain(SA.missions.list()).map((m) => m.status).join(), 'available,locked,locked');
   assert.equal(cards()[0].children[1].textContent, '⭐', 'the board refreshes');
-  assert.deepEqual(said, ['Misión 2', 'Continuar']);
+  assert.deepEqual(said, ['Misión 2', 'phrase:continuar']);
 });
 
 test('AS-0267: Abandonar tells SA.focus at once so the small-task flow restarts and frees a pinned animal', () => {
@@ -352,7 +352,7 @@ test('AS-0445: Otra vez ↻ asks first when another mission runs; ✕ keeps it, 
   assert.equal(shown(view.element), false);
   assert.ok(texts(view.confirm).includes('¿Cambiar de misión?'));
   assert.ok(texts(view.confirm).includes('🔄 🐷'), 'with icons');
-  assert.deepEqual(said, ['¿Cambiar de misión?']);
+  assert.deepEqual(said, ['phrase:cambiar-mision']);
   clickText(view.confirm, /✕/);
   assert.equal(SA.missions.active().id, 'm2', 'No: the running mission stays');
   assert.equal(shown(view.element), true);

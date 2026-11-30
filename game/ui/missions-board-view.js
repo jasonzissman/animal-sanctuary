@@ -69,16 +69,16 @@
 
     // The row's button: Empezar (the scientist's intro, then ¡Vamos!) or Otra vez ↻ (restart; asks first if another mission runs).
     function tapAction(c) {
-      if (c.waiting) { say(SA.missionsBoard.ESPERA_NOCHE); return; }   // AS-0371: gentle, no punishment: just a spoken hint, the row stays
+      if (c.waiting) { say(SA.missionsBoard.keyFor(SA.missionsBoard.ESPERA_NOCHE)); return; }   // AS-0371: gentle, no punishment: just a spoken hint, the row stays
       if (c.action === 'start') {
         if (D && !SA.missions.active()) { beginTalk(c.id); return; }
-        say(c.speak);
+        say(c.key);
         if (!SA.missions.active()) startNow(c.id);                      // (busy: the running row's buttons come first, nothing breaks)
         return;
       }
       if (c.action !== 'restart') return;
-      if (SA.missionsBoard.restartPlan(SA.missions.list(), c.id) === 'confirm') { ask = c.id; render(); say(SA.missionsBoard.CAMBIAR); return; }
-      say(c.speak);
+      if (SA.missionsBoard.restartPlan(SA.missions.list(), c.id) === 'confirm') { ask = c.id; render(); say(SA.missionsBoard.keyFor(SA.missionsBoard.CAMBIAR)); return; }
+      say(c.key);
       startNow(c.id);
     }
 
@@ -136,7 +136,7 @@
         // AS-0446: on a narrow card the pair takes its own full-width line and wraps (one button per line); each button may shrink
         // below its text width and wrap the text, so nothing is ever clipped by the list's overflow-x:hidden.
         var acts = el('span', 'display:flex;flex-wrap:wrap;gap:8px;flex:1 1 auto;min-width:0;max-width:100%;box-sizing:border-box;');
-        acts.appendChild(button('▶️ ' + SA.missionsBoard.CONTINUAR, function () { say(SA.missionsBoard.CONTINUAR); closeMenu(); }));
+        acts.appendChild(button('▶️ ' + SA.missionsBoard.CONTINUAR, function () { say(SA.missionsBoard.keyFor(SA.missionsBoard.CONTINUAR)); closeMenu(); }));
         acts.appendChild(button('✖️ ' + SA.missionsBoard.ABANDONAR, function () { SA.missions.abandon(); freeSmall(); render(); }));
         node.appendChild(acts);
       } else if (c.action) {
@@ -144,7 +144,7 @@
         if (c.busy) b.style.cssText += 'opacity:.55;';   // another mission is running: the button only says the name
         node.appendChild(b);
       }
-      node.addEventListener('click', function () { say(c.speak); });
+      node.addEventListener('click', function () { say(c.key); });
       return node;
     }
 

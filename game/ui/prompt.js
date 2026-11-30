@@ -100,7 +100,11 @@
       if (res.status === 'wrong') {
         sfx('boing');
         if (fx) fx.play(p.animalId, 'wobble');
-        view.toast('¡Casi! 🙈');
+        // AS-0642: the tapped animal is named too (voice + "¡Casi! 🙈 🦊 el zorro"); no penalty, the round goes on.
+        if (clueSeq) { clueSeq.cancel(); clueSeq = null; }
+        var named = null;
+        try { named = o.tap ? o.tap.feedback(p, { wrong: true }) : null; } catch (e) { named = null; }
+        if (!named) view.toast('¡Casi! 🙈');
         view.shake();
       } else if (res.status === 'correct') {
         if (biomeFx) biomeFx.hide();
@@ -525,14 +529,15 @@
     // o.nearby = { player(), animals() } (AS-0225): gated free roam (AS-0246): no clue round starts by itself; only encounters show, near
     // their animal (SA.taskGate; main.js polls ctl.updateTasks()).
     var gated = !!(o.nearby && o.mission && SA.missionFlow && SA.taskGate);
-    var common = { view: view, fx: o.fx, audio: o.audio, later: o.later, biomeFx: o.biomeFx, care: careFlow, onProgress: o.onProgress, pin: o.pin };
-    ctl = o.mission && SA.missionFlow ? SA.missionFlow.create(Object.assign({ mission: o.mission, gated: gated }, common))
-      : createController(Object.assign({ game: o.game || SA.round.create() }, common));
-    ctl.careFlow = careFlow;      // AS-0513: SA.stuckFlow nudges a care task and counts it
     // AS-0637: a whole-animal tap that no round, care task or mission step took gets its name (voice + "🦊 el zorro" bubble) and a hop.
+    // AS-0642: a clue round's wrong pick uses the same feedback (the controller gets it as `tap`).
     var tapFx = SA.animalTap ? SA.animalTap.create({ toast: view.toast, track: o.track,
       say: function (key) { var a = o.audio || SA.audio; if (a && a.say) a.say(key); },
       hop: function (id, reaction) { if (o.fx && o.fx.play) o.fx.play(id, reaction); } }) : null;
+    var common = { tap: tapFx, view: view, fx: o.fx, audio: o.audio, later: o.later, biomeFx: o.biomeFx, care: careFlow, onProgress: o.onProgress, pin: o.pin };
+    ctl = o.mission && SA.missionFlow ? SA.missionFlow.create(Object.assign({ mission: o.mission, gated: gated }, common))
+      : createController(Object.assign({ game: o.game || SA.round.create() }, common));
+    ctl.careFlow = careFlow;      // AS-0513: SA.stuckFlow nudges a care task and counts it
     SA.picking.onPick(function (p) {
       var res = ctl.onPick(p);
       if (tapFx && (!res || res.status === 'ignored')) tapFx.feedback(p);

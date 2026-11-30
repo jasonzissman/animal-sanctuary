@@ -9,11 +9,14 @@
  *       feedback speaks the clip (SA.audio.say falls back to speechSynthesis), toasts "🦊 el zorro" and makes the animal hop. The same animal
  *       tapped again within COOLDOWN_MS repeats nothing (no stacked voices). Never a wrong answer, nothing is counted as a miss.
  *       Emits 'animal.tap' { animalId } through `track` (or SAT.track).
+ *   feedback(pick, { wrong: true }) (AS-0642): the wrong-pick path of a clue round. The name is given even for a body-part pick, the
+ *       toast reads "¡Casi! 🙈 🦊 el zorro" and the animal does not hop (the round's own wobble stays the reaction).
  */
 (function (root) {
   'use strict';
   var SA = root.SA;
   var COOLDOWN_MS = 1200;
+  var WRONG_LINE = '¡Casi! 🙈';
 
   function speciesOf(id) { return typeof id === 'string' ? id.split('#')[0] : ''; }
 
@@ -39,16 +42,17 @@
     }
     function track(name, fields) { if (o.track) o.track(name, fields); else if (root.SAT && root.SAT.track) root.SAT.track(name, fields); }
 
-    function feedback(pick) {
-      var d = decide(pick);
+    function feedback(pick, opts) {
+      var wrong = !!(opts && opts.wrong);
+      var d = decide(wrong && pick ? Object.assign({}, pick, { part: undefined }) : pick);
       if (!d) return null;
       var t = now();
       if (last.id === d.animalId && t - last.at < COOLDOWN_MS) return null;
       last = { id: d.animalId, at: t };
       call(o.say, d.key);
-      call(o.toast, d.icon + ' ' + d.es);
-      call(o.hop, pick.instanceId || d.animalId, d.hop);
-      call(track, 'animal.tap', { animalId: d.animalId });
+      call(o.toast, (wrong ? WRONG_LINE + ' ' : '') + d.icon + ' ' + d.es);
+      if (!wrong) call(o.hop, pick.instanceId || d.animalId, d.hop);
+      call(track, 'animal.tap', wrong ? { animalId: d.animalId, wrong: true } : { animalId: d.animalId });
       return d;
     }
 

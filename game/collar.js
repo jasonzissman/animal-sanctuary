@@ -2,7 +2,7 @@
  *   SA.collar.plan(animal) -> { y, z, r, tube, tilt } | null     animal-local ring centre (y up, z forward), ring radius, tube radius,
  *                                                                and the x-rotation (radians) that turns a flat ring (normal +z) to face along the neck
  *   SA.collar.neckHeight(animal) -> number | null                 just the y (the "neck height" read from data)
- * Data first: an animal may declare `collar: { y, z, r }` (explicit neck point and radius). Otherwise it is derived from the animal's own
+ * Data first: an animal may declare `collar: { y, z, r, tilt? }` (explicit neck point and radius; optional ring x-rotation for a leaning neck). Otherwise it is derived from the animal's own
  * parts: a point just below the `cabeza` towards the `cuerpo`, sized from the head's width. No animal id is ever special-cased.
  */
 (function (root) {
@@ -30,7 +30,11 @@
     if (!head && !animal.collar) return null;
     var h = head ? off(head) : [0, 0, 0], b = body ? off(body) : [0, 0, 0];
     var dy = b[1] - h[1], dz = b[2] - h[2], dist = Math.sqrt(dy * dy + dz * dz);
-    if (animal.collar) return pack(animal.collar.y, animal.collar.z, Math.max(MIN_R, animal.collar.r), dy || -1, dz);
+    if (animal.collar) {
+      var o = pack(animal.collar.y, animal.collar.z, Math.max(MIN_R, animal.collar.r), dy || -1, dz);
+      if (typeof animal.collar.tilt === 'number') o.tilt = animal.collar.tilt;   // a leaning neck (the camel's): the ring's own x-rotation
+      return o;
+    }
     var hr = Math.max(MIN_R, width(head) / 2);
     var drop = dist > 1e-6 ? Math.min(hr * HEAD_DROP, dist * MAX_DROP) : 0;
     var k = dist > 1e-6 ? drop / dist : 0;

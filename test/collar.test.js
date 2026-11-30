@@ -40,6 +40,22 @@ test('an explicit collar in the data wins; bad collar data fails validation; no 
   assert.throws(() => SA.data.register('animals', [{ ...base, id: 'cuello', collar: { y: 1, z: 0 } }]), /collar\.r/);
 });
 
+test('the camel\'s collar is a data override that wraps its leaning neck (AS-0509); an explicit tilt is validated', () => {
+  const SA = loadGame(DATA);
+  const camel = SA.data.get('animals', 'camello');
+  assert.ok(camel.collar, 'the derived spot lands on the head, so the camel declares its own');
+  const p = SA.collar.plan(camel);
+  assert.equal(p.y, camel.collar.y); assert.equal(p.tilt, camel.collar.tilt);
+  // The ring's normal (0, -sin t, cos t) follows the neck segment, which leans ~15 degrees from vertical (mostly y).
+  assert.ok(-Math.sin(p.tilt) > 0.9 && Math.cos(p.tilt) > 0);
+  // The ring centre lies on the middle neck segment ('cabeza' extra, a cylinder), within its half-length.
+  const seg = camel.parts.find((e) => e.part === 'cabeza').also[2];
+  assert.ok(Math.hypot(p.y - seg.offset[1], p.z - seg.offset[2]) < seg.scale[1] / 2);
+  assert.equal(SA.collar.plan({ ...camel, collar: { y: 1, z: 0, r: 0.2 } }).tilt === camel.collar.tilt, false);   // no tilt given: derived
+  const base = JSON.parse(JSON.stringify(SA.data.get('animals', 'conejo')));
+  assert.throws(() => SA.data.register('animals', [{ ...base, id: 'cuellotorcido', collar: { y: 1, z: 0, r: 0.2, tilt: 'x' } }]), /collar\.tilt/);
+});
+
 test('the friend shows a gold ring at the neck only while collar-dorado is owned', () => {
   const ctx = vm.createContext({ console });
   ctx.window = ctx; ctx.self = ctx;

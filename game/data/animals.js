@@ -24,7 +24,8 @@
  *   voice     optional vocab key of the sound it makes ('phrase:oinc'); a vocab entry may set `pitch` (1 = normal, higher = squeakier)
  *   wag       optional { part: <one of its part keys>, angle: radians 0..1.2, hz: swings per second 0.5..8 }: the happy tail-wag.
  *             SA.wag (game/wag.js) turns it into a rotation, so any animal can wag; nothing special-cases an id (AS-0318).
- *   collar    optional { y, z, r } (AS-0403): where the friend's golden collar sits (neck height y, forward z, ring radius r), animal-local.
+ *   collar    optional { y, z, r, tilt? } (AS-0403): where the friend's golden collar sits (neck height y, forward z, ring radius r), animal-local;
+ *             `tilt` (radians, optional) is the ring's x-rotation for a neck that leans (default: faces along head -> body).
  *             Omitted = derived from the head/body parts by SA.collar (game/collar.js).
  *   sounds    optional { sad?: <SA.audio sfx name> }: the sfx a mission plays for a mood (the puppy's whine); engine code
  *             reads SA.wag.sound(animal, 'sad') and never an id. test/puppy.test.js checks the names exist in SA.audio.
@@ -172,6 +173,7 @@
       if (!isNum(c.y)) fail('collar.y', 'must be a number (the neck height)');
       if (!isNum(c.z)) fail('collar.z', 'must be a number (how far forward the neck is)');
       if (!isNum(c.r) || c.r <= 0) fail('collar.r', 'must be a positive number (the ring radius)');
+      if (c.tilt !== undefined && !isNum(c.tilt)) fail('collar.tilt', 'must be a number of radians (the ring\'s lean along a sloping neck)');
     }
     if (a.wag !== undefined) {
       var w = a.wag;
@@ -391,6 +393,8 @@
         eyes(0.22, [0.18, 1.0, 0.55], '#f4f4a0'), p('patas', '#2f9a35', [0.15, 0.5, 0.3], 4, [0.3, 0.25, 0])
       ], easterEgg: false },
     { id: 'camello', feet: 'none', name: { es: 'camello', en: 'camel', gender: 'm' }, icon: '🐫', biome: 'desierto', herd: 3,
+      collar: { y: 2.25, z: 1.14, r: 0.15, tilt: -1.31 },   // AS-0509: round the middle neck segment (cabezaCuello, x0.75), tilted along its 15-degree lean
+
       traits: { size: 'grande', color: 'marrón', movement: 'corre', diet: 'herbívoro', legs: 4 },
       parts: shrink([
         // Long horizontal oval body on tall thin legs; one hump sitting ON the back; an S-curved neck (3 segments + joint

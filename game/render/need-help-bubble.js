@@ -17,7 +17,7 @@
   var SA = root.SA;
   SA.render = SA.render || {};
 
-  var W = 384, ROW = 64, SMALL = 26, PAD = 14, ICON = 44, MAX_FONT = 34, MIN_FONT = 16, WORLD_W = 1.9, LIFT = 1.55, FADE_IN = 6, FADE_OUT = 4, PULSE_HALF = 0.3, POP_TIME = 0.35;
+  var W = 384, ROW = 72, SMALL = 32, PAD = 14, ICON = 44, MAX_FONT = 34, MIN_FONT = 16, WORLD_W = 2.6, LIFT = 1.3, FADE_IN = 6, FADE_OUT = 4, PULSE_HALF = 0.3, POP_TIME = 0.35;
 
   function heightOf(group) {
     var h = 0;
@@ -40,18 +40,18 @@
 
     // big = the icon drawn ~25% larger (AS-0541: the ✋ pulses by swapping the normal and the big texture while a tool is in hand)
     function drawRow(ctx, y, row, english, big) {
-      var textW = W - PAD * 2 - ICON - 10, font = MAX_FONT, isz = big ? ICON * 1.25 : ICON;
+      var textW = W - PAD * 2 - ICON - 18, font = MAX_FONT, isz = big ? ICON * 1.25 : ICON;
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.font = '700 ' + font + 'px system-ui, sans-serif';
       while (font > MIN_FONT && ctx.measureText && ctx.measureText(row.es).width > textW) { font -= 2; ctx.font = '700 ' + font + 'px system-ui, sans-serif'; }
-      var cy = y + ROW / 2 - (english && row.en ? 6 : 0);
+      var cy = y + ROW / 2 - (english && row.en ? 9 : 0);
       if (!(SA.icons && SA.icons.draw(ctx, row.icon, PAD + ICON / 2, cy, isz))) {
         ctx.font = isz - 8 + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(row.icon, PAD + ICON / 2, cy + 2);
         ctx.textAlign = 'left';
       }
       ctx.font = '700 ' + font + 'px system-ui, sans-serif';
       ctx.fillStyle = '#24543a'; ctx.fillText(row.es, PAD + ICON + 10, cy + 2, textW);
-      if (english && row.en) { ctx.font = '600 ' + SMALL * 0.7 + 'px system-ui, sans-serif'; ctx.fillStyle = '#5a7a68'; ctx.fillText(row.en, PAD + ICON + 10, cy + 24, textW); }
+      if (english && row.en) { ctx.font = '600 ' + SMALL * 0.7 + 'px system-ui, sans-serif'; ctx.fillStyle = '#5a7a68'; ctx.fillText(row.en, PAD + ICON + 10, cy + 29, textW); }
     }
 
     // AS-0542: a row of big dots, one per tap needed, filled as the kid succeeds (no numbers). `pop` draws the newest dot a bit bigger.

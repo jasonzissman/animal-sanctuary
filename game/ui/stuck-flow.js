@@ -58,7 +58,10 @@
       return level;
     }
 
-    return { update: update, tracker: tracker };
+    // AS-0625: what the idle nudge may glow right now (the target the stuck nudge would light), or null.
+    function target() { try { return watch(); } catch (e) { return null; } }
+
+    return { update: update, tracker: tracker, target: target };
   }
 
   SA.stuckFlow = { create: create };

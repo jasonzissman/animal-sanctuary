@@ -160,7 +160,7 @@
     var noop = function () {};
     if (!doc || typeof doc.createElement !== 'function' || !doc.body) {
       return { showRound: noop, showStep: noop, setKeyHint: noop, showChecklist: noop, showCare: noop, cheer: noop, celebrate: noop, clear: noop, toast: noop, shake: noop, confetti: noop, showHint: noop,
-        setStars: noop, setPill: noop, levelCue: noop, snapshot: noop, snapshotHide: noop };
+        setStars: noop, setPill: noop, levelCue: noop, snapshot: noop, snapshotHide: noop, pulseReplay: noop, replayVisible: function () { return false; } };
     }
     handlers = handlers || {};
     function el(tag, css, text) {
@@ -414,6 +414,13 @@
             { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(255,217,61,0)' }], { duration: 800 });
         }
       },
+      // AS-0625: the idle nudge beats the 🔊 pill (b = 0..1; 0 puts it back). replayVisible says whether the pill shows a prompt.
+      pulseReplay: function (b) {
+        b = b > 0 ? b : 0;
+        bar.style.transform = b ? 'scale(' + (1 + 0.12 * b).toFixed(3) + ')' : '';
+        bar.style.boxShadow = b ? '0 0 ' + Math.round(6 + 14 * b) + 'px ' + Math.round(2 + 6 * b) + 'px rgba(255,217,61,.9)' : '0 .1em .4em rgba(0,0,0,.3)';
+      },
+      replayVisible: function () { return (pillOn || stepOn) && !!barText; },
       setStars: function (n) { starsEl.textContent = '⭐ ' + n; },
       showHint: function () { setIcon(current, true); },
       celebrate: function (r) { setIcon(r.icon, false); starsEl.textContent = '⭐ ' + r.stars; },
@@ -518,6 +525,7 @@
     ctl.toast = view.toast;   // a short line with no confetti (SA.missionFragile's "¡Despacio!")
     // Refresh the star badge after spending or refunding (hotbar habitat building).
     ctl.setStars = view.setStars;
+    ctl.pulseReplay = view.pulseReplay; ctl.replayVisible = view.replayVisible;      // AS-0625: the idle nudge beats the 🔊 pill
     // On a story mission only the mission shows: the pill follows the current step (main.js polls ctl.updatePill() each frame).
     if (gated) {
       // Roaming encounters (AS-0179/0245): animals needing small help, through the same gate, ring and care flow.

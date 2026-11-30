@@ -287,8 +287,10 @@ test('committed voice-clips.js only names real vocab keys and existing clip file
   const ctx = { SA, console };
   ctx.window = ctx;
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, CLIPS_FILE), 'utf8'), ctx);
+  // item:* and found:* are registered by game/data/items.js and pickups.js, so check against the full manifest.
+  const known = new Set(loadManifest(ROOT).map((e) => e.key));
   for (const [key, p] of Object.entries(applied)) {
-    assert.ok(SA.vocab.get(key), key);
+    assert.ok(SA.vocab.get(key) || known.has(key), key);
     assert.ok(fs.existsSync(path.join(ROOT, p)), p);
   }
 });
@@ -473,5 +475,15 @@ test('Misión N, Empezar, Otra vez and Próximamente phrase keys have committed 
     assert.ok(fs.existsSync(path.join(ROOT, file)), file + ' exists');
     const entry = SA.data.all('vocab').find((v) => v.key === k);
     assert.equal(entry.clip, file, k + ' has entry.clip');
+  }
+});
+
+test('every item: and found: vocab key has a committed clip (AS-0630)', () => {
+  const clips = fs.readFileSync(path.join(ROOT, CLIPS_FILE), 'utf8');
+  const keys = loadManifest(ROOT).map((e) => e.key).filter((k) => /^(item|found):/.test(k));
+  assert.ok(keys.length >= 18);
+  for (const k of keys) {
+    assert.ok(clips.includes(`"${k}": "assets/voice/${clipName(k)}.m4a"`), k);
+    assert.ok(fs.existsSync(path.join(ROOT, 'assets/voice', clipName(k) + '.m4a')), k + ' file');
   }
 });

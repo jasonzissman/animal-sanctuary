@@ -83,3 +83,37 @@ test('missingClips lists planned keys without a clip file (and renders nothing)'
     assert.ok(fs.existsSync(path.join(ROOT, CLIP_DIR)) && !fs.existsSync(path.join(root, 'game/data/voice-clips.js.tmp')));
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test('--list --missing lists only core-planned keys: never an UNSPOKEN_KEY, and it agrees with --core (AS-0653)', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-missing-agree-'));
+  try {
+    for (const f of ['game', 'scripts']) fs.cpSync(path.join(ROOT, f), path.join(root, f), { recursive: true });
+    const listed = missingClips({ root });   // no assets/voice, so every planned key is missing
+    const core = generate({ root, exec: () => { throw new Error('x'); }, listOnly: true, core: true });
+    assert.deepEqual(listed.map((m) => m.key), Object.keys(core.clips), 'the listing is exactly the --core plan');
+    for (const m of listed) assert.ok(isCoreKey(m.key), m.key + ' is core-planned');
+    for (const k of UNSPOKEN_KEYS) assert.ok(!listed.some((m) => m.key === k), k + ' is not reported');
+    assert.deepEqual(missingClips({ root, core: false }).map((m) => m.key), listed.map((m) => m.key), 'a stray core:false does not widen it');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('say engine refuses a piper-made clip set unless --allow-mixed; --list is unaffected (AS-0653)', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-onevoice-'));
+  try {
+    for (const f of ['game', 'scripts']) fs.cpSync(path.join(ROOT, f), path.join(root, f), { recursive: true });
+    const clipsFile = path.join(root, 'game/data/voice-clips.js');
+    assert.match(fs.readFileSync(clipsFile, 'utf8'), /\(piper /, 'the shipped set is piper-made');
+    const calls = [];
+    const exec = (cmd, args) => { calls.push(cmd); if (args.includes('-o')) fs.writeFileSync(args[args.indexOf('-o') + 1], 'x'); return 'Paulina es_MX  # hola'; };
+    const before = fs.readFileSync(clipsFile, 'utf8');
+    assert.throws(() => generate({ root, exec, core: true, only: ['part:cola'] }), /made by piper.*mix.*--allow-mixed/s);
+    assert.throws(() => generate({ root, exec }), /clipless|speechSynthesis/);
+    assert.deepEqual(calls, [], 'nothing was executed');
+    assert.equal(fs.readFileSync(clipsFile, 'utf8'), before, 'voice-clips.js untouched');
+    assert.ok(!fs.existsSync(path.join(root, CLIP_DIR)), 'no clip written');
+    assert.doesNotThrow(() => generate({ root, exec, core: true, listOnly: true }), '--list never renders');
+    const r = generate({ root, exec, core: true, only: ['part:cola'], allowMixed: true, voice: 'Paulina' });
+    assert.equal(r.rendered, 1, 'the override renders');
+    assert.match(fs.readFileSync(clipsFile, 'utf8'), /piper es_MX-claude-high \+ macOS say, mixed/, 'the header records the mix');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

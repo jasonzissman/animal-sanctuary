@@ -32,6 +32,15 @@ Agents cannot download models, so this is run by hand on the Mac.
    `SIZE_BUDGET` (3 MB, `scripts/voices.js`); the single HTML must stay under about 12 MB.
 4. `npm run bundle`, commit `assets/voice/`, `game/data/voice-clips.js` and `dist/santuario.html`.
 
+## One voice only (AS-0653)
+
+The shipped set is all Piper (`game/data/voice-clips.js` says `piper es_MX-claude-high`). Agents cannot run Piper, so
+**a ticket that adds a vocab key must not render it with `say`**: that would mix the robotic voice back in. The default
+`say` engine therefore refuses to add or overwrite clips once `voice-clips.js` says piper made them, unless you pass
+`--engine say --allow-mixed` (it then marks the header "mixed"). New keys stay clipless, so `SA.audio.say` falls back to
+`speechSynthesis`, until the next hand Piper render. `node scripts/voices.js --list --missing` lists them (it is always
+the `--core` plan: only keys the game speaks; `UNSPOKEN_KEYS` such as `number:0` and `adj:mojada` are not reported).
+
 `--list --missing` shows planned keys that still have no clip. Without `--piper` and `--model`, `--engine piper` stops
 with a clear error before rendering anything. Tests use a fake exec, so CI never needs Piper or `afconvert`.
 Leading/trailing silence is not trimmed separately; `--sentence-silence` keeps the tail short.

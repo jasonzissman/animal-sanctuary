@@ -6317,7 +6317,7 @@
   function applyHash(hash) { var p = parseAt(hash); return p ? teleport(p.x, p.z) : false; }
 
   // AS-0600: index.html#open=<board> opens a station board or page at boot, so a browser tool can reach e.g. the grown-up page.
-  var BOARDS = ['grownup', 'missions', 'badges', 'friends', 'photos', 'seen', 'wardrobe'];
+  var BOARDS = ['grownup', 'missions', 'badges', 'friends', 'photos', 'seen', 'wardrobe', 'name'];   // AS-0618: 'name' = the pet name card
 
   /** '#open=grownup' (also '#at=1,2&open=friends') -> the board id, or null for a missing, unknown or malformed value. */
   function parseOpen(hash) {
@@ -6331,6 +6331,16 @@
     var id = parseOpen(hash);
     if (!id || typeof opener !== 'function') return false;
     try { return !!opener(id); } catch (e) { return false; }
+  }
+
+  /** AS-0618: the animal the #open=name card is for: the first non-story animal id in `animals` (SA.data rows), or null when there is none. */
+  function nameAnimal(animals) {
+    if (!Array.isArray(animals)) return null;
+    for (var i = 0; i < animals.length; i++) {
+      var a = animals[i];
+      if (a && typeof a.id === 'string' && a.id && !a.story) return a.id;
+    }
+    return null;
   }
 
   // AS-0617: index.html#follow=<animalId> starts with that animal as your follower, standing by a tree and a rock, so a browser tool
@@ -6381,7 +6391,7 @@
     } catch (e) { return false; }
   }
 
-  SA.debug = { parseAt: parseAt, teleport: teleport, setHandler: setHandler, applyHash: applyHash, boards: BOARDS.slice(), parseOpen: parseOpen, applyOpen: applyOpen,
+  SA.debug = { parseAt: parseAt, teleport: teleport, setHandler: setHandler, applyHash: applyHash, boards: BOARDS.slice(), parseOpen: parseOpen, applyOpen: applyOpen, nameAnimal: nameAnimal,
     parseFollow: parseFollow, followSpot: followSpot, applyFollow: applyFollow };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -42298,16 +42308,6 @@
       if (SA.greetingView) greeting = SA.greetingView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); },
         player: function () { return stage.rig.getPlayer(); } });
     } catch (e) { report('greeting.start', e); }
-    // AS-0600 debug: index.html#open=grownup|missions|badges|friends|photos|seen|wardrobe opens that board or page at boot (no/unknown hash: nothing).
-    try {
-      if (SA.debug && SA.debug.applyOpen) SA.debug.applyOpen(root.location && root.location.hash, function (id) {
-        if (greeting && greeting.isOpen && greeting.isOpen()) greeting.close();
-        var views = { grownup: SA.grownupView, friends: SA.friendsBoardView, photos: SA.albumView, seen: SA.seenView };
-        if (views[id]) return views[id].open();
-        if (id === 'wardrobe') return !!SA.wardrobe && SA.wardrobe.open();
-        return !!SA.station && SA.station.open(id === 'badges' ? 'badges' : 'board');
-      });
-    } catch (e) { report('debug.open', e); }
     // Using the scientist (AS-0204): a one-line mission reminder plus the current mission (never starts a mission).
     try {
       if (SA.scientistView) SA.scientistView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); } });
@@ -42348,6 +42348,21 @@
         });
       }
     } catch (e) { report('names.start', e); }
+    // AS-0600 debug: index.html#open=grownup|missions|badges|friends|photos|seen|wardrobe|name opens that board or page at boot (no/unknown hash: nothing).
+    // It runs after the name card exists (AS-0618): `name` opens the pet name card for the first non-story animal (its herd instance when there is one).
+    try {
+      if (SA.debug && SA.debug.applyOpen) SA.debug.applyOpen(root.location && root.location.hash, function (id) {
+        if (greeting && greeting.isOpen && greeting.isOpen()) greeting.close();
+        var views = { grownup: SA.grownupView, friends: SA.friendsBoardView, photos: SA.albumView, seen: SA.seenView };
+        if (views[id]) return views[id].open();
+        if (id === 'wardrobe') return !!SA.wardrobe && SA.wardrobe.open();
+        if (id === 'name') {
+          var pet = SA.debug.nameAnimal(SA.data.all('animals')), g = pet && SA.render.instances && SA.render.instances.get(stage.animals, pet);
+          return !!nameCard && !!pet && nameCard.offer(g && g.name ? g.name : pet, { exact: true, force: true });
+        }
+        return !!SA.station && SA.station.open(id === 'badges' ? 'badges' : 'board');
+      });
+    } catch (e) { report('debug.open', e); }
     // Your animal friend (AS-0175): the picture cards (from the scientist or the station's 'Mi amigo' row) and the rename card; it cheers on a rescue.
     try {
       if (SA.friendCard && SA.friend) {

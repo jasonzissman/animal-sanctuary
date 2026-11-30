@@ -27,6 +27,21 @@ test('parseOpen maps #open=<board> to a board id and ignores unknown or missing 
     assert.equal(D.parseOpen(bad), null, String(bad));
 });
 
+test('#open=name is an accepted id, alone or combined, and nameAnimal picks the first non-story animal (AS-0618)', () => {
+  const D = load();
+  assert.ok(D.boards.includes('name'));
+  assert.equal(D.parseOpen('#open=name'), 'name');
+  assert.equal(D.parseOpen('#at=1,2&open=name'), 'name');
+  assert.equal(D.parseOpen('#open=name&at=1,2'), 'name');
+  for (const bad of ['#open=names', '#open=Name', '#open=name2', '#open=na me', '#open=&name', '#name', '#open=name;x'])
+    assert.equal(D.parseOpen(bad), null, bad);
+  const seen = [];
+  assert.equal(D.applyOpen('#at=1,2&open=name', (id) => { seen.push(id); return true; }), true);
+  assert.deepEqual(seen, ['name']);
+  assert.equal(D.nameAnimal([{ id: 'piglet', story: true }, null, { id: '' }, { id: 'llama' }, { id: 'goat' }]), 'llama');
+  for (const bad of [undefined, null, 'x', [], [{ id: 'p', story: true }], [{ id: 7 }]]) assert.equal(D.nameAnimal(bad), null, String(bad));
+});
+
 test('applyOpen calls the opener only for a known board and never throws (AS-0600)', () => {
   const D = load();
   const seen = [];

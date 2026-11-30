@@ -118,7 +118,9 @@ current; when your change sets or changes something future tickets must follow, 
   hotbar whatever is around the camera. Foliage, trunks and props never pull the chase camera closer than `SA.camera.COVER.minDist` (2.2 m;
   `coverClear` floors there instead of at 25% of its reach, and the rig's `clearPath` circle floor is raised to match; walls may still pull in
   closer). `tightView` is proven to frame head and torso from there (`test/camera-clear.test.js`). Never add a camera effect that lets
-  scenery push the camera in until the avatar's head is cropped.
+  scenery push the camera in until the avatar's head is cropped. AS-0657: playtest scenes 04/05 at 1280x800 and 1024x768 showed the head
+  cropped mid-hop in dense jungle (the camera ignored the 1.2 m `lift`); in a tight view the rig now adds `hop.lift * tightWeight` to the
+  camera and look-at heights (`test/camera-hop-tight.test.js`). Open ground is unchanged.
 - **The camera never gets lost (AS-0638).** `SA.camera.coverClear` (`game/camera-clear.js`, pure) pulls the chase camera in along its line
   until trunks or station walls between it and the avatar cover at most 30% of the view width (`viewCover`); walls are ignored indoors. With no
   mission target (or board cue) and the player over 30 m from the station door, the compass arrow points home with a 🏠 badge (`SA.homeCue`, `game/home-cue.js`).

@@ -156,3 +156,31 @@ test('AS-0608: rig: the camera slides sideways when a perched animal is on the c
   const lateral = Math.abs(((blocked.placed.pos.x - q.x) * cz - (blocked.placed.pos.z - q.z) * cx) / l);
   assert.ok(lateral > 0.3, 'the camera slid sideways: ' + lateral);
 });
+
+// ---- AS-0619: hysteresis: an animal hopping on / off the camera-avatar line does not flicker the slide ----
+test('AS-0619: addSide hysteresis: a slide under way holds until the animal is clearly off the line, and keeps its side', () => {
+  const size = SIZES['tablet 1024x768'], pl = top(0), f0 = C.frameAbove(pl, [], null, ctxFor(size)), cam = behind(pl, f0), l = Math.hypot(cam.x, cam.z);
+  const view = { dist: D.chaseDist + 8, pitch: D.chasePitch - 6 }, K = C.CANOPY_DEFAULTS;
+  const ux = cam.x / l, uz = cam.z / l, rx = -uz, rz = ux;
+  // a crow 3 m toward the camera, `off` metres to the side of the line, at the line's height
+  const crow = (off) => ({ x: pl.x + ux * 3 + rx * off, y: pl.y + 1.5, z: pl.z + uz * 3 + rz * off });
+  // the lateral offset where the slide just turns on (enter) and where it turns off again while already sliding (release)
+  let enter = null, release = null;
+  for (let off = 3; off >= 0; off -= 0.02) if (enter === null && C.canopySide(pl, [crow(off)], view, 0) !== 0) enter = off;
+  for (let off = 0; off <= 3; off += 0.02) if (release === null && C.canopySide(pl, [crow(off)], view, 1) === 0) release = off;
+  assert.ok(enter !== null && release !== null && release > enter + 0.1, 'enter at ' + enter + ', release at ' + release);
+  // wobbling across the enter edge (a hop) while sliding never drops back to 0
+  const hop = [enter - 0.1, enter + 0.05, enter - 0.05, enter + 0.1].map((o) => C.canopySide(pl, [crow(o)], view, 1));
+  assert.ok(hop.every((s) => s !== 0), 'no flicker while sliding: ' + hop);
+  // with nothing sliding the same position stays off until the animal really blocks the line
+  assert.equal(C.canopySide(pl, [crow(enter + 0.1)], view, 0), 0);
+  // a slide to the left keeps going left, and one to the right keeps going right
+  const L = C.canopySide(pl, [crow(0)], view, -1), R = C.canopySide(pl, [crow(0)], view, 1);
+  assert.ok(L < 0 && R > 0, 'keeps its side: ' + L + ' ' + R);
+  // a tiny leftover (eased to ~0) counts as not sliding; junk prev is ignored
+  assert.equal(C.canopySide(pl, [crow(enter + 0.1)], view, K.holdSide / 2), 0);
+  assert.equal(C.canopySide(pl, [crow(enter + 0.1)], view, NaN), 0);
+  // frameAbove forwards ctx.prevSide
+  const f = C.frameAbove(pl, [crow(enter + 0.1)], null, Object.assign({ prevSide: 1 }, ctxFor(size)));
+  assert.ok(f.addSide !== 0, 'ctx.prevSide reaches the solver: ' + f.addSide);
+});

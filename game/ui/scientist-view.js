@@ -73,8 +73,9 @@
       card.style.cssText = 'box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:.4em;' +
         'width:min(92vw,520px);max-height:94vh;overflow:auto;padding:.8em 1em;background:#fff8d6;border:.18em solid #24543a;' +
         'border-radius:1em;font:700 2rem system-ui,sans-serif;color:#24543a;text-align:center;';
-      talk.lines.forEach(function (l) {   // plain text only: no icons next to the message (AS-0227)
+      talk.lines.forEach(function (l) {   // plain text; only the intro line has its big icon (AS-0639; AS-0227: none beside the rest)
         var row = el('div', 'display:flex;flex-direction:column;align-items:center;');
+        if (l.role === 'general' && l.icon) row.appendChild(el('div', 'font-size:3.4rem;line-height:1.1;', l.icon));
         row.appendChild(el('div', 'font-size:1.7rem;line-height:1.2;overflow-wrap:anywhere;', l.es));
         card.appendChild(row);
       });

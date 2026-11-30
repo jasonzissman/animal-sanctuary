@@ -3,7 +3,7 @@
  * All lines show on ONE card at the same time; one press (or walking away) closes it. Never stepped through.
  * The text is the scientist's own message (AS-0227): the same lines, in the same order, as SA.scientistTalk.reminder().
  *
- *   SA.greeting.lines()            -> [{ es, en, key }, ...]   = SA.scientistTalk.reminder().lines (no icons), key = vocab key for SA.audio.say
+ *   SA.greeting.lines()            -> [{ es, en, key, icon? }, ...]   = SA.scientistTalk.reminder().lines (an icon only on the intro line, AS-0639), key = vocab key for SA.audio.say
  *   SA.greeting.create({ moveDist?, track? }) -> a controller (SA.greeting is the default instance's functions too):
  *       open(player?)   -> true       shows it (player = { x, z } where the kid stands, to notice walking away); false if already open
  *       isOpen()        -> bool
@@ -24,7 +24,11 @@
   // AS-0227: the startup card says exactly what talking to the scientist says right now (SA.scientistTalk.reminder()).
   function lines() {
     var r = root.SA.scientistTalk && root.SA.scientistTalk.reminder ? root.SA.scientistTalk.reminder() : { lines: [] };
-    return r.lines.map(function (l) { return { es: l.es, en: l.en || '', key: l.key }; });
+    return r.lines.map(function (l) {
+      var o = { es: l.es, en: l.en || '', key: l.key };
+      if (l.role === 'general' && l.icon) o.icon = l.icon;   // AS-0639: only the intro line carries its picture
+      return o;
+    });
   }
 
   function create(opts) {

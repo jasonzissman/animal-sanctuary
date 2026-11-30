@@ -19,7 +19,7 @@
   // AS-0423: the camera slot on a photo step until la cámara is equipped (SA.photoHint): a green glow, pulsing unless reduced motion.
   var HI = 'border-color:#2e9e5b;background:#fff;box-shadow:0 0 0 .14em #2e9e5b,0 0 .9em .2em rgba(46,158,91,.7);';
   var BADGE ='position:absolute;right:2px;bottom:2px;min-width:1.3em;padding:0 .25em;border-radius:1em;background:#24543a;' +
-    'color:#fff;font:700 1rem system-ui,sans-serif;line-height:1.4;text-align:center;pointer-events:none;';
+    'color:#fff;font:700 1.25rem system-ui,sans-serif;line-height:1.3;text-align:center;pointer-events:none;';
 
   var CHIP = 'position:fixed;z-index:4;display:none;align-items:center;justify-content:center;box-sizing:border-box;overflow:hidden;' +
     'gap:.4em;padding:0 .8em;border-radius:1em;background:rgba(255,248,214,.95);border:.1em solid #ff9f1c;color:#24543a;' +
@@ -37,7 +37,7 @@
     chip.style.cssText = CHIP;
     chip.setAttribute('aria-live', 'polite');
     doc.body.appendChild(chip);
-    var chipText = '', shown = null, hidden = false, buttons = [], chipId = SA.inventory ? (SA.inventory.equipped() || 'mano') : null;
+    var chipText = '', shown = null, hidden = false, buttons = [], badges = [], chipId = SA.inventory ? (SA.inventory.equipped() || 'mano') : null;
     var barRect = null, slot = 72;
     function relayout() { if (SA.hudPlace) SA.hudPlace.refresh(); }
     function sizeSlots() {
@@ -49,7 +49,12 @@
       bar.style.flexWrap = rows > 1 ? 'wrap' : 'nowrap';
       bar.style.alignContent = 'flex-end';
       bar.style.paddingLeft = bar.style.paddingRight = pad + 'px';
-      buttons.forEach(function (b) { b.style.width = slot + 'px'; b.style.height = slot + 'px'; b.style.fontSize = Math.round(slot * 0.4) + 'px'; });
+      // AS-0639: bigger icons (55% of the slot, was 40%) and cost / count numbers (30% of the slot, at least 16px) for small touch fingers.
+      var badgePx = Math.max(16, Math.round(slot * 0.3));
+      buttons.forEach(function (b, i) {
+        b.style.width = slot + 'px'; b.style.height = slot + 'px'; b.style.fontSize = Math.round(slot * 0.55) + 'px';
+        if (badges[i]) badges[i].style.fontSize = badgePx + 'px';
+      });
     }
     if (SA.hudPlace) {
       SA.hudPlace.register('hotbar', bar, { reserve: true, onPlace: function (r) { barRect = r; sizeSlots(); } });
@@ -114,6 +119,7 @@
     function build() {
       buttons.forEach(function (old) { bar.removeChild(old); });
       buttons = [];
+      badges = [];
       var hi = highlightSlot();
       var handsHi = SA.needHelp && SA.needHelp.handsSlot ? SA.needHelp.handsSlot() : null;   // AS-0541: the HELD tool's slot may pulse too
       SA.hotbar.slots().forEach(function (s) {
@@ -139,6 +145,7 @@
         if (tag) {
           var badge = doc.createElement('span');
           badge.style.cssText = BADGE;
+          badges[buttons.length] = badge;
           badge.textContent = tag;
           b.appendChild(badge);
         }

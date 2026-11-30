@@ -29,12 +29,13 @@ test('the greeting lines ARE the scientist\'s reminder: no mission, an active mi
     const g = SA.greeting.lines(), r = SA.scientistTalk.reminder().lines;
     assert.deepEqual(plain(g), plain(r));
     assert.deepEqual(keysOf(g), keysOf(r));
-    g.forEach((l) => assert.equal(l.icon, undefined, 'no icon in the greeting data'));
+    g.forEach((l, i) => assert.equal(l.icon, i === 0 ? '🐾' : undefined, 'only the intro line carries an icon (AS-0639)'));
+    assert.ok(g[0].es.split(/\s+/).length <= 6, 'the intro is 6 words or fewer');
     return plain(g);
   };
-  assert.deepEqual(same(), ['Ayuda a los animales: busca, ayuda, foto', 'Elige una misión en la estación']);
+  assert.deepEqual(same(), ['¡Ayuda a los animales!', 'Elige una misión en la estación']);
   SA.missions.start('mama');
-  assert.deepEqual(same(), ['Ayuda a los animales: busca, ayuda, foto', '¿Dónde está mamá?', '¡Busca!']);
+  assert.deepEqual(same(), ['¡Ayuda a los animales!', '¿Dónde está mamá?', '¡Busca!']);
   SA.missions.complete();
   SA.missions.start('huevo');
   SA.missions.complete();
@@ -58,7 +59,7 @@ test('the greeting lines ARE the scientist\'s reminder: no mission, an active mi
   SA.missions.complete();
   SA.missions.start('estrellas');
   SA.missions.complete();
-  assert.deepEqual(same(), ['Ayuda a los animales: busca, ayuda, foto', '¡Muy bien! Pronto, más misiones.']);
+  assert.deepEqual(same(), ['¡Ayuda a los animales!', '¡Muy bien! Pronto, más misiones.']);
   SA.greeting.lines().forEach((l) => { if (/^phrase:/.test(l.key)) assert.equal(SA.vocab.get(l.key).es, l.es); });
 });
 
@@ -67,7 +68,7 @@ test('the retired saludo vocab entries are gone and the lines carry English scaf
   assert.ok(!SA.vocab.get('phrase:saludo1'));
   assert.ok(!SA.vocab.get('phrase:saludo2'));
   SA.missions.start('mama');
-  assert.deepEqual(Array.from(SA.greeting.lines(), (l) => l.en), ['Help the animals: find, help, photo', 'Where is mama?', 'Find it!']);
+  assert.deepEqual(Array.from(SA.greeting.lines(), (l) => l.en), ['Help the animals!', 'Where is mama?', 'Find it!']);
 });
 
 test('open once; close on the ✕, Enter, E, a tap or walking (each reason is tracked); closing twice is a no-op', () => {
@@ -173,18 +174,19 @@ function view(opts = {}, storage) {
   return { SA, v, said, toggles, press, keys };
 }
 
-const noIcons = (t) => !t.some((x) => ICON.test(x) && !['🔊', '✕'].includes(x));
+const noIcons = (t) => !t.some((x) => ICON.test(x) && !['🔊', '✕', '🐾'].includes(x));   // AS-0639: the intro's 🐾 is the one picture
 
 test('it opens at once on every load with the scientist\'s lines on one card, no icons, and speaks them in order', () => {
   const { SA, v, said, toggles } = view();
   assert.equal(v.isOpen(), true);
   assert.deepEqual(toggles, [true]);
   const t = texts(v.element);
-  ['Ayuda a los animales: busca, ayuda, foto', 'Elige una misión en la estación'].forEach((x) => assert.ok(t.includes(x), x));
-  assert.ok(!t.includes('Help the animals: find, help, photo'), 'English is off by default');
+  ['¡Ayuda a los animales!', 'Elige una misión en la estación'].forEach((x) => assert.ok(t.includes(x), x));
+  assert.ok(!t.includes('Help the animals!'), 'English is off by default');
   assert.ok(noIcons(t), 'no emoji next to the message');
+  assert.ok(t.includes('🐾'), 'the intro is paired with an icon (AS-0639)');
   assert.equal(said.length, 1);
-  assert.equal(said[0].k, 'phrase:recuerdo');
+  assert.equal(said[0].k, 'phrase:ayudaanimales');
   said[0].done();
   assert.equal(said[1].k, 'phrase:eligemision');
   assert.equal(SA.missions.active(), null, 'no mission starts');
@@ -196,7 +198,7 @@ test('with a mission running the greeting shows the mission and step, like talki
   SA.audio = { say() {}, stopVoice() {} };
   const v = SA.greetingView.create(fakeDom(), {});
   const t = texts(v.element);
-  ['Ayuda a los animales: busca, ayuda, foto', '¿Dónde está mamá?', '¡Busca!'].forEach((x) => assert.ok(t.includes(x), x));
+  ['¡Ayuda a los animales!', '¿Dónde está mamá?', '¡Busca!'].forEach((x) => assert.ok(t.includes(x), x));
   assert.ok(noIcons(t));
 });
 
@@ -212,7 +214,7 @@ test('the English toggle adds the English lines', () => {
   const st = fakeStorage({ santuario_save_v1: JSON.stringify({ version: 4, settings: { english: true } }) });
   const { v } = view({}, st);
   const t = texts(v.element);
-  assert.ok(t.includes('Help the animals: find, help, photo'));
+  assert.ok(t.includes('Help the animals!'));
   assert.ok(t.includes('Pick a mission at the station'));
 });
 
@@ -221,7 +223,7 @@ test('🔊 replays from line 1 and cancels the older chain; ✕ closes and silen
   said[0].done();
   assert.equal(said.length, 2);
   click(find(v.element, (n) => n.attrs['aria-label'] === 'Otra vez'));
-  assert.equal(said[2].k, 'phrase:recuerdo');
+  assert.equal(said[2].k, 'phrase:ayudaanimales');
   said[1].done();   // the cancelled chain does not speak on
   assert.equal(said.length, 3);
   click(find(v.element, (n) => n.attrs['aria-label'] === 'Cerrar'));

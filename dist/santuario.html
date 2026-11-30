@@ -1252,6 +1252,7 @@
   add('phrase', 'ay','¡Ay! ¡Pica!', 'Ouch! Prickly!');   // the cactus prick (SA.prick)
   // What the scientist says (SA.scientistTalk), at every load (SA.greeting) and when you use her: the one-line mission and what the current step asks.
   add('phrase', 'recuerdo', 'Ayuda a los animales: busca, ayuda, foto', 'Help the animals: find, help, photo');
+  add('phrase', 'ayudaanimales', '¡Ayuda a los animales!', 'Help the animals!');   // AS-0639: the short intro (4 words) SA.scientistTalk now says instead of 'recuerdo'
   add('phrase', 'eligemision', 'Elige una misión en la estación', 'Pick a mission at the station');
   add('phrase', 'masmisiones', '¡Muy bien! Pronto, más misiones.', 'Well done! More missions soon.');
   add('phrase', 'pasoayuda', '¡Ayuda!', 'Help!');
@@ -17370,7 +17371,7 @@
   // AS-0621: never below minHeight px (a readable, tappable pill on a short landscape phone, where 6% of 375 px is only 22 px).
   var PILL = { height: 0.06, width: 0.45, maxWidth: 480, minHeight: 32 };
   function pill(W, H) { return [Math.min(Math.floor(W * PILL.width), PILL.maxWidth), Math.max(Math.floor(H * PILL.height), PILL.minHeight)]; }
-  var HOTBAR_SLOTS = 10, HOTBAR_MIN = 44, HOTBAR_GAP = 8;   // the hotbar's most slots, smallest tap target (px) and its gap (px)
+  var HOTBAR_SLOTS = 10, HOTBAR_MIN = 48, HOTBAR_GAP = 8;   // AS-0639: 48 (was 44)   // the hotbar's most slots, smallest tap target (px) and its gap (px)
   var STRIP_MIN = 180;   // narrowest a transient text box may be squeezed beside the touch buttons (AS-0475)
   var GAP = { regular: 8, compact: 6 };
   var MARGIN = 12;
@@ -26402,7 +26403,7 @@
  * All lines show on ONE card at the same time; one press (or walking away) closes it. Never stepped through.
  * The text is the scientist's own message (AS-0227): the same lines, in the same order, as SA.scientistTalk.reminder().
  *
- *   SA.greeting.lines()            -> [{ es, en, key }, ...]   = SA.scientistTalk.reminder().lines (no icons), key = vocab key for SA.audio.say
+ *   SA.greeting.lines()            -> [{ es, en, key, icon? }, ...]   = SA.scientistTalk.reminder().lines (an icon only on the intro line, AS-0639), key = vocab key for SA.audio.say
  *   SA.greeting.create({ moveDist?, track? }) -> a controller (SA.greeting is the default instance's functions too):
  *       open(player?)   -> true       shows it (player = { x, z } where the kid stands, to notice walking away); false if already open
  *       isOpen()        -> bool
@@ -26423,7 +26424,11 @@
   // AS-0227: the startup card says exactly what talking to the scientist says right now (SA.scientistTalk.reminder()).
   function lines() {
     var r = root.SA.scientistTalk && root.SA.scientistTalk.reminder ? root.SA.scientistTalk.reminder() : { lines: [] };
-    return r.lines.map(function (l) { return { es: l.es, en: l.en || '', key: l.key }; });
+    return r.lines.map(function (l) {
+      var o = { es: l.es, en: l.en || '', key: l.key };
+      if (l.role === 'general' && l.icon) o.icon = l.icon;   // AS-0639: only the intro line carries its picture
+      return o;
+    });
   }
 
   function create(opts) {
@@ -26489,7 +26494,7 @@
  *   Each line also has `en` (scaffold text, '' when none). `icon` stays in the data (board cards etc.) but NO card draws it next to the
  *   message (AS-0227): the startup greeting (ui/greeting-view.js) and the talk card (ui/scientist-view.js) both render exactly these
  *   lines, so what she says at startup and when you talk to her always match.
- *   Line 1 is always the one-line general mission ("Ayuda a los animales: busca, ayuda, foto"). Then the current mission's title
+ *   Line 1 is always the one-line general mission ("¡Ayuda a los animales!", 4 words, AS-0639). Then the current mission's title
  *   card (its icon) plus the step it is on (find / help / follow / photo ...), or "choose a mission at the board" when none runs.
  *   It only reads SA.missions (active / next); it never starts, advances or abandons anything: missions start only at the
  *   Misiones board.
@@ -26498,7 +26503,8 @@
   'use strict';
   var SA = root.SA;
 
-  var GENERAL = { role: 'general', es: 'Ayuda a los animales: busca, ayuda, foto', icon: '🔍🥢📷', key: 'phrase:recuerdo' };
+  // AS-0639: 4 words (was 7), paired with a big icon on the cards; a new key (the old 'phrase:recuerdo' stays in vocab.js, unused).
+  var GENERAL = { role: 'general', es: '¡Ayuda a los animales!', icon: '🐾', key: 'phrase:ayudaanimales' };
   var BOARD = { role: 'board', es: 'Elige una misión en la estación', icon: '📋', key: 'phrase:eligemision' };
   var AMIGOS = { role: 'amigos', es: '¡Elige un amigo en el tablero!', icon: '🐾', key: 'phrase:eligeamigo' };
   var ALL_DONE = { role: 'board', es: '¡Muy bien! Pronto, más misiones.', icon: '🌟', key: 'phrase:masmisiones' };
@@ -30632,7 +30638,7 @@
   // AS-0423: the camera slot on a photo step until la cámara is equipped (SA.photoHint): a green glow, pulsing unless reduced motion.
   var HI = 'border-color:#2e9e5b;background:#fff;box-shadow:0 0 0 .14em #2e9e5b,0 0 .9em .2em rgba(46,158,91,.7);';
   var BADGE ='position:absolute;right:2px;bottom:2px;min-width:1.3em;padding:0 .25em;border-radius:1em;background:#24543a;' +
-    'color:#fff;font:700 1rem system-ui,sans-serif;line-height:1.4;text-align:center;pointer-events:none;';
+    'color:#fff;font:700 1.25rem system-ui,sans-serif;line-height:1.3;text-align:center;pointer-events:none;';
 
   var CHIP = 'position:fixed;z-index:4;display:none;align-items:center;justify-content:center;box-sizing:border-box;overflow:hidden;' +
     'gap:.4em;padding:0 .8em;border-radius:1em;background:rgba(255,248,214,.95);border:.1em solid #ff9f1c;color:#24543a;' +
@@ -30650,7 +30656,7 @@
     chip.style.cssText = CHIP;
     chip.setAttribute('aria-live', 'polite');
     doc.body.appendChild(chip);
-    var chipText = '', shown = null, hidden = false, buttons = [], chipId = SA.inventory ? (SA.inventory.equipped() || 'mano') : null;
+    var chipText = '', shown = null, hidden = false, buttons = [], badges = [], chipId = SA.inventory ? (SA.inventory.equipped() || 'mano') : null;
     var barRect = null, slot = 72;
     function relayout() { if (SA.hudPlace) SA.hudPlace.refresh(); }
     function sizeSlots() {
@@ -30662,7 +30668,12 @@
       bar.style.flexWrap = rows > 1 ? 'wrap' : 'nowrap';
       bar.style.alignContent = 'flex-end';
       bar.style.paddingLeft = bar.style.paddingRight = pad + 'px';
-      buttons.forEach(function (b) { b.style.width = slot + 'px'; b.style.height = slot + 'px'; b.style.fontSize = Math.round(slot * 0.4) + 'px'; });
+      // AS-0639: bigger icons (55% of the slot, was 40%) and cost / count numbers (30% of the slot, at least 16px) for small touch fingers.
+      var badgePx = Math.max(16, Math.round(slot * 0.3));
+      buttons.forEach(function (b, i) {
+        b.style.width = slot + 'px'; b.style.height = slot + 'px'; b.style.fontSize = Math.round(slot * 0.55) + 'px';
+        if (badges[i]) badges[i].style.fontSize = badgePx + 'px';
+      });
     }
     if (SA.hudPlace) {
       SA.hudPlace.register('hotbar', bar, { reserve: true, onPlace: function (r) { barRect = r; sizeSlots(); } });
@@ -30727,6 +30738,7 @@
     function build() {
       buttons.forEach(function (old) { bar.removeChild(old); });
       buttons = [];
+      badges = [];
       var hi = highlightSlot();
       var handsHi = SA.needHelp && SA.needHelp.handsSlot ? SA.needHelp.handsSlot() : null;   // AS-0541: the HELD tool's slot may pulse too
       SA.hotbar.slots().forEach(function (s) {
@@ -30752,6 +30764,7 @@
         if (tag) {
           var badge = doc.createElement('span');
           badge.style.cssText = BADGE;
+          badges[buttons.length] = badge;
           badge.textContent = tag;
           b.appendChild(badge);
         }
@@ -36202,6 +36215,7 @@
       var en = english();
       current.forEach(function (l) {
         var row = el('div', 'display:flex;flex-direction:column;align-items:center;');
+        if (l.icon) row.appendChild(el('div', 'font-size:3.4rem;line-height:1.1;', l.icon));   // AS-0639: the intro line is paired with a big icon
         row.appendChild(el('div', 'font-size:1.7rem;line-height:1.2;overflow-wrap:anywhere;', l.es));
         if (en && l.en) row.appendChild(el('div', 'font-size:1rem;font-weight:400;line-height:1.15;', l.en));
         card.appendChild(row);
@@ -36248,6 +36262,154 @@
   }
 
   SA.greetingView = { create: create };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* SA.moveHint (AS-0639): pure logic for the first-seconds "how to walk" hint. No THREE, no DOM; unit-tested in node:vm.
+ *
+ *   SA.moveHint.create({ maxSeconds? }) -> h
+ *   h.update(dt, { pos? }) -> { visible, phase, t }
+ *        Call once per frame. The hint is visible from the start until the FIRST movement: a walking key (h.onKey), the touch
+ *        joystick / a drag (h.noteMove), or the player's position changing by more than MOVE metres. After that it never comes
+ *        back this session. It also gives up by itself after MAX_S visible seconds so it can never nag a kid who is just looking.
+ *        phase = 0..3 which arrow (up, left, down, right) lights now; it cycles every STEP_S seconds (the view animates with it).
+ *   h.onKey(e)     a keydown event (or { key }): returns true when it is a walking key (WASD / arrows) and so ends the hint
+ *   h.noteMove()   the joystick or any other walking input moved the player
+ *   h.moved() / h.visible()   plain state
+ *   SA.moveHint.isMoveKey(key)
+ * Never punishes or blocks: it is a picture only (no text), and it does not pause or gate anything.
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA = root.SA || {};
+  var MOVE = 0.35, MAX_S = 60, STEP_S = 0.5;
+  var KEYS = { w: 1, a: 1, s: 1, d: 1, arrowup: 1, arrowdown: 1, arrowleft: 1, arrowright: 1 };
+
+  function finite(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
+  function isMoveKey(key) { return typeof key === 'string' && KEYS[key.toLowerCase()] === 1; }
+
+  function create(o) {
+    var max = finite(o && o.maxSeconds, MAX_S), t = 0, done = false, start = null;
+    function stop() { done = true; }
+    return {
+      onKey: function (e) {
+        if (e && (e.ctrlKey || e.metaKey || e.altKey)) return false;
+        if (!isMoveKey(e && e.key)) return false;
+        stop();
+        return true;
+      },
+      noteMove: stop,
+      update: function (dt, st) {
+        var p = st && st.pos;
+        if (!done && p && isFinite(p.x) && isFinite(p.z)) {
+          if (!start) start = { x: p.x, z: p.z };
+          else if (Math.hypot(p.x - start.x, p.z - start.z) > MOVE) stop();
+        }
+        if (!done) { t += Math.max(0, finite(dt, 0)); if (t >= max) stop(); }
+        return { visible: !done, phase: Math.floor(t / STEP_S) % 4, t: t };
+      },
+      moved: function () { return done; },
+      visible: function () { return !done; }
+    };
+  }
+
+  SA.moveHint = { MOVE: MOVE, MAX_S: MAX_S, STEP_S: STEP_S, isMoveKey: isMoveKey, create: create };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* SA.moveHintView.create(doc, win, o) -> { update(dt, pos), element, hint }: the first-seconds "how to walk" picture (AS-0639; DOM only).
+ *   Mouse / keyboard: four big keycaps (▲ ◀ ▼ ▶) with "WASD" on a small tag; the keys light one after another (SA.moveHint.phase).
+ *   Touch (SA.touch): a big 👆 that drifts in a cross over four arrows, pointing at the joystick that appears on the first touch.
+ *   It shows at the start and disappears for good after the first movement (a walking key, the joystick or the player's position
+ *   changing; logic in SA.moveHint, game/move-hint.js). Click-through (pointer-events:none), below the greeting card, no words.
+ *   o.paused() optional: hide while a card / board is open. Respects prefers-reduced-motion (no animation, all keys lit softly).
+ * No-op without a DOM.
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA;
+
+  var KEY = 'display:grid;place-items:center;box-sizing:border-box;width:64px;height:64px;border-radius:.4em;border:.1em solid #24543a;' +
+    'background:rgba(255,248,214,.95);color:#24543a;font:700 2rem system-ui,sans-serif;box-shadow:0 .15em 0 #24543a;transition:transform .15s,background .15s;';
+  var LIT = 'background:#ff9f1c;transform:translateY(.12em);box-shadow:0 .03em 0 #24543a;';
+  var ARROWS = ['▲', '◀', '▼', '▶'];   // phase order: up, left, down, right
+  var CELL = [[1, 0], [0, 1], [1, 1], [2, 1]];   // [col, row] of each arrow in the 3x2 grid (inverted T, like a keyboard)
+
+  function create(doc, win, o) {
+    var none = { update: function () {}, element: null, hint: null };
+    if (!doc || typeof doc.createElement !== 'function' || !doc.body || !SA.moveHint) return none;
+    o = o || {};
+    var hint = SA.moveHint.create(o.logic || {});
+    var touch = SA.touch ? SA.touch.get(win) : null;
+    var reduced = false;
+    try { reduced = !!(win && typeof win.matchMedia === 'function' && win.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { reduced = false; }
+
+    var wrap = doc.createElement('div');
+    wrap.setAttribute('aria-hidden', 'true');
+    // A full-screen click-through layer (no numeric offsets; the box sits left of the avatar, above the hotbar and the touch buttons' rows).
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;' +
+      'box-sizing:border-box;padding:0 0 max(150px,20vh) max(12px,calc(22vw - 102px));pointer-events:none;';
+    doc.body.appendChild(wrap);
+    var box = doc.createElement('div');
+    box.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:.4em;';
+    wrap.appendChild(box);
+
+    var grid = doc.createElement('div');
+    grid.style.cssText = 'position:relative;display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,64px);gap:6px;';
+    box.appendChild(grid);
+    var caps = ARROWS.map(function (a, i) {
+      var k = doc.createElement('div');
+      k.style.cssText = KEY + 'grid-column:' + (CELL[i][0] + 1) + ';grid-row:' + (CELL[i][1] + 1) + ';';
+      k.textContent = a;
+      grid.appendChild(k);
+      return k;
+    });
+    var tag = doc.createElement('div');
+    tag.style.cssText = 'font:700 1.1rem system-ui,sans-serif;color:#fff;background:rgba(36,84,58,.85);border-radius:1em;padding:0 .8em;line-height:1.5;';
+    tag.textContent = 'WASD';
+    box.appendChild(tag);
+    // The touch picture: a fingertip that drifts around the four arrows.
+    var finger = doc.createElement('div');
+    finger.style.cssText = 'position:absolute;left:50%;top:50%;font-size:3.2rem;line-height:1;transform:translate(-50%,-50%);transition:transform .45s ease-in-out;';
+    finger.textContent = '👆';
+    grid.appendChild(finger);
+    var FINGER = ['translate(-50%,-130%)', 'translate(-150%,-50%)', 'translate(-50%,30%)', 'translate(50%,-50%)'];
+
+    var shown = null, lastPhase = -1, lastTouch = null;
+    function show(on) { if (on !== shown) { shown = on; wrap.style.display = on ? 'flex' : 'none'; } }
+
+    function paint(phase, isTouch) {
+      if (isTouch !== lastTouch) {
+        lastTouch = isTouch;
+        tag.style.display = isTouch ? 'none' : 'block';
+        finger.style.display = isTouch ? 'block' : 'none';
+        caps.forEach(function (k) { k.style.opacity = isTouch ? '0.55' : '1'; });
+      }
+      if (phase === lastPhase) return;
+      lastPhase = phase;
+      caps.forEach(function (k, i) { k.style.cssText = KEY + 'grid-column:' + (CELL[i][0] + 1) + ';grid-row:' + (CELL[i][1] + 1) + ';' +
+        'opacity:' + (isTouch ? '0.55' : '1') + ';' + (i === phase && !reduced ? LIT : ''); });
+      if (isTouch && !reduced) finger.style.transform = FINGER[phase];
+    }
+
+    // A walking key ends the hint for good (capture phase, so a card that swallows the key still counts as the first move).
+    if (win && win.addEventListener) win.addEventListener('keydown', function (e) { hint.onKey(e); show(hint.visible()); }, true);
+    if (touch && touch.onChange) touch.onChange(function () { lastPhase = -1; });
+
+    return {
+      element: wrap,
+      hint: hint,
+      update: function (dt, pos) {
+        var paused = false;
+        try { paused = !!(o.paused && o.paused()); } catch (e) { paused = false; }
+        var r = hint.update(dt, { pos: pos });
+        show(r.visible && !paused);
+        if (r.visible) paint(r.phase, !!(touch && touch.is()));
+      }
+    };
+  }
+
+  SA.moveHintView = { create: create };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -36481,8 +36643,9 @@
       card.style.cssText = 'box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:.4em;' +
         'width:min(92vw,520px);max-height:94vh;overflow:auto;padding:.8em 1em;background:#fff8d6;border:.18em solid #24543a;' +
         'border-radius:1em;font:700 2rem system-ui,sans-serif;color:#24543a;text-align:center;';
-      talk.lines.forEach(function (l) {   // plain text only: no icons next to the message (AS-0227)
+      talk.lines.forEach(function (l) {   // plain text; only the intro line has its big icon (AS-0639; AS-0227: none beside the rest)
         var row = el('div', 'display:flex;flex-direction:column;align-items:center;');
+        if (l.role === 'general' && l.icon) row.appendChild(el('div', 'font-size:3.4rem;line-height:1.1;', l.icon));
         row.appendChild(el('div', 'font-size:1.7rem;line-height:1.2;overflow-wrap:anywhere;', l.es));
         card.appendChild(row);
       });
@@ -43183,6 +43346,9 @@
       if (SA.greetingView) greeting = SA.greetingView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); },
         player: function () { return stage.rig.getPlayer(); } });
     } catch (e) { report('greeting.start', e); }
+    // First-seconds movement hint (AS-0639): animated arrow keys (or a touch finger) until the first step; never returns this session.
+    var moveHint = null;
+    try { if (SA.moveHintView) moveHint = SA.moveHintView.create(root.document, root, {}); } catch (e) { report('moveHint.start', e); }
     // Using the scientist (AS-0204): a one-line mission reminder plus the current mission (never starts a mission).
     try {
       if (SA.scientistView) SA.scientistView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); }, getPlayer: function () { return stage.rig.getPlayer(); } });
@@ -43301,6 +43467,7 @@
           ringView.update(rs, dt);
         } catch (e) { ringLogic = null; if (ringView) ringView.mesh.visible = false; report('targetRing.update', e); }
       }
+      if (moveHint) { try { moveHint.update(dt, stage.rig.getPlayer()); } catch (e) { moveHint = null; report('moveHint.update', e); } }
       if (idleDrive) { try { idleDrive.update(nudge, arrowShown); } catch (e) { idleDrive = null; report('idle.drive', e); } }
       if (hintCompass) { try { hintCompass.update(dt); } catch (e) { hintCompass = null; report('hintCompass.update', e); } }
       if (friendLead) { try { friendLead.update(dt); } catch (e) { friendLead = null; report('friendLead.update', e); } }

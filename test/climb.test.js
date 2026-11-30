@@ -445,7 +445,7 @@ test('walking off a peak falls with a short arc to safe dry ground and reports l
     if (s.climb) { assert.ok(s.y <= prev + 1e-9, 'only ever falls'); prev = s.y; }
   }
   const landed = K.landed(s);
-  assert.ok(frames * DT <= 0.9, 'a short arc');
+  assert.ok(frames * DT <= K.FALL.MAX + 2 * DT, 'a short arc (never longer than the fall cap, AS-0527)');
   assert.ok(landed, 'land event');
   assert.equal(landed.kind, 'peak');
   assert.equal(s.climb, null);

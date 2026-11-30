@@ -8485,6 +8485,9 @@
   var RANGE = TREE_BASE_R + EDGE_RANGE;   // from a tree's centre (kept for callers)
   var UP_TIME = 1.4;        // seconds to climb up
   var DOWN_TIME = 0.9;      // seconds to climb down
+  // AS-0527: fall duration (data constants). Short drops (under SHORT_DROP m) take BASE + SLOPE * height as always; beyond that the time keeps
+  // growing at LONG_SLOPE (tuned so a 9 m roof drop is about FALL_MAX) and never exceeds FALL_MAX, so a roof fall reads as a fall, not a teleport.
+  var FALL = { BASE: 0.35, SLOPE: 0.05, SHORT_DROP: 2, LONG_SLOPE: 0.65 / 7, MAX: 1.1 };
   var TRUNK_R = 1.1;        // where you stand on a tree's canopy / hug the trunk, from the tree centre
   var EDGE_PAD = 1.2;       // canopy walkable radius = canopy radius * scale + this
   var LAND_PAD = 0.6;       // land this far beyond the edge
@@ -8643,10 +8646,16 @@
     return { x: old.x, z: old.z };
   }
 
+  /** Seconds a fall of h metres takes (pure; no damage anywhere). */
+  function fallTime(h) {
+    h = Math.max(0, num(h, 0));
+    return Math.min(FALL.MAX, FALL.BASE + FALL.SLOPE * Math.min(h, FALL.SHORT_DROP) + FALL.LONG_SLOPE * Math.max(0, h - FALL.SHORT_DROP));
+  }
+
   function down(state, c, fall) {
     var to = landing(state, c), gy = groundAt(to.x, to.z), h = Math.max(0, num(state.y, 0) - gy);
     return copy(state, { climb: {
-      mode: 'down', t: 0, dur: fall ? Math.min(0.8, 0.35 + 0.05 * h) : DOWN_TIME, fall: !!fall, tree: c.tree, target: c.target,
+      mode: 'down', t: 0, dur: fall ? fallTime(h) : DOWN_TIME, fall: !!fall, tree: c.tree, target: c.target,
       from: { x: state.x, z: state.z, y: state.y }, to: { x: to.x, z: to.z, y: gy }, safe: c.safe,
     } });
   }
@@ -8783,7 +8792,7 @@
     return { ms: ms, tree: tree, progress: Math.min(1, ms / AUTO_CLIMB_MS), climb: done };
   }
 
-  SA.climb = { KINDS: KINDS, RANGE: RANGE, EDGE_RANGE: EDGE_RANGE, UP_TIME: UP_TIME, DOWN_TIME: DOWN_TIME, TRUNK_R: TRUNK_R, nearest: nearest, prompt: prompt,
+  SA.climb = { KINDS: KINDS, RANGE: RANGE, EDGE_RANGE: EDGE_RANGE, UP_TIME: UP_TIME, DOWN_TIME: DOWN_TIME, FALL: FALL, fallTime: fallTime, TRUNK_R: TRUNK_R, nearest: nearest, prompt: prompt,
     start: start, stop: stop, toggle: toggle, step: step, active: active, onTop: onTop, landed: landed, fromTree: fromTree,
     edgeRadius: edgeOf, edgeDistance: edgeDistance, focusPoint: focusPoint, topOf: topOf, AUTO_CLIMB_MS: AUTO_CLIMB_MS, autoStep: autoStep };
   if (SA.player) SA.player.climb = SA.climb;

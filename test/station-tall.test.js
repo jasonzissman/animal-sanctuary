@@ -61,7 +61,8 @@ test('walking off the roof is a gentle fall to the ground, never damage, and nev
     if (s.climb && s.climb.mode === 'down') fell = true;
   }
   assert.ok(fell && s.climb.fall, 'walking off the edge starts a fall');
-  assert.ok(s.climb.dur <= 0.8, 'a short fall');
+  assert.ok(s.climb.dur <= K.FALL.MAX, 'never longer than the cap');
+  assert.ok(Math.abs(s.climb.dur - 1.1) < 0.1, `a roof fall lasts about 1.1 s (${s.climb.dur})`);
   for (let i = 0; i < 100 && s.climb; i++) s = K.step(s, {}, 1 / 30, [], [T]);
   assert.equal(s.climb, null, 'back on the ground');
   assert.ok(s.land && s.land.kind === 'building', 'a landing frame');
@@ -69,6 +70,16 @@ test('walking off the roof is a gentle fall to the ground, never damage, and nev
   assert.ok(s.y < L.floorY + 1, `on the ground (y ${s.y})`);
   const inWall = S.collisionBoxes().some((b) => s.x > b.x0 && s.x < b.x1 && s.z > b.z0 && s.z < b.z1);
   assert.ok(!inWall, 'landed outside the walls');
+});
+
+test('AS-0527: fall time scales with drop height: short drops unchanged, 9 m about 1.1 s, capped', () => {
+  for (const h of [0, 0.5, 1, 1.5, 2]) assert.ok(Math.abs(K.fallTime(h) - (0.35 + 0.05 * h)) < 1e-9, `short drop ${h} m keeps the old time`);
+  assert.ok(Math.abs(K.fallTime(9) - 1.1) < 0.01, `9 m = ${K.fallTime(9)}`);
+  let prev = 0;
+  for (const h of [0, 1, 2, 4, 6, 9, 12, 30, 100]) { const d = K.fallTime(h); assert.ok(d >= prev && d <= 1.1 + 1e-9); prev = d; }
+  assert.equal(K.fallTime(100), K.FALL.MAX);
+  assert.equal(K.fallTime(-3), 0.35);
+  assert.equal(K.fallTime(NaN), 0.35);
 });
 
 test('Mission 12: the roof telescope is reachable from the roof and no wall box contains it', () => {

@@ -131,12 +131,15 @@
   // Tweezers in a 24x24 box, tilted 35 degrees: two metal arms joined at a blue grip, spreading, then meeting at the tip.
   var ARMS = [[[12, 2], [8.6, 13], [11.4, 22]], [[12, 2], [15.4, 13], [12.6, 22]]];
 
+  // Stroke widths shared by the SVG and canvas drawings (AS-0580: thickened so they read at the 29px hotbar glyph and the 64px need sprite).
+  var W_EDGE = 4.4, W_STEEL = 2.6, W_GRIP_EDGE = 5.6, W_GRIP = 3.8;
+
   function svgPinzas() {
     var d = ARMS.map(function (a) { return 'M' + a[0].join(' ') + ' L' + a[1].join(' ') + ' L' + a[2].join(' '); }).join(' ');
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" ' +
       'style="display:inline-block;vertical-align:-.15em;overflow:visible"><g transform="rotate(35 12 12)" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
-      '<path d="' + d + '" stroke="' + EDGE + '" stroke-width="3.6"/><path d="' + d + '" stroke="' + STEEL + '" stroke-width="2"/>' +
-      '<path d="M12 2 L12 5.5" stroke="' + EDGE + '" stroke-width="4.6"/><path d="M12 2 L12 5.5" stroke="' + GRIP + '" stroke-width="3"/></g></svg>';
+      '<path d="' + d + '" stroke="' + EDGE + '" stroke-width="' + W_EDGE + '"/><path d="' + d + '" stroke="' + STEEL + '" stroke-width="' + W_STEEL + '"/>' +
+      '<path d="M12 2 L12 5.5" stroke="' + EDGE + '" stroke-width="' + W_GRIP_EDGE + '"/><path d="M12 2 L12 5.5" stroke="' + GRIP + '" stroke-width="' + W_GRIP + '"/></g></svg>';
   }
 
   function canvasPinzas(ctx, cx, cy, size) {
@@ -151,10 +154,10 @@
       for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
       ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
     }
-    ARMS.forEach(function (a) { line(a, EDGE, 3.6); });
-    ARMS.forEach(function (a) { line(a, STEEL, 2); });
-    line([[12, 2], [12, 5.5]], EDGE, 4.6);
-    line([[12, 2], [12, 5.5]], GRIP, 3);
+    ARMS.forEach(function (a) { line(a, EDGE, W_EDGE); });
+    ARMS.forEach(function (a) { line(a, STEEL, W_STEEL); });
+    line([[12, 2], [12, 5.5]], EDGE, W_GRIP_EDGE);
+    line([[12, 2], [12, 5.5]], GRIP, W_GRIP);
     ctx.restore();
   }
 

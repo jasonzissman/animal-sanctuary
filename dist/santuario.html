@@ -3336,7 +3336,18 @@
     }
   }
 
-  function tick() { track('session.tick', { seconds: seconds() }); }
+  // AS-0624: where the session is (mission/step, a board open, idle seconds) rides on session.tick and session.end, so we can see where sessions stop.
+  var contextFn = null;
+  function context() {
+    var out = { seconds: seconds() };
+    try {
+      var c = contextFn ? contextFn() : null;
+      if (c && typeof c === 'object') for (var k in c) if (k !== 'seconds') out[k] = c[k];
+    } catch (e) { /* telemetry never breaks play */ }
+    return out;
+  }
+
+  function tick() { track('session.tick', context()); }
 
   function startSession() {
     if (startedAt !== null) return sid;
@@ -3353,7 +3364,7 @@
   function endSession() {
     if (ended || startedAt === null) return;
     ended = true;
-    track('session.end', { seconds: seconds() });
+    track('session.end', context());
     flush({ unloading: true });
   }
 
@@ -3416,6 +3427,7 @@
     feedback: feedback,
     frame: frame,
     flush: flush,
+    setContext: function (fn) { contextFn = typeof fn === 'function' ? fn : null; },
     sid: function () { return sid; },
     queued: function () { return queue.slice(); },
     /* test hooks */
@@ -36318,6 +36330,67 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
+/* SA.idleNudge (AS-0624): pure idle tracking for the gentle "next goal" nudge and for the session.end context. No THREE, no DOM.
+ *
+ *   SA.idleNudge.create({ after? }) -> n          after = seconds of no input before the nudge (default AFTER = 20)
+ *   n.input()                 any key / tap / click / wheel: idle restarts and the pulse stops at once
+ *   n.update(dt, { pos?, busy? })
+ *                             call once per frame. pos {x,z} moving counts as input; busy (a board / card is open) holds the nudge,
+ *                             and opening or closing one counts as input, so closing a card never fires the nudge straight away.
+ *                             Returns { pulse, t }: pulse is true for ONE short pulse (PULSE_S seconds) per idle stretch, t = seconds into it.
+ *   n.idleSeconds()           whole seconds since the last input (also counts while busy)
+ *   n.pulsing()               true while the one pulse plays
+ *   SA.idleNudge.beat(t)      0..1 size of the pulse beat at time t (3 soft beats), for the compass arrow
+ *   SA.idleNudge.context(active, uiOpen, idleSeconds) -> { mission, step, ui_open, idle_seconds } for SAT.setContext
+ * Never punishes: nothing fails or ends; the pulse only draws the eye to the existing compass arrow (no text).
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA = root.SA || {};
+  var AFTER = 20, PULSE_S = 3, MOVE = 0.05;
+
+  function finite(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
+
+  function beat(t) {
+    if (!(t >= 0) || t >= PULSE_S) return 0;
+    return Math.abs(Math.sin(t * Math.PI));   // one beat per second
+  }
+
+  function create(o) {
+    var after = finite(o && o.after, AFTER), idle = 0, pulseT = -1, fired = false, last = null, wasBusy = false;
+    function input() { idle = 0; pulseT = -1; fired = false; }
+    return {
+      input: input,
+      update: function (dt, st) {
+        dt = Math.max(0, finite(dt, 0));
+        var p = st && st.pos, busy = !!(st && st.busy);
+        if (p && isFinite(p.x) && isFinite(p.z)) {
+          if (last && Math.hypot(p.x - last.x, p.z - last.z) > MOVE) input();
+          last = { x: p.x, z: p.z };
+        }
+        if (busy !== wasBusy) { wasBusy = busy; input(); }
+        idle += dt;
+        if (pulseT >= 0) {
+          pulseT += dt;
+          if (pulseT >= PULSE_S) pulseT = -1;   // the one pulse is over; `fired` keeps it from repeating until the next input
+        } else if (!fired && !busy && idle >= after) { fired = true; pulseT = 0; }
+        return { pulse: pulseT >= 0, t: pulseT >= 0 ? pulseT : 0 };
+      },
+      idleSeconds: function () { return Math.floor(idle); },
+      pulsing: function () { return pulseT >= 0; },
+    };
+  }
+
+  // The session.tick / session.end context fields (documented in the src/health.js header): where a session was when it stopped.
+  function context(active, uiOpen, idleSeconds) {
+    var id = active && typeof active.id === 'string' ? active.id.slice(0, 40) : null, step = active && isFinite(active.step) ? active.step : null;
+    return { mission: id, step: id === null ? null : step, ui_open: !!uiOpen, idle_seconds: Math.max(0, Math.floor(finite(idleSeconds, 0))) };
+  }
+
+  SA.idleNudge = { AFTER: AFTER, PULSE_S: PULSE_S, beat: beat, create: create, context: context };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
 /* SA.compass: the mission compass (AS-0228). Pure direction logic (no THREE, no DOM; unit-tested in node:vm); the arrow itself
  * is the view in game/ui/compass-view.js. One big arrow on the HUD points from the player toward the current mission step's
  * world target, relative to the camera, so turning the camera or walking turns it every frame. No numbers, no text.
@@ -36433,14 +36506,15 @@
  * sits on the prompt pill, the star badge or the fixed buttons. No text, no numbers. A no-op without a DOM.
  * `faint: true` (AS-0365) makes the same arrow a low-opacity (0.35) hint pointer: it shows only while SA.missionDirections.hint() is true (after the 2nd
  * 🔊 repeat of a listen-only step) and points at SA.missionRuntime.hintTarget(); it hides again when the next step starts. Same placement and maths.
+ * `nudge` (AS-0624): optional () -> { pulse, t } from SA.idleNudge; while pulse is true the arrow beats bigger with a warm glow (one short pulse).
  *   rig  camera rig (getPlayer(), getState())      camera  object with `aspect`
  */
 (function (root) {
   'use strict';
   var SA = root.SA, FAINT = 0.35;
 
-  var CSS = 'position:fixed;z-index:3;display:none;margin:0;padding:0;pointer-events:none;' +
-    'filter:drop-shadow(0 .1em .25em rgba(0,0,0,.35));';
+  var SHADOW = 'drop-shadow(0 .1em .25em rgba(0,0,0,.35))';
+  var CSS = 'position:fixed;z-index:3;display:none;margin:0;padding:0;pointer-events:none;filter:' + SHADOW + ';';
   var SVG = '<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">' +
     '<path d="M8 36 H52 V12 L94 50 L52 88 V64 H8 Z" fill="#ffd94a" stroke="#24543a" stroke-width="6" stroke-linejoin="round"/></svg>';
 
@@ -36453,7 +36527,7 @@
     el.innerHTML = SVG;
     doc.body.appendChild(el);
     if (o.faint) el.style.opacity = String(FAINT);
-    var tracker = SA.compass.create({ track: o.faint ? function () {} : o.track }), shown = false, clock = 0, spot = null, spotKey = '';
+    var tracker = SA.compass.create({ track: o.faint ? function () {} : o.track }), shown = false, clock = 0, spot = null, spotKey = '', nudging = false;
 
     function runtime() { return o.runtime || SA.missionRuntime; }
     function directions() { return o.directions || SA.missionDirections; }
@@ -36476,6 +36550,10 @@
         var vp = viewport(), key = vp.width + 'x' + vp.height;
         if (key !== spotKey || !spot) { spot = SA.compass.place(vp); spotKey = key; }   // the spot only changes with the window
         var pulse = res.pulse ? 1 + 0.08 * Math.sin(clock * 6) : 1;
+        // AS-0624 idle nudge: after ~20 s without input, one short pulse of 3 soft beats with a warm glow (SA.idleNudge); any input stops it.
+        var nz = !o.faint && typeof o.nudge === 'function' ? o.nudge() : null, glow = !!(nz && nz.pulse);
+        if (glow) pulse *= 1 + 0.3 * SA.idleNudge.beat(nz.t);
+        if (glow !== nudging) { el.style.filter = (glow ? 'drop-shadow(0 0 .5em #fff3a0) drop-shadow(0 0 .9em #ffd94a) ' : '') + SHADOW; nudging = glow; }
         el.style.left = spot.left + 'px'; el.style.top = spot.top + 'px';
         el.style.width = spot.size + 'px'; el.style.height = spot.size + 'px';
         el.style.transform = 'rotate(' + (-res.angle) + 'rad) scale(' + (res.scale * pulse).toFixed(3) + ')';
@@ -41938,8 +42016,21 @@
       }
     } catch (e) { report('missionRuntime.start', e); }
     // Mission compass (AS-0228): a big arrow toward the current step's world target (the piglet, then mamá), turning with the camera.
+    // Idle nudge (AS-0624): ~20 s without input, the arrow beats once with a glow; any input stops it. The same idle clock feeds session.end.
+    var idle = null;
+    try {
+      if (SA.idleNudge) {
+        idle = SA.idleNudge.create();
+        ['keydown', 'pointerdown', 'touchstart', 'wheel'].forEach(function (n) { root.addEventListener(n, function () { if (idle) idle.input(); }, { capture: true, passive: true }); });
+        if (root.SAT && root.SAT.setContext) root.SAT.setContext(function () {
+          var a = SA.missions && SA.missions.active ? SA.missions.active() : null;
+          return SA.idleNudge.context(a, SA.picking.isPaused(), idle.idleSeconds());
+        });
+      }
+    } catch (e) { report('idle.start', e); }
+    var nudge = { pulse: false, t: 0 };
     var compass = null;
-    try { if (SA.compassView) compass = SA.compassView.create({ doc: root.document, runtime: rt, rig: stage.rig, camera: stage.camera }); }
+    try { if (SA.compassView) compass = SA.compassView.create({ doc: root.document, runtime: rt, rig: stage.rig, camera: stage.camera, nudge: function () { return nudge; } }); }
     catch (e) { report('compass.start', e); }
     // Your animal friend also leads the way to the compass target and the faint hint pointer's target (AS-0385).
     var friendLead = null;
@@ -42180,6 +42271,7 @@
       if (rt) { try { rt.update(stage.rig.getPlayer()); } catch (e) { rt = null; report('missionRuntime.update', e); } }
       if (ctl && ctl.updateTasks) { try { ctl.updateTasks(); } catch (e) { ctl.updateTasks = null; report('taskGate.update', e); } }
       if (ctl && ctl.updatePill) { try { ctl.updatePill(); } catch (e) { ctl.updatePill = null; report('missionPill.update', e); } }
+      if (idle) { try { nudge = idle.update(dt, { pos: stage.rig.getPlayer(), busy: SA.picking.isPaused() }); } catch (e) { idle = null; nudge = { pulse: false, t: 0 }; report('idle.update', e); } }
       if (compass) { try { compass.update(dt); } catch (e) { compass = null; report('compass.update', e); } }
       if (hintCompass) { try { hintCompass.update(dt); } catch (e) { hintCompass = null; report('hintCompass.update', e); } }
       if (friendLead) { try { friendLead.update(dt); } catch (e) { friendLead = null; report('friendLead.update', e); } }

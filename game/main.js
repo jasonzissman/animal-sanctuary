@@ -141,8 +141,21 @@
       }
     } catch (e) { report('missionRuntime.start', e); }
     // Mission compass (AS-0228): a big arrow toward the current step's world target (the piglet, then mamá), turning with the camera.
+    // Idle nudge (AS-0624): ~20 s without input, the arrow beats once with a glow; any input stops it. The same idle clock feeds session.end.
+    var idle = null;
+    try {
+      if (SA.idleNudge) {
+        idle = SA.idleNudge.create();
+        ['keydown', 'pointerdown', 'touchstart', 'wheel'].forEach(function (n) { root.addEventListener(n, function () { if (idle) idle.input(); }, { capture: true, passive: true }); });
+        if (root.SAT && root.SAT.setContext) root.SAT.setContext(function () {
+          var a = SA.missions && SA.missions.active ? SA.missions.active() : null;
+          return SA.idleNudge.context(a, SA.picking.isPaused(), idle.idleSeconds());
+        });
+      }
+    } catch (e) { report('idle.start', e); }
+    var nudge = { pulse: false, t: 0 };
     var compass = null;
-    try { if (SA.compassView) compass = SA.compassView.create({ doc: root.document, runtime: rt, rig: stage.rig, camera: stage.camera }); }
+    try { if (SA.compassView) compass = SA.compassView.create({ doc: root.document, runtime: rt, rig: stage.rig, camera: stage.camera, nudge: function () { return nudge; } }); }
     catch (e) { report('compass.start', e); }
     // Your animal friend also leads the way to the compass target and the faint hint pointer's target (AS-0385).
     var friendLead = null;
@@ -383,6 +396,7 @@
       if (rt) { try { rt.update(stage.rig.getPlayer()); } catch (e) { rt = null; report('missionRuntime.update', e); } }
       if (ctl && ctl.updateTasks) { try { ctl.updateTasks(); } catch (e) { ctl.updateTasks = null; report('taskGate.update', e); } }
       if (ctl && ctl.updatePill) { try { ctl.updatePill(); } catch (e) { ctl.updatePill = null; report('missionPill.update', e); } }
+      if (idle) { try { nudge = idle.update(dt, { pos: stage.rig.getPlayer(), busy: SA.picking.isPaused() }); } catch (e) { idle = null; nudge = { pulse: false, t: 0 }; report('idle.update', e); } }
       if (compass) { try { compass.update(dt); } catch (e) { compass = null; report('compass.update', e); } }
       if (hintCompass) { try { hintCompass.update(dt); } catch (e) { hintCompass = null; report('hintCompass.update', e); } }
       if (friendLead) { try { friendLead.update(dt); } catch (e) { friendLead = null; report('friendLead.update', e); } }

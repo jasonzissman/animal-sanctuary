@@ -184,6 +184,23 @@ test('session.tick / session.end carry {sid, seconds}; timers are registered onc
   intervals[1].f(); // periodic flush runs without error
 });
 
+test('session.tick / session.end carry the SAT.setContext fields (AS-0624); a throwing provider still ends the session', () => {
+  const { SAT, intervals, listeners, advance } = setup();
+  SAT.startSession();
+  SAT.setContext(() => ({ mission: 'm3', step: 2, ui_open: true, idle_seconds: 21, seconds: 999 }));
+  advance(15_000);
+  intervals[0].f();
+  SAT.setContext(() => { throw new Error('boom'); });
+  listeners.pagehide();
+  const ev = SAT.queued();
+  const tick = ev.find((e) => e.type === 'session.tick');
+  assert.deepEqual([tick.mission, tick.step, tick.ui_open, tick.idle_seconds, tick.seconds], ['m3', 2, true, 21, 15]);
+  assert.ok(validEvent(tick));
+  const end = ev.find((e) => e.type === 'session.end');
+  assert.equal(end.seconds, 15);
+  assert.equal(end.mission, undefined);
+});
+
 test('pagehide without a started session emits nothing', () => {
   const { SAT, listeners } = setup();
   listeners.pagehide();

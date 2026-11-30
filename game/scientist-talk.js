@@ -4,7 +4,7 @@
  *   SA.scientistTalk.reminder({ missions? }) -> {
  *       state: 'active' | 'choose' | 'done',   an active mission / pick one at the board / every built mission finished
  *       lines: [{ role: 'general'|'mission'|'step'|'board'|'amigos'|'riddle' (never a choice/button role, AS-0469), es, icon, key }]   in the order they are spoken; key is a vocab key
- *              (or the Spanish text itself for a mission title) that SA.audio.say plays
+ *              (a mission title's phrase:mision-* key, AS-0651) that SA.audio.say plays
  *       missionId: id | null }
  *   Each line also has `en` (scaffold text, '' when none). `icon` stays in the data (board cards etc.) but NO card draws it next to the
  *   message (AS-0227): the startup greeting (ui/greeting-view.js) and the talk card (ui/scientist-view.js) both render exactly these
@@ -43,12 +43,20 @@
   function enOf(key) { try { var v = SA.vocab && SA.vocab.get(key); return (v && v.en) || ''; } catch (e) { return ''; } }
   function copy(o) { return { role: o.role, es: o.es, en: enOf(o.key), icon: o.icon, key: o.key }; }
 
+  // AS-0651: the vocab key of a mission title (SA.missionsBoard.keyFor; falls back to SA.vocab.keyForText when the board module is absent).
+  function titleKey(es) {
+    try {
+      if (SA.missionsBoard && SA.missionsBoard.keyFor) return SA.missionsBoard.keyFor(es);
+      return (SA.vocab && SA.vocab.keyForText && SA.vocab.keyForText(es)) || es;
+    } catch (e) { return es; }
+  }
+
   function reminder(opts) {
     var m = (opts && opts.missions) || SA.missions, lines = [copy(GENERAL)], state = 'done', id = null, act = null, nxt = null;
     try { act = m && m.active ? m.active() : null; } catch (e) { act = null; }
     if (act && act.mission) {
       state = 'active'; id = act.id;
-      lines.push({ role: 'mission', es: act.mission.es, en: act.mission.en || '', icon: act.mission.icon, key: act.mission.es });
+      lines.push({ role: 'mission', es: act.mission.es, en: act.mission.en || '', icon: act.mission.icon, key: titleKey(act.mission.es) });   // AS-0651: the phrase:mision-* key, never the raw text
       var st = act.stepData && STEPS[act.stepData.kind];
       var own = act.stepData && act.stepData.line;   // AS-0483: a kind missing in STEPS falls back to the step's own short line
       if (st) lines.push({ role: 'step', es: st.es, en: enOf(st.key), icon: st.icon, key: st.key });

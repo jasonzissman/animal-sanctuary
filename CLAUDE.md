@@ -10,8 +10,9 @@ use text walls or quiz gates. The full product spec is **`docs/SPEC.md`**. Read 
 ## Deployment (read this first)
 
 The game runs by **opening `index.html` straight from disk (`file://`)**, on Jason's Mac or offline in a classroom.
-Merging to `main` is the deployment. Later, a deterministic local bundler will produce one standalone `.html` file
-for classrooms. Therefore:
+Merging to `main` is the deployment. `npm run bundle` builds the standalone classroom file `dist/santuario.html`,
+which is **committed with every commit** (the `.githooks/pre-commit` hook rebuilds and stages it; CI fails when it is
+stale). If a commit skips the hook, run `npm run bundle` and commit `dist/santuario.html` too. Therefore:
 
 1. **No build step to run, no ES modules in the browser, no `fetch()` of local files, no CDN/network assets.**
    Load classic `<script src="game/...">` tags from `index.html` in dependency order. Each one attaches to one

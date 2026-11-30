@@ -1,0 +1,5 @@
+#!/bin/sh
+# Rebuild the classroom file and include it in every commit (dist/santuario.html is committed on purpose).
+# Enable once per clone: git config core.hooksPath .githooks
+node scripts/bundle.js >/dev/null || { echo "pre-commit: bundle failed" >&2; exit 1; }
+git add dist/santuario.html

@@ -2073,7 +2073,7 @@
  *   g: 'm'|'f', n: 'sg'|'pl' (grammatical gender and number of `es`), hex? (a colour, 0xRRGGBB),
  *   noun?: { key, es, g, n } (styles: the noun its colour agrees with, so camisa + rojo = "camisa roja"),
  *   forms?: [m.sg, m.pl, f.sg, f.pl] (colour options: the agreeing adjective, e.g. rojo, rojos, roja, rojas),
- *   icon?: the emoji on the wardrobe button (required for hairStyle, topStyle, bottomStyle, shoes and accessory: no reading needed),
+ *   icon?: the emoji fallback on the wardrobe button (required for hairStyle, topStyle, bottomStyle, shoes and accessory); the wardrobe normally shows a rendered picture instead (AS-0598),
  *   shape?: 'sneaker' | 'boot' (required for shoes: the model's shoe shape; the colour is `hex`) }.
  * Colour categories (hairColor, topColor, bottomColor) are phrased by SA.avatar.phrase() from the matching style's noun.
  * gender is a real character choice (niño / niña), not only a look: the game can use it for how the kid is addressed.
@@ -2171,7 +2171,7 @@
     topStyle: ['la ropa de arriba', 'ropaarriba'], topColor: ['el color de arriba', 'colorarriba'], bottomStyle: ['la ropa de abajo', 'ropaabajo'],
     bottomColor: ['el color de abajo', 'colorabajo'], shoes: ['los zapatos', 'zapatos'], accessory: ['el accesorio', 'accesorio'] };
 
-  var ICON = { short: '🧒', long: '👩', curly: '👩‍🦱', ponytail: '🐴', braids: '🪢', buzz: '🧑‍🦲', camisa: '👔', camiseta: '👕', sudadera: '🧥',
+  var ICON = { short: '🧒', long: '👩', curly: '👩‍🦱', ponytail: '💇‍♀️', braids: '👧', buzz: '🧑‍🦲', camisa: '👔', camiseta: '👕', sudadera: '🧥',
     shorts: '🩳', trousers: '👖', skirt: '👗', zapblancas: '👟', zaprojas: '👟', zapazules: '👟', botasmarrones: '🥾', botasnegras: '🥾',
     nada: '🚫', sombrero: '👒', gafas: '👓' };
   var cats = IDS.map(function (id) {
@@ -2275,6 +2275,62 @@
     categories: function () { return order.slice(); },
     options: function (cat) { var c = category(cat); return c ? c.options.slice() : []; }
   };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* SA.avatarThumbs (AS-0598, slice 1/2 of AS-0524): the pure side of the wardrobe's picture buttons. No THREE, no DOM; node:vm tested.
+ * Each hair-style, top, bottom, shoe and accessory button shows a small rendering of that option on the avatar (render/avatar-thumbs.js)
+ * instead of an emoji. This module says WHAT to render and how to cache it:
+ *   SA.avatarThumbs.ROWS                        the wardrobe rows that get thumbnails: hairStyle, topStyle, bottomStyle, shoes, accessory
+ *   SA.avatarThumbs.spec(rowId, optionId, draft) -> { rowId, optionId, look, frame, key } | null (not a thumbnail row / unknown option)
+ *       look  = the draft with that one option applied (a valid avatar, in the draft's current colours)
+ *       frame = 'head' (hair, accessories: head and shoulders) | 'torso' | 'legs' | 'feet'; SA.avatarThumbs.FRAMES[frame] = { y, h }:
+ *               the camera looks at height y (avatar units, feet at 0) and sees about h of height
+ *       key   = the cache key: row, option and the choices that change how it looks (the colours that matter for that row, plus gender/skin)
+ *   SA.avatarThumbs.affectedRows(cat)           the thumbnail rows whose pictures change when category `cat` changes
+ *   SA.avatarThumbs.createCache()               { get(key), set(key, image), has(key), size(), clear() }: a tiny key -> image store
+ * Needs SA.avatar (game/avatar.js).
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA;
+
+  var ROWS = ['hairStyle', 'topStyle', 'bottomStyle', 'shoes', 'accessory'];
+  var FRAME_OF = { hairStyle: 'head', accessory: 'head', topStyle: 'torso', bottomStyle: 'legs', shoes: 'feet' };
+  var FRAMES = { head: { y: 1.25, h: 0.85 }, torso: { y: 0.9, h: 0.8 }, legs: { y: 0.3, h: 0.62 }, feet: { y: 0.15, h: 0.46 } };
+  // The other choices that show in each row's picture (the row's own pick is part of the key already).
+  var DEPS = {
+    hairStyle: ['gender', 'skin', 'hairColor', 'topStyle', 'topColor'],
+    accessory: ['gender', 'skin', 'hairStyle', 'hairColor', 'topStyle', 'topColor'],
+    topStyle: ['gender', 'skin', 'topColor'],
+    bottomStyle: ['gender', 'skin', 'bottomColor'],
+    shoes: ['gender', 'skin', 'bottomStyle', 'bottomColor']
+  };
+
+  function spec(rowId, optionId, draft) {
+    if (!FRAME_OF[rowId] || !SA.avatar) return null;
+    var base = SA.avatar.normalize(draft), look = SA.avatar.apply(base, rowId, optionId);
+    if (look[rowId] !== optionId) return null;
+    var key = rowId + ':' + optionId + '|' + DEPS[rowId].map(function (c) { return look[c]; }).join(',');
+    return { rowId: rowId, optionId: optionId, look: look, frame: FRAME_OF[rowId], key: key };
+  }
+
+  function affectedRows(cat) {
+    return ROWS.filter(function (r) { return r === cat || DEPS[r].indexOf(cat) >= 0; });
+  }
+
+  function createCache() {
+    var map = {}, n = 0;
+    return {
+      get: function (k) { return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : null; },
+      set: function (k, v) { if (!Object.prototype.hasOwnProperty.call(map, k)) n++; map[k] = v; },
+      has: function (k) { return Object.prototype.hasOwnProperty.call(map, k); },
+      size: function () { return n; },
+      clear: function () { map = {}; n = 0; }
+    };
+  }
+
+  SA.avatarThumbs = { ROWS: ROWS, FRAMES: FRAMES, spec: spec, affectedRows: affectedRows, createCache: createCache };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <!-- Save manager (SA.save): santuario_save_v1 with migration and in-memory fallback. -->
@@ -13551,6 +13607,63 @@
       prevAir = air; prevLift = hop;
     }
     return { group: group, update: update, setLook: setLook, parts: { body: body, head: head, armL: armL, armR: armR, legL: legL, legR: legR, eyes: [eyeL, eyeR], hands: [armL.children[2], armR.children[2]], shoes: [legL.children[3], legR.children[3]] } };
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* SA.render.createAvatarThumbs(THREE, doc, size?) -> { get(spec) -> dataURL | null, cache, dispose() } | null: the wardrobe's picture buttons (AS-0598).
+ * One shared offscreen WebGLRenderer, scene, camera and avatar (the same SA.render.createAvatar the player walks as). get(spec) takes a spec from
+ * SA.avatarThumbs.spec(): it returns the cached image for spec.key, or sets the avatar to spec.look, points the camera at spec.frame
+ * (head / torso / legs / feet), renders once on a transparent background and caches the PNG data URL. Asking again is free (no render).
+ * Returns null without THREE, a canvas or WebGL, and get() returns null if a render fails: the wardrobe then keeps its emoji (never throws).
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA;
+  SA.render = SA.render || {};
+
+  var FOV = 30, HEADING = 0.45;   // a slight turn so a ponytail, braids and the hat brim read as shapes, not as a flat front view
+  var DIST_PER_H = 1 / (2 * Math.tan(FOV * Math.PI / 360));   // camera distance that sees height 1
+
+  SA.render.createAvatarThumbs = function (THREE, doc, size) {
+    if (!THREE || !SA.render.createAvatar || !SA.avatarThumbs || !doc || typeof doc.createElement !== 'function') return null;
+    var px = size || 128, renderer, scene, camera, avatar, canvas;
+    try {
+      canvas = doc.createElement('canvas');
+      canvas.width = px; canvas.height = px;
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(1);
+      renderer.setSize(px, px, false);
+      if (renderer.setClearColor) renderer.setClearColor(0xffffff, 0);
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 20);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+      var sun = new THREE.DirectionalLight(0xffffff, 0.8);
+      sun.position.set(2, 4, 3);
+      scene.add(sun);
+      avatar = SA.render.createAvatar(THREE, SA.avatar ? SA.avatar.defaults() : null);
+      scene.add(avatar.group);
+    } catch (e) { return null; }
+    var cache = SA.avatarThumbs.createCache();
+
+    function get(spec) {
+      if (!spec || !spec.key) return null;
+      var hit = cache.get(spec.key);
+      if (hit) return hit;
+      try {
+        var f = SA.avatarThumbs.FRAMES[spec.frame] || SA.avatarThumbs.FRAMES.head;
+        avatar.setLook(spec.look);
+        avatar.update(0, { x: 0, z: 0, y: 0, heading: HEADING, moving: false });
+        camera.position.set(0, f.y, f.h * DIST_PER_H);
+        camera.lookAt(0, f.y, 0);
+        renderer.render(scene, camera);
+        var url = canvas.toDataURL('image/png');
+        if (!url) return null;
+        cache.set(spec.key, url);
+        return url;
+      } catch (e) { return null; }
+    }
+    return { get: get, cache: cache, dispose: function () { try { renderer.dispose(); } catch (e) { /* gone already */ } } };
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -33850,7 +33963,8 @@
  *   o.onToggle(isOpen) optional, e.g. main.js pauses picking while it is open
  *   o.onSave(avatar)   optional, called after ✓ with the saved avatar (main.js repaints the in-game kid)
  * No reading: the left side is the avatar on a slowly turning disc (render/wardrobe-preview.js); the right side is one row per choice, each a
- * row icon then big round buttons (a coloured swatch, 👦 / 👧 for gender, or an emoji for a hair/top/bottom style, shoes (on their colour) or accessory; AS-0432). Tapping a button changes the preview at once and says its Spanish
+ * row icon then big round buttons (a coloured swatch, 👦 / 👧 for gender, or for a hair/top/bottom style, shoes or accessory a small rendered picture of that
+ * option on the avatar in the current colours: SA.avatarThumbs + render/avatar-thumbs.js, cached by key, AS-0598; the emoji icon only shows when there is no WebGL; AS-0432). Tapping a button changes the preview at once and says its Spanish
  * word or phrase (SA.audio.say per vocab key; colours as "camisa roja"). A big ✓ saves and returns to the game; a smaller ✕ or Escape leaves
  * without saving. The aria-label of every button carries the Spanish phrase. Rows wrap and the panel scrolls on short screens, so nothing overflows.
  */
@@ -33895,7 +34009,11 @@
     shade.appendChild(panel); shade.appendChild(ok); shade.appendChild(no);
     doc.body.appendChild(shade);
 
-    var preview = null, buttons = {}, previewTried = false;
+    var preview = null, buttons = {}, previewTried = false, thumbs = null, thumbsTried = false;
+    function thumb(rowId, op) {   // the cached picture of this option in the draft's colours, or null (no THREE/WebGL: the emoji stays)
+      if (!thumbs) return null;
+      try { return thumbs.get(SA.avatarThumbs.spec(rowId, op.id, SA.wardrobe.draft())); } catch (e) { return null; }
+    }
     function say(keys) {
       if (!keys || !keys.length || !SA.audio || !SA.audio.say) return;
       try {
@@ -33912,6 +34030,11 @@
           b.style.transform = op.picked ? 'scale(1.1)' : 'none';
           b.setAttribute('aria-pressed', op.picked ? 'true' : 'false');
           b.setAttribute('aria-label', op.es);   // a colour's phrase follows its garment's style (camisa azul, then sudadera azul)
+          var url = SA.avatarThumbs && SA.avatarThumbs.ROWS.indexOf(r.id) >= 0 ? thumb(r.id, op) : null;
+          if (url && b._thumb !== url) {   // only a changed picture touches the button: rows whose colours did not change keep theirs
+            b._thumb = url; b.textContent = '';
+            b.style.backgroundColor = '#eef7f1'; b.style.backgroundImage = 'url(' + url + ')'; b.style.backgroundSize = 'cover'; b.style.backgroundPosition = 'center';
+          }
         });
       });
       if (preview) preview.setLook(SA.wardrobe.draft());
@@ -33926,7 +34049,7 @@
           var b = el('button', 'box-sizing:border-box;width:' + BTN + ';height:' + BTN + ';border-radius:50%;border:.1em solid #fff;padding:0;cursor:pointer;' +
             'touch-action:manipulation;overflow:hidden;line-height:1;font-size:clamp(1.4rem,5.4vmin,2.4rem);background:' + (op.hex !== undefined ? hexCss(op.hex) : '#fff') + ';');
           if (r.id === 'gender') b.textContent = GENDER_ICON[op.id] || '';
-          else if (op.icon) b.textContent = op.icon;   // styles, shoes (on their colour) and accessories show an emoji
+          else if (op.icon) b.textContent = op.icon;   // styles, shoes and accessories: an emoji until (or unless) their picture is drawn (paint)
           b.type = 'button';
           b.setAttribute('aria-label', op.es);
           b.addEventListener('click', function () {
@@ -33958,6 +34081,10 @@
           try { preview = SA.render.createWardrobePreview(o.THREE, canvas); } catch (e) { preview = null; }
         }
         if (preview) preview.start();
+        if (!thumbsTried && o.THREE && SA.render && SA.render.createAvatarThumbs) {
+          thumbsTried = true;
+          try { thumbs = SA.render.createAvatarThumbs(o.THREE, doc); } catch (e) { thumbs = null; }
+        }
         paint();
         if (SA.audio && SA.audio.sfx) { try { SA.audio.sfx('pop'); } catch (e) { /* silent */ } }
       } else if (preview) preview.stop();

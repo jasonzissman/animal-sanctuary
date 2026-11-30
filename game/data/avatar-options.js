@@ -8,7 +8,7 @@
  *   g: 'm'|'f', n: 'sg'|'pl' (grammatical gender and number of `es`), hex? (a colour, 0xRRGGBB),
  *   noun?: { key, es, g, n } (styles: the noun its colour agrees with, so camisa + rojo = "camisa roja"),
  *   forms?: [m.sg, m.pl, f.sg, f.pl] (colour options: the agreeing adjective, e.g. rojo, rojos, roja, rojas),
- *   icon?: the emoji on the wardrobe button (required for hairStyle, topStyle, bottomStyle, shoes and accessory: no reading needed),
+ *   icon?: the emoji fallback on the wardrobe button (required for hairStyle, topStyle, bottomStyle, shoes and accessory); the wardrobe normally shows a rendered picture instead (AS-0598),
  *   shape?: 'sneaker' | 'boot' (required for shoes: the model's shoe shape; the colour is `hex`) }.
  * Colour categories (hairColor, topColor, bottomColor) are phrased by SA.avatar.phrase() from the matching style's noun.
  * gender is a real character choice (niño / niña), not only a look: the game can use it for how the kid is addressed.
@@ -106,7 +106,7 @@
     topStyle: ['la ropa de arriba', 'ropaarriba'], topColor: ['el color de arriba', 'colorarriba'], bottomStyle: ['la ropa de abajo', 'ropaabajo'],
     bottomColor: ['el color de abajo', 'colorabajo'], shoes: ['los zapatos', 'zapatos'], accessory: ['el accesorio', 'accesorio'] };
 
-  var ICON = { short: '🧒', long: '👩', curly: '👩‍🦱', ponytail: '🐴', braids: '🪢', buzz: '🧑‍🦲', camisa: '👔', camiseta: '👕', sudadera: '🧥',
+  var ICON = { short: '🧒', long: '👩', curly: '👩‍🦱', ponytail: '💇‍♀️', braids: '👧', buzz: '🧑‍🦲', camisa: '👔', camiseta: '👕', sudadera: '🧥',
     shorts: '🩳', trousers: '👖', skirt: '👗', zapblancas: '👟', zaprojas: '👟', zapazules: '👟', botasmarrones: '🥾', botasnegras: '🥾',
     nada: '🚫', sombrero: '👒', gafas: '👓' };
   var cats = IDS.map(function (id) {

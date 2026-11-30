@@ -85,7 +85,10 @@ current; when your change sets or changes something future tickets must follow, 
   `{ es, keys }` to speak), `save()` (writes `SA.save` `avatar`, closes) and `cancel()`; events `wardrobe.open` / `wardrobe.pick` / `wardrobe.save` / `wardrobe.cancel`.
   `ui/wardrobe-view.js` is the full-screen, icon-only overlay (swatches and 👦 / 👧, a big ✓ to save, ✕ / Escape to leave; no visible text) with a live
   turntable (`render/wardrobe-preview.js`, its own small WebGL renderer). ✓ calls `stage.avatar.setLook`, so the in-game kid repaints. Model styles
-  (AS-0432, slice 3): style buttons show an emoji `icon` from the data (shoes show it on their colour) and say their phrase (`pelo largo`, `falda`).
+  (AS-0432, slice 3): style buttons say their phrase (`pelo largo`, `falda`). **Picture buttons (AS-0598):** hair, top, bottom, shoe and accessory buttons show a small
+  render of that option on the avatar in the draft's current colours, not an emoji. `SA.avatarThumbs` (`game/avatar-thumbs.js`, pure) maps (row, option, draft) to the look, the
+  framing (head / torso / legs / feet) and a cache key made of the colours that show in that row; `SA.render.createAvatarThumbs` (`game/render/avatar-thumbs.js`) renders them with one
+  shared offscreen renderer and caches the data URL by key (a colour change redraws only the rows whose key changed). The data `icon` is now only the no-WebGL fallback; don't use an emoji that misleads (no 🐴 / 🪢).
   The model shapes live in `game/render/avatar-styles.js` (`SA.render.createAvatarStyles`): hair short/long/curly/ponytail/braids/buzz, tops
   camisa/camiseta/sudadera, bottoms shorts/trousers/skirt, shoes sneaker/boot (`shape` in the data), accessory sombrero/gafas, and the boy (broader) / girl
   (slimmer, lashes) build. `SA.avatar.style(avatar)` is the pure option→part mapping; variants are built lazily and then only shown/hidden by `setLook`.

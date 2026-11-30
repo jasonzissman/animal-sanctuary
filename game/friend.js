@@ -34,7 +34,7 @@
 
   function create(opts) {
     opts = opts || {};
-    var heelSide = 1, listeners = [], f = null, fid = null, still = 0, idleT = 0, celebrate = 0, lead = null, last = null;
+    var heelSide = 1, listeners = [], f = null, fid = null, still = 0, idleT = 0, celebrate = 0, lead = null, last = null, forced = null, forcedSpot = null;
 
     function audio() { return opts.audio || SA.audio; }
     function track(type, fields) {
@@ -73,6 +73,7 @@
     }
     function candidates() { return unlocked() ? rescuedSpecies().map(function (s) { return card(individualOf(s), s); }) : []; }
     function current() {
+      if (forced) return card(forced.id, forced.animalId);   // AS-0617: the debug #follow=<id> friend (in memory only, never saved)
       var s = saved();
       return s && animal(s.animalId || String(s.id).split('#')[0]) ? card(s.id, s.animalId || String(s.id).split('#')[0]) : null;
     }
@@ -96,6 +97,7 @@
       var c = candidates().filter(function (x) { return x.id === id || x.animalId === id; })[0];
       if (!c || !SA.save) return false;
       SA.save.update({ friend: { id: c.id, animalId: c.animalId, none: false } });   // none: false ends an earlier "nobody" choice (deep merge)
+      forced = null; forcedSpot = null;
       f = null; fid = null; lead = null; last = null;
       track('friend.chosen', { animalId: c.animalId });
       emit();
@@ -104,6 +106,7 @@
     function chooseNone() {
       if (!SA.save) return false;
       SA.save.update({ friend: { none: true, id: '', animalId: '' } });   // update() deep-merges: blank the old id (normalize keeps just { none: true })
+      forced = null; forcedSpot = null;
       f = null; fid = null; lead = null; last = null;      // the friend goes home: step() returns null, so nobody follows
       track('friend.chosen', { animalId: '', none: true });
       emit();
@@ -112,8 +115,19 @@
     function clear() {
       if (!SA.save) return;
       SA.save.update({ friend: { id: '', animalId: '', none: false } });   // normalize drops an empty row (and any "none" choice)
+      forced = null; forcedSpot = null;
       f = null; fid = null; lead = null; last = null;
       emit();
+    }
+
+    // AS-0617 debug (SA.debug.applyFollow): this animal follows you right now, starting at spot { x, z }; kept in memory, the save is untouched.
+    function debugFollow(animalId, spot) {
+      if (typeof animalId !== 'string' || !animal(animalId)) return false;
+      forced = { id: animalId, animalId: animalId };
+      forcedSpot = spot && isFinite(spot.x) && isFinite(spot.z) ? { x: spot.x, z: spot.z } : null;
+      f = null; fid = null; lead = null; last = null;
+      emit();
+      return true;
     }
 
     function asleepNow(animalId) {
@@ -131,6 +145,7 @@
       f = SA.follow.create({ x: player.x - Math.sin(h) * 2.5, z: player.z - Math.cos(h) * 2.5, heading: h });
       f.animalId = current().animalId;
       fid = current().id;
+      if (forcedSpot) { f.x = forcedSpot.x; f.z = forcedSpot.z; forcedSpot = null; }   // AS-0617: start by the tree and rock
       if (!SA.follow.free(f.x, f.z, [])) { f.x = player.x; f.z = player.z; }
       still = 0; idleT = 0;
     }
@@ -197,7 +212,7 @@
     }
 
     return { unlocked: unlocked, candidates: candidates, pending: pending, offerOnce: offerOnce,
-      current: current, choose: choose, chooseNone: chooseNone, isNone: isNone, clear: clear, step: step, hint: hint, view: function () { return last; }, leading: function () { return !!lead; },
+      current: current, debugFollow: debugFollow, choose: choose, chooseNone: chooseNone, isNone: isNone, clear: clear, step: step, hint: hint, view: function () { return last; }, leading: function () { return !!lead; },
       celebrate: function () { if (f) celebrate = CELEBRATE_FOR; },
       onChange: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (x) { return x !== fn; }); }; },
       create: create, NEED: NEED, CALL: CALL, POINT: POINT, HINT_RUN: HINT_RUN };

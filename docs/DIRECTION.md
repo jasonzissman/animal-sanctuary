@@ -1130,6 +1130,15 @@ checks of the giant canopies at (10.4, 9.2), (30.6, -5.6), (45.4, -22.9), (46.6,
 (unknown or missing -> null); `main.js` wires each id to its view. It combines with `#at=` (`#at=1,2&open=grownup`), adds no
 UI or network calls, and with no or an unknown hash normal play is unchanged.
 
+## Debug follower (AS-0617)
+
+`index.html#follow=<animalId>` starts with that animal as your follower, standing between a tree and a rock, so browser
+shots can capture follower states (ghost squash, pop-behind). `SA.debug.parseFollow(hash)` is the pure parser (missing,
+malformed or unknown animal id -> null); `SA.debug.followSpot` picks the tree + rock pair (from `SA.decorPlan`) nearest the
+`#at=` point, or the spawn without one, and without `#at` the player is stood 3 m from that pair. `SA.friend.debugFollow(id, spot)`
+keeps the friend in memory only (never saved); picking a friend on the Mis amigos board replaces it. Combines with `#at=`
+and `#open=`; adds no UI or network calls; with no hash nothing changes.
+
 ## Unchanged from the spec
 
 Visual-first and low-reading, correct Spanish grammar agreement, never punish, original Easter-egg creatures (no

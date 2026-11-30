@@ -1,7 +1,7 @@
 /* SA.missionPill: while a story mission runs, the top-left prompt pill shows ONLY the mission's current step (AS-0223,
  * slice 2 of AS-0221). Pure wiring (no THREE, no DOM; unit-tested in node:vm); the pill itself is the view from ui/prompt.js.
  *
- *   SA.missionPill.lineFor(active) -> { es, icon, en? } | null   the step's `line` from game/data/missions.js
+ *   SA.missionPill.lineFor(active) -> { es, key, icon, en? } | null   the step's `line` from game/data/missions.js (key = what is spoken)
  *   SA.missionPill.create({ view, audio?, missions?, focus? }) -> { update, replay, showing }
  *       update()  polled once per frame (main.js, after SA.focus.update()). On a mission it calls view.showStep({ text, icon, en })
  *                 and speaks the line through audio.say each time the step changes; when the mission is over it forgets the
@@ -27,12 +27,9 @@
     return l && typeof l.es === 'string' ? l : null;
   }
 
-  // What is spoken for a step line (AS-0271): its vocab key (so the recorded clip plays), else the plain Spanish text (speechSynthesis).
-  function lineKey(l) {
-    var k = null;
-    try { k = SA.vocab && SA.vocab.keyForText ? SA.vocab.keyForText(l.es) : null; } catch (e) { k = null; }
-    return k || l.es;
-  }
+  // What is spoken for a step line (AS-0271, AS-0649): the line's own vocab key (game/data/missions.js validates it), so the recorded clip
+  // plays. Never raw text: a line without a key (only possible in a hand-made test row) is silent.
+  function lineKey(l) { return l && typeof l.key === 'string' ? l.key : null; }
 
   // Pure formatting of the census progress into pill chips: icon + n/total, plus a check once the entry is complete.
   function checklistRows(progress) {
@@ -50,9 +47,9 @@
     function census() { return o.census || SA.missionCensus; }
     function missions() { return o.missions || SA.missions; }
     function focus() { return o.focus || SA.focus; }
-    function say(text) {
+    function say(key) {
       var a = o.audio || SA.audio;
-      try { if (a && a.say) a.say(text); } catch (e) { /* silent */ }
+      try { if (a && a.say && key) a.say(key); } catch (e) { /* silent */ }
     }
 
     function update() {

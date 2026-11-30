@@ -10,10 +10,10 @@
  *       items: [{ food, count, given }], words: [vocabKeys], text: 'Dale tres fresas al conejo' }; the tray holds the
  *       asked food(s) plus any other active foods (AS-0155: fresa is the only active food in game/data/foods.js, so the
  *       tray is just ['fresa'] and an animal whose diet has no food, carnívoro/insectívoro, never gets a feed task).
- *       `count`/`given` are totals over `items`; `words` are the vocab keys of the asked phrase ("number:3",
- *       "foodpl:fresa"). Counts are 1-3 at scaffold level 1, 1-5 at level 2, and 1-8 at level 3+, which can also ask two
+ *       `count`/`given` are totals over `items`; `words` are the vocab keys of the whole asked phrase, spoken in order
+ *       ("phrase:dale", "number:3", "foodpl:fresa", "phrase:al", "animalbare:conejo"; "phrase:ala" before a feminine name). Counts are 1-3 at scaffold level 1, 1-5 at level 2, and 1-8 at level 3+, which can also ask two
  *       different foods once more than one food is active: 'Dale dos fresas y una zanahoria al conejo'
- *       (words: number:2 foodpl:fresa phrase:y number:una foodsg:zanahoria).
+ *       (words: phrase:dale number:2 foodpl:fresa phrase:y number:una foodsg:zanahoria phrase:al animalbare:conejo).
  *   care.feed(foodId, hand?) -> { status: 'ignored' | 'wrong' | 'fed' | 'done', ... }
  *       Only the asked food(s) count. 'fed' carries `given`/`remaining` (totals); the task completes (star,
  *       round.complete) only when every asked item has exactly its count. Any other food, or one too many of an
@@ -120,12 +120,14 @@
       // Feminine nouns that start with a stressed "á" take "el" (el águila), so "al águila", not "a la águila".
       var who = (animal.name.gender === 'f' && !/^á/.test(animal.name.es) ? 'a la ' : 'al ') + animal.name.es;
       // Each ask is "<count> <noun>" with the count agreeing in gender, the noun singular for 1; asks are joined by "y".
-      var words = [], phrases = [];
+      // AS-0649: the whole ask is spoken as keys: "Dale" + the counts and foods + "al" / "a la" + the animal's bare name.
+      var words = ['phrase:dale'], phrases = [];
       items.forEach(function (it, i) {
         var f = asked[i], keys = [countKey(it.count, f.label.gender), (it.count === 1 ? 'foodsg:' : 'foodpl:') + f.id];
         phrases.push(keys.map(vocabEs).join(' '));
         words = words.concat(i ? ['phrase:y'] : [], keys);
       });
+      words.push(who.indexOf('a la ') === 0 ? 'phrase:ala' : 'phrase:al', 'animalbare:' + animal.id);
       var text = def.prompt.replace('{count} {food}', phrases.join(' y ')).replace('{animal}', who);
       var total = items.reduce(function (n, it) { return n + it.count; }, 0);
       seq += 1;
@@ -143,7 +145,7 @@
       var action = SA.data.get('actions', def.action);
       return { id: 'c' + seq + ':' + animal.id + ':' + part, taskId: def.id, kind: def.kind, animalId: animal.id, part: part,
         action: action.id, item: action.item, sfx: action.sfx, reaction: action.reaction, cue: action.cue || null, tangled: action.cue === 'tangled',
-        text: def.prompt.replace('{part}', SA.data.get('parts', part).label.es), rubs: def.rubs, remaining: def.rubs,
+        text: def.prompt.replace('{part}', SA.data.get('parts', part).label.es), words: [def.voice, 'part:' + part], rubs: def.rubs, remaining: def.rubs,
         spots: def.rubs * def.spotsPerRub, spotsPerRub: def.spotsPerRub, misses: 0, done: false };
     }
 

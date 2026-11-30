@@ -53,8 +53,8 @@ test('data: mission 5 follows mission 4, a one-line intro of <= 4 words, steps i
 
 test('data: validation rejects a bad doctor spec', () => {
   const { SA } = setup();
-  const row = (doctor) => ({ id: 'x5', n: 99, es: 'X', en: 'X', icon: '🩺', intro: { es: 'Hola', icon: '🩺' }, doctor,
-    steps: [{ kind: 'photo', line: { es: 'Foto', icon: '📷' } }], reward: { stars: 1 } });
+  const row = (doctor) => ({ id: 'x5', n: 99, es: 'X', en: 'X', icon: '🩺', intro: { es: 'Hola', key: 'phrase:vamos', icon: '🩺' }, doctor,
+    steps: [{ kind: 'photo', line: { es: 'Foto', key: 'phrase:vamos', icon: '📷' } }], reward: { stars: 1 } });
   assert.throws(() => SA.data.register('missions', [row({ animal: 'Camello', part: 'frente', item: 'cubo' })]), /doctor\.animal/);
   assert.throws(() => SA.data.register('missions', [row({ animal: 'camello', part: 'frente' })]), /doctor\.item/);
   assert.throws(() => SA.data.register('missions', [row({ animal: 'camello', part: 'frente', item: 'cubo', say: { bad: 'x' } })]), /doctor\.say/);

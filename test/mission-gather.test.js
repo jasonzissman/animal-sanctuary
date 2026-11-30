@@ -68,8 +68,8 @@ test('data: home.gather is validated with clear errors and needs a matching coll
   const { SA } = setup();
   let n = 0;
   const base = { place: 'hogar', family: { adult: 'conejo', baby: 'conejito', babies: 2 } };
-  const row = (gatherList, steps) => ({ id: 'g9' + (n++), n: 99, es: 'X', en: 'X', icon: '🏡', intro: { es: 'Hola', icon: '🏡' }, home: { ...base, gather: gatherList },
-    steps: steps || [{ kind: 'collect', item: 'palo', n: 2, line: { es: 'Recoge palos', icon: '🪵' } }, { kind: 'photo', line: { es: 'Foto', icon: '📷' } }], reward: { stars: 1 } });
+  const row = (gatherList, steps) => ({ id: 'g9' + (n++), n: 99, es: 'X', en: 'X', icon: '🏡', intro: { es: 'Hola', key: 'phrase:vamos', icon: '🏡' }, home: { ...base, gather: gatherList },
+    steps: steps || [{ kind: 'collect', item: 'palo', n: 2, line: { es: 'Recoge palos', key: 'phrase:vamos', icon: '🪵' } }, { kind: 'photo', line: { es: 'Foto', key: 'phrase:vamos', icon: '📷' } }], reward: { stars: 1 } });
   assert.doesNotThrow(() => SA.data.register('missions', [row([{ item: 'palo', n: 2 }])]));
   assert.throws(() => SA.data.register('missions', [row([])]), /home\.gather/);
   assert.throws(() => SA.data.register('missions', [row('x')]), /home\.gather/);

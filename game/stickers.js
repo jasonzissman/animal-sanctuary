@@ -5,9 +5,9 @@
  *       group), then the ones in progress, then the not-started grey outlines.
  *       label  '3/5 tortugas' (have/need + the thing to chase; '✅' when earned); noun comes from the goal phrase ('Rescata 5 tortugas')
  *       dots   '●●●○○' for need <= 6 (empty string when the goal is bigger: the label alone says it)
- *       say    what a tap speaks: '<name>. <goal>' (from SA.badgesBoard)
+ *       say    '<name>. <goal>' as text (display only); keys = what a tap speaks: [name key, goal key] (from SA.badgesBoard)
  *   SA.stickers.summary(rows?)      -> { earned, total }
- *   SA.stickers.lines(row)          -> '¡Amigo de las tortugas!' for one badge row (what the celebration speaks)
+ *   SA.stickers.speakKey(row)       -> 'badge:amigo-de-las-tortugas', the vocab key of one badge row's name (what the celebration speaks, AS-0649)
  *   SA.stickers.notify(badgeRows)   badges just earned (SA.rescueLog calls it): handed to the celebration, which shows them one at a time
  *   SA.stickers.onEarn(fn)          fn(badgeRow) for every notified badge; ones notified before any listener exists are delivered at once
  *   SA.stickers.create(deps?)       a separate instance (tests; deps.board replaces SA.badgesBoard)
@@ -54,7 +54,14 @@
       list = list || rows();
       return { earned: list.filter(function (r) { return r.earned; }).length, total: list.length };
     }
-    function lines(row) { return row && row.es ? '¡' + row.es + '!' : ''; }
+    // AS-0649: the vocab key the celebration speaks for one badge row: its name ('badge:amigo-de-las-tortugas', registered for every badge by
+    // game/data/badge-vocab.js), never raw text. Rows from SA.badgesBoard carry it in keys[0]; else it is built from the name; null when nameless.
+    function speakKey(row) {
+      if (!row) return null;
+      if (row.keys && typeof row.keys[0] === 'string') return row.keys[0];
+      var b = board();
+      return row.es && b && b.keyOf ? b.keyOf('badge', row.es) : null;
+    }
 
     function deliver(fn, row) { try { fn(row); } catch (e) { /* the view never breaks play */ } }
     function notify(list) {
@@ -71,7 +78,7 @@
       q.forEach(function (row) { deliver(fn, row); });
     }
 
-    return { rows: rows, summary: summary, lines: lines, notify: notify, onEarn: onEarn, create: create };
+    return { rows: rows, summary: summary, speakKey: speakKey, notify: notify, onEarn: onEarn, create: create };
   }
 
   SA.stickers = create();

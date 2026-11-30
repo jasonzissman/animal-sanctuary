@@ -56,8 +56,8 @@ test('data: mission 12 follows mission 11, night only, one intro line of <= 4 wo
 test('data: the night flag and the sky field are validated with clear errors', () => {
   const { SA } = setup();
   let n = 0;
-  const steps = [{ kind: 'look', target: 'cielo', line: { es: 'Mira', icon: '🔭' } }, { kind: 'photo', target: 'cielo', line: { es: 'Foto', icon: '📷' } }];
-  const row = (extra) => ({ id: 'x12' + (n++), n: 98, es: 'X', en: 'X', icon: '🔭', intro: { es: 'Hola', icon: '🔭' }, steps, reward: { stars: 1 }, ...extra });
+  const steps = [{ kind: 'look', target: 'cielo', line: { es: 'Mira', key: 'phrase:vamos', icon: '🔭' } }, { kind: 'photo', target: 'cielo', line: { es: 'Foto', key: 'phrase:vamos', icon: '📷' } }];
+  const row = (extra) => ({ id: 'x12' + (n++), n: 98, es: 'X', en: 'X', icon: '🔭', intro: { es: 'Hola', key: 'phrase:vamos', icon: '🔭' }, steps, reward: { stars: 1 }, ...extra });
   assert.doesNotThrow(() => SA.data.register('missions', [row({ night: true, sky: { place: 'cielo', say: { night: 'thing:noche', stars: ['thing:luna', 'thing:estrellas'] } } })]));
   assert.throws(() => SA.data.register('missions', [row({ night: 'yes' })]), /night/);
   assert.throws(() => SA.data.register('missions', [row({ sky: { place: 'Cielo' } })]), /sky\.place/);

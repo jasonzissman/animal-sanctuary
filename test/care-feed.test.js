@@ -231,7 +231,8 @@ test('challenge level asks for counts above 5 and for two-food phrases that agre
       return `${w} ${it.count === 1 ? f.label.es : f.label.plural}`;
     }).join(' y ');
     assert.ok(t.text.startsWith(`Dale ${phrase} `), t.text);
-    assert.equal(t.words.map((k) => SA.vocab.get(k).es).join(' '), phrase);
+    // AS-0649: the whole ask is spoken (Dale + counts and foods + al / a la + the animal), exactly the words shown.
+    assert.equal(t.words.map((k) => SA.vocab.get(k).es).join(' '), t.text);
     if (t.items.length === 2) assert.ok(t.items.every((it) => it.count <= 4));
   }
 });
@@ -243,7 +244,8 @@ test('exact two-food text: "Dale dos fresas y una zanahoria al conejo" and mascu
   const { care, SA } = setup({ level: 3, extraFoods: true, rng: () => (i < seq.length ? seq[i++] : 0) });
   const t = care.maybeStart('conejo', true, 'alimentar');
   assert.equal(t.text, 'Dale dos fresas y una zanahoria al conejo');
-  assert.deepEqual([...t.words], ['number:2', 'foodpl:fresa', 'phrase:y', 'number:una', 'foodsg:zanahoria']);
+  assert.deepEqual([...t.words], ['phrase:dale', 'number:2', 'foodpl:fresa', 'phrase:y', 'number:una', 'foodsg:zanahoria', 'phrase:al', 'animalbare:conejo']);
+  assert.equal(t.words.map((k) => SA.vocab.get(k).es).join(' '), t.text, 'what is heard is what is shown');
   assert.deepEqual(t.items.map((x) => `${x.food}:${x.count}`).join(), 'fresa:2,zanahoria:1');
   assert.equal(SA.vocab.get('foodsg:platano').es, 'plátano');
   assert.equal(SA.vocab.get('phrase:y').es, 'y');
@@ -374,7 +376,7 @@ test('flow (feed): shows the tray, counts aloud, bounces wrong food with a giggl
   assert.equal(shown.count, task.count);
   assert.deepEqual(shown.tray.map((x) => x.id), task.tray);
   assert.ok(shown.tray.every((x) => x.icon && x.label));
-  assert.ok(f.calls.some((c) => c[0] === 'say' && c[1] === task.text));
+  assert.deepEqual(f.calls.filter((c) => c[0] === 'say').map((c) => c[1]), [...task.words], 'the whole ask is spoken as its keys (AS-0649)');
   assert.equal(f.SA.picking.hasRubTarget(), false);
 
   f.calls.length = 0;

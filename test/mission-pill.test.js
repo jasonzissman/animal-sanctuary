@@ -77,13 +77,23 @@ test('every shipped mission step line has a phrase: vocab key with the same Span
       assert.ok(key && key.startsWith('phrase:'), m.id + ': no vocab key for "' + s.line.es + '"');
       assert.equal(SA.vocab.get(key).es, s.line.es);
       assert.equal(SA.missionPill.lineKey(s.line), key);
+      assert.equal(s.line.key, key, 'the data carries the key it speaks (AS-0649)');
       n++;
     }
   }
   assert.ok(n >= 59);
   assert.equal(SA.vocab.keyForText('no existe esto'), null);
   assert.equal(SA.vocab.keyForText(42), null);
-  assert.equal(SA.missionPill.lineKey({ es: 'no existe esto' }), 'no existe esto', 'unknown text falls back to speaking the text');
+  assert.equal(SA.missionPill.lineKey({ es: 'no existe esto' }), null, 'a line without a key is never spoken as raw text (AS-0649)');
+});
+
+test('a step line without a key stays silent instead of speaking raw text (AS-0649)', () => {
+  const { SA } = setup();
+  const said = [];
+  const pill = SA.missionPill.create({ view: { showStep() {} }, audio: { say: (k) => said.push(k) },
+    focus: { active: () => 'mission' }, missions: { active: () => ({ id: 'x', seed: 1, step: 0, stepData: { kind: 'find', line: { es: 'Sin clave', icon: '❓' } } }) } });
+  pill.update();
+  assert.deepEqual(said, []);
 });
 
 test('after the mission ends the pill goes back to its free-roam text', () => {
@@ -110,7 +120,7 @@ test('a mission without a line, a broken view or a missing audio never throws', 
   assert.equal(SA.missionPill.lineFor(null), null);
   assert.equal(SA.missionPill.lineFor({ stepData: { kind: 'find' } }), null);
   const pill = SA.missionPill.create({ view: { showStep() { throw new Error('x'); } }, audio: { say() { throw new Error('y'); } },
-    focus: { active: () => 'mission' }, missions: { active: () => ({ id: 'a', seed: 1, step: 0, stepData: { line: { es: 'Hola', icon: '👋' } } }) } });
+    focus: { active: () => 'mission' }, missions: { active: () => ({ id: 'a', seed: 1, step: 0, stepData: { line: { es: 'Hola', key: 'phrase:vamos', icon: '👋' } } }) } });
   assert.equal(pill.update(), true);
   const none = SA.missionPill.create({ focus: { active: () => { throw new Error('z'); } } });
   assert.equal(none.update(), false);

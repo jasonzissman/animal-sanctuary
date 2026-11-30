@@ -86,8 +86,8 @@ test('data: validation rejects a bad pantry spec', () => {
   const { SA } = setup();
   const good = { tree: 'arbolhueco', place: 'despensa', family: { mama: 'ratoncampo', papa: 'ratoncampo', baby: 'ratoncito', babies: 3 } };
   let n = 0;
-  const row = (pantry) => ({ id: 'x8' + (n++), n: 99, es: 'X', en: 'X', icon: '🍓', intro: { es: 'Hola', icon: '🍓' }, pantry,
-    steps: [{ kind: 'photo', line: { es: 'Foto', icon: '📷' } }], reward: { stars: 1 } });
+  const row = (pantry) => ({ id: 'x8' + (n++), n: 99, es: 'X', en: 'X', icon: '🍓', intro: { es: 'Hola', key: 'phrase:vamos', icon: '🍓' }, pantry,
+    steps: [{ kind: 'photo', line: { es: 'Foto', key: 'phrase:vamos', icon: '📷' } }], reward: { stars: 1 } });
   assert.doesNotThrow(() => SA.data.register('missions', [row({ ...good, say: { arrive: 'thing:ratones' } })]));
   assert.throws(() => SA.data.register('missions', [row({ ...good, tree: 'Arbol' })]), /pantry\.tree/);
   assert.throws(() => SA.data.register('missions', [row({ ...good, place: undefined })]), /pantry\.place/);

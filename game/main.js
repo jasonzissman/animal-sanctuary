@@ -364,10 +364,11 @@
         var greetedAt = {};
         SA.picking.onPick(function (p) {
           if (!p || p.part || p.item === 'camara') return;       // only a plain Use on the whole animal (no care part, no photo)
-          var id = instOf(p.animalId), text = id ? SA.names.greeting(id) : '';
-          if (!text || Date.now() - (greetedAt[id] || 0) < 4000) return;
+          // AS-0649: the greeting is keys ('phrase:hola' + the name's words, SA.nameVoice), never built Spanish text.
+          var id = instOf(p.animalId), words = id && SA.nameVoice ? SA.nameVoice.forId(id, true) : [];
+          if (!words.length || Date.now() - (greetedAt[id] || 0) < 4000) return;
           greetedAt[id] = Date.now();
-          root.setTimeout(function () { SA.audio.say(text); }, 450);   // after the picked animal's own word
+          root.setTimeout(function () { SA.nameVoice.speak(words, SA.audio); }, 450);   // after the picked animal's own word
         });
       }
     } catch (e) { report('names.start', e); }

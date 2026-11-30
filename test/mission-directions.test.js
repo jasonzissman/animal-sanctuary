@@ -86,8 +86,8 @@ test('counter: telemetry once when the pointer appears; a broken tracker or miss
 test('data: hintAfter is validated (whole number >= 1, only on a noArrow step)', () => {
   const SA = loadGame(FILES);
   let n = 0;
-  const row = (extra) => ({ id: 'hint' + (n++), n: 98, es: 'X', en: 'X', icon: '✉️', intro: { es: 'Hola', icon: '✉️' },
-    steps: [{ kind: 'goTo', place: 'puente', line: { es: 'Ve', icon: '🌉' }, ...extra }], reward: { stars: 1 } });
+  const row = (extra) => ({ id: 'hint' + (n++), n: 98, es: 'X', en: 'X', icon: '✉️', intro: { es: 'Hola', key: 'phrase:vamos', icon: '✉️' },
+    steps: [{ kind: 'goTo', place: 'puente', line: { es: 'Ve', key: 'phrase:vamos', icon: '🌉' }, ...extra }], reward: { stars: 1 } });
   assert.doesNotThrow(() => SA.data.register('missions', [row({ noArrow: true, hintAfter: 3 })]));
   assert.throws(() => SA.data.register('missions', [row({ noArrow: true, hintAfter: 0 })]), /hintAfter/);
   assert.throws(() => SA.data.register('missions', [row({ noArrow: true, hintAfter: 1.5 })]), /hintAfter/);

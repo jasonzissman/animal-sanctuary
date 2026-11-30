@@ -7,7 +7,7 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/data/foods.js', 'game/data/items.js', 'game/save.js', 'game/inventory.js', 'game/photo.js', 'game/data/step-kinds.js', 'game/mission-run.js',
   'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js', 'game/carry.js', 'game/mission-runtime.js'];
 
-const line = (es, icon) => ({ es, icon });
+const line = (es, icon) => ({ es, key: 'phrase:vamos', icon });
 const ROWS = [{ id: 'm1', n: 1, es: 'Uno', en: 'One', icon: '1', reward: { stars: 3 },
   steps: [{ kind: 'carry', item: 'pluma', fragile: true, line: line('Lleva la roca', '🪨') },
     { kind: 'deliver', item: 'pluma', to: 'nido', line: line('Déjala en el nido', '🪺') }] },

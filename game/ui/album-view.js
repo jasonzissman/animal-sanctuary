@@ -33,6 +33,10 @@
       return e;
     }
     function say(key) { if (key && SA.audio && SA.audio.say) SA.audio.say(key); }
+    // AS-0649: a list of vocab keys (a sticker's name + goal, a friend's greeting + name words) spoken one after another.
+    function speak(keys) {
+      try { if (SA.nameVoice && SA.nameVoice.speak) SA.nameVoice.speak(keys, SA.audio); else if (keys && keys[0]) say(keys[0]); } catch (e) { /* sound never breaks play */ }
+    }
 
     var page = el('div', 'position:fixed;inset:0;z-index:10;display:none;flex-direction:column;background:rgba(36,84,58,.94);' +
       'padding:12px;box-sizing:border-box;overflow:auto;');
@@ -188,7 +192,7 @@
         var b = el('button', BTN + 'min-height:56px;padding:0 .7em;font-size:1.3rem;border-radius:.8em;background:#fff8d6;', f.icon + ' ' + f.text);
         b.type = 'button';
         b.setAttribute('aria-label', f.text);
-        b.addEventListener('click', function (ev) { ev.stopPropagation(); say(f.text); });
+        b.addEventListener('click', function (ev) { ev.stopPropagation(); speak(SA.nameVoice ? SA.nameVoice.forId(f.id, false) : []); });   // AS-0649: the friend's name words as keys (no greeting: it said the name only)
         friendsBox.appendChild(b);
       });
     }
@@ -203,7 +207,7 @@
       styleTabs();
       if (tab === 'pegatinas' && SA.stickersPage) {
         grid.style.display = 'none'; stickerBox.style.display = 'block';
-        var r = SA.stickersPage.fill(doc, stickerBox, { say: say, english: !!(SA.settings && SA.settings.get && SA.settings.get().english) });
+        var r = SA.stickersPage.fill(doc, stickerBox, { say: say, speak: speak, english: !!(SA.settings && SA.settings.get && SA.settings.get().english) });
         title.textContent = '🏅 Pegatinas ' + (r.earned || 0) + '/' + (r.total || 0);
         return;
       }

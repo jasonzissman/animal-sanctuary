@@ -1,5 +1,6 @@
 /* SA.stickersPage.fill(doc, container, o) -> { count }: draws the 'Pegatinas' page of the album into `container` (DOM only; AS-0168).
- *   o.say(text)   speaks a string (the album passes SA.audio.say); o.english  show the English names (scaffold).
+ *   o.speak(keys) speaks a sticker's vocab keys in order (the album passes SA.nameVoice.speak); o.say(key) speaks one key when there is no speak;
+ *   o.english  show the English names (scaffold).
  * One big sticker per badge from SA.stickers.rows(): earned = a shiny badge-shaped sticker (icon + short name, slightly tilted);
  * locked / in progress = a grey outline with a faded icon, the progress dots and 'have/need noun' ('3/5 tortugas') so kids see what to
  * chase next. Tapping any sticker speaks its name and goal ('Amigo de las tortugas. Rescata 5 tortugas') and wobbles it.
@@ -44,7 +45,8 @@
       }
       s.addEventListener('click', function (e) {
         if (e && e.stopPropagation) e.stopPropagation();
-        if (o.say) o.say(r.say || r.name);
+        var keys = r.keys || [];   // AS-0649: the name key, then the goal key (never raw text)
+        if (o.speak) o.speak(keys); else if (o.say && keys.length) o.say(keys[0]);
         wobble(s);
       });
       return s;

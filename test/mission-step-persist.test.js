@@ -7,7 +7,7 @@ import { seededRng } from './helpers/rng.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/save.js', 'game/photo.js', 'game/data/step-kinds.js', 'game/mission-run.js',
   'game/data/missions.js', 'game/missions.js', 'game/mission-runtime.js'];
-const line = (es, icon) => ({ es, icon });
+const line = (es, icon) => ({ es, key: 'phrase:vamos', icon });
 const ROWS = [{ id: 'm1', n: 1, es: 'Uno', en: 'One', icon: '1', reward: { stars: 2 },
   steps: [{ kind: 'collect', item: 'palo', n: 3, line: line('Tres palos', '🪵') }, { kind: 'photo', line: line('Foto', '📷') }] },
 { id: 'm2', n: 2, es: 'Dos', en: 'Two', icon: '2', steps: [{ kind: 'photo', line: line('Foto', '📷') }] }];

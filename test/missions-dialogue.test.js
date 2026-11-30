@@ -7,7 +7,7 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/save.js', 'game/data
 const plain = (o) => JSON.parse(JSON.stringify(o));
 
 const row = (n, lines = 3) => ({ id: 'm' + n, n, es: 'Misión ' + n, en: 'Mission ' + n, icon: '⭐',
-  intro: { es: 'Línea ' + lines + '.', icon: '🙂' },
+  intro: { es: 'Línea ' + lines + '.', key: 'phrase:test-linea', icon: '🙂' },
   steps: [{ kind: 'find' }], reward: { stars: 1 } });
 
 function setup(count = 3) {
@@ -37,21 +37,35 @@ test('every shipped intro line, ¡Vamos!, ¡Lo lograste! and ¡Nueva misión! ha
   const SA = loadGame(FILES);
   const D = SA.missionsDialogue;
   for (const m of SA.data.all('missions')) {
-    const k = SA.vocab.keyForText(m.intro.es);
+    const k = m.intro.key;
     assert.match(k || '', /^phrase:/, 'no vocab key for intro: ' + m.id + ' ' + m.intro.es);
-    assert.equal(D.keyFor(m.intro.es), k);
     assert.equal(D.view(D.begin(m)).key, k, 'the card speaks the key');
     assert.equal(SA.vocab.get(k).es, m.intro.es);
   }
-  for (const t of [D.VAMOS, D.BRAVO, D.NUEVA]) assert.match(SA.vocab.keyForText(t) || '', /^phrase:/, t);
-  assert.equal(D.keyFor('Sin clave'), 'Sin clave', 'unknown text falls back to the plain text');
+  for (const t of [D.VAMOS, D.BRAVO, D.NUEVA]) {
+    assert.match(D.keyFor(t) || '', /^phrase:/, t);
+    assert.equal(SA.vocab.get(D.keyFor(t)).es, t);
+  }
+  assert.equal(D.keyFor('Sin clave'), null, 'unknown text has no key and is never spoken raw (AS-0649)');
+});
+
+test('data validation fails clearly when a mission intro or step line has no voice key (AS-0649)', () => {
+  const SA = loadGame(FILES.slice(0, 5));
+  const good = { id: 'zz', n: 99, es: 'Prueba', en: 'Test', icon: '⭐', intro: { es: '¡Vamos!', key: 'phrase:vamos', icon: '🙂' },
+    steps: [{ kind: 'find', line: { es: 'Toma una foto', key: 'phrase:paso-toma-una-foto', icon: '📷' } }], reward: { stars: 1 } };
+  const clone = (f) => { const m = JSON.parse(JSON.stringify(good)); f(m); return m; };
+  const reg = (m) => SA.data.register('missions', [m]);
+  assert.throws(() => reg(clone((m) => { delete m.intro.key; })), /intro\.key.*phrase:/);
+  assert.throws(() => reg(clone((m) => { delete m.steps[0].line.key; })), /steps\[0\]\.line\.key.*required/);
+  assert.throws(() => reg(clone((m) => { m.steps[0].line.key = 'phrase:no-existe'; })), /unknown vocab key/);
+  assert.throws(() => reg(clone((m) => { m.steps[0].line.key = 'part:cola'; })), /required/);
 });
 
 test('begin -> view is one card with the start button only (no next step)', () => {
   const { SA, rows } = setup();
   const D = SA.missionsDialogue;
   const v = D.view(D.begin(rows[0]));
-  assert.deepEqual(plain(v), { id: 'm1', title: 'Misión 1', icon: '⭐', line: { es: 'Línea 3.', icon: '🙂' }, key: 'Línea 3.', button: 'start', label: '¡Vamos!' });
+  assert.deepEqual(plain(v), { id: 'm1', title: 'Misión 1', icon: '⭐', line: { es: 'Línea 3.', key: 'phrase:test-linea', icon: '🙂' }, key: 'phrase:test-linea', button: 'start', label: '¡Vamos!' });
   assert.equal(D.advance, undefined);
   assert.equal(D.SIGUIENTE, undefined);
   assert.equal(D.EMPEZAR, undefined);

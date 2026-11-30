@@ -61,8 +61,8 @@ test('data: the mission goes crown -> invite two friends -> goTo the monkey tree
 
 test('data: validation rejects a bad friends spec', () => {
   const { SA } = setup();
-  const row = (friends) => ({ id: 'x', n: 9, es: 'X', en: 'X', icon: '🎉', intro: { es: 'Hola', icon: '🎉' }, friends,
-    steps: [{ kind: 'invite', animal: 'a', line: { es: 'Invita', icon: '🐰' } }], reward: { stars: 1 } });
+  const row = (friends) => ({ id: 'x', n: 9, es: 'X', en: 'X', icon: '🎉', intro: { es: 'Hola', key: 'phrase:vamos', icon: '🎉' }, friends,
+    steps: [{ kind: 'invite', animal: 'a', line: { es: 'Invita', key: 'phrase:vamos', icon: '🐰' } }], reward: { stars: 1 } });
   assert.throws(() => SA.data.register('missions', [row({ animals: [], tree: 't' })]), /friends\.animals/);
   assert.throws(() => SA.data.register('missions', [row({ animals: ['a'], tree: 'T t' })]), /friends\.tree/);
   assert.throws(() => SA.data.register('missions', [row({ animals: ['a'], tree: 't', say: 'x' })]), /friends\.say/);

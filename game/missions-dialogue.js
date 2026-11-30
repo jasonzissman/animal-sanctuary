@@ -12,21 +12,21 @@
  *       It shows on one strip with no button (it needs no press at all).
  *       markSeen() records every finished mission as celebrated in the save (missions.celebrated), so it plays once.
  *   SA.missionsDialogue.VAMOS / BRAVO / NUEVA   the short Spanish phrases.
- *   SA.missionsDialogue.keyFor(es) -> the vocab 'phrase:' key whose text is `es`, else `es` itself (AS-0496): what the views pass to
- *       SA.audio.say so the recorded clip plays. view().line.key and celebration().keys carry it; every shipped intro.es, VAMOS, BRAVO and
- *       NUEVA has a key in game/data/vocab.js (test/missions-dialogue.test.js), and scripts/voices.js records them (phrase group).
+ *   SA.missionsDialogue.keyFor(es) -> the vocab key of VAMOS / BRAVO / NUEVA (else null) (AS-0496, AS-0649): what the views pass to
+ *       SA.audio.say so the recorded clip plays. view().key is the intro line's own `key` (game/data/missions.js validates it) and
+ *       celebration().keys are BRAVO's and NUEVA's keys; scripts/voices.js records them (phrase group). Raw text is never spoken.
  */
 (function (root) {
   'use strict';
   var SA = root.SA;
 
   var VAMOS = '¡Vamos!', BRAVO = '¡Lo lograste!', NUEVA = '¡Nueva misión!';
+  // AS-0649: the spoken key of each fixed phrase (game/data/vocab.js); nothing here ever speaks raw text.
+  var KEYS = {};
+  KEYS[VAMOS] = 'phrase:vamos'; KEYS[BRAVO] = 'phrase:lograste'; KEYS[NUEVA] = 'phrase:nuevamision';
 
-  function keyFor(es) {
-    var k = null;
-    try { k = SA.vocab && SA.vocab.keyForText ? SA.vocab.keyForText(es) : null; } catch (e) { k = null; }
-    return k || es;
-  }
+  // The vocab key for one of the fixed phrases (VAMOS / BRAVO / NUEVA), else null.
+  function keyFor(es) { return Object.prototype.hasOwnProperty.call(KEYS, es) ? KEYS[es] : null; }
 
   function begin(row) {
     var l = row && row.intro;
@@ -36,7 +36,7 @@
 
   function view(state) {
     if (!state) return null;
-    return { id: state.id, title: state.title, icon: state.icon, line: state.line, key: keyFor(state.line.es), button: 'start', label: VAMOS };
+    return { id: state.id, title: state.title, icon: state.icon, line: state.line, key: state.line.key || null, button: 'start', label: VAMOS };
   }
 
   function create(opts) {

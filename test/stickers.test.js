@@ -5,7 +5,7 @@ import { loadGame } from './helpers/vm.js';
 // AS-0168: the sticker book (pure rows + queue), the Pegatinas tab of the album and the earn celebration.
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
   'game/save.js', 'game/album.js', 'game/photo.js', 'game/data/badges.js', 'game/badges.js', 'game/rescue-log.js', 'game/badges-board.js',
-  'game/stickers.js', 'game/ui/stickers-page.js', 'game/ui/sticker-pop.js', 'game/ui/album-view.js'];
+  'game/data/badge-vocab.js', 'game/word-sequence.js', 'game/data/names.js', 'game/names.js', 'game/name-voice.js', 'game/stickers.js', 'game/ui/stickers-page.js', 'game/ui/sticker-pop.js', 'game/ui/album-view.js'];
 
 function setup() {
   const events = [];
@@ -60,8 +60,10 @@ test('rows: earned first, then in progress, then grey; label has have/need and t
   assert.equal(c.dots, '', 'a big goal has no dot row');
   assert.equal(c.state, 'locked');
   assert.equal(JSON.stringify(fixed(SA).summary()), JSON.stringify({ earned: 1, total: 4 }));
-  assert.equal(fixed(SA).lines(a), '¡Amigo de las tortugas!');
-  assert.equal(fixed(SA).lines(null), '');
+  assert.equal(fixed(SA).speakKey(a), 'badge:amigo-de-las-tortugas', 'the celebration speaks the name key (AS-0649)');
+  assert.equal(fixed(SA).speakKey({ es: 'Primer rescate' }), 'badge:primer-rescate', 'a row without keys builds it from the name');
+  assert.equal(fixed(SA).speakKey(null), null);
+  assert.equal(fixed(SA).speakKey({}), null);
 });
 
 test('rows: a broken board gives an empty list, never an error', () => {
@@ -142,7 +144,7 @@ test('pop: sparkle + jingle at the start, the Spanish name spoken on landing, a 
   assert.match(badge.style.cssText, /pointer-events:none/, 'never eats a tap');
   assert.match(pop.element.style.cssText, /pointer-events:none/);
   pop.update(0.7);
-  assert.ok(log.includes('say:¡Amigo de las tortugas!'));
+  assert.ok(log.includes('say:badge:amigo-de-las-tortugas'));
   pop.update(1.4);
   assert.ok(log.includes('sfx:pop'));
   assert.equal(log.filter((l) => l.startsWith('say:')).length, 1, 'spoken once');
@@ -197,9 +199,9 @@ test('Pegatinas tab: earned and grey locked stickers with progress; tapping spea
   assert.ok(all.some((n) => /^🏅 Pegatinas \d+\/\d+$/.test(n.textContent)), 'title counts them: ' + all.map((n) => n.textContent).filter((t) => /Pegatinas/.test(t)).join('|'));
   const turtle = stickers.find((s) => s.attrs['aria-label'] === 'Amigo de las tortugas');
   turtle.fire('click');
-  assert.deepEqual(said, ['Amigo de las tortugas. Rescata 1 tortuga']);
+  assert.deepEqual(said, ['badge:amigo-de-las-tortugas', 'goal:rescata-1-tortuga']);
   grey.find((s) => s.attrs['aria-label'] === 'Amigo de las tortugas').fire('click');
-  assert.equal(said[1], 'Amigo de las tortugas. Rescata 5 tortugas');
+  assert.deepEqual(said.slice(2), ['badge:amigo-de-las-tortugas', 'goal:rescata-5-tortugas']);
   // back to the animals; opening straight on the stickers also works
   buttons.find((b) => b.textContent === '🐾 Animales').fire('click');
   assert.equal(v.tab(), 'animales');
@@ -217,4 +219,16 @@ test('stickers page: no DOM or no sticker module is a quiet no-op', () => {
   assert.equal(SA.stickersPage.fill(fakeDoc(), null).count, 0);
   const r = SA.stickersPage.fill(fakeDoc(), fakeDoc().createElement('div'), { english: true });
   assert.equal(r.count, SA.data.all('badges').filter((b) => !b.secret).length);
+});
+
+test('AS-0649: every sticker (badge) names a registered vocab key with its own Spanish name, and the celebration speaks it', () => {
+  const SA = setup();
+  const badges = SA.data.all('badges');
+  assert.ok(badges.length > 20);
+  for (const b of badges) {
+    const key = SA.stickers.speakKey({ id: b.id, es: b.es });
+    const v = SA.vocab.get(key);
+    assert.ok(v, 'no vocab key for sticker ' + b.id + ' (' + key + ')');
+    assert.equal(v.es, b.es, b.id);
+  }
 });

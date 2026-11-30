@@ -6,7 +6,7 @@
 //   - a call such as sayOf('give'): the helper must be in KEY_HELPERS (it returns a key);
 //   - a plain identifier / member path: its last name must look like a key holder (key, keys, voice, ...);
 //   - anything else must be listed in KEY_CARRIERS (carries a key inside another value) or PENDING (raw text).
-// PENDING is the to-do list for slices 2/3 of AS-0645: remove an entry when its site speaks a key. A PENDING or
+// PENDING (raw text) is empty since AS-0649 and must stay so. A PENDING or
 // KEY_CARRIERS entry that no longer matches any call fails the test, so the lists never go stale.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -50,23 +50,9 @@ const KEY_CARRIERS = [
   { file: 'game/name-voice.js', arg: 'w.text', reason: 'a typed custom pet name (free text, never a key); everything around it is a key' },
 ];
 
-// Raw Spanish text still handed to say(): the speech engine falls back to speechSynthesis for these. Each one
-// needs a vocab key in a later slice of AS-0645 (then delete the entry).
-const PENDING = [
-  // Spoken after the picked animal's own word: SA.names.greeting() builds '¡Hola, <name>!' from a player-chosen name.
-  { file: 'game/main.js', arg: 'text', reason: 'name greeting built at run time (names are free text), no key' },
-  // Step lines: lineKey()/keyFor() return the phrase key when the line's text is registered, else the raw text.
-  { file: 'game/mission-pill.js', arg: 'text', reason: 'wrapper for lineKey(l), which falls back to the raw step line (l.es) when it has no phrase key' },
-  // Badge and sticker names.
-  { file: 'game/ui/stickers-page.js', arg: 'r.say || r.name', reason: 'sticker row has no vocab key; speaks its name' },
-  { file: 'game/ui/sticker-pop.js', arg: 'text', reason: 'wrapper: forwards the sticker celebration line (raw)' },
-  { file: 'game/ui/sticker-pop.js', arg: 'stickers.lines(cur)', reason: "'¡Amigo de las tortugas!' built from the sticker name" },
-  // Friends board, album facts, clues and care tasks.
-  { file: 'game/ui/album-view.js', arg: 'f.text', reason: 'album fact button speaks its raw Spanish text' },
-  { file: 'game/ui/prompt.js', arg: 'r.clue.text', reason: 'a generated clue sentence (gender/number agreeing), no key per clue yet' },
-  { file: 'game/ui/care-flow.js', arg: 'task.text', reason: 'the care task phrase, raw text' },
-  { file: 'game/ui/care-flow.js', arg: 't.text', reason: 'the care task phrase, raw text' },
-];
+// Raw Spanish text still handed to say(). AS-0649 emptied it: every say() site speaks a vocab key, so this list stays EMPTY. The one
+// documented non-key exception (a typed pet name) lives in KEY_CARRIERS above. Do not add entries: add the vocab key instead.
+const PENDING = [];
 
 // ---- scanner ------------------------------------------------------------------------------------------------
 

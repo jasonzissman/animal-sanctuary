@@ -489,7 +489,8 @@ test('the card shows find, then each help task with its icon, then the photo car
   assert.equal(cards[1][0], 'care', 'the first help task has its own card');
   assert.ok(cards[1][1].text && cards[1][1].icon);
   assert.equal(cards[1][1].camera, undefined);
-  assert.ok(said.includes(cards[1][1].text), 'its text is spoken');
+  for (let i = 0; i < 30 && timers.length; i++) timers.splice(0).forEach((fn) => fn());   // the task is spoken as keys, word after word (AS-0649)
+  assert.ok(said.includes('phrase:cuida-cepilla') || said.some((k) => /^(phrase:cuida-|number:)/.test(k)), 'its words are spoken');
   for (let i = 0; i < 2; i++) {          // finish both help tasks the way the care flow does
     careFlow.active() && flow.onCareDone({ taskId: mission.current().tasks.find((x) => !x.done).id });
   }

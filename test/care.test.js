@@ -189,19 +189,25 @@ function flowSetup(rngValue = 0) {
   return { ...t, flow, calls, timers, done: () => done, names: () => calls.map((c) => c[0]) };
 }
 
+// Runs the pending timers (the word sequence's steps and safety waits) until none are left.
+const drain = (timers) => { for (let i = 0; i < 30 && timers.length; i++) timers.splice(0).forEach(([fn]) => fn()); };
+
 test('flow: offer shows the prompt, speaks it, zooms in and makes the part rub-able', () => {
   const f = flowSetup();
   assert.equal(f.flow.offer('conejo', true, 'cepillar'), true);
   const task = f.care.current();
   assert.ok(f.calls.some((c) => c[0] === 'show' && c[1] === task));
-  assert.ok(f.calls.some((c) => c[0] === 'say' && c[1] === task.text));
+  drain(f.timers);       // AS-0649: the prompt is spoken as its vocab keys (verb phrase, then the part), word after word
+  assert.deepEqual(f.calls.filter((c) => c[0] === 'say').map((c) => c[1]), [...task.words]);
+  assert.deepEqual([...task.words], ['phrase:cuida-cepilla', 'part:' + task.part]);
   assert.ok(f.calls.some((c) => c[0] === 'showCare' && c[1].text === task.text));
   assert.equal(f.SA.picking.isRubTarget({ animalId: 'conejo', part: task.part }), true);
   assert.equal(f.SA.picking.isRubTarget({ animalId: 'conejo', part: 'ojos' }), false);
   assert.equal(f.flow.active(), true);
   f.calls.length = 0;
   f.flow.replay();
-  assert.deepEqual(f.calls, [['say', task.text]]);
+  drain(f.timers);
+  assert.deepEqual(f.calls, [...task.words].map((k) => ['say', k]));
 });
 
 test('flow: brushing sparkles, wrong boings with its name, finish celebrates then calls onDone', () => {
@@ -350,4 +356,13 @@ test('care fx: a tangled wing shows leaf bits on ONE wing, tells ambient the bir
   fx.hide();
   assert.equal(group.children.length, before);
   assert.deepEqual(calls.slice(-1)[0], ['release', id + '#0']);
+});
+
+test('AS-0649: a care task without a voice key (or with one for other words) is rejected with a clear error', () => {
+  const SA = loadGame(FILES);
+  const base = { id: 'zz', kind: 'cepillar', action: 'cepillar', prompt: 'Cepilla {part}', rubs: 3, spotsPerRub: 2, chance: 0.5, parts: ['pelo'] };
+  assert.throws(() => SA.data.register('careTasks', [{ ...base }]), /voice.*required.*phrase:/);
+  assert.throws(() => SA.data.register('careTasks', [{ ...base, voice: 'phrase:cuida-acaricia' }]), /voice.*speaks .Acaricia./);
+  assert.doesNotThrow(() => SA.data.register('careTasks', [{ ...base, voice: 'phrase:cuida-cepilla' }]));
+  for (const d of SA.data.all('careTasks').filter((t) => t.kind !== 'alimentar')) assert.ok(SA.vocab.get(d.voice), d.id);
 });

@@ -1068,7 +1068,12 @@
     ['caparazon', 'el caparazón'], ['cuernos', 'los cuernos'], ['aletas', 'las aletas'], ['plumas', 'las plumas'],
     ['nariz', 'la nariz'], ['joroba', 'la joroba'], ['mejillas', 'las mejillas'],
     ['pelo', 'el pelo'], ['barriga', 'la barriga'], ['cresta', 'la cresta'], ['cuello', 'el cuello'],
-    ['manchas', 'las manchas'], ['garras', 'las garras']].forEach(function (p) { add('part', p[0], p[1]); });
+    ['manchas', 'las manchas'], ['garras', 'las garras']].forEach(function (p) {
+    add('part', p[0], p[1]);
+    // AS-0649: the bare noun without its article ('patas', 'orejas'), spoken inside clues like "cuatro patas" / "con orejas largas"
+    // so the audio matches the on-screen clue text (clues.js bareNoun).
+    add('partbare', p[0], p[1].split(' ').slice(1).join(' '));
+  });
 
   [['conejo', 'el conejo'], ['pato', 'el pato'], ['tortuga', 'la tortuga'], ['mono', 'el mono'],
     ['tucan', 'el tucán'], ['rana', 'la rana'], ['camello', 'el camello'], ['serpiente', 'la serpiente'],
@@ -1078,7 +1083,10 @@
     ['cabra', 'la cabra'], ['aguila', 'el águila'], ['raton', 'el ratón chispa'],
     ['cerda', 'la cerda'], ['cerdito', 'el cerdito'], ['patito', 'el patito'], ['perrito', 'el perrito'],
     ['ratoncampo', 'el ratón de campo'], ['ratoncito', 'el ratoncito'], ['conejito', 'el conejito'],
-    ['buho', 'el búho'], ['murcielago', 'el murciélago']].forEach(function (a) { add('animal', a[0], a[1]); });
+    ['buho', 'el búho'], ['murcielago', 'el murciélago']].forEach(function (a) {
+    add('animal', a[0], a[1]);
+    add('animalbare', a[0], a[1].split(' ').slice(1).join(' '));   // AS-0649: the name after "al" / "a la" in a feed ask ("al conejo")
+  });
 
   // Things a mission carries or visits (AS-0313): spoken when the egg is picked up and when it rests in the nest.
   add('thing', 'huevo', 'el huevo', 'the egg');
@@ -1200,6 +1208,10 @@
   add('number', 'un', 'un');
   add('number', 'una', 'una');
   add('phrase', 'y', 'y');
+  // AS-0649: the feed ask "Dale <count> <food> al conejo / a la rana" is spoken whole, word by word (care.js startFeed).
+  add('phrase', 'dale', 'Dale', 'Give');
+  add('phrase', 'al', 'al', 'to the');
+  add('phrase', 'ala', 'a la', 'to the');
 
   // Census phrases (AS-0340): "tres animales grises, dos que nadan y uno que salta". Plural verbs agree with "animales"
   // (the singular verbs are the movement: keys above); diet adjectives get all four agreeing forms under adj:.
@@ -1349,6 +1361,13 @@
   add('phrase', 'hola', '¡Hola!', 'Hello!');
   add('phrase', 'ninguno', 'Ninguno', 'None');
 
+  // AS-0649: the verb part of each care task's prompt (game/data/care.js `voice`); the task is spoken as this phrase + the part's key
+  // ('Cepilla' + 'el pelo'), so the spoken words equal the shown prompt. The feed ask is spoken as its number/food keys (care.js words).
+  add('phrase', 'cuida-dale-agua-a', 'Dale agua a', 'Give water to');
+  add('phrase', 'cuida-cepilla', 'Cepilla', 'Brush');
+  add('phrase', 'cuida-acaricia', 'Acaricia', 'Pet');
+  add('phrase', 'cuida-quita-la-hoja-de', 'Quita la hoja de', 'Take the leaf off');
+  add('phrase', 'cuida-quita-la-espina-de', 'Quita la espina de', 'Pull the thorn out of');
   SA.data.register('vocab', items);
   SA.vocab = {
     // Vocab key of the phrase: entry whose Spanish text is exactly `es` (a mission step line), or null. Lets the pill speak a recorded clip.
@@ -1802,7 +1821,7 @@
           consider(out, animals, {
             key: t.id + ':' + k + ':' + adj.id, templateId: t.id, type: t.type, part: k,
             text: t.lead.es + ' ' + bareNoun(part) + ' ' + word,
-            vocabKeys: [t.lead.key, 'part:' + k, 'adj:' + word]
+            vocabKeys: [t.lead.key, 'partbare:' + k, 'adj:' + word]
           }, [{ kind: 'length', part: k, min: adj.min, max: adj.max }]);
         });
       });
@@ -1960,7 +1979,7 @@
           if (!C.matchesLength(animal, e.part, adj)) return;
           var word = C.inflect(adj, part.gender, part.number);
           out.push({ id: 'len:' + e.part + ':' + adj.id, group: 'part', part: e.part, text: noun + ' ' + word,
-            vocabKeys: ['part:' + e.part, 'adj:' + word],
+            vocabKeys: ['partbare:' + e.part, 'adj:' + word],
             m: { kind: 'length', part: e.part, min: adj.min, max: adj.max },
             test: function (a) { return C.matchesLength(a, e.part, adj); } });
         });
@@ -1968,7 +1987,7 @@
       var word = numberWord(e.count);
       if (e.count >= 2 && part.number === 'pl' && word) {
         out.push({ id: 'cnt:' + e.part + ':' + e.count, group: 'part', part: e.part, count: true, text: word + ' ' + noun,
-          vocabKeys: ['number:' + e.count, 'part:' + e.part],
+          vocabKeys: ['number:' + e.count, 'partbare:' + e.part],
           m: { kind: 'count', part: e.part, count: e.count },
           test: function (a) { var x = C.partEntry(a, e.part); return !!x && x.count === e.count; } });
       }
@@ -17928,6 +17947,16 @@
     var later = o.later || function (fn, ms) { return typeof root.setTimeout === 'function' ? root.setTimeout(fn, ms) : null; };
 
     function say(key) { try { if (audio && audio.say) audio.say(key); } catch (e) { /* silent */ } }
+    // AS-0649: a clue is spoken as its vocab keys, one clip after another (clue.vocabKeys: lead phrase, part, adjective...), never as raw text.
+    var clueSeq = null;
+    function sayClue(clue) {
+      if (clueSeq) { clueSeq.cancel(); clueSeq = null; }
+      var keys = clue && clue.vocabKeys;
+      if (!keys || !keys.length || !audio || !audio.say) return;
+      if (!SA.wordSeq) { keys.forEach(function (k) { say(k); }); return; }
+      clueSeq = SA.wordSeq.play(keys, { later: later, pauseMs: 80,
+        say: function (k, done) { try { audio.say(k, done); } catch (e) { if (done) done(); } } });
+    }
     function sfx(name) { try { if (audio && audio.sfx) audio.sfx(name); } catch (e) { /* silent */ } }
 
     var biomeFx = o.biomeFx || null;    // optional { show(biomeId), hide() }: the second-stage biome glow
@@ -17959,7 +17988,7 @@
       var r = game.start();
       if (!r) { view.clear(); return null; }
       view.showRound({ text: r.clue.text, icon: iconFor(r.answerId), hintShown: r.hintShown, stars: SA.save.get().stars, camera: false });
-      say(r.clue.text);
+      sayClue(r.clue);
       if (biomeFx) biomeFx.hide();
       scheduleHint(r, AUTO_HINT_MS / 1000);
       return r;
@@ -17997,6 +18026,7 @@
         view.shake();
       } else if (res.status === 'correct') {
         if (biomeFx) biomeFx.hide();
+        if (clueSeq) { clueSeq.cancel(); clueSeq = null; }   // a clue still being spoken stops when the answer is found
         sfx('chime');
         if (fx) fx.play(res.animalId, 'boing');
         view.celebrate({ icon: iconFor(res.animalId), stars: res.stars });
@@ -18012,7 +18042,7 @@
     function replay() {
       if (care && care.active()) { care.replay(); return; }
       var r = game.current();
-      if (r) say(r.clue.text);
+      if (r) sayClue(r.clue);
     }
 
     function hint() {
@@ -21344,6 +21374,7 @@
  *               the prompt starts with the action's imperative ("Quita la espina de las patas", "Cepilla el pelo")
  *   parts       part keys the task may pick (the animal must actually have one of them)
  *   prompt      short Spanish prompt; "{part}" becomes the part's label with its article ("las patas")
+ *   voice       (not 'alimentar') vocab key of the prompt's words before "{part}" ('phrase:cuida-cepilla'); the task is spoken as voice + 'part:<key>' (AS-0649)
  *   rubs        rubs/taps on the part needed to finish
  *   spotsPerRub spots drawn per rub (each rub clears this many)
  *   chance      0..1 probability that a care task follows a correct Scout & Spot pick
@@ -21376,6 +21407,10 @@
     });
     if (typeof t.prompt !== 'string' || t.prompt.indexOf('{part}') < 0) fail('prompt', 'must contain "{part}"');
     if (t.prompt.indexOf(action.verb.imperative + ' ') !== 0) fail('prompt', 'must start with the action verb "' + action.verb.imperative + '"');
+    // AS-0649: `voice` = the vocab key of the prompt's words before "{part}" (the task is spoken as voice + the part's key, never raw text).
+    var vo = typeof t.voice === 'string' ? SA.data.get('vocab', t.voice) : null;
+    if (!vo) fail('voice', 'is required: the "phrase:" vocab key of ' + JSON.stringify(t.prompt.split('{part}')[0].trim()) + ' (game/data/vocab.js)');
+    if (vo.es !== t.prompt.split('{part}')[0].trim()) fail('voice', 'speaks ' + JSON.stringify(vo.es) + ' but the prompt starts ' + JSON.stringify(t.prompt.split('{part}')[0].trim()));
     if (!Number.isInteger(t.rubs) || t.rubs < 1 || t.rubs > 10) fail('rubs', 'must be an integer from 1 to 10');
     if (t.kind === 'beber' && t.rubs !== 1) fail('rubs', 'a drink task is one tap on the part (rubs must be 1)');
     if (!Number.isInteger(t.spotsPerRub) || t.spotsPerRub < 1 || t.spotsPerRub > 4) fail('spotsPerRub', 'must be an integer from 1 to 4');
@@ -21402,17 +21437,17 @@
   SA.data.register('careTasks', [
     // `action` names the tool action (game/data/actions.js) that does the task: the right item on the right part progresses it.
     // Thirst: la botella on the head gives one drink (a single tap); the need "sed" (game/data/needs.js) starts it.
-    { id: 'darbeber', kind: 'beber', action: 'darbeber', prompt: 'Dale agua a {part}', rubs: 1, spotsPerRub: 1, chance: 0.5,
+    { id: 'darbeber', kind: 'beber', action: 'darbeber', prompt: 'Dale agua a {part}', voice: 'phrase:cuida-dale-agua-a', rubs: 1, spotsPerRub: 1, chance: 0.5,
       parts: ['cabeza'], biomes: ['desierto', 'selva'] },   // the 💧 appears only in warm/dry biomes (same list as the need "sed")
-    { id: 'cepillar', kind: 'cepillar', action: 'cepillar', prompt: 'Cepilla {part}', rubs: 3, spotsPerRub: 2, chance: 0.5,
+    { id: 'cepillar', kind: 'cepillar', action: 'cepillar', prompt: 'Cepilla {part}', voice: 'phrase:cuida-cepilla', rubs: 3, spotsPerRub: 2, chance: 0.5,
       parts: ['pelo'] },
-    { id: 'acariciar', kind: 'acariciar', action: 'acariciar', prompt: 'Acaricia {part}', rubs: 3, spotsPerRub: 1, chance: 0.5,
+    { id: 'acariciar', kind: 'acariciar', action: 'acariciar', prompt: 'Acaricia {part}', voice: 'phrase:cuida-acaricia', rubs: 3, spotsPerRub: 1, chance: 0.5,
       parts: ['barriga'] },
     // Tangled wing: a leaf is stuck on one of the bird's alas; a few tugs (Space on the wing, empty hands) pull it off.
-    { id: 'desenredar', kind: 'desenredar', action: 'desenredar', prompt: 'Quita la hoja de {part}', rubs: 3, spotsPerRub: 1, chance: 0.5,
+    { id: 'desenredar', kind: 'desenredar', action: 'desenredar', prompt: 'Quita la hoja de {part}', voice: 'phrase:cuida-quita-la-hoja-de', rubs: 3, spotsPerRub: 1, chance: 0.5,
       parts: ['alas'] },
     // Thorn in a paw: the animal limps; two tugs (Space on the paw, empty hands) pull the thorn out.
-    { id: 'quitarespina', kind: 'espina', action: 'quitarespina', prompt: 'Quita la espina de {part}', rubs: 2, spotsPerRub: 1, chance: 0.5,
+    { id: 'quitarespina', kind: 'espina', action: 'quitarespina', prompt: 'Quita la espina de {part}', voice: 'phrase:cuida-quita-la-espina-de', rubs: 2, spotsPerRub: 1, chance: 0.5,
       parts: ['patas'] },
     // Feed: {count} is a number word (una/un for 1), {food} the plural noun, {animal} "al conejo" / "a la tortuga".
     // minCount..easyMax counts at scaffold level 1, minCount..maxCount from level 2. The tray holds the asked food,
@@ -21523,10 +21558,10 @@
  *       items: [{ food, count, given }], words: [vocabKeys], text: 'Dale tres fresas al conejo' }; the tray holds the
  *       asked food(s) plus any other active foods (AS-0155: fresa is the only active food in game/data/foods.js, so the
  *       tray is just ['fresa'] and an animal whose diet has no food, carnívoro/insectívoro, never gets a feed task).
- *       `count`/`given` are totals over `items`; `words` are the vocab keys of the asked phrase ("number:3",
- *       "foodpl:fresa"). Counts are 1-3 at scaffold level 1, 1-5 at level 2, and 1-8 at level 3+, which can also ask two
+ *       `count`/`given` are totals over `items`; `words` are the vocab keys of the whole asked phrase, spoken in order
+ *       ("phrase:dale", "number:3", "foodpl:fresa", "phrase:al", "animalbare:conejo"; "phrase:ala" before a feminine name). Counts are 1-3 at scaffold level 1, 1-5 at level 2, and 1-8 at level 3+, which can also ask two
  *       different foods once more than one food is active: 'Dale dos fresas y una zanahoria al conejo'
- *       (words: number:2 foodpl:fresa phrase:y number:una foodsg:zanahoria).
+ *       (words: phrase:dale number:2 foodpl:fresa phrase:y number:una foodsg:zanahoria phrase:al animalbare:conejo).
  *   care.feed(foodId, hand?) -> { status: 'ignored' | 'wrong' | 'fed' | 'done', ... }
  *       Only the asked food(s) count. 'fed' carries `given`/`remaining` (totals); the task completes (star,
  *       round.complete) only when every asked item has exactly its count. Any other food, or one too many of an
@@ -21633,12 +21668,14 @@
       // Feminine nouns that start with a stressed "á" take "el" (el águila), so "al águila", not "a la águila".
       var who = (animal.name.gender === 'f' && !/^á/.test(animal.name.es) ? 'a la ' : 'al ') + animal.name.es;
       // Each ask is "<count> <noun>" with the count agreeing in gender, the noun singular for 1; asks are joined by "y".
-      var words = [], phrases = [];
+      // AS-0649: the whole ask is spoken as keys: "Dale" + the counts and foods + "al" / "a la" + the animal's bare name.
+      var words = ['phrase:dale'], phrases = [];
       items.forEach(function (it, i) {
         var f = asked[i], keys = [countKey(it.count, f.label.gender), (it.count === 1 ? 'foodsg:' : 'foodpl:') + f.id];
         phrases.push(keys.map(vocabEs).join(' '));
         words = words.concat(i ? ['phrase:y'] : [], keys);
       });
+      words.push(who.indexOf('a la ') === 0 ? 'phrase:ala' : 'phrase:al', 'animalbare:' + animal.id);
       var text = def.prompt.replace('{count} {food}', phrases.join(' y ')).replace('{animal}', who);
       var total = items.reduce(function (n, it) { return n + it.count; }, 0);
       seq += 1;
@@ -21656,7 +21693,7 @@
       var action = SA.data.get('actions', def.action);
       return { id: 'c' + seq + ':' + animal.id + ':' + part, taskId: def.id, kind: def.kind, animalId: animal.id, part: part,
         action: action.id, item: action.item, sfx: action.sfx, reaction: action.reaction, cue: action.cue || null, tangled: action.cue === 'tangled',
-        text: def.prompt.replace('{part}', SA.data.get('parts', part).label.es), rubs: def.rubs, remaining: def.rubs,
+        text: def.prompt.replace('{part}', SA.data.get('parts', part).label.es), words: [def.voice, 'part:' + part], rubs: def.rubs, remaining: def.rubs,
         spots: def.rubs * def.spotsPerRub, spotsPerRub: def.spotsPerRub, misses: 0, done: false };
     }
 
@@ -22017,10 +22054,11 @@
  *   n       1-based position in the ordered list; rows are contiguous (1, 2, 3...). Mission n unlocks when n-1 is done.
  *   es, en  short title ('¿Dónde está mamá?'); en is scaffolding only
  *   icon    short emoji
- *   intro   ONE line on the start card (AS-0220): { es, icon, en? }; es <= 4 words with correct gender/number, icon is the
+ *   intro   ONE line on the start card (AS-0220): { es, key, icon, en? }; es <= 4 words with correct gender/number, key (AS-0649) is the 'phrase:' vocab key spoken for it, icon is the
  *           picture shown with it, en is the optional English toggle text. One press of "¡Vamos!" starts the mission.
  *   steps   ordered step objects { kind: 'find'|'help'|'follow'|..., line, ... }; the runner (AS-0178) owns the kinds' fields.
- *           line (required, AS-0223): { es, icon, en? } the ONE short line the prompt pill shows and speaks on that step;
+ *           line (required, AS-0223): { es, key, icon, en? } the ONE short line the prompt pill shows and speaks on that step; key (required,
+ *           AS-0649) is the 'phrase:' vocab key whose text equals es: what is SPOKEN (a recorded clip, never raw text);
  *           es <= 4 words with correct gender/number ('Llévalo con mamá'), icon is the picture beside it.
  *           at (optional, AS-0233): 'baby' | 'mama', which spawned animal is this step's world target (game/mission-spawn.js).
  *   keeps   optional [item id] (AS-0487): 'find' items the mission hands over that no step names; with the steps' own `item`s they decide what
@@ -22104,6 +22142,15 @@
   var fail = SA.data.fail;
   var MAX_WORDS = 4;
 
+  // AS-0649: a spoken line carries its vocab key. Fails when the key is missing, is not a 'phrase:' key, or (once vocab is loaded) is unknown.
+  // (test/missions-dialogue.test.js and test/mission-pill.test.js check that every shipped key's text equals its line.)
+  function checkKey(l, f) {
+    if (typeof l.key !== 'string' || l.key.indexOf('phrase:') !== 0) fail(f + '.key', 'is required: the "phrase:" vocab key spoken for ' + JSON.stringify(l.es) + ' (add it to game/data/vocab.js)');
+    var v;
+    try { v = SA.data.get('vocab', l.key); } catch (e) { v = undefined; }   // vocab not loaded (a test of this file alone): skip the cross-check
+    if (v === null) fail(f + '.key', 'unknown vocab key ' + JSON.stringify(l.key));
+  }
+
   function validateMission(m) {
     if (!/^[a-z][a-z0-9-]*$/.test(m.id)) fail('id', 'must be lowercase ASCII letters, digits or "-"');
     if (typeof m.n !== 'number' || m.n < 1 || m.n !== Math.floor(m.n)) fail('n', 'must be a whole number >= 1');
@@ -22116,6 +22163,7 @@
     if (l.es.trim().split(/\s+/).length > MAX_WORDS) fail('intro.es', 'must be at most ' + MAX_WORDS + ' words (kids do not read walls of text)');
     if (typeof l.icon !== 'string' || !l.icon.trim() || l.icon.length > 8) fail('intro.icon', 'must be a short emoji for the picture card');
     if (l.en !== undefined && (typeof l.en !== 'string' || !l.en.trim())) fail('intro.en', 'must be a non-empty string when present');
+    checkKey(l, 'intro');
     if (!Array.isArray(m.steps) || !m.steps.length) fail('steps', 'must be a non-empty array');
     m.steps.forEach(function (s, i) {
       var f = 'steps[' + i + ']';
@@ -22126,6 +22174,7 @@
       if (t.es.trim().split(/\s+/).length > MAX_WORDS) fail(f + '.line.es', 'must be at most ' + MAX_WORDS + ' words (kids do not read walls of text)');
       if (typeof t.icon !== 'string' || !t.icon.trim() || t.icon.length > 8) fail(f + '.line.icon', 'must be a short emoji for the pill');
       if (t.en !== undefined && (typeof t.en !== 'string' || !t.en.trim())) fail(f + '.line.en', 'must be a non-empty string when present');
+      checkKey(t, f + '.line');
       if (s.at !== undefined && s.at !== 'baby' && s.at !== 'mama') fail(f + '.at', 'must be "baby" or "mama" when present');
       if (s.at !== undefined && !m.spawn) fail(f + '.at', 'needs the mission to declare a spawn');
     });
@@ -22322,72 +22371,72 @@
   SA.data.register('missions', [
     // Mission 1 (AS-0173 builds it): a lost piglet follows you to mamá cerda. Later rows are added by their own tickets.
     { id: 'mama', n: 1, es: '¿Dónde está mamá?', en: 'Where is mama?', icon: '🐷',
-      intro: { es: '¡Ayuda al cerdito!', en: 'Help the piglet!', icon: '🐷' },
+      intro: { es: '¡Ayuda al cerdito!', key: 'phrase:intro-ayuda-al-cerdito', en: 'Help the piglet!', icon: '🐷' },
       spawn: { baby: 'cerdito', mama: 'cerda', minApart: 24 },   // the map is 2x (AS-0249): finding mamá takes a longer walk
-      steps: [{ kind: 'find', target: 'cerdito', at: 'baby', line: { es: 'Busca al cerdito', icon: '🐷', en: 'Find the piglet' } },
-        { kind: 'follow', animal: 'cerdito', at: 'mama', line: { es: 'Llévalo con mamá', icon: '🐖', en: 'Take him to mama' } },
-        { kind: 'photo', at: 'mama', line: { es: 'Toma una foto', icon: '📷', en: 'Take a photo' } }],
+      steps: [{ kind: 'find', target: 'cerdito', at: 'baby', line: { es: 'Busca al cerdito', key: 'phrase:paso-busca-al-cerdito', icon: '🐷', en: 'Find the piglet' } },
+        { kind: 'follow', animal: 'cerdito', at: 'mama', line: { es: 'Llévalo con mamá', key: 'phrase:paso-llevalo-con-mama', icon: '🐖', en: 'Take him to mama' } },
+        { kind: 'photo', at: 'mama', line: { es: 'Toma una foto', key: 'phrase:paso-toma-una-foto', icon: '📷', en: 'Take a photo' } }],
       reward: { stars: 2 } },
     // Mission 2 (AS-0313, slice 1 of AS-0181): a lost egg lies near a duck's nest by the pond; pick it up and set it in the nest.
     // The egg and nest are placed by game/mission-carry.js from `carry`; the steps are the generic carry / deliver kinds.
     { id: 'huevo', n: 2, es: 'El huevo perdido', en: 'The lost egg', icon: '🥚',
-      intro: { es: '¡Salva el huevo!', en: 'Save the egg!', icon: '🥚' },
+      intro: { es: '¡Salva el huevo!', key: 'phrase:intro-salva-el-huevo', en: 'Save the egg!', icon: '🥚' },
       // AS-0315: `hatch` = the placed egg cracks after `seconds` and `baby` appears next to `mama` (game/mission-hatch.js).
       carry: { item: 'huevo', to: 'nido', near: 'pond', hatch: { baby: 'patito', mama: 'pato', seconds: 5 } },
-      steps: [{ kind: 'carry', item: 'huevo', fragile: true, line: { es: 'Recoge el huevo', icon: '🥚', en: 'Pick up the egg' } },
-        { kind: 'deliver', item: 'huevo', to: 'nido', line: { es: 'Llévalo al nido', icon: '🪺', en: 'Take it to the nest' } },
-        { kind: 'hatch', item: 'huevo', line: { es: 'Espera un poquito', icon: '⏳', en: 'Wait a little' } },
-        { kind: 'photo', target: 'patito', line: { es: 'Foto de la familia', icon: '📷', en: 'Family photo' } }],
+      steps: [{ kind: 'carry', item: 'huevo', fragile: true, line: { es: 'Recoge el huevo', key: 'phrase:paso-recoge-el-huevo', icon: '🥚', en: 'Pick up the egg' } },
+        { kind: 'deliver', item: 'huevo', to: 'nido', line: { es: 'Llévalo al nido', key: 'phrase:paso-llevalo-al-nido', icon: '🪺', en: 'Take it to the nest' } },
+        { kind: 'hatch', item: 'huevo', line: { es: 'Espera un poquito', key: 'phrase:paso-espera-un-poquito', icon: '⏳', en: 'Wait a little' } },
+        { kind: 'photo', target: 'patito', line: { es: 'Foto de la familia', key: 'phrase:paso-foto-de-la-familia', icon: '📷', en: 'Family photo' } }],
       reward: { stars: 2 } },
     // Mission 3 (AS-0319, slice 2 of AS-0182): a puppy is stranded on a rock in the river. Push the fallen log across the water so it
     // locks as a bridge, then walk over it to the rock. game/mission-log.js places the rock, puppy and log from `river`.
     { id: 'rio', n: 3, es: 'Rescate en el río', en: 'River rescue', icon: '🐶',
-      intro: { es: '¡Salva al perrito!', en: 'Save the puppy!', icon: '🐶' },
+      intro: { es: '¡Salva al perrito!', key: 'phrase:intro-salva-al-perrito', en: 'Save the puppy!', icon: '🐶' },
       // AS-0320: `bank` is where the puppy is set down (a towel lies there), `rubs` the brush strokes (el cepillo, AS-0455) that dry it, `action` the care action used.
       river: { animal: 'perrito', rock: 'roca', log: 'tronco', bank: 'orilla', rubs: 3, action: 'cepillar' },
-      steps: [{ kind: 'push', item: 'tronco', line: { es: 'Empuja el tronco', icon: '🪵', en: 'Push the log' } },
-        { kind: 'goTo', place: 'roca', line: { es: 'Cruza el río', icon: '🌊', en: 'Cross the river' } },
-        { kind: 'carry', item: 'perrito', line: { es: 'Recoge al perrito', icon: '🐶', en: 'Pick up the puppy' } },
-        { kind: 'deliver', item: 'perrito', to: 'orilla', line: { es: 'Llévalo a la orilla', icon: '🏞️', en: 'Take it to the bank' } },
-        { kind: 'dry', item: 'perrito', line: { es: 'Cepilla al perrito', icon: '🪮', en: 'Brush the puppy' } },
+      steps: [{ kind: 'push', item: 'tronco', line: { es: 'Empuja el tronco', key: 'phrase:paso-empuja-el-tronco', icon: '🪵', en: 'Push the log' } },
+        { kind: 'goTo', place: 'roca', line: { es: 'Cruza el río', key: 'phrase:paso-cruza-el-rio', icon: '🌊', en: 'Cross the river' } },
+        { kind: 'carry', item: 'perrito', line: { es: 'Recoge al perrito', key: 'phrase:paso-recoge-al-perrito', icon: '🐶', en: 'Pick up the puppy' } },
+        { kind: 'deliver', item: 'perrito', to: 'orilla', line: { es: 'Llévalo a la orilla', key: 'phrase:paso-llevalo-a-la-orilla', icon: '🏞️', en: 'Take it to the bank' } },
+        { kind: 'dry', item: 'perrito', line: { es: 'Cepilla al perrito', key: 'phrase:paso-cepilla-al-perrito', icon: '🪮', en: 'Brush the puppy' } },
         // AS-0321: the dry puppy wags its tail; a photo of it ends the mission (and earns the sticker).
-        { kind: 'photo', target: 'perrito', line: { es: 'Foto del perrito', icon: '📷', en: 'Puppy photo' } }],
+        { kind: 'photo', target: 'perrito', line: { es: 'Foto del perrito', key: 'phrase:paso-foto-del-perrito', icon: '📷', en: 'Puppy photo' } }],
       reward: { stars: 2 } },
     // Mission 4 (AS-0326, slice 1 of AS-0183): the monkey's birthday. Collect 3 bananas in the selva (game/mission-bananas.js scatters them
     // only while this mission runs), then ask the scientist for the flower crown. Inviting friends, the party and the photo come later.
     { id: 'fiesta', n: 4, es: 'La fiesta del mono', en: "The monkey's party", icon: '🎂',
-      intro: { es: '¡Feliz cumpleaños, mono!', en: 'Happy birthday, monkey!', icon: '🐵' },
+      intro: { es: '¡Feliz cumpleaños, mono!', key: 'phrase:intro-feliz-cumpleanos-mono', en: 'Happy birthday, monkey!', icon: '🐵' },
       bananas: { item: 'platano', n: 3, biome: 'selva' },
       friends: { animals: ['conejo', 'ciervo'], tree: 'arbol-mono', monkey: 'mono', biome: 'selva', friendBiome: 'bosque', say: ['thing:fiesta', 'thing:regalo'] },
-      steps: [{ kind: 'collect', item: 'platano', n: 3, line: { es: 'Recoge 3 plátanos', icon: '🍌', en: 'Pick up 3 bananas' } },
-        { kind: 'talk', who: 'scientist', gives: 'corona', line: { es: 'Pide la corona', icon: '👑', en: 'Ask for the crown' } },
+      steps: [{ kind: 'collect', item: 'platano', n: 3, line: { es: 'Recoge 3 plátanos', key: 'phrase:paso-recoge-3-platanos', icon: '🍌', en: 'Pick up 3 bananas' } },
+        { kind: 'talk', who: 'scientist', gives: 'corona', line: { es: 'Pide la corona', key: 'phrase:paso-pide-la-corona', icon: '👑', en: 'Ask for the crown' } },
         // AS-0327 (slice 2): walk up to two friends (each then follows you), then take them both to the monkey's tree.
-        { kind: 'invite', animal: 'conejo', line: { es: 'Invita al conejo', icon: '🐰', en: 'Invite the rabbit' } },
-        { kind: 'invite', animal: 'ciervo', line: { es: 'Invita al ciervo', icon: '🦌', en: 'Invite the deer' } },
-        { kind: 'goTo', place: 'arbol-mono', line: { es: 'Al árbol del mono', icon: '🌳', en: "To the monkey's tree" } },
+        { kind: 'invite', animal: 'conejo', line: { es: 'Invita al conejo', key: 'phrase:paso-invita-al-conejo', icon: '🐰', en: 'Invite the rabbit' } },
+        { kind: 'invite', animal: 'ciervo', line: { es: 'Invita al ciervo', key: 'phrase:paso-invita-al-ciervo', icon: '🦌', en: 'Invite the deer' } },
+        { kind: 'goTo', place: 'arbol-mono', line: { es: 'Al árbol del mono', key: 'phrase:paso-al-arbol-del-mono', icon: '🌳', en: "To the monkey's tree" } },
         // AS-0328 (slice 3): the party plays by itself (confetti, balloons, dancing, the tune), then a photo of it ends the mission.
-        { kind: 'party', place: 'arbol-mono', line: { es: '¡A bailar!', icon: '🎉', en: 'Dance!' } },
-        { kind: 'photo', target: 'mono', line: { es: 'Foto de la fiesta', icon: '📷', en: 'Party photo' } }],
+        { kind: 'party', place: 'arbol-mono', line: { es: '¡A bailar!', key: 'phrase:paso-a-bailar', icon: '🎉', en: 'Dance!' } },
+        { kind: 'photo', target: 'mono', line: { es: 'Foto de la fiesta', key: 'phrase:paso-foto-de-la-fiesta', icon: '📷', en: 'Party photo' } }],
       party: { say: 'phrase:felizcumple' },
       reward: { stars: 2 } },
     // Mission 5 (AS-0331, slice 1 of AS-0184): the camel by the oasis is sick. Touch its forehead ('tiene fiebre'), then bring it water:
     // pick up the bucket at the pool, fill it, and take it to the camel. game/mission-doctor.js places the camel and the bucket from `doctor`.
     { id: 'doctor', n: 5, es: 'Doctor del santuario', en: 'Sanctuary doctor', icon: '🩺',
-      intro: { es: '¡El camello está enfermo!', en: 'The camel is sick!', icon: '🤒' },
+      intro: { es: '¡El camello está enfermo!', key: 'phrase:intro-camello-enfermo', en: 'The camel is sick!', icon: '🤒' },
       doctor: { animal: 'camello', part: 'frente', item: 'cubo', medicine: 'medicina', shade: 'sombrilla',
         say: { touch: 'phrase:tienefiebre', fill: 'thing:agua', give: 'thing:agua', med: 'thing:medicina', shade: 'thing:sombra', rest: 'phrase:mananamejor', healthy: 'phrase:estoysano' } },
-      steps: [{ kind: 'touch', animal: 'camello', part: 'frente', line: { es: 'Toca la frente', icon: '🤒', en: 'Touch the forehead' } },
-        { kind: 'carry', item: 'cubo', line: { es: 'Recoge el cubo', icon: '🪣', en: 'Pick up the bucket' } },
-        { kind: 'fill', item: 'cubo', line: { es: 'Llénalo de agua', icon: '💧', en: 'Fill it with water' } },
-        { kind: 'deliver', item: 'cubo', to: 'camello', line: { es: 'Dale agua al camello', icon: '🐫', en: 'Give the camel water' } },
+      steps: [{ kind: 'touch', animal: 'camello', part: 'frente', line: { es: 'Toca la frente', key: 'phrase:paso-toca-la-frente', icon: '🤒', en: 'Touch the forehead' } },
+        { kind: 'carry', item: 'cubo', line: { es: 'Recoge el cubo', key: 'phrase:paso-recoge-el-cubo', icon: '🪣', en: 'Pick up the bucket' } },
+        { kind: 'fill', item: 'cubo', line: { es: 'Llénalo de agua', key: 'phrase:paso-llenalo-de-agua', icon: '💧', en: 'Fill it with water' } },
+        { kind: 'deliver', item: 'cubo', to: 'camello', line: { es: 'Dale agua al camello', key: 'phrase:paso-dale-agua-al-camello', icon: '🐫', en: 'Give the camel water' } },
         // AS-0332 (slice 2): the medicine from the station bench, given to the camel; then the umbrella from the bench, put up beside it.
-        { kind: 'carry', item: 'medicina', line: { es: 'Busca la medicina', icon: '💊', en: 'Get the medicine' } },
-        { kind: 'deliver', item: 'medicina', to: 'camello', line: { es: 'Dale la medicina', icon: '🐫', en: 'Give the medicine' } },
-        { kind: 'carry', item: 'sombrilla', line: { es: 'Recoge la sombrilla', icon: '⛱️', en: 'Pick up the umbrella' } },
-        { kind: 'deliver', item: 'sombrilla', to: 'camello', line: { es: 'Haz sombra al camello', icon: '⛱️', en: 'Give the camel shade' } },
+        { kind: 'carry', item: 'medicina', line: { es: 'Busca la medicina', key: 'phrase:paso-busca-la-medicina', icon: '💊', en: 'Get the medicine' } },
+        { kind: 'deliver', item: 'medicina', to: 'camello', line: { es: 'Dale la medicina', key: 'phrase:paso-dale-la-medicina', icon: '🐫', en: 'Give the medicine' } },
+        { kind: 'carry', item: 'sombrilla', line: { es: 'Recoge la sombrilla', key: 'phrase:paso-recoge-la-sombrilla', icon: '⛱️', en: 'Pick up the umbrella' } },
+        { kind: 'deliver', item: 'sombrilla', to: 'camello', line: { es: 'Haz sombra al camello', key: 'phrase:paso-haz-sombra-al-camello', icon: '⛱️', en: 'Give the camel shade' } },
         // AS-0333 (slice 3): it rests until the next session (or the next finished mission), then the photo of the healthy camel.
-        { kind: 'recover', animal: 'camello', line: { es: 'Mañana estará mejor', icon: '🌙', en: 'Better tomorrow' } },
-        { kind: 'photo', target: 'camello', line: { es: 'Foto del camello sano', icon: '📷', en: 'Photo of the healthy camel' } }],
+        { kind: 'recover', animal: 'camello', line: { es: 'Mañana estará mejor', key: 'phrase:paso-manana-estara-mejor', icon: '🌙', en: 'Better tomorrow' } },
+        { kind: 'photo', target: 'camello', line: { es: 'Foto del camello sano', key: 'phrase:paso-foto-del-camello-sano', icon: '📷', en: 'Photo of the healthy camel' } }],
       reward: { stars: 2 } },
     // Mission 6 (AS-0336, slice 1 of AS-0185): the eagle's nest. Pick up la pluma near the mountain trail (it goes into the inventory), climb
     // the grey peak `nest.summit`, then cross the rope bridge to the nest peak `nest.peak`, where the chick and mamá sit in the nest.
@@ -22396,28 +22445,28 @@
     // family from the summit or the nest peak. AS-0338 (slice 3): that photo (target 'nido-aguila', a place so a wild eagle never completes it) is
     // SA.missionNest.snap: it completes the mission, goes into the album and earns the sticker 'aguilucho-volador'.
     { id: 'aguila', n: 6, es: 'El nido del águila', en: "The eagle's nest", icon: '🦅',
-      intro: { es: '¡Busca la pluma!', en: 'Find the feather!', icon: '🪶' },
+      intro: { es: '¡Busca la pluma!', key: 'phrase:intro-busca-la-pluma', en: 'Find the feather!', icon: '🪶' },
       nest: { item: 'pluma', summit: 'pico-n1', peak: 'pico-n2', summitPlace: 'cima', nestPlace: 'nido-aguila', chick: 'aguila', mama: 'aguila',
         say: { feather: 'item:pluma', summit: ['phrase:arriba', 'biome:montana'], bridge: 'thing:puente', nest: 'thing:nido', give: 'item:pluma', fly: 'phrase:volar' } },
-      steps: [{ kind: 'collect', item: 'pluma', n: 1, line: { es: 'Busca la pluma', icon: '🪶', en: 'Find the feather' } },
-        { kind: 'goTo', place: 'cima', line: { es: 'Sube la montaña', icon: '⛰️', en: 'Climb the mountain' } },
-        { kind: 'goTo', place: 'nido-aguila', line: { es: 'Cruza el puente', icon: '🌉', en: 'Cross the bridge' } },
-        { kind: 'give', item: 'pluma', to: 'aguila', line: { es: 'Dale la pluma', icon: '🪶', en: 'Give the feather' } },
-        { kind: 'photo', target: 'nido-aguila', line: { es: 'Foto de las águilas', icon: '📷', en: 'Photo of the eagles' } }],
+      steps: [{ kind: 'collect', item: 'pluma', n: 1, line: { es: 'Busca la pluma', key: 'phrase:paso-busca-la-pluma', icon: '🪶', en: 'Find the feather' } },
+        { kind: 'goTo', place: 'cima', line: { es: 'Sube la montaña', key: 'phrase:paso-sube-la-montana', icon: '⛰️', en: 'Climb the mountain' } },
+        { kind: 'goTo', place: 'nido-aguila', line: { es: 'Cruza el puente', key: 'phrase:paso-cruza-el-puente', icon: '🌉', en: 'Cross the bridge' } },
+        { kind: 'give', item: 'pluma', to: 'aguila', line: { es: 'Dale la pluma', key: 'phrase:paso-dale-la-pluma', icon: '🪶', en: 'Give the feather' } },
+        { kind: 'photo', target: 'nido-aguila', line: { es: 'Foto de las águilas', key: 'phrase:paso-foto-de-las-aguilas', icon: '📷', en: 'Photo of the eagles' } }],
       reward: { stars: 2 } },
     // Mission 7 (AS-0341, slice 2 of AS-0186): the animal census. One 'census' step: when it starts SA.missionCensus asks SA.census for a fresh list
     // (a replay draws a different one); every photo with la cámara that fits an entry ticks it and speaks the trait; the full list finishes the
     // mission and earns the sticker 'censo-completo'.
     { id: 'censo', n: 7, es: 'Censo de animales', en: 'Animal census', icon: '📋',
-      intro: { es: '¡Cuenta los animales!', en: 'Count the animals!', icon: '📋' },
-      steps: [{ kind: 'census', line: { es: 'Fotografía la lista', icon: '📷', en: 'Photograph the list' } }],
+      intro: { es: '¡Cuenta los animales!', key: 'phrase:intro-cuenta-los-animales', en: 'Count the animals!', icon: '📋' },
+      steps: [{ kind: 'census', line: { es: 'Fotografía la lista', key: 'phrase:paso-fotografia-la-lista', icon: '📷', en: 'Photograph the list' } }],
       reward: { stars: 2 } },
     // Mission 8 (AS-0346, slice 1 of AS-0187): the strawberry thieves. A hidden hollow tree in the bosque holds a pantry piled with strawberries
     // and a mouse family (mamá, papá, 3 babies), placed by game/mission-pantry.js only while this mission runs. Walk up to the tree (goTo), then
     // photograph the family with la cámara; the photo (target = the place, so a wild mouse never completes it) ends the mission and earns the
     // sticker 'despensa-secreta'. AS-0347: the first step follows the footprints and crumbs from the empty basket at the station to the tree (game/mission-trail.js).
     { id: 'ladrones', n: 8, es: 'Los ladrones de fresas', en: 'The strawberry thieves', icon: '🍓',
-      intro: { es: '¡Faltan fresas!', en: 'Strawberries are missing!', icon: '🍓' },
+      intro: { es: '¡Faltan fresas!', key: 'phrase:intro-faltan-fresas', en: 'Strawberries are missing!', icon: '🍓' },
       // AS-0348 (slice 3): the babies were just hungry. Pick up 3 strawberries (the bosque pickups of `bananas`, kept in the bag), tap the mice to share
       // them (the 'give' step), and they happily hop and hand back a shiny acorn (`pantry.gift`, into the inventory); then the family photo.
       keeps: ['bellota'],   // AS-0487: the gift acorn rides in the mission slot until the mission ends
@@ -22425,43 +22474,43 @@
       pantry: { tree: 'arbolhueco', place: 'despensa', family: { mama: 'ratoncampo', papa: 'ratoncampo', baby: 'ratoncito', babies: 3 }, gift: 'bellota',
         trail: { id: 'huellas', say: { start: ['thing:huellas', 'phrase:seguir'] } },
         say: { arrive: 'thing:ratones', give: 'phrase:compartir', gift: 'item:bellota', photo: 'thing:familia' } },
-      steps: [{ kind: 'trail', trail: 'huellas', line: { es: 'Sigue las huellas', icon: '🐾', en: 'Follow the tracks' } },
-        { kind: 'goTo', place: 'despensa', line: { es: 'Busca la despensa', icon: '🌳', en: 'Find the pantry' } },
-        { kind: 'collect', item: 'fresa', n: 3, line: { es: 'Recoge 3 fresas', icon: '🍓', en: 'Pick up 3 strawberries' } },
-        { kind: 'give', item: 'fresa', to: 'ratoncampo', n: 3, line: { es: 'Comparte las fresas', icon: '🐭', en: 'Share the strawberries' } },
-        { kind: 'photo', target: 'despensa', line: { es: 'Foto de la familia', icon: '📷', en: 'Family photo' } }],
+      steps: [{ kind: 'trail', trail: 'huellas', line: { es: 'Sigue las huellas', key: 'phrase:paso-sigue-las-huellas', icon: '🐾', en: 'Follow the tracks' } },
+        { kind: 'goTo', place: 'despensa', line: { es: 'Busca la despensa', key: 'phrase:paso-busca-la-despensa', icon: '🌳', en: 'Find the pantry' } },
+        { kind: 'collect', item: 'fresa', n: 3, line: { es: 'Recoge 3 fresas', key: 'phrase:paso-recoge-3-fresas', icon: '🍓', en: 'Pick up 3 strawberries' } },
+        { kind: 'give', item: 'fresa', to: 'ratoncampo', n: 3, line: { es: 'Comparte las fresas', key: 'phrase:paso-comparte-las-fresas', icon: '🐭', en: 'Share the strawberries' } },
+        { kind: 'photo', target: 'despensa', line: { es: 'Foto de la familia', key: 'phrase:paso-foto-de-la-familia', icon: '📷', en: 'Family photo' } }],
       reward: { stars: 2 } },
     // Mission 9 (AS-0350, slice 1 of AS-0188): build a home for a new rabbit family. The scientist chooses a build spot in the bosque; while this
     // mission runs game/mission-home.js marks it (ground marker + glow ring) and a rabbit family (an adult and 3 kits) waits beside it. For now: walk
     // to the spot (goTo), then photograph the family (target = the place, so a wild rabbit never completes it) for the reward and the sticker
     // 'hogar-nuevo'. Later slices add the building itself.
     { id: 'hogar', n: 9, es: 'Construir un hogar', en: 'Build a home', icon: '🏡',
-      intro: { es: 'Construye una casa', en: 'Build a house', icon: '🏡' },
+      intro: { es: 'Construye una casa', key: 'phrase:intro-construye-una-casa', en: 'Build a house', icon: '🏡' },
       // AS-0351 (slice 2): before walking to the spot, gather sticks, leaves and soft grass lying around it (`home.gather`, game/mission-gather.js):
       // each kind has its own 'collect' step, its pickups stand only while that step is current, and each goes into the bag and speaks its word.
       home: { place: 'hogar', biome: 'bosque', family: { adult: 'conejo', baby: 'conejito', babies: 3 }, say: { arrive: 'thing:casa', built: 'thing:casa', photo: 'thing:familia' },
         gather: [{ item: 'palo', n: 3 }, { item: 'hoja', n: 3 }, { item: 'hierba', n: 1 }] },
-      steps: [{ kind: 'collect', item: 'palo', n: 3, line: { es: 'Recoge 3 palos', icon: '🪵', en: 'Pick up 3 sticks' } },
-        { kind: 'collect', item: 'hoja', n: 3, line: { es: 'Recoge 3 hojas', icon: '🍃', en: 'Pick up 3 leaves' } },
-        { kind: 'collect', item: 'hierba', n: 1, line: { es: 'Recoge la hierba', icon: '🌾', en: 'Pick up the soft grass' } },
-        { kind: 'goTo', place: 'hogar', line: { es: 'Ve al lugar', icon: '📍', en: 'Go to the spot' } },
+      steps: [{ kind: 'collect', item: 'palo', n: 3, line: { es: 'Recoge 3 palos', key: 'phrase:paso-recoge-3-palos', icon: '🪵', en: 'Pick up 3 sticks' } },
+        { kind: 'collect', item: 'hoja', n: 3, line: { es: 'Recoge 3 hojas', key: 'phrase:paso-recoge-3-hojas', icon: '🍃', en: 'Pick up 3 leaves' } },
+        { kind: 'collect', item: 'hierba', n: 1, line: { es: 'Recoge la hierba', key: 'phrase:paso-recoge-la-hierba', icon: '🌾', en: 'Pick up the soft grass' } },
+        { kind: 'goTo', place: 'hogar', line: { es: 'Ve al lugar', key: 'phrase:paso-ve-al-lugar', icon: '📍', en: 'Go to the spot' } },
         // AS-0352 (slice 3): tap the build spot with the right item in hand (it is put in hand for you), one layer of the home per step:
         // sticks below, leaves on top, soft grass inside. The family then moves in and the photo ends the mission.
-        { kind: 'place', item: 'palo', n: 3, layer: 'abajo', place: 'hogar', line: { es: 'Pon los palos abajo', icon: '🪵', en: 'Put the sticks below' } },
-        { kind: 'place', item: 'hoja', n: 3, layer: 'encima', place: 'hogar', line: { es: 'Pon las hojas encima', icon: '🍃', en: 'Put the leaves on top' } },
-        { kind: 'place', item: 'hierba', n: 1, layer: 'dentro', place: 'hogar', line: { es: 'Pon la hierba dentro', icon: '🌾', en: 'Put the grass inside' } },
-        { kind: 'photo', target: 'hogar', line: { es: 'Foto de la familia', icon: '📷', en: 'Family photo' } }],
+        { kind: 'place', item: 'palo', n: 3, layer: 'abajo', place: 'hogar', line: { es: 'Pon los palos abajo', key: 'phrase:paso-pon-los-palos-abajo', icon: '🪵', en: 'Put the sticks below' } },
+        { kind: 'place', item: 'hoja', n: 3, layer: 'encima', place: 'hogar', line: { es: 'Pon las hojas encima', key: 'phrase:paso-pon-las-hojas-encima', icon: '🍃', en: 'Put the leaves on top' } },
+        { kind: 'place', item: 'hierba', n: 1, layer: 'dentro', place: 'hogar', line: { es: 'Pon la hierba dentro', key: 'phrase:paso-pon-la-hierba-dentro', icon: '🌾', en: 'Put the grass inside' } },
+        { kind: 'photo', target: 'hogar', line: { es: 'Foto de la familia', key: 'phrase:paso-foto-de-la-familia', icon: '📷', en: 'Family photo' } }],
       reward: { stars: 2 } },
     // Mission 10 (AS-0354, slice 1 of AS-0189): the race. A rabbit waits at a start line in the bosque; a path of small flags leads about 50 m to the
     // big tree (game/mission-race.js places them only while this mission runs). Talk to the rabbit, run to the tree (goTo: the flags are a guide, any
     // shortcut counts, so jumping rocks is fine), then a photo of the tree (target = the place) ends the mission and earns the sticker 'buen-corredor'.
     // AS-0355: the goTo step is a race (spoken countdown, a fast rabbit that stops for a carrot halfway; if it wins: "¡Otra vez!" and the countdown restarts).
     { id: 'carrera', n: 10, es: 'La carrera', en: 'The race', icon: '🏁',
-      intro: { es: '¡Una carrera!', en: 'A race!', icon: '🏁' },
+      intro: { es: '¡Una carrera!', key: 'phrase:intro-una-carrera', en: 'A race!', icon: '🏁' },
       race: { place: 'arbol-grande', rabbit: 'conejo', biome: 'bosque', flags: 6, pace: { speed: 8, stopAt: 0.5, stopFor: 12 }, say: { talk: 'thing:carrera', flag: 'thing:bandera', arrive: 'thing:arbol', photo: 'thing:carrera' } },
-      steps: [{ kind: 'talk', who: 'conejo', line: { es: 'Habla con el conejo', icon: '🐰', en: 'Talk to the rabbit' } },
-        { kind: 'goTo', place: 'arbol-grande', line: { es: 'Sigue las banderas', icon: '🚩', en: 'Follow the flags' } },
-        { kind: 'photo', target: 'arbol-grande', line: { es: 'Foto del árbol', icon: '📷', en: 'Photo of the tree' } }],
+      steps: [{ kind: 'talk', who: 'conejo', line: { es: 'Habla con el conejo', key: 'phrase:paso-habla-con-el-conejo', icon: '🐰', en: 'Talk to the rabbit' } },
+        { kind: 'goTo', place: 'arbol-grande', line: { es: 'Sigue las banderas', key: 'phrase:paso-sigue-las-banderas', icon: '🚩', en: 'Follow the flags' } },
+        { kind: 'photo', target: 'arbol-grande', line: { es: 'Foto del árbol', key: 'phrase:paso-foto-del-arbol', icon: '📷', en: 'Photo of the tree' } }],
       reward: { stars: 2 } },
     // Mission 11 (AS-0364, slice 1 of AS-0190): the lost message. The scientist hands you a letter (it goes in your hand), then you only HEAR where to
     // go: each leg is a goTo step whose short Spanish line is spoken when it starts (the pill speaks it; its 🔊 repeats it). `noArrow: true` hides the mission
@@ -22469,31 +22518,31 @@
     // (game/mission-letter.js, from `letter`); the 'goTo' step { place: letter.place } only counts once you stand on the tower's platform, where the letter is
     // handed over (a 'give' step, automatic near the mailbox) and a photo from the top (target = the place) ends the mission with the sticker 'cartero-valiente'.
     { id: 'mensaje', n: 11, es: 'Mensaje perdido', en: 'The lost message', icon: '✉️',
-      intro: { es: '¡Lleva la carta!', en: 'Deliver the letter!', icon: '✉️' },
+      intro: { es: '¡Lleva la carta!', key: 'phrase:intro-lleva-la-carta', en: 'Deliver the letter!', icon: '✉️' },
       letter: { item: 'carta', place: 'torre', box: 'buzon', biome: 'bosque',
         legs: [{ place: 'puente', bridge: 'near' }, { place: 'rio', bridge: 'far' }, { place: 'izquierda', at: 0.5, turn: 'left' },
           { place: 'derecha', at: 0.6, turn: 'right', swing: 7 }, { place: 'cerca', at: 0.9, closeTo: 6 }],   // AS-0366: a real right turn, then "near the tower"
         say: { give: 'thing:carta', photo: 'thing:torre' } },
-      steps: [{ kind: 'talk', who: 'scientist', gives: 'carta', line: { es: 'Toma la carta', icon: '✉️', en: 'Take the letter' } },
-        { kind: 'goTo', place: 'puente', noArrow: true, line: { es: 'Ve al puente', icon: '🌉', en: 'Go to the bridge' } },
-        { kind: 'goTo', place: 'rio', noArrow: true, line: { es: 'Cruza el río', icon: '🌊', en: 'Cross the river' } },
-        { kind: 'goTo', place: 'izquierda', noArrow: true, line: { es: 'A la izquierda', icon: '⬅️', en: 'To the left' } },
-        { kind: 'goTo', place: 'derecha', noArrow: true, line: { es: 'A la derecha', icon: '➡️', en: 'To the right' } },
-        { kind: 'goTo', place: 'cerca', noArrow: true, line: { es: 'Cerca de la torre', icon: '🗼', en: 'Near the tower' } },
-        { kind: 'goTo', place: 'torre', noArrow: true, line: { es: 'Sube la torre', icon: '🗼', en: 'Climb the tower' } },
-        { kind: 'give', item: 'carta', to: 'buzon', line: { es: 'Entrega la carta', icon: '📬', en: 'Hand over the letter' } },
-        { kind: 'photo', target: 'torre', line: { es: 'Foto desde arriba', icon: '📷', en: 'Photo from the top' } }],
+      steps: [{ kind: 'talk', who: 'scientist', gives: 'carta', line: { es: 'Toma la carta', key: 'phrase:paso-toma-la-carta', icon: '✉️', en: 'Take the letter' } },
+        { kind: 'goTo', place: 'puente', noArrow: true, line: { es: 'Ve al puente', key: 'phrase:paso-ve-al-puente', icon: '🌉', en: 'Go to the bridge' } },
+        { kind: 'goTo', place: 'rio', noArrow: true, line: { es: 'Cruza el río', key: 'phrase:paso-cruza-el-rio', icon: '🌊', en: 'Cross the river' } },
+        { kind: 'goTo', place: 'izquierda', noArrow: true, line: { es: 'A la izquierda', key: 'phrase:paso-a-la-izquierda', icon: '⬅️', en: 'To the left' } },
+        { kind: 'goTo', place: 'derecha', noArrow: true, line: { es: 'A la derecha', key: 'phrase:paso-a-la-derecha', icon: '➡️', en: 'To the right' } },
+        { kind: 'goTo', place: 'cerca', noArrow: true, line: { es: 'Cerca de la torre', key: 'phrase:paso-cerca-de-la-torre', icon: '🗼', en: 'Near the tower' } },
+        { kind: 'goTo', place: 'torre', noArrow: true, line: { es: 'Sube la torre', key: 'phrase:paso-sube-la-torre', icon: '🗼', en: 'Climb the tower' } },
+        { kind: 'give', item: 'carta', to: 'buzon', line: { es: 'Entrega la carta', key: 'phrase:paso-entrega-la-carta', icon: '📬', en: 'Hand over the letter' } },
+        { kind: 'photo', target: 'torre', line: { es: 'Foto desde arriba', key: 'phrase:paso-foto-desde-arriba', icon: '📷', en: 'Photo from the top' } }],
       reward: { stars: 2 } },
     // Mission 12 (AS-0371, slice 1 of AS-0191): Noche de estrellas. It can only START at night (`night: true`; by day the board says "wait for night").
     // Climb the station roof and tap the telescope (the 'look' step opens the night-sky view: drag, tap or arrows / WASD to aim, a big exit button), aim at the
     // 3 animal constellations (the 'stargaze' step: each lights up with lines and is spoken, AS-0372), then take a
     // photo of the sky with the camera button in that view: it goes into the album ('el cielo' page) and ends the mission with the sticker 'noche-de-estrellas'.
     { id: 'estrellas', n: 12, es: 'Noche de estrellas', en: 'Starry night', icon: '🔭', night: true,
-      intro: { es: '¡Mira las estrellas!', en: 'Look at the stars!', icon: '🌟' },
+      intro: { es: '¡Mira las estrellas!', key: 'phrase:intro-mira-las-estrellas', en: 'Look at the stars!', icon: '🌟' },
       sky: { place: 'cielo', say: { night: 'thing:noche', sky: 'thing:cielo', moon: 'thing:luna', stars: 'thing:estrellas' } },
-      steps: [{ kind: 'look', target: 'cielo', line: { es: 'Mira el telescopio', icon: '🔭', en: 'Look through the telescope' } },
-        { kind: 'stargaze', target: 'cielo', n: 3, line: { es: 'Busca las constelaciones', icon: '✨', en: 'Find the constellations' } },   // AS-0372: 🐢 🐰 🦅 (game/data/constellations.js)
-        { kind: 'photo', target: 'cielo', line: { es: 'Foto del cielo', icon: '📷', en: 'Photo of the sky' } }],
+      steps: [{ kind: 'look', target: 'cielo', line: { es: 'Mira el telescopio', key: 'phrase:paso-mira-el-telescopio', icon: '🔭', en: 'Look through the telescope' } },
+        { kind: 'stargaze', target: 'cielo', n: 3, line: { es: 'Busca las constelaciones', key: 'phrase:paso-busca-las-constelaciones', icon: '✨', en: 'Find the constellations' } },   // AS-0372: 🐢 🐰 🦅 (game/data/constellations.js)
+        { kind: 'photo', target: 'cielo', line: { es: 'Foto del cielo', key: 'phrase:paso-foto-del-cielo', icon: '📷', en: 'Photo of the sky' } }],
       reward: { stars: 2 } }
   ]);
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -23712,7 +23761,7 @@
 /* SA.missionPill: while a story mission runs, the top-left prompt pill shows ONLY the mission's current step (AS-0223,
  * slice 2 of AS-0221). Pure wiring (no THREE, no DOM; unit-tested in node:vm); the pill itself is the view from ui/prompt.js.
  *
- *   SA.missionPill.lineFor(active) -> { es, icon, en? } | null   the step's `line` from game/data/missions.js
+ *   SA.missionPill.lineFor(active) -> { es, key, icon, en? } | null   the step's `line` from game/data/missions.js (key = what is spoken)
  *   SA.missionPill.create({ view, audio?, missions?, focus? }) -> { update, replay, showing }
  *       update()  polled once per frame (main.js, after SA.focus.update()). On a mission it calls view.showStep({ text, icon, en })
  *                 and speaks the line through audio.say each time the step changes; when the mission is over it forgets the
@@ -23738,12 +23787,9 @@
     return l && typeof l.es === 'string' ? l : null;
   }
 
-  // What is spoken for a step line (AS-0271): its vocab key (so the recorded clip plays), else the plain Spanish text (speechSynthesis).
-  function lineKey(l) {
-    var k = null;
-    try { k = SA.vocab && SA.vocab.keyForText ? SA.vocab.keyForText(l.es) : null; } catch (e) { k = null; }
-    return k || l.es;
-  }
+  // What is spoken for a step line (AS-0271, AS-0649): the line's own vocab key (game/data/missions.js validates it), so the recorded clip
+  // plays. Never raw text: a line without a key (only possible in a hand-made test row) is silent.
+  function lineKey(l) { return l && typeof l.key === 'string' ? l.key : null; }
 
   // Pure formatting of the census progress into pill chips: icon + n/total, plus a check once the entry is complete.
   function checklistRows(progress) {
@@ -23761,9 +23807,9 @@
     function census() { return o.census || SA.missionCensus; }
     function missions() { return o.missions || SA.missions; }
     function focus() { return o.focus || SA.focus; }
-    function say(text) {
+    function say(key) {
       var a = o.audio || SA.audio;
-      try { if (a && a.say) a.say(text); } catch (e) { /* silent */ }
+      try { if (a && a.say && key) a.say(key); } catch (e) { /* silent */ }
     }
 
     function update() {
@@ -26544,7 +26590,7 @@
       var st = act.stepData && STEPS[act.stepData.kind];
       var own = act.stepData && act.stepData.line;   // AS-0483: a kind missing in STEPS falls back to the step's own short line
       if (st) lines.push({ role: 'step', es: st.es, en: enOf(st.key), icon: st.icon, key: st.key });
-      else if (own && own.es) lines.push({ role: 'step', es: own.es, en: own.en || enOf(own.key), icon: own.icon || act.mission.icon, key: own.key || own.es });
+      else if (own && own.es) lines.push({ role: 'step', es: own.es, en: own.en || enOf(own.key), icon: own.icon || act.mission.icon, key: own.key });   // AS-0649: the line's own vocab key
     } else {
       try { nxt = m && m.next ? m.next() : null; } catch (e) { nxt = null; }
       if (nxt) { state = 'choose'; lines.push(copy(BOARD)); } else lines.push(copy(ALL_DONE));
@@ -29811,7 +29857,7 @@
         if (task.kind !== 'beber' && SA.picking && SA.picking.setRubTarget) SA.picking.setRubTarget(task.animalId, task.part);
         view.showCare({ text: task.text, icon: toolIcon(task), stars: stars() });
       }
-      if (!quiet) say(task.text);       // quiet: SA.encounterFlow speaks the animal's call and hint first, then replay()
+      if (!quiet) speakTask(task);      // quiet: SA.encounterFlow speaks the animal's call and hint first, then replay()
       return true;
     }
 
@@ -29971,8 +30017,13 @@
     function replay() {
       var t = care.current();
       if (!t || !care.active()) return;
+      speakTask(t);
+    }
+    // AS-0649: every task is spoken as its vocab keys (task.words: a feed ask's number/food words, else the verb phrase + the part), word by word.
+    function speakTask(t) {
       stopSeq();
-      if (t.kind !== 'alimentar' || !t.words || !t.words.length || !SA.wordSeq) { say(t.text); return; }
+      if (!t || !t.words || !t.words.length) return;
+      if (!SA.wordSeq) { t.words.forEach(function (key) { say(key); }); return; }   // no sequencer (a bare context): the keys in order
       if (!audio || !audio.say || muted()) return;
       var mine = seq = SA.wordSeq.play(t.words, {
         say: say, later: later,
@@ -33417,6 +33468,10 @@
       return e;
     }
     function say(key) { if (key && SA.audio && SA.audio.say) SA.audio.say(key); }
+    // AS-0649: a list of vocab keys (a sticker's name + goal, a friend's greeting + name words) spoken one after another.
+    function speak(keys) {
+      try { if (SA.nameVoice && SA.nameVoice.speak) SA.nameVoice.speak(keys, SA.audio); else if (keys && keys[0]) say(keys[0]); } catch (e) { /* sound never breaks play */ }
+    }
 
     var page = el('div', 'position:fixed;inset:0;z-index:10;display:none;flex-direction:column;background:rgba(36,84,58,.94);' +
       'padding:12px;box-sizing:border-box;overflow:auto;');
@@ -33572,7 +33627,7 @@
         var b = el('button', BTN + 'min-height:56px;padding:0 .7em;font-size:1.3rem;border-radius:.8em;background:#fff8d6;', f.icon + ' ' + f.text);
         b.type = 'button';
         b.setAttribute('aria-label', f.text);
-        b.addEventListener('click', function (ev) { ev.stopPropagation(); say(f.text); });
+        b.addEventListener('click', function (ev) { ev.stopPropagation(); speak(SA.nameVoice ? SA.nameVoice.forId(f.id, false) : []); });   // AS-0649: the friend's name words as keys (no greeting: it said the name only)
         friendsBox.appendChild(b);
       });
     }
@@ -33587,7 +33642,7 @@
       styleTabs();
       if (tab === 'pegatinas' && SA.stickersPage) {
         grid.style.display = 'none'; stickerBox.style.display = 'block';
-        var r = SA.stickersPage.fill(doc, stickerBox, { say: say, english: !!(SA.settings && SA.settings.get && SA.settings.get().english) });
+        var r = SA.stickersPage.fill(doc, stickerBox, { say: say, speak: speak, english: !!(SA.settings && SA.settings.get && SA.settings.get().english) });
         title.textContent = '🏅 Pegatinas ' + (r.earned || 0) + '/' + (r.total || 0);
         return;
       }
@@ -34057,21 +34112,21 @@
  *       It shows on one strip with no button (it needs no press at all).
  *       markSeen() records every finished mission as celebrated in the save (missions.celebrated), so it plays once.
  *   SA.missionsDialogue.VAMOS / BRAVO / NUEVA   the short Spanish phrases.
- *   SA.missionsDialogue.keyFor(es) -> the vocab 'phrase:' key whose text is `es`, else `es` itself (AS-0496): what the views pass to
- *       SA.audio.say so the recorded clip plays. view().line.key and celebration().keys carry it; every shipped intro.es, VAMOS, BRAVO and
- *       NUEVA has a key in game/data/vocab.js (test/missions-dialogue.test.js), and scripts/voices.js records them (phrase group).
+ *   SA.missionsDialogue.keyFor(es) -> the vocab key of VAMOS / BRAVO / NUEVA (else null) (AS-0496, AS-0649): what the views pass to
+ *       SA.audio.say so the recorded clip plays. view().key is the intro line's own `key` (game/data/missions.js validates it) and
+ *       celebration().keys are BRAVO's and NUEVA's keys; scripts/voices.js records them (phrase group). Raw text is never spoken.
  */
 (function (root) {
   'use strict';
   var SA = root.SA;
 
   var VAMOS = '¡Vamos!', BRAVO = '¡Lo lograste!', NUEVA = '¡Nueva misión!';
+  // AS-0649: the spoken key of each fixed phrase (game/data/vocab.js); nothing here ever speaks raw text.
+  var KEYS = {};
+  KEYS[VAMOS] = 'phrase:vamos'; KEYS[BRAVO] = 'phrase:lograste'; KEYS[NUEVA] = 'phrase:nuevamision';
 
-  function keyFor(es) {
-    var k = null;
-    try { k = SA.vocab && SA.vocab.keyForText ? SA.vocab.keyForText(es) : null; } catch (e) { k = null; }
-    return k || es;
-  }
+  // The vocab key for one of the fixed phrases (VAMOS / BRAVO / NUEVA), else null.
+  function keyFor(es) { return Object.prototype.hasOwnProperty.call(KEYS, es) ? KEYS[es] : null; }
 
   function begin(row) {
     var l = row && row.intro;
@@ -34081,7 +34136,7 @@
 
   function view(state) {
     if (!state) return null;
-    return { id: state.id, title: state.title, icon: state.icon, line: state.line, key: keyFor(state.line.es), button: 'start', label: VAMOS };
+    return { id: state.id, title: state.title, icon: state.icon, line: state.line, key: state.line.key || null, button: 'start', label: VAMOS };
   }
 
   function create(opts) {
@@ -34941,9 +34996,9 @@
  *       group), then the ones in progress, then the not-started grey outlines.
  *       label  '3/5 tortugas' (have/need + the thing to chase; '✅' when earned); noun comes from the goal phrase ('Rescata 5 tortugas')
  *       dots   '●●●○○' for need <= 6 (empty string when the goal is bigger: the label alone says it)
- *       say    what a tap speaks: '<name>. <goal>' (from SA.badgesBoard)
+ *       say    '<name>. <goal>' as text (display only); keys = what a tap speaks: [name key, goal key] (from SA.badgesBoard)
  *   SA.stickers.summary(rows?)      -> { earned, total }
- *   SA.stickers.lines(row)          -> '¡Amigo de las tortugas!' for one badge row (what the celebration speaks)
+ *   SA.stickers.speakKey(row)       -> 'badge:amigo-de-las-tortugas', the vocab key of one badge row's name (what the celebration speaks, AS-0649)
  *   SA.stickers.notify(badgeRows)   badges just earned (SA.rescueLog calls it): handed to the celebration, which shows them one at a time
  *   SA.stickers.onEarn(fn)          fn(badgeRow) for every notified badge; ones notified before any listener exists are delivered at once
  *   SA.stickers.create(deps?)       a separate instance (tests; deps.board replaces SA.badgesBoard)
@@ -34990,7 +35045,14 @@
       list = list || rows();
       return { earned: list.filter(function (r) { return r.earned; }).length, total: list.length };
     }
-    function lines(row) { return row && row.es ? '¡' + row.es + '!' : ''; }
+    // AS-0649: the vocab key the celebration speaks for one badge row: its name ('badge:amigo-de-las-tortugas', registered for every badge by
+    // game/data/badge-vocab.js), never raw text. Rows from SA.badgesBoard carry it in keys[0]; else it is built from the name; null when nameless.
+    function speakKey(row) {
+      if (!row) return null;
+      if (row.keys && typeof row.keys[0] === 'string') return row.keys[0];
+      var b = board();
+      return row.es && b && b.keyOf ? b.keyOf('badge', row.es) : null;
+    }
 
     function deliver(fn, row) { try { fn(row); } catch (e) { /* the view never breaks play */ } }
     function notify(list) {
@@ -35007,7 +35069,7 @@
       q.forEach(function (row) { deliver(fn, row); });
     }
 
-    return { rows: rows, summary: summary, lines: lines, notify: notify, onEarn: onEarn, create: create };
+    return { rows: rows, summary: summary, speakKey: speakKey, notify: notify, onEarn: onEarn, create: create };
   }
 
   SA.stickers = create();
@@ -35092,7 +35154,8 @@
 </script>
   <script>
 /* SA.stickersPage.fill(doc, container, o) -> { count }: draws the 'Pegatinas' page of the album into `container` (DOM only; AS-0168).
- *   o.say(text)   speaks a string (the album passes SA.audio.say); o.english  show the English names (scaffold).
+ *   o.speak(keys) speaks a sticker's vocab keys in order (the album passes SA.nameVoice.speak); o.say(key) speaks one key when there is no speak;
+ *   o.english  show the English names (scaffold).
  * One big sticker per badge from SA.stickers.rows(): earned = a shiny badge-shaped sticker (icon + short name, slightly tilted);
  * locked / in progress = a grey outline with a faded icon, the progress dots and 'have/need noun' ('3/5 tortugas') so kids see what to
  * chase next. Tapping any sticker speaks its name and goal ('Amigo de las tortugas. Rescata 5 tortugas') and wobbles it.
@@ -35137,7 +35200,8 @@
       }
       s.addEventListener('click', function (e) {
         if (e && e.stopPropagation) e.stopPropagation();
-        if (o.say) o.say(r.say || r.name);
+        var keys = r.keys || [];   // AS-0649: the name key, then the goal key (never raw text)
+        if (o.speak) o.speak(keys); else if (o.say && keys.length) o.say(keys[0]);
         wobble(s);
       });
       return s;
@@ -35163,7 +35227,7 @@
  *       phase 'in' | 'hold' | 'slap' | 'done'.
  *   SA.stickerPop.create({ doc, audio?, stickers?, viewport?, raf? }) -> { show(row), update(dt), isShowing(), pending(), element }
  *       Subscribes to SA.stickers.onEarn. Each sticker: sparkle SFX + fanfare jingle at the start (silent when muted: SA.audio.sfx
- *       honours Mute), '¡<name>!' spoken when it lands, a pop SFX on the slap. update(dt) is driven by requestAnimationFrame when there is
+ *       honours Mute), the name's vocab key (stickers.speakKey) spoken when it lands, a pop SFX on the slap. update(dt) is driven by requestAnimationFrame when there is
  *       one (tests call it directly). A no-op without a DOM.
  */
 (function (root) {
@@ -35207,7 +35271,7 @@
     if (!doc || typeof doc.createElement !== 'function' || !doc.body || !stickers || typeof stickers.onEarn !== 'function') return none;
     function audio() { return o.audio || SA.audio; }
     function sfx(name) { try { var a = audio(); if (a && a.sfx) a.sfx(name); } catch (e) { /* sound never breaks play */ } }
-    function say(text) { try { var a = audio(); if (a && a.say && text) a.say(text); } catch (e) { /* neither does speech */ } }
+    function say(key) { try { var a = audio(); if (a && a.say && key) a.say(key); } catch (e) { /* neither does speech */ } }
     function size() {
       var v = o.viewport ? o.viewport() : null;
       return v || { w: root.innerWidth || 800, h: root.innerHeight || 600 };
@@ -35251,7 +35315,7 @@
       var v = size(), from = { x: v.w / 2, y: v.h + SIZE }, to = { x: v.w - 36, y: 36 };
       var f = frame(t, from, to, { x: v.w / 2, y: v.h / 2 });
       if (f.done) { cur = null; hideAll(); if (queue.length) update(0); return; }
-      if (!spoken && f.phase === 'hold') { spoken = true; say(stickers.lines(cur)); }
+      if (!spoken && f.phase === 'hold') { spoken = true; say(stickers.speakKey(cur)); }
       if (!slapped && f.phase === 'slap') { slapped = true; sfx('pop'); }
       place(badge, f.x, f.y, f.scale, f.rot, 1, SIZE / 2);
       f.sparkles.forEach(function (s, k) { place(stars[k], s.x, s.y, s.scale, 0, s.opacity, 16); });
@@ -43524,10 +43588,11 @@
         var greetedAt = {};
         SA.picking.onPick(function (p) {
           if (!p || p.part || p.item === 'camara') return;       // only a plain Use on the whole animal (no care part, no photo)
-          var id = instOf(p.animalId), text = id ? SA.names.greeting(id) : '';
-          if (!text || Date.now() - (greetedAt[id] || 0) < 4000) return;
+          // AS-0649: the greeting is keys ('phrase:hola' + the name's words, SA.nameVoice), never built Spanish text.
+          var id = instOf(p.animalId), words = id && SA.nameVoice ? SA.nameVoice.forId(id, true) : [];
+          if (!words.length || Date.now() - (greetedAt[id] || 0) < 4000) return;
           greetedAt[id] = Date.now();
-          root.setTimeout(function () { SA.audio.say(text); }, 450);   // after the picked animal's own word
+          root.setTimeout(function () { SA.nameVoice.speak(words, SA.audio); }, 450);   // after the picked animal's own word
         });
       }
     } catch (e) { report('names.start', e); }

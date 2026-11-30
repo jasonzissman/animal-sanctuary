@@ -72,8 +72,8 @@ test('data: the letter field and the noArrow flag are validated with clear error
   const { SA } = setup();
   const good = { item: 'carta', place: 'torre', box: 'buzon', legs: [{ place: 'puente', bridge: 'near' }] };
   let n = 0;
-  const row = (letter, extra = {}) => ({ id: 'x11' + (n++), n: 99, es: 'X', en: 'X', icon: '✉️', intro: { es: 'Hola', icon: '✉️' }, letter,
-    steps: [{ kind: 'goTo', place: 'puente', line: { es: 'Ve', icon: '🌉' }, ...extra }], reward: { stars: 1 } });
+  const row = (letter, extra = {}) => ({ id: 'x11' + (n++), n: 99, es: 'X', en: 'X', icon: '✉️', intro: { es: 'Hola', key: 'phrase:vamos', icon: '✉️' }, letter,
+    steps: [{ kind: 'goTo', place: 'puente', line: { es: 'Ve', key: 'phrase:vamos', icon: '🌉' }, ...extra }], reward: { stars: 1 } });
   assert.doesNotThrow(() => SA.data.register('missions', [row({ ...good, biome: 'bosque', say: { give: 'thing:carta', photo: 'thing:torre' } })]));
   assert.doesNotThrow(() => SA.data.register('missions', [row({ ...good, legs: [{ place: 'puente', at: 0.4, turn: 'right' }] }, { noArrow: true })]));
   assert.throws(() => SA.data.register('missions', [row({ ...good, item: 'Carta' })]), /letter\.item/);

@@ -7,7 +7,7 @@
  *       phase 'in' | 'hold' | 'slap' | 'done'.
  *   SA.stickerPop.create({ doc, audio?, stickers?, viewport?, raf? }) -> { show(row), update(dt), isShowing(), pending(), element }
  *       Subscribes to SA.stickers.onEarn. Each sticker: sparkle SFX + fanfare jingle at the start (silent when muted: SA.audio.sfx
- *       honours Mute), '¡<name>!' spoken when it lands, a pop SFX on the slap. update(dt) is driven by requestAnimationFrame when there is
+ *       honours Mute), the name's vocab key (stickers.speakKey) spoken when it lands, a pop SFX on the slap. update(dt) is driven by requestAnimationFrame when there is
  *       one (tests call it directly). A no-op without a DOM.
  */
 (function (root) {
@@ -51,7 +51,7 @@
     if (!doc || typeof doc.createElement !== 'function' || !doc.body || !stickers || typeof stickers.onEarn !== 'function') return none;
     function audio() { return o.audio || SA.audio; }
     function sfx(name) { try { var a = audio(); if (a && a.sfx) a.sfx(name); } catch (e) { /* sound never breaks play */ } }
-    function say(text) { try { var a = audio(); if (a && a.say && text) a.say(text); } catch (e) { /* neither does speech */ } }
+    function say(key) { try { var a = audio(); if (a && a.say && key) a.say(key); } catch (e) { /* neither does speech */ } }
     function size() {
       var v = o.viewport ? o.viewport() : null;
       return v || { w: root.innerWidth || 800, h: root.innerHeight || 600 };
@@ -95,7 +95,7 @@
       var v = size(), from = { x: v.w / 2, y: v.h + SIZE }, to = { x: v.w - 36, y: 36 };
       var f = frame(t, from, to, { x: v.w / 2, y: v.h / 2 });
       if (f.done) { cur = null; hideAll(); if (queue.length) update(0); return; }
-      if (!spoken && f.phase === 'hold') { spoken = true; say(stickers.lines(cur)); }
+      if (!spoken && f.phase === 'hold') { spoken = true; say(stickers.speakKey(cur)); }
       if (!slapped && f.phase === 'slap') { slapped = true; sfx('pop'); }
       place(badge, f.x, f.y, f.scale, f.rot, 1, SIZE / 2);
       f.sparkles.forEach(function (s, k) { place(stars[k], s.x, s.y, s.scale, 0, s.opacity, 16); });

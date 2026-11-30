@@ -153,7 +153,18 @@
         });
       }
     } catch (e) { report('idle.start', e); }
-    var nudge = { pulse: false, t: 0 };
+    var nudge = { pulse: false, t: 0 }, arrowShown = false, idleDrive = null;
+    // AS-0625: when the arrow is hidden (a noArrow step, or the target is near and on screen) the same pulse glows the target or beats the 🔊 pill.
+    try {
+      if (SA.idleNudge && SA.idleNudge.driver && SA.stuckNudge) {
+        idleDrive = SA.idleNudge.driver({
+          target: function () { return stuckFlow && stuckFlow.target ? stuckFlow.target() : null; },
+          canReplay: function () { return !!(ctl && ctl.replayVisible && ctl.replayVisible()); },
+          highlight: function (info) { SA.stuckNudge.setActive(info); },
+          active: function () { return SA.stuckNudge.active(); },
+          replay: function (b) { if (ctl && ctl.pulseReplay) ctl.pulseReplay(b); } });
+      }
+    } catch (e) { report('idle.drive.start', e); }
     var compass = null;
     try { if (SA.compassView) compass = SA.compassView.create({ doc: root.document, runtime: rt, rig: stage.rig, camera: stage.camera, nudge: function () { return nudge; } }); }
     catch (e) { report('compass.start', e); }
@@ -397,7 +408,8 @@
       if (ctl && ctl.updateTasks) { try { ctl.updateTasks(); } catch (e) { ctl.updateTasks = null; report('taskGate.update', e); } }
       if (ctl && ctl.updatePill) { try { ctl.updatePill(); } catch (e) { ctl.updatePill = null; report('missionPill.update', e); } }
       if (idle) { try { nudge = idle.update(dt, { pos: stage.rig.getPlayer(), busy: SA.picking.isPaused() }); } catch (e) { idle = null; nudge = { pulse: false, t: 0 }; report('idle.update', e); } }
-      if (compass) { try { compass.update(dt); } catch (e) { compass = null; report('compass.update', e); } }
+      if (compass) { try { var cres = compass.update(dt); arrowShown = !!(cres && cres.show); } catch (e) { compass = null; arrowShown = false; report('compass.update', e); } }
+      if (idleDrive) { try { idleDrive.update(nudge, arrowShown); } catch (e) { idleDrive = null; report('idle.drive', e); } }
       if (hintCompass) { try { hintCompass.update(dt); } catch (e) { hintCompass = null; report('hintCompass.update', e); } }
       if (friendLead) { try { friendLead.update(dt); } catch (e) { friendLead = null; report('friendLead.update', e); } }
       if (raceCount) { try { raceCount.update(dt); } catch (e) { raceCount = null; report('raceCount.update', e); } }

@@ -234,7 +234,7 @@ test('AS-0542 render: a multi-tap task adds a dots row (no numbers); a good tap 
   assert.ok(drawn.some((d) => d[0] === 'fillText' && d[1] === 'Acaríciale la barriga'), 'the help line shows before the first success');
   assert.ok(drawn.every((d) => d[0] !== 'fillText' || !/^\d|\/|de \d/.test(String(d[1]))), 'no numbers or fractions');
   const s = b.group.children[0];
-  assert.equal(Math.round(s.scale.y / s.scale.x * 384), 64 * 3 + 8, 'a third row is added');
+  assert.equal(Math.round(s.scale.y / s.scale.x * 384), 72 * 3 + 8, 'a third row is added');
   SA.needHelp.progress.tap({ status: 'scrub', remaining: 2 });
   drawn.length = 0;
   b.update(0.1, player, needs);

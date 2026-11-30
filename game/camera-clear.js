@@ -7,13 +7,14 @@
  *       that sit between the camera and the avatar (nearer than `aim`, the point the camera looks at). Solids the avatar hugs (a tree it
  *       stands next to, the station it is inside) are skipped, so they never push the camera into the avatar.
  *   SA.camera.coverClear(player, want, obstacles, walls, o?) -> distance (0..full) along the player -> want line the camera may go and
- *       still cover <= o.maxCover (COVER.max) of the view; shorter only when needed (never below COVER.minKeep of the full distance).
- *   SA.camera.COVER  { max: 0.3, steps: 10, minKeep: 0.25, hug: 0.6 }
+ *       still cover <= o.maxCover (COVER.max) of the view; shorter only when needed (never below COVER.minKeep of the full distance, nor
+ *       below min(full, o.minDist = COVER.minDist) so the avatar's head stays in frame, AS-0655).
+ *   SA.camera.COVER  { max: 0.3, steps: 10, minKeep: 0.25, hug: 0.6, minDist: 2.2 }
  */
 (function (root) {
   'use strict';
   var SA = root.SA, C = SA.camera, RAD = Math.PI / 180;
-  var COVER = { max: 0.3, steps: 10, minKeep: 0.25, hug: 0.6 };
+  var COVER = { max: 0.3, steps: 10, minKeep: 0.25, hug: 0.6, minDist: 2.2 };
 
   function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
 
@@ -77,11 +78,15 @@
     (Array.isArray(obstacles) ? obstacles : []).forEach(function (ob) {
       if (ob && Math.hypot(num(ob[0], 1e9) - px, num(ob[1], 1e9) - pz) < full + num(ob[2], 0) + 2) near.push(ob);
     });
+    // AS-0655: foliage never pulls the camera closer than minDist (SA.camera.tightView keeps head + torso above the hotbar from there);
+    // a camera that close is better than one so close the head leaves the top of the screen.
+    var floor = Math.min(full, Math.max(full * COVER.minKeep, num(o && o.minDist, COVER.minDist)));
     for (var i = 0; i <= COVER.steps; i++) {
       var f = 1 - i / COVER.steps * (1 - COVER.minKeep), cam = { x: px + dx * f, z: pz + dz * f };
+      if (full * f <= floor) return floor;
       if (viewCover(cam, player, player, near, walls, o) <= max) return full * f;
     }
-    return full * COVER.minKeep;
+    return floor;
   }
 
   C.viewCover = viewCover;

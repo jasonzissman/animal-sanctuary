@@ -895,8 +895,11 @@ current; when your change sets or changes something future tickets must follow, 
   **Tap a card to see its photo (AS-0564, slice 3 of AS-0554):** a card whose real picture has loaded (its plane carries `userData.photoCard`
   `{ picId, src, label, key }`) opens in the same big viewer as Mis fotos: `SA.albumView.showPicture(src, label, key)` (the viewer's overlay lives on
   `document.body`, so it works with the album page closed; it pauses picking itself). ✕ closes, 🔊 says the vocab key (`animal:<id>`) or the "Misión N" label.
-  Use: the board is a `SA.station.photoBoardTarget()` (source `fotosboard`, outlined whole); Use opens the first showing picture on the page.
-  A card without a picture does nothing; page-arrow taps are unchanged.
+  Use: the board is a `SA.station.photoBoardTarget()` (source `fotosboard`, outlined whole); Use opens the picture of the **selected card** (AS-0565).
+  A card without a picture does nothing; page-arrow taps are unchanged. **Selection (AS-0565):** `SA.photoBoard.selected()/select()/moveSelection()`
+  (pure; default the first card, wraps at both ends, resets on a page turn or a new proof). While the board is the Use target, Tab / Shift+Tab and the
+  arrow keys move it (`createPhotoBoardTap(...).key`; Tab is consumed, the arrows also keep walking) and the selected card shows a bright yellow border
+  (`createPhotoBoard().update(active)`).
 - **Tasks while roaming.** Missions ("Busca un animal con orejas largas") sit on a card while you explore freely. You
   complete a find by taking a photo with *la cámara*, and the photo album rewards exploring.
   Built (AS-0084): the round IS the photo mission. The top card keeps the clue, Replay and a 📷 badge (tap = equip la cámara);

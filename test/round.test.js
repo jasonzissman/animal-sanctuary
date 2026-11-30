@@ -326,3 +326,41 @@ test('AS-0494: candidates drop a clue every animal satisfies; a lone animal or a
   assert.equal(hasSwim(swimmers.slice(0, 1)), true);
   assert.equal(hasSwim([...swimmers, other]), true);
 });
+
+test('controller: wrong pick names the tapped animal through the animalTap feedback (AS-0642), round continues, no penalty', () => {
+  const t = setup();
+  const calls = [];
+  const log = [];
+  const view = new Proxy({}, { get: (_, name) => (...a) => log.push([name, ...a]) });
+  const tap = { feedback: (p, o) => { calls.push([p, o]); return { animalId: p.animalId }; } };
+  const timers = [];
+  const ctl = t.SA.prompt.createController({ game: t.game, view, tap, fx: { play: (id, r) => log.push(['fx', id, r]) },
+    audio: { say() {}, sfx: (n) => log.push(['sfx', n]) }, later: (fn, ms) => timers.push([fn, ms]) });
+  const r = ctl.begin();
+  log.length = 0;
+  const other = t.SA.data.all('animals').find((a) => !r.answerIds.includes(a.id)).id;
+  const pick = { animalId: other, part: 'cola' };
+  assert.equal(ctl.onPick(pick).status, 'wrong');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], pick);
+  assert.equal(calls[0][1].wrong, true);
+  assert.deepEqual(log.filter((l) => l[0] === 'sfx' || l[0] === 'fx'), [['sfx', 'boing'], ['fx', other, 'wobble']], 'existing reaction kept');
+  assert.ok(!log.some((l) => l[0] === 'toast'), 'the tap feedback owns the combined toast');
+  assert.ok(log.some((l) => l[0] === 'shake'));
+  assert.equal(t.game.current(), r, 'same round continues');
+  assert.equal(ctl.onPick({ animalId: r.answerId, part: 'cuerpo' }).status, 'correct');
+});
+
+test('controller: wrong pick falls back to the plain "¡Casi!" toast when the tap feedback names nothing or throws', () => {
+  for (const tap of [{ feedback: () => null }, { feedback: () => { throw new Error('x'); } }]) {
+    const t = setup();
+    const log = [];
+    const view = new Proxy({}, { get: (_, name) => (...a) => log.push([name, ...a]) });
+    const ctl = t.SA.prompt.createController({ game: t.game, view, tap, audio: {}, later: () => {} });
+    const r = ctl.begin();
+    log.length = 0;
+    const other = t.SA.data.all('animals').find((a) => !r.answerIds.includes(a.id)).id;
+    assert.equal(ctl.onPick({ animalId: other, part: 'cola' }).status, 'wrong');
+    assert.deepEqual(log.find((l) => l[0] === 'toast'), ['toast', '¡Casi! 🙈']);
+  }
+});

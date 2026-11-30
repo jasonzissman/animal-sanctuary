@@ -69,3 +69,12 @@ test('a part pick gives no feedback, and a throwing callback never breaks the ta
   assert.ok(tap.feedback({ animalId: 'zorrodesierto' }));
   assert.deepEqual(log.map((l) => l[0]), ['toast', 'hop', 'track']);
 });
+
+test('wrong clue-round pick (AS-0642): names the animal even for a body-part pick, no hop, "¡Casi!" toast, tracked as wrong', () => {
+  const { tap, log } = setup();
+  const d = tap.feedback({ animalId: 'zorrodesierto', part: 'cola' }, { wrong: true });
+  assert.equal(d.key, 'animal:zorrodesierto');
+  assert.deepEqual(log, [['say', 'animal:zorrodesierto'], ['toast', '¡Casi! 🙈 🦊 el zorro del desierto'], ['track', 'animal.tap', 'zorrodesierto']]);
+  assert.equal(tap.feedback({ animalId: 'zorrodesierto', part: 'cola' }), null, 'a plain part pick still gets no name');
+  assert.equal(tap.feedback({ animalId: 'zorrodesierto', shutter: true }, { wrong: true }), null);
+});

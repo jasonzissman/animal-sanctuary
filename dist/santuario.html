@@ -15384,11 +15384,14 @@
  *       feedback speaks the clip (SA.audio.say falls back to speechSynthesis), toasts "🦊 el zorro" and makes the animal hop. The same animal
  *       tapped again within COOLDOWN_MS repeats nothing (no stacked voices). Never a wrong answer, nothing is counted as a miss.
  *       Emits 'animal.tap' { animalId } through `track` (or SAT.track).
+ *   feedback(pick, { wrong: true }) (AS-0642): the wrong-pick path of a clue round. The name is given even for a body-part pick, the
+ *       toast reads "¡Casi! 🙈 🦊 el zorro" and the animal does not hop (the round's own wobble stays the reaction).
  */
 (function (root) {
   'use strict';
   var SA = root.SA;
   var COOLDOWN_MS = 1200;
+  var WRONG_LINE = '¡Casi! 🙈';
 
   function speciesOf(id) { return typeof id === 'string' ? id.split('#')[0] : ''; }
 
@@ -15414,16 +15417,17 @@
     }
     function track(name, fields) { if (o.track) o.track(name, fields); else if (root.SAT && root.SAT.track) root.SAT.track(name, fields); }
 
-    function feedback(pick) {
-      var d = decide(pick);
+    function feedback(pick, opts) {
+      var wrong = !!(opts && opts.wrong);
+      var d = decide(wrong && pick ? Object.assign({}, pick, { part: undefined }) : pick);
       if (!d) return null;
       var t = now();
       if (last.id === d.animalId && t - last.at < COOLDOWN_MS) return null;
       last = { id: d.animalId, at: t };
       call(o.say, d.key);
-      call(o.toast, d.icon + ' ' + d.es);
-      call(o.hop, pick.instanceId || d.animalId, d.hop);
-      call(track, 'animal.tap', { animalId: d.animalId });
+      call(o.toast, (wrong ? WRONG_LINE + ' ' : '') + d.icon + ' ' + d.es);
+      if (!wrong) call(o.hop, pick.instanceId || d.animalId, d.hop);
+      call(track, 'animal.tap', wrong ? { animalId: d.animalId, wrong: true } : { animalId: d.animalId });
       return d;
     }
 
@@ -18024,7 +18028,11 @@
       if (res.status === 'wrong') {
         sfx('boing');
         if (fx) fx.play(p.animalId, 'wobble');
-        view.toast('¡Casi! 🙈');
+        // AS-0642: the tapped animal is named too (voice + "¡Casi! 🙈 🦊 el zorro"); no penalty, the round goes on.
+        if (clueSeq) { clueSeq.cancel(); clueSeq = null; }
+        var named = null;
+        try { named = o.tap ? o.tap.feedback(p, { wrong: true }) : null; } catch (e) { named = null; }
+        if (!named) view.toast('¡Casi! 🙈');
         view.shake();
       } else if (res.status === 'correct') {
         if (biomeFx) biomeFx.hide();
@@ -18449,14 +18457,15 @@
     // o.nearby = { player(), animals() } (AS-0225): gated free roam (AS-0246): no clue round starts by itself; only encounters show, near
     // their animal (SA.taskGate; main.js polls ctl.updateTasks()).
     var gated = !!(o.nearby && o.mission && SA.missionFlow && SA.taskGate);
-    var common = { view: view, fx: o.fx, audio: o.audio, later: o.later, biomeFx: o.biomeFx, care: careFlow, onProgress: o.onProgress, pin: o.pin };
-    ctl = o.mission && SA.missionFlow ? SA.missionFlow.create(Object.assign({ mission: o.mission, gated: gated }, common))
-      : createController(Object.assign({ game: o.game || SA.round.create() }, common));
-    ctl.careFlow = careFlow;      // AS-0513: SA.stuckFlow nudges a care task and counts it
     // AS-0637: a whole-animal tap that no round, care task or mission step took gets its name (voice + "🦊 el zorro" bubble) and a hop.
+    // AS-0642: a clue round's wrong pick uses the same feedback (the controller gets it as `tap`).
     var tapFx = SA.animalTap ? SA.animalTap.create({ toast: view.toast, track: o.track,
       say: function (key) { var a = o.audio || SA.audio; if (a && a.say) a.say(key); },
       hop: function (id, reaction) { if (o.fx && o.fx.play) o.fx.play(id, reaction); } }) : null;
+    var common = { tap: tapFx, view: view, fx: o.fx, audio: o.audio, later: o.later, biomeFx: o.biomeFx, care: careFlow, onProgress: o.onProgress, pin: o.pin };
+    ctl = o.mission && SA.missionFlow ? SA.missionFlow.create(Object.assign({ mission: o.mission, gated: gated }, common))
+      : createController(Object.assign({ game: o.game || SA.round.create() }, common));
+    ctl.careFlow = careFlow;      // AS-0513: SA.stuckFlow nudges a care task and counts it
     SA.picking.onPick(function (p) {
       var res = ctl.onPick(p);
       if (tapFx && (!res || res.status === 'ignored')) tapFx.feedback(p);
@@ -30273,7 +30282,8 @@
  * is unit-tested in node:vm with stubs. It replaces "the photo answers the round" (AS-0084) and has the same controller API as
  * SA.prompt.createController, so game/main.js, SA.reroll and SA.hintFlow treat both alike.
  *
- *   var flow = SA.missionFlow.create({ mission, view, fx?, audio?, care?, later?, biomeFx?, onProgress? })
+ *   var flow = SA.missionFlow.create({ mission, view, fx?, audio?, care?, later?, biomeFx?, onProgress?, tap? })
+ *     tap  SA.animalTap instance (AS-0642): a wrong find pick calls tap.feedback(p, { wrong: true }) to name the tapped animal
  *     mission    SA.mission.create(...)       care   SA.careFlow instance (offer(animalId, force, kind) / active / onPick / replay)
  *   flow.begin(animalId?)  starts a mission: the clue on the card, spoken (step find). With o.gated (AS-0225) it needs the nearby animal's id
  *   flow.pause()      a story mission started (SA.focus): the clue/help/photo on screen is cleared quietly; begin() then does nothing
@@ -30461,7 +30471,10 @@
       if (res.status === 'wrong') {
         sfx('boing');
         react(p.animalId, 'wobble');
-        view.toast('¡Casi! 🙈');
+        // AS-0642: the tapped animal is named too (voice + "¡Casi! 🙈 🦊 el zorro"); no penalty, the mission goes on.
+        var named = null;
+        try { named = o.tap ? o.tap.feedback(p, { wrong: true }) : null; } catch (e) { named = null; }
+        if (!named) view.toast('¡Casi! 🙈');
         view.shake();
       } else if (res.status === 'found') {
         m.answerId = p.animalId;        // the hint arrow and Replay now follow the animal that was found

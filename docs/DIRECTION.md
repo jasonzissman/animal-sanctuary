@@ -83,6 +83,7 @@ current; when your change sets or changes something future tickets must follow, 
   (`SA.station.armarioTarget()`, in `boardTargets()`; a tap on it works too): `scene.js openBoard` calls `SA.wardrobe.open()` instead of the station card.
   `SA.wardrobe` (`game/wardrobe.js`, pure) holds a DRAFT avatar: `rows()` (gender, skin, hairStyle, hairColor, topStyle, topColor, bottomStyle, bottomColor, shoes, accessory), `choose(cat, id)` (returns the
   `{ es, keys }` to speak), `save()` (writes `SA.save` `avatar`, closes) and `cancel()`; events `wardrobe.open` / `wardrobe.pick` / `wardrobe.save` / `wardrobe.cancel`.
+  Row labels are drawn SVG icons (`ui/wardrobe-icons.js`, AS-0599: hair, T-shirt, trousers, sneaker, hat + glasses, a paint palette for the colour rows; no emoji).
   `ui/wardrobe-view.js` is the full-screen, icon-only overlay (swatches and 👦 / 👧, a big ✓ to save, ✕ / Escape to leave; no visible text) with a live
   turntable (`render/wardrobe-preview.js`, its own small WebGL renderer). ✓ calls `stage.avatar.setLook`, so the in-game kid repaints. Model styles
   (AS-0432, slice 3): style buttons say their phrase (`pelo largo`, `falda`). **Picture buttons (AS-0598):** hair, top, bottom, shoe and accessory buttons show a small

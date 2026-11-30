@@ -106,7 +106,7 @@
     topStyle: ['la ropa de arriba', 'ropaarriba'], topColor: ['el color de arriba', 'colorarriba'], bottomStyle: ['la ropa de abajo', 'ropaabajo'],
     bottomColor: ['el color de abajo', 'colorabajo'], shoes: ['los zapatos', 'zapatos'], accessory: ['el accesorio', 'accesorio'] };
 
-  var ICON = { short: '🧒', long: '👩', curly: '👩‍🦱', ponytail: '💇‍♀️', braids: '👧', buzz: '🧑‍🦲', camisa: '👔', camiseta: '👕', sudadera: '🧥',
+  var ICON = { short: '🧒', long: '👩', curly: '👩‍🦱', ponytail: '🎀', braids: '👧', buzz: '🧑‍🦲', camisa: '👔', camiseta: '👕', sudadera: '🧥',
     shorts: '🩳', trousers: '👖', skirt: '👗', zapblancas: '👟', zaprojas: '👟', zapazules: '👟', botasmarrones: '🥾', botasnegras: '🥾',
     nada: '🚫', sombrero: '👒', gafas: '👓' };
   var cats = IDS.map(function (id) {

@@ -292,6 +292,7 @@ globalThis.SA_MANIFEST = {
     'game/badges-board.js',
     'game/ui/badges-board-view.js',
     'game/wardrobe.js',
+    'game/ui/wardrobe-icons.js',
     'game/ui/wardrobe-view.js',
     'game/stickers.js',
     'game/treasure.js',

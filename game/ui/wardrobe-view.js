@@ -3,7 +3,7 @@
  *   o.onToggle(isOpen) optional, e.g. main.js pauses picking while it is open
  *   o.onSave(avatar)   optional, called after ✓ with the saved avatar (main.js repaints the in-game kid)
  * No reading: the left side is the avatar on a slowly turning disc (render/wardrobe-preview.js); the right side is one row per choice, each a
- * row icon then big round buttons (a coloured swatch, 👦 / 👧 for gender, or for a hair/top/bottom style, shoes or accessory a small rendered picture of that
+ * drawn row icon (SA.wardrobeIcons: hair, T-shirt, trousers, sneaker, hat + glasses, a paint palette for colours) then big round buttons (a coloured swatch, 👦 / 👧 for gender, or for a hair/top/bottom style, shoes or accessory a small rendered picture of that
  * option on the avatar in the current colours: SA.avatarThumbs + render/avatar-thumbs.js, cached by key, AS-0598; the emoji icon only shows when there is no WebGL; AS-0432). Tapping a button changes the preview at once and says its Spanish
  * word or phrase (SA.audio.say per vocab key; colours as "camisa roja"). A big ✓ saves and returns to the game; a smaller ✕ or Escape leaves
  * without saving. The aria-label of every button carries the Spanish phrase. Rows wrap and the panel scrolls on short screens, so nothing overflows.
@@ -12,7 +12,6 @@
   'use strict';
   var SA = root.SA;
 
-  var ROW_ICON = { gender: '🧒', skin: '🖐️', hairStyle: '💇', hairColor: '🎨', topStyle: '👕', topColor: '🎨', bottomStyle: '👖', bottomColor: '🎨', shoes: '👟', accessory: '🎩' };
   var GENDER_ICON = { boy: '👦', girl: '👧' };
   var BTN = 'clamp(40px,min(11vmin,8.2vh),76px)';   // vh too: ten rows must fit a short (about 768x500) touch screen without scrolling
 
@@ -83,7 +82,7 @@
       list.textContent = ''; buttons = {};
       SA.wardrobe.rows().forEach(function (r) {
         var row = el('div', 'display:flex;align-items:center;gap:1.4vmin;min-width:0;');
-        row.appendChild(el('div', 'flex:0 0 auto;font-size:clamp(1.6rem,6vmin,2.8rem);line-height:1;', ROW_ICON[r.id] || ''));
+        row.appendChild(SA.wardrobeIcons ? SA.wardrobeIcons.element(doc, r.id) : el('div', 'flex:0 0 auto;width:clamp(1.6rem,6vmin,2.8rem);'));   // a drawn picture of the row's topic (wardrobe-icons.js, AS-0599)
         var wrap = el('div', 'display:flex;flex-wrap:wrap;gap:min(1.2vmin,1vh);min-width:0;');
         r.options.forEach(function (op) {
           var b = el('button', 'box-sizing:border-box;width:' + BTN + ';height:' + BTN + ';border-radius:50%;border:.1em solid #fff;padding:0;cursor:pointer;' +

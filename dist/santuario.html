@@ -17143,14 +17143,35 @@
 
     // transient strip under the star badge, centred in the space left of the right column.
     // (never higher than the bottom of the step pill, which sits at the top centre when the prompt is hidden)
-    // AS-0475: on a narrow phone the two-row hotbar lifts the touch-button column up beside the strip: any strip element that reaches
-    // down to the column stops short of it (left of the buttons).
-    var narrow = W - 2 * M < HOTBAR_SLOTS * HOTBAR_MIN + (HOTBAR_SLOTS - 1) * HOTBAR_GAP;
+    // AS-0475: the touch-button column can reach up beside the strip (a narrow phone's two-row hotbar lifts it; AS-0610: so does a short
+    // landscape phone): any strip element that reaches down to the column stops short of it (left of the buttons).
     var colLeft = W - M - op[0] - G - bw - G, colTop = by;   // by is now one gap above the column's top button
     // (below STRIP_MIN px the text would not fit, as on a 320 px phone: the strip keeps its width; chips ignore pointer events)
     var tw = Math.max(0, rightLimit - M), ty = Math.max(ly, M + pill(W, H)[1] + G), twNarrow = Math.max(0, Math.min(rightLimit, colLeft) - M);
-    pick('transient', on).forEach(function (id) {
-      var d = dim(id), cap = narrow && bw && ty + d[1] > colTop && twNarrow >= STRIP_MIN ? twNarrow : tw, w = Math.min(d[0], cap);
+    // AS-0610: on a short landscape phone (667x375, 812x375) the single stack of chips runs down into the feed tray's slot. When it
+    // would, the chips wrap into two columns above the tray (left of the touch buttons, right of the joystick when they meet it).
+    var chips = pick('transient', on), wrapped = null;
+    if (chips.length) {
+      var stackEnd = ty - G;
+      chips.forEach(function (id) { stackEnd += dim(id)[1] + G; });
+      var xl = M, xr = M + tw, trayTop = tray.top;
+      if (joySlot.top < trayTop && joySlot.top + joySlot.height > ty) xl = Math.max(xl, joySlot.left + joySlot.width + G);
+      if (bw && colTop < trayTop) xr = Math.min(xr, colLeft);
+      var colW = Math.floor((xr - xl - G) / 2);
+      if (stackEnd > trayTop && hit(rect(xl, ty, xr - xl, stackEnd - ty), tray) && colW >= STRIP_MIN) {
+        wrapped = {}; var cy = ty, cx = xl;
+        chips.forEach(function (id) {
+          var d = dim(id);
+          if (cx === xl && cy > ty && cy + d[1] > trayTop) { cx = xl + colW + G; cy = ty; }
+          var w = Math.min(d[0], colW);
+          wrapped[id] = rect(cx + (colW - w) / 2, cy, w, d[1]);
+          cy += d[1] + G;
+        });
+      }
+    }
+    chips.forEach(function (id) {
+      if (wrapped) { out[id] = wrapped[id]; return; }
+      var d = dim(id), cap = bw && ty + d[1] > colTop && twNarrow >= STRIP_MIN ? twNarrow : tw, w = Math.min(d[0], cap);
       var cl = M + (cap - w) / 2;
       // AS-0584: a chip whose row reaches the joystick's slot (a short landscape phone, 667x375) starts one gap right of it
       // and shrinks to stay inside the strip, instead of sitting on top of the joystick.

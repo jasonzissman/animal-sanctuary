@@ -1,5 +1,5 @@
 /* SA.render.createAvatarStyles(THREE, c) -> { apply(look) }: the hair, top, bottom, shoe, accessory and boy/girl-build variants of the kid avatar
- * (AS-0432, slice 3 of AS-0144). Squashed spheres and tapered tubes for the body and clothes (rounded, AS-0593); hair and the girl's lashes are sphere segments, balls and tapered tubes (AS-0594); only the glasses frames still use boxes (AS-0522). The data's option ids pick the part (SA.avatar.style(look)):
+ * (AS-0432, slice 3 of AS-0144). Squashed spheres and tapered tubes for the body and clothes (rounded, AS-0593); hair and the girl's lashes are sphere segments, balls and tapered tubes (AS-0594); the glasses are torus rims and thin tubes (AS-0595), so nothing here is a box. The data's option ids pick the part (SA.avatar.style(look)):
  *   hair: short | long | curly | ponytail | braids | buzz     top: camisa | camiseta | sudadera     bottom: shorts | trousers | skirt
  *   shoes: sneaker | boot     accessory: nada | sombrero | gafas     gender: boy (broader) | girl (slimmer, eyelashes)
  * A variant is built the first time it is shown, then only hidden or shown (the model is never rebuilt, so setLook stays cheap).
@@ -16,14 +16,13 @@
 
   SA.render.createAvatarStyles = function (THREE, c) {
     var built = { hair: {}, top: {}, bottom: {}, shoes: {}, accessory: {}, gender: {} };
-    function box(w, h, d, col, x, y, z, parent) { return c.mesh(new THREE.BoxGeometry(w, h, d), col, x, y, z, parent); }   // only the glasses frames: limbs, clothes and hair are round (AS-0593, AS-0594)
     function sleeves(len, rb) {   // a round sleeve over each arm: a capsule from the shoulder (the top's colour)
       return eachArm(function (a) { c.ball(0.072, 0.072, 0.072, TOP, 0, -0.01, 0, a); c.tube(0.072, rb, len, TOP, 0, -0.01 - len / 2, 0, a); });
     }
     function grp(parent) { var g = new THREE.Group(); parent.add(g); return g; }
     function eachLeg(fn) { return c.legs.map(function (l) { var g = grp(l); fn(g); return g; }); }
     function eachArm(fn) { return c.arms.map(function (a) { var g = grp(a); fn(g); return g; }); }
-    var shells = {};
+    var shells = {}, HEM = null;
     function shell(t0, t1, p0, p1) {   // a unit sphere segment (theta t0..t1 from the top, phi p0..p1 round it): the sculpted cap of hair, shared by key
       var k = [t0, t1, p0, p1].join();
       return shells[k] || (shells[k] = new THREE.SphereGeometry(1, 20, 10, p0, p1 - p0, t0, t1 - t0));
@@ -93,11 +92,11 @@
           c.ball(0.1, 0.1, 0.03, 0xffd447, 0, 0.88, 0.18, g);
           return [g].concat(sleeves(0.15, 0.07));
         },
-        sudadera: function () {   // a longer, rounder hoodie: hood behind the neck, pocket, strings and long sleeves with cuffs
+        sudadera: function () {   // a rounder, roomier hoodie: hood behind the neck, pocket, strings and long sleeves with cuffs (its hem ends at the waistband, so no belly shows under it)
           var g = grp(c.torso);
-          c.ball(0.29, 0.34, 0.21, TOP, 0, 0.79, 0, g);
+          c.ball(0.29, 0.31, 0.215, TOP, 0, 0.82, 0, g);
           c.ball(0.2, 0.1, 0.12, TOP, 0, 1.12, -0.14, g);
-          c.ball(0.16, 0.07, 0.04, TOP, 0, 0.66, 0.2, g);
+          c.ball(0.16, 0.07, 0.04, TOP, 0, 0.68, 0.2, g);
           c.ball(0.012, 0.06, 0.012, 0xf5f0e6, -0.045, 1.02, 0.19, g); c.ball(0.012, 0.06, 0.012, 0xf5f0e6, 0.045, 1.02, 0.19, g);
           return [g].concat(eachArm(function (a) { c.ball(0.075, 0.075, 0.075, TOP, 0, -0.01, 0, a); c.tube(0.075, 0.066, 0.26, TOP, 0, -0.14, 0, a); c.ball(0.065, 0.03, 0.065, 0xf5f0e6, 0, -0.29, 0, a); }));
         }
@@ -105,9 +104,11 @@
       bottom: {
         shorts: function () { return []; },   // the legs already carry them
         trousers: function () { return eachLeg(function (g) { c.tube(0.105, 0.09, 0.36, BOTTOM, 0, -0.17, 0, g); }); },
-        skirt: function () {   // a flared skirt on the hips (it does not swing with the legs); bare thighs show below it
+        skirt: function () {   // a flared skirt on the hips (it does not swing with the legs): a round waist, one smooth tapered flare and a rounded hem; bare thighs show below it
           var g = grp(c.body);
-          c.ball(0.27, 0.1, 0.21, BOTTOM, 0, 0.53, 0, g); c.ball(0.33, 0.1, 0.26, BOTTOM, 0, 0.42, 0, g);
+          c.ball(0.255, 0.07, 0.2, BOTTOM, 0, 0.6, 0, g);
+          c.tube(0.24, 0.33, 0.22, BOTTOM, 0, 0.5, 0, g).scale.set(1, 1, 0.8);
+          var hem = c.mesh(HEM || (HEM = new THREE.TorusGeometry(0.33, 0.022, 6, 20)), BOTTOM, 0, 0.39, 0, g); hem.rotation.x = Math.PI / 2; hem.scale.set(1, 0.8, 1);
           return [g].concat(eachLeg(function (l) { c.tube(0.065, 0.06, 0.2, SKIN, 0, -0.1, 0, l); }));
         }
       },
@@ -120,22 +121,23 @@
         sombrero: hair(function (g) {   // sits at y 1.61 so the tallest curls (top 1.65) stay inside the brim and the cap top (1.67) inside the crown
           c.ball(0.4, 0.035, 0.4, 0xc8913a, 0, 1.61, 0, g); c.ball(0.23, 0.14, 0.23, 0xd9a64a, 0, 1.69, 0, g); c.ball(0.235, 0.03, 0.235, 0xb4423a, 0, 1.63, 0, g);
         }),
-        gafas: hair(function (g) {   // square bright frames (they show on every skin tone) round each eye, a bridge and arms that run back to the ears
-          // The head is a sphere (r 0.26): its surface is z ~0.25 beside the nose but only ~0.19 at the frame's outer corners (x 0.165), so a flat
-          // frame at z 0.24 floated there (AS-0515). Each lens's top and bottom bars are two angled segments that follow the curve instead:
-          // PATH = [x, z] at the inner edge, the lens centre and the outer edge (the centre is a little proud of the chord so it never sinks in).
-          var PATH = [[0.015, 0.25], [0.09, 0.238], [0.165, 0.198]];
-          function seg(s, a, b, y) {   // a bar from PATH point a to b (mirrored for the left lens)
-            var dx = b[0] - a[0], dz = b[1] - a[1];
-            box(Math.sqrt(dx * dx + dz * dz) + 0.01, 0.018, 0.02, FRAME, s * (a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, g).rotation.y = s * Math.atan2(-dz, dx);
-          }
+        gafas: hair(function (g) {   // bright round frames (they show on every skin tone): a torus rim round each eye, a thin bridge and tube arms back to the ears
+          // The head is a sphere (r 0.26): its surface is z ~0.25 beside the nose but only ~0.19 at the outer corners, so a flat frame floated there (AS-0515).
+          // Each rim is turned to face along the curve (rotation.y) with its wire a hair under the skin (R 0.256), and the arms follow the same sphere.
+          var RIM = 0.058, R = 0.256, EYE = 1.38;   // rim radius, the wire's distance from the head centre, the eyes' height
+          function onHead(a, y) { var r = Math.sqrt(R * R - (y - 1.35) * (y - 1.35)); return [Math.sin(a) * r, Math.cos(a) * r]; }   // [x, z] on the wire's sphere at angle a (0 = straight ahead)
+          var rim = new THREE.TorusGeometry(RIM, 0.0095, 6, 18), a0 = Math.asin(0.09 / R);
           [-1, 1].forEach(function (s) {
-            [1.43, 1.325].forEach(function (y) { seg(s, PATH[0], PATH[1], y); seg(s, PATH[1], PATH[2], y); });   // the top bar sits under the eyebrows (1.44+)
-            box(0.018, 0.12, 0.02, FRAME, s * PATH[0][0], 1.38, PATH[0][1], g); box(0.018, 0.12, 0.02, FRAME, s * PATH[2][0], 1.38, PATH[2][1], g);   // inner and outer verticals
+            var p = onHead(a0, EYE);
+            c.mesh(rim, FRAME, s * p[0], EYE, p[1], g).rotation.y = s * a0;   // the rim faces along the curve of the head
+            var from = a0 + RIM / R + 0.03, to = Math.PI / 2 - 0.07;   // the arm leaves the rim's outer edge and runs round the temple to the ear
+            for (var i = 0; i < 3; i++) {
+              var q0 = onHead(from + (to - from) * i / 3, 1.39), q1 = onHead(from + (to - from) * (i + 1) / 3, 1.39), dx = s * (q1[0] - q0[0]), dz = q1[1] - q0[1];
+              var m = c.tube(0.0075, 0.0075, Math.sqrt(dx * dx + dz * dz) + 0.01, FRAME, s * (q0[0] + q1[0]) / 2, 1.39, (q0[1] + q1[1]) / 2, g);
+              m.rotation.z = Math.PI / 2; m.rotation.y = Math.atan2(-dz, dx);   // a tube lying along the segment
+            }
           });
-          box(0.06, 0.018, 0.02, FRAME, 0, 1.39, 0.25, g);
-          var ARM = [[0.165, 0.2], [0.205, 0.162], [0.245, 0.087], [0.257, 0.03]];   // from the frame's outer corner round the temple to the ear, on the head's curve
-          [-1, 1].forEach(function (s) { for (var i = 0; i < ARM.length - 1; i++) seg(s, ARM[i], ARM[i + 1], 1.39); });
+          c.tube(0.008, 0.008, 0.07, FRAME, 0, 1.4, 0.254, g).rotation.z = Math.PI / 2;   // the bridge over the nose, between the rims
         })
       },
       gender: {

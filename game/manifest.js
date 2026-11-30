@@ -69,6 +69,7 @@ globalThis.SA_MANIFEST = {
     'game/decor-plan.js',
     'game/ground-cover-plan.js',
     'game/water-banks-plan.js',
+    'game/water-patches.js',
     'game/prick.js',
     'game/reach.js',
     'game/perch.js',

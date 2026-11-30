@@ -58,7 +58,7 @@ test('begin shows the clue card (no camera badge) and says it', () => {
   assert.equal(m.step, 'find');
   assert.equal(t.shown[0].text, m.clue.text);
   assert.equal(t.shown[0].camera, false);
-  assert.deepEqual(t.said, [m.clue.text]);
+  assert.deepEqual(t.said, Array.from(m.clue.vocabKeys), 'the clue is spoken as its vocab keys, not raw text');
 });
 
 test('a matching animal is found with empty hands, a tool or the camera: celebration, name, no new clue', () => {
@@ -242,7 +242,7 @@ test('Replay says the current step; hint shows the silhouette once; reroll only 
   const m = t.flow.begin();
   t.said.length = 0;
   t.flow.replay();
-  assert.deepEqual(t.said, [m.clue.text]);
+  assert.deepEqual(t.said, Array.from(m.clue.vocabKeys));
   t.flow.hint(); t.flow.hint();
   assert.equal(m.hints, 1);
   assert.equal(t.shown.at(-1), 'hint');
@@ -456,7 +456,7 @@ test('AS-0267: Replay in the gap after the last help task says the photo card, n
 test('AS-0477: Replay in the gap between two help tasks says the next task line from care.peek', () => {
   const care = stubCare();
   const peeked = [];
-  care.peek = (id, kind) => { peeked.push([id, kind]); return { text: 'Cepilla el pelo', kind }; };
+  care.peek = (id, kind) => { peeked.push([id, kind]); return { text: 'Cepilla el pelo', words: ['phrase:cepilla', 'part:pelo'], kind }; };
   const t = setup({ level: 2, care });
   const m = find(t);
   assert.equal(m.tasks.length, 2);
@@ -464,7 +464,7 @@ test('AS-0477: Replay in the gap between two help tasks says the next task line 
   t.flow.onCareFinish({ taskId: m.tasks[0].id });
   care.activeTask = null;
   t.flow.replay();
-  assert.deepEqual(t.said, ['Cepilla el pelo'], 'the upcoming task line is spoken via SA.audio');
+  assert.deepEqual(t.said, ['phrase:cepilla', 'part:pelo'], 'the upcoming task line is spoken as its word keys via SA.audio');
   assert.deepEqual(peeked, [[m.animalId, m.tasks[1].kind]]);
   t.flow.onCareDone({ taskId: m.tasks[0].id });
   assert.deepEqual(care.offers.at(-1), [m.animalId, true, m.tasks[1].kind], 'the previewed kind is the one started');
@@ -493,12 +493,12 @@ test('AS-0477: through the real SA.careFlow + SA.care, Replay in the gap says th
   first.done = true;                          // SA.care marks the finished task done (it stays current until the next one starts)
   assert.equal(careFlow.active(), false);
   flowRef.replay();
-  assert.equal(t.said.length, 1, 'Replay in the gap speaks one line via SA.audio');
+  assert.ok(t.said.length >= 1 && t.said.every((k) => /^[a-z]+:/.test(k)), 'Replay in the gap speaks the next line as vocab keys via SA.audio');
   assert.equal(careFlow.active(), false, 'peeking starts nothing');
-  const line = t.said[0];
+  const line = t.said.slice();
   flowRef.onCareDone({ taskId: first.taskId });
   assert.ok(careFlow.active(), 'the next task started');
-  assert.equal(realCare.current().text, line, 'it is the previewed one');
+  assert.deepEqual(Array.from(realCare.current().words), line, 'it is the previewed one');
 });
 
 test('the card shows find, then each help task with its icon, then the photo card with the camera badge; Replay follows the step', () => {

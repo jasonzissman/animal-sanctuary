@@ -5151,7 +5151,8 @@
   var SA = root.SA, C = SA.camera, RAD = Math.PI / 180;
 
   // head / hips: heights above the feet that must show (SA.cameraFit.BODY: head 1.45, hips 0.55); topPad / botPad: screen-fraction margins.
-  var TIGHT = { head: 1.45, hips: 0.55, topPad: 0.06, botPad: 0.04, minCam: 0.9, maxCam: 2.6, camStep: 0.1, maxFov: 16, fovStep: 2, from: 0.9, to: 0.6 };
+  // AS-0576: head is the hair crown (~1.62 with the tallest hair), not the head centre: a 4:3 check showed the crown clipped at 1.45.
+  var TIGHT = { head: 1.6, hips: 0.55, topPad: 0.06, botPad: 0.04, minCam: 0.9, maxCam: 2.6, camStep: 0.1, maxFov: 16, fovStep: 2, from: 0.9, to: 0.6 };
 
   function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
 

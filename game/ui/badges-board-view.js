@@ -21,7 +21,8 @@
       return e;
     }
     function english() { try { return !!(SA.settings && SA.settings.get().english); } catch (e) { return false; } }
-    function say(text) { if (text && SA.audio && SA.audio.say) SA.audio.say(text); }
+    // AS-0648: a tap speaks the row's vocab keys (badge name, then goal) one after another
+    function speak(keys) { try { if (SA.nameVoice) SA.nameVoice.speak(keys, SA.audio); } catch (e) { /* sound never breaks play */ } }
 
     var panel = el('div', 'display:none;');
     o.body.appendChild(panel);
@@ -42,7 +43,7 @@
       mid.appendChild(bar);
       row.appendChild(mid);
       row.appendChild(el('span', 'font-size:1.4rem;', r.text));
-      row.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); say(r.say || r.name); });
+      row.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); speak(r.keys); });
       return row;
     }
 

@@ -327,6 +327,10 @@
   add('phrase', 'escribe', 'Escribe', 'Write');   // the ✏️ card: type your own name
   add('phrase', 'como-se-llama', '¿Cómo se llama?', 'What is it called?');   // the name card's title
 
+  // AS-0648: the name greeting ('¡Hola!' + the name's own keys, game/name-voice.js) and the friends board's final card.
+  add('phrase', 'hola', '¡Hola!', 'Hello!');
+  add('phrase', 'ninguno', 'Ninguno', 'None');
+
   SA.data.register('vocab', items);
   SA.vocab = {
     // Vocab key of the phrase: entry whose Spanish text is exactly `es` (a mission step line), or null. Lets the pill speak a recorded clip.

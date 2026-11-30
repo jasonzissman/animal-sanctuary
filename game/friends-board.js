@@ -3,7 +3,8 @@
  *
  *   SA.friendsBoard.TITLE / TITLE_EN     'Mis amigos' / 'My friends'
  *   SA.friendsBoard.NONE_ID              'none' (the id of the final 'Ninguno' card)
- *   SA.friendsBoard.cards()  -> [{ id, animalId, icon, es, text, name, named, none, current }]
+ *   SA.friendsBoard.cards()  -> [{ id, animalId, icon, es, text, name, named, voice, none, current }]
+ *       voice (AS-0648) is what a tap speaks as vocab keys: ['phrase:ninguno'], ['animal:conejo'], or a named friend's SA.nameVoice items
  *       one per rescued animal (SA.friend.candidates(): a named animal carries its name in text / name), then a final 'Ninguno' card
  *       (none: true, animalId ''). current is true on the card of the present choice (the follower, or Ninguno after choosing nobody);
  *       no card is current before the player has chosen anything.
@@ -20,6 +21,13 @@
     deps = deps || {};
     function friend() { return 'friend' in deps ? deps.friend : SA.friend; }
 
+    // AS-0648: what a tap speaks, as vocab keys: a named friend's name (SA.nameVoice; a typed name is a { text } item), else its species word.
+    function voiceOf(c) {
+      var named = [];
+      if (c.named && SA.nameVoice && SA.names && SA.names.get) { try { named = SA.nameVoice.items(SA.names.get(c.id)); } catch (e) { named = []; } }
+      return named.length ? named : ['animal:' + c.animalId];
+    }
+
     function cards() {
       var fr = friend(), cur = null, none = false, list = [];
       if (!fr) return [];
@@ -28,9 +36,9 @@
       try { list = fr.candidates() || []; } catch (e) { list = []; }
       var out = list.map(function (c) {
         return { id: c.id, animalId: c.animalId, icon: c.icon, es: c.es, text: c.text || '', name: c.text || c.es, named: !!c.named,
-          none: false, current: !!cur && cur.id === c.id };
+          voice: voiceOf(c), none: false, current: !!cur && cur.id === c.id };
       });
-      out.push({ id: NONE_ID, animalId: '', icon: '🏠', es: 'Ninguno', text: '', name: 'Ninguno', named: false, none: true, current: none && !cur });
+      out.push({ id: NONE_ID, animalId: '', icon: '🏠', es: 'Ninguno', text: '', name: 'Ninguno', named: false, voice: ['phrase:ninguno'], none: true, current: none && !cur });
       return out;
     }
 

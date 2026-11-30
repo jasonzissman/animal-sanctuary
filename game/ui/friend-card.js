@@ -14,12 +14,13 @@
     var none = { open: function () { return false; }, rename: function () { return false; }, close: function () {}, isOpen: function () { return false; }, element: null };
     if (!doc || typeof doc.createElement !== 'function' || !doc.body || !SA.friend) return none;
     o = o || {};
-    function say(t) { try { var a = o.audio || SA.audio; if (a && a.say && t) a.say(t); } catch (e) { /* sound never breaks play */ } }
+    // AS-0648: the greeting is the keys of '¡Hola!' + the friend's name (SA.nameVoice); a typed name is the one item with no clip.
+    function greet(id) { try { if (SA.nameVoice) SA.nameVoice.speak(SA.nameVoice.forId(id, true), o.audio || SA.audio); } catch (e) { /* sound never breaks play */ } }
 
     function rename() {
       var cur = SA.friend.current(), nc = o.nameCard;
       if (!cur || !nc || !nc.offer) return false;
-      return nc.offer(cur.id, { exact: true, force: true, done: function (r) { if (r) say(SA.names.greeting(r.id)); } });
+      return nc.offer(cur.id, { exact: true, force: true, done: function (r) { if (r) greet(r.id); } });
     }
 
     var api = { open: function () { return false; }, rename: rename, close: function () {}, isOpen: function () { return false; }, element: null };

@@ -64,9 +64,10 @@
     function showRing(g) {
       if (!scene || !THREE.RingGeometry) return;
       if (!ring) {
-        ringMat = new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false, fog: false });
+        ringMat = new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false, depthTest: false, fog: false });   // depthTest off: sloped ground never clips the ring (AS-0514)
         ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 32), ringMat);
         ring.rotation.x = -Math.PI / 2;
+        ring.renderOrder = 5;
         ring.raycast = function () {};
         scene.add(ring);
       }

@@ -15,15 +15,15 @@
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var FALLBACK = { level1Seconds: 12, level2Seconds: 20 };
+  var FALLBACK = { level1Seconds: 12, level2Seconds: 20, replayMaxWaitSeconds: 4 };
   var current = null;
 
   function thresholds() {
     try {
       var d = SA.data.get('stuckNudge', 'default');
-      if (d) return { level1Seconds: d.level1Seconds, level2Seconds: d.level2Seconds };
+      if (d) return { level1Seconds: d.level1Seconds, level2Seconds: d.level2Seconds, replayMaxWaitSeconds: typeof d.replayMaxWaitSeconds === 'number' ? d.replayMaxWaitSeconds : FALLBACK.replayMaxWaitSeconds };
     } catch (e) { /* no data loaded: fall back */ }
-    return { level1Seconds: FALLBACK.level1Seconds, level2Seconds: FALLBACK.level2Seconds };
+    return { level1Seconds: FALLBACK.level1Seconds, level2Seconds: FALLBACK.level2Seconds, replayMaxWaitSeconds: FALLBACK.replayMaxWaitSeconds };
   }
 
   function levelFor(seconds, th) {

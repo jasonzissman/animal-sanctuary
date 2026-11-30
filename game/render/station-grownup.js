@@ -32,9 +32,23 @@
     face.add(box(THREE, m.paper, W, H, DEPTH, 0, 0, 0));
     face.add(box(THREE, m.tape, 0.2, 0.07, 0.01, -W * 0.37, H / 2, z - 0.004), box(THREE, m.tape, 0.2, 0.07, 0.01, W * 0.37, H / 2, z - 0.004));
 
-    var word = SA.render.blockText(THREE, m.ink, SA.posterLayout.linesFor('grownup', false)[0], SA.posterLayout.specs.grownup.px);
-    word.group.position.set(P.anchor.x, P.anchor.y, z - 0.012);
-    face.add(word.group);
+    // The title: Spanish by default, English with settings.english (like "Mis fotos", AS-0443/AS-0532); update() swaps just this group.
+    var word = null, titleEnglish = null;
+    function english() {
+      if (SA.photoPoster) return SA.photoPoster.english();
+      try { return !!(SA.save && SA.save.get().settings.english); } catch (e) { return false; }
+    }
+    function setTitle(en) {
+      en = !!en;
+      if (word && titleEnglish === en) return;
+      if (word) { face.remove(word.group); word.group.traverse(function (o) { if (o.geometry && o.geometry.dispose) o.geometry.dispose(); }); }
+      titleEnglish = en;
+      var lay = SA.posterLayout.forPoster('grownup', en);
+      word = SA.render.blockText(THREE, m.ink, SA.posterLayout.linesFor('grownup', en)[0], SA.posterLayout.specs.grownup.px);
+      word.group.position.set(lay.parts.anchor.x, lay.parts.anchor.y, z - 0.012);
+      face.add(word.group);
+    }
+    setTitle(english());
 
     // The padlock (🔒): a body, a half-ring shackle on top and a keyhole.
     // Drawn about 0.42 x 0.5 m (body centred on y = 0, the shackle above) and scaled into the layout's icon band.
@@ -59,6 +73,7 @@
       group.position.set(spot.x, spot.y - spot.height / 2 + H / 2 + 0.04, spot.z);
       group.rotation.y = Math.atan2(-spot.facing.x, -spot.facing.z);
     }
-    return { group: group };
+    function update() { setTitle(english()); }
+    return { group: group, update: update, setTitle: setTitle, title: function () { return titleEnglish ? 'en' : 'es'; } };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

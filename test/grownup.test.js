@@ -157,4 +157,36 @@ test('index.html, the manifest, main.js and scene.js wire it in order', () => {
   const scene = fs.readFileSync('game/render/scene.js', 'utf8');
   assert.match(scene, /source === 'grownup'\) return openGrownup/); assert.match(scene, /station-grownup/);
   assert.match(fs.readFileSync('game/render/station.js', 'utf8'), /createStationGrownup/);
+  assert.match(scene, /grownupPoster\.update\(\)/);
+});
+
+test('AS-0532: the poster title follows settings.english: Spanish by default, English when on, swapped in update() and fitting its band', () => {
+  const store = new Map();
+  const ctx = vm.createContext({ console, localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) } });
+  ctx.window = ctx; ctx.self = ctx;
+  for (const f of ['game/vendor/three.min.js', ...BASE.slice(0, 9), 'game/poster-layout.js', 'game/render/block-text.js', 'game/render/station-grownup.js']) {
+    vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
+  }
+  const { SA, THREE } = ctx;
+  SA.save.load();
+  const p = SA.render.createStationGrownup(THREE), face = p.group.children[0];
+  const count = face.children.length, before = face.children.slice();
+  assert.equal(p.title(), 'es');
+  p.update(); p.update();
+  assert.deepEqual(face.children, before, 'no rebuild while the setting is unchanged');
+  SA.save.update({ settings: { english: true } });
+  p.update();
+  assert.equal(p.title(), 'en'); assert.equal(face.children.length, count, 'the title group was swapped, not added');
+  assert.equal(face.children.filter((c) => !before.includes(c)).length, 1, 'only the title group is new');
+  SA.save.update({ settings: { english: false } });
+  p.update();
+  assert.equal(p.title(), 'es'); assert.equal(face.children.length, count);
+  assert.equal(SA.posterLayout.linesFor('grownup', true)[0], 'For grown-ups');
+  assert.equal(SA.posterLayout.linesFor('grownup', false)[0], 'Para grandes');
+  const mat = new THREE.MeshBasicMaterial();
+  for (const en of [false, true]) {
+    const lay = SA.posterLayout.forPoster('grownup', en);
+    const w = SA.render.blockText(THREE, mat, SA.posterLayout.linesFor('grownup', en)[0], SA.posterLayout.specs.grownup.px).width;
+    assert.ok(w <= lay.parts.title.w + 1e-6, 'title fits its band (en=' + en + ')');
+  }
 });

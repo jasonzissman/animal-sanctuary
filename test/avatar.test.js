@@ -294,6 +294,8 @@ test('short, buzz and long hair end in a scalloped nape, not one level line (AS-
     const bottoms = new Set(back.map((m) => Math.round((m.position.y - m.scale.y) * 100)));
     assert.ok(back.length >= 3 && bottoms.size >= 2, `${id}: several rounded pieces ending at different heights at the nape`);
     assert.ok(group.children.filter((m) => m.geometry.r === 1).every((m) => m.position.y - m.scale.y > 0.85), `${id}: still above the waist`);
+    const edge = { short: 1.2715, buzz: 1.276 }[id];   // the cap's back edge: 1.35 + R cos(nape)
+    if (edge) assert.ok(back.every((m) => m.position.y + m.scale.y >= edge), `${id}: every nape tuft reaches up to the cap's edge (no bare band)`);
   }
 });
 

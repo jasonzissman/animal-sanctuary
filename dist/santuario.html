@@ -13456,10 +13456,11 @@
       c.mesh(shell(TOPCAP, nape || 1.85, BACK[0], BACK[1]), HAIR, 0, 1.35, zz, g).scale.set(r, r, r);
       return g;
     }
-    function napeTufts(g, thick) {   // AS-0596: the cap's lower edge is a level ring, so hang three rounded tufts below it: a low one at the centre, two higher at the sides (a soft scallop, not a straight line)
-      [[0, 1.245, -0.232, 0.075, 0.05], [-1, 1.27, -0.215, 0.055, 0.04], [1, 1.27, -0.215, 0.055, 0.04]].forEach(function (t) {
+    function napeTufts(g, thick, R, nape) {   // AS-0596: the cap's lower edge is a level ring, so hang three rounded tufts below it: a low one at the centre, two higher at the sides (a soft scallop, not a straight line). Heights follow the cap's own edge (R, nape), so the tufts always overlap it
+      var edge = 1.35 + (R || 0.285) * Math.cos(nape || 1.85);
+      [[0, edge - 0.027, 0.075, 0.05], [-1, edge - 0.002, 0.055, 0.04], [1, edge - 0.002, 0.055, 0.04]].forEach(function (t) {
         var x = t[0] * 0.105, zz = -Math.sqrt(Math.max(0.0001, 0.2625 * 0.2625 - x * x - (t[1] - 1.35) * (t[1] - 1.35)));   // on the head's surface at that height
-        c.ball(t[3], t[4], thick, HAIR, x, t[1], zz - thick * 0.4 + 0.02, g);
+        c.ball(t[2], t[3], thick, HAIR, x, t[1], zz - thick * 0.4 + 0.02, g);
       });
     }
     function strand(pts, g) {   // a curved, tapered lock: round joints [x, y, z, radius] joined by tapered tubes (no boxes, no flat ends)
@@ -13478,7 +13479,7 @@
           cap(g); napeTufts(g, 0.05);
           [-1, 0, 1].forEach(function (i) { c.ball(0.085, 0.035, 0.05, HAIR, i * 0.1, 1.51 - Math.abs(i) * 0.01, 0.205 - Math.abs(i) * 0.03, g).rotation.z = -i * 0.25; });
         }),
-        long: hair(function (g) {   // a tapered curtain down the back and a soft lock at each side; it ends above the shoulders (y 1.07)
+        long: hair(function (g) {   // a tapered curtain down the back and a soft lock at each side; it ends above the shoulders (y ~1.04)
           cap(g, 0.285, 1.7);
           c.ball(0.245, 0.13, 0.1, HAIR, 0, 1.33, -0.185, g); c.ball(0.18, 0.15, 0.075, HAIR, 0, 1.22, -0.215, g);
           c.ball(0.1, 0.08, 0.06, HAIR, 0, 1.12, -0.215, g); [-1, 1].forEach(function (s) { c.ball(0.065, 0.08, 0.05, HAIR, s * 0.14, 1.17, -0.2, g); });   // AS-0596: a tapered, scalloped end: a low centre lock and two shorter ones, not one flat hem
@@ -13505,7 +13506,7 @@
             c.ball(0.045, 0.045, 0.045, 0xf08bb0, s * 0.235, 0.915, -0.15, g);
           });
         }),
-        buzz: hair(function (g) { cap(g, 0.27, 1.6, 0); napeTufts(g, 0.03); })   // a thin smooth shell hugging the head: no fringe, no locks (just a scalloped nape)
+        buzz: hair(function (g) { cap(g, 0.27, 1.85, 0); napeTufts(g, 0.03, 0.27, 1.85); })   // a thin smooth shell hugging the head: no fringe, no locks (just a scalloped nape)
       },
       top: {
         camisa: function () {   // a plain round shirt: short sleeves and a row of little buttons, no collar ruff and no badge

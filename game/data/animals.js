@@ -375,7 +375,7 @@
         { part: 'orejas', builder: 'sphere', color: '#e8b894', scale: [0.14, 0.28, 0.28], count: 2, offset: [0.3, 1.5, 0.3] }, p('hocico', '#e8b894', 0.25, 1, [0, 1.42, 0.6]),
         tail('tube', '#6d4423', [0.16, 0.16, 1.8], [0, 0.8, -0.9]), p('patas', '#6d4423', [0.2, 0.7, 0.2], 4, [0.3, 0.35, 0]),
         eyes(0.14, [0.15, 1.53, 0.56]),
-        p('pelo', '#a06a40', [0.6, 0.16, 0.7], 1, [0, 1.28, -0.05]), p('barriga', '#e8b894', [0.6, 0.35, 0.5], 1, [0, 0.45, 0.4])
+        p('pelo', '#a06a40', [0.55, 0.4, 0.65], 1, [0, 1.14, -0.15]), p('barriga', '#e8b894', [0.6, 0.35, 0.5], 1, [0, 0.45, 0.4])
       ], easterEgg: false },
     { id: 'tucan', feet: 'claw', name: { es: 'tucán', en: 'toucan', gender: 'm' }, icon: '🦜', biome: 'selva', herd: 3, perch: 'tree',
       traits: { size: 'mediano', color: 'negro', movement: 'vuela', diet: 'herbívoro', legs: 2 },
@@ -429,7 +429,7 @@
         p('cuernos', '#5a4a36', [0.1, 0.4, 0.1], 2, [0.16, 1.65, 0.58]), p('orejas', '#7e828a', [0.3, 0.14, 0.1], 2, [0.3, 1.3, 0.62]),
         p('hocico', '#7e828a', 0.2, 1, [0, 1.21, 0.88]), tail('tube', '#7e828a', [0.2, 0.2, 0.45], [0, 1.15, -0.65]),
         p('patas', '#6c7078', [0.14, 0.75, 0.14], 4, [0.28, 0.375, 0]), eyes(0.09, [0.16, 1.31, 0.82]),
-        p('pelo', '#b4b8c0', [0.55, 0.2, 0.8], 1, [0, 1.3, -0.1]), p('barriga', '#aeb2ba', [0.55, 0.3, 0.6], 1, [0, 0.55, 0.3])
+        p('pelo', '#b4b8c0', [0.6, 0.45, 0.85], 1, [0, 1.15, -0.1]), p('barriga', '#aeb2ba', [0.55, 0.3, 0.6], 1, [0, 0.55, 0.3])
       ], easterEgg: false },
     { id: 'aguila', feet: 'claw', name: { es: 'águila', en: 'eagle', gender: 'f' }, icon: '🦅', biome: 'montana', herd: 3,
       traits: { size: 'grande', color: 'marrón', movement: 'vuela', diet: 'carnívoro', legs: 2 },
@@ -531,7 +531,7 @@
         { part: 'orejas', builder: 'sphere', color: '#4a2f1a', scale: 0.22, count: 2, offset: [0.28, 1.85, 0.9] },
         eyes(0.12, [0.2, 1.55, 1.3]), tail('ellipsoid', '#4a2f1a', 0.25, [0, 1.0, -0.95]),
         { part: 'patas', color: '#4a2f1a', builder: 'cylinder', scale: [0.35, 0.75, 0.35], count: 4, offset: [0.4, 0.375, 0], row: 0.6 },
-        p('pelo', '#3f2916', [1.0, 0.3, 1.3], 1, [0, 1.75, -0.1]), p('barriga', '#7a5232', [0.9, 0.4, 1.0], 1, [0, 0.7, 0.2])
+        p('pelo', '#3f2916', [1.0, 0.6, 1.3], 1, [0, 1.5, -0.1]), p('barriga', '#7a5232', [0.9, 0.4, 1.0], 1, [0, 0.7, 0.2])
       ], easterEgg: false },
     { id: 'llama', feet: 'none', name: { es: 'llama', en: 'llama', gender: 'f' }, icon: '🦙', biome: 'montana', herd: 4,
       traits: { size: 'mediano', color: 'blanco', movement: 'camina lento', diet: 'herbívoro', legs: 4 },
@@ -547,7 +547,7 @@
         // extra piece per leg, as before, so no more draw calls). The slim legs have no knee bumps to blend.
         { part: 'patas', color: '#d9ceb4', scale: [0.14, 0.95, 0.14], count: 4, offset: [0.25, 0.475, 0], builder: 'cylinder',
           also: [{ scale: [0.18, 0.12, 0.24], count: 4, offset: [0.25, 0.06, 0.03], color: '#c4b698', builder: 'ellipsoid' }] },
-        p('pelo', '#fbf5e6', [0.75, 0.35, 0.9], 1, [0, 1.55, -0.05]), p('barriga', '#d9ceb4', [0.55, 0.3, 0.8], 1, [0, 0.8, 0.1])
+        p('pelo', '#fbf5e6', [0.7, 0.56, 0.9], 1, [0, 1.3, -0.05]), p('barriga', '#d9ceb4', [0.55, 0.3, 0.8], 1, [0, 0.8, 0.1])
       ], easterEgg: false },
     { id: 'condor', feet: 'claw', name: { es: 'cóndor', en: 'condor', gender: 'm' }, icon: '🐦‍⬛', biome: 'montana', herd: 3,
       traits: { size: 'grande', color: 'negro', movement: 'vuela', diet: 'carnívoro', legs: 2 },

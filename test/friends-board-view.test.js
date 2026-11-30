@@ -172,4 +172,29 @@ test('index.html loads the board render and the view, and main.js and scene.js w
   const scene = fs.readFileSync(path.join(ROOT, 'game/render/scene.js'), 'utf8');
   assert.match(scene, /source === 'amigos'\) return openAmigos/);
   assert.match(scene, /station-amigos/);
+  assert.match(scene, /amigosBoard\.update\(\)/);
+});
+
+test('AS-0532: the board title follows settings.english: Spanish by default, English when on, swapped in update() and fitting its band', () => {
+  const { SA, THREE } = boot();
+  const b = SA.render.createStationAmigos(THREE), face = b.group.children[0];
+  const count = face.children.length, before = face.children.slice();
+  assert.equal(b.title(), 'es');
+  b.update(); b.update();
+  assert.deepEqual(face.children, before, 'no rebuild while the setting is unchanged');
+  SA.save.update({ settings: { english: true } });
+  b.update();
+  assert.equal(b.title(), 'en'); assert.equal(face.children.length, count, 'the title group was swapped, not added');
+  assert.equal(face.children.filter((c) => !before.includes(c)).length, 1, 'only the title group is new');
+  SA.save.update({ settings: { english: false } });
+  b.update();
+  assert.equal(b.title(), 'es'); assert.equal(face.children.length, count);
+  assert.equal(SA.posterLayout.linesFor('amigos', true)[0], 'My friends');
+  assert.equal(SA.posterLayout.linesFor('amigos', false)[0], 'Mis amigos');
+  const mat = new THREE.MeshBasicMaterial();
+  for (const en of [false, true]) {
+    const lay = SA.posterLayout.forPoster('amigos', en);
+    const w = SA.render.blockText(THREE, mat, SA.posterLayout.linesFor('amigos', en)[0], SA.posterLayout.specs.amigos.px).width;
+    assert.ok(w <= lay.parts.title.w + 1e-6, 'title fits its band (en=' + en + ')');
+  }
 });

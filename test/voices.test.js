@@ -373,7 +373,11 @@ test('census tick keys (AS-0503): every color: key and each singular movement: k
   assert.equal(moves.size, 7);
   const colors = keys.filter((k) => k.startsWith('color:'));
   assert.equal(colors.length, 10);
-  const wanted = [...colors, ...[...moves].map((m) => 'movement:' + m)];
+  const sizes = keys.filter((k) => k.startsWith('size:'));
+  const diets = keys.filter((k) => k.startsWith('diet:'));
+  assert.equal(sizes.length, 3);
+  assert.equal(diets.length, 4);
+  const wanted = [...colors, ...sizes, ...diets, ...[...moves].map((m) => 'movement:' + m)];
   const planned = generate({ root: ROOT, exec: () => { throw new Error('must not run'); }, listOnly: true, core: true });
   for (const k of wanted) {
     assert.ok(keys.includes(k), k + ' is in the manifest');
@@ -381,9 +385,8 @@ test('census tick keys (AS-0503): every color: key and each singular movement: k
     assert.ok(planned.clips[k], k + ' is planned in --core');
   }
   assert.deepEqual([...CENSUS_TICK_KEYS].sort(), wanted.sort());
-  // Existing core keys are unchanged; non-census siblings stay full-run only.
+  // Existing core keys are unchanged (AS-0589: size: and diet: tick keys are now core too).
   for (const k of CENSUS_KEYS) assert.ok(isCoreKey(k));
-  assert.ok(!isCoreKey('size:mediano') && !isCoreKey('diet:herbívoro'));
 });
 
 test('the census tick keys add only a small slice of the clip size budget (AS-0503)', () => {
@@ -391,8 +394,8 @@ test('the census tick keys add only a small slice of the clip size budget (AS-05
   const sizes = fs.readdirSync(dir).filter((f) => f.endsWith('.m4a')).map((f) => fs.statSync(path.join(dir, f)).size);
   assert.ok(sizes.length > 0);
   const worstClip = Math.max(...sizes);
-  assert.equal(CENSUS_TICK_KEYS.length, 17);
-  assert.ok(CENSUS_TICK_KEYS.length * worstClip <= SIZE_BUDGET / 4, 'the 17 new clips must stay under a quarter of SIZE_BUDGET');
+  assert.equal(CENSUS_TICK_KEYS.length, 24);
+  assert.ok(CENSUS_TICK_KEYS.length * worstClip <= SIZE_BUDGET / 4, 'the 24 tick clips must stay under a quarter of SIZE_BUDGET');
 });
 
 test('every mission intro line and the scientist board lines are planned core clips (AS-0496)', () => {

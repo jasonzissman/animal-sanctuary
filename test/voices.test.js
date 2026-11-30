@@ -19,6 +19,9 @@ const VOICE_LIST = [
   'Samantha            en_US    # Hello, my name is Samantha.'
 ].join('\n');
 
+/** The clip path voice-clips.js lists for `key` (its own file or one shared with keys that say the same words, AS-0646), or null. */
+const clipOf = (clipsJs, key) => clipsJs.match(new RegExp('"' + key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '": "(assets/voice/[^"]+\\.m4a)"'))?.[1] ?? null;
+
 /** Fake `say`/`afconvert`: records calls and writes the output file like the real tools. */
 function fakeExec({ voices = VOICE_LIST, failAac = false } = {}) {
   const calls = [];
@@ -530,8 +533,8 @@ test('every avatar, census and night vocab key has a committed clip (AS-0631)', 
     assert.ok(keys.length >= 7, group + ' has keys');
     for (const k of keys) {
       assert.ok(manifest.has(k), k + ' is a manifest key');
-      assert.ok(clips.includes(`"${k}": "assets/voice/${clipName(k)}.m4a"`), group + ': ' + k + ' is listed in voice-clips.js');
-      assert.ok(fs.existsSync(path.join(ROOT, 'assets/voice', clipName(k) + '.m4a')), group + ': ' + k + ' file');
+      assert.ok(clipOf(clips, k), group + ': ' + k + ' is listed in voice-clips.js');
+      assert.ok(fs.existsSync(path.join(ROOT, clipOf(clips, k) ?? 'missing')), group + ': ' + k + ' file');
     }
   }
 });
@@ -541,8 +544,8 @@ test('every item: and found: vocab key has a committed clip (AS-0630)', () => {
   const keys = loadManifest(ROOT).map((e) => e.key).filter((k) => /^(item|found):/.test(k));
   assert.ok(keys.length >= 18);
   for (const k of keys) {
-    assert.ok(clips.includes(`"${k}": "assets/voice/${clipName(k)}.m4a"`), k);
-    assert.ok(fs.existsSync(path.join(ROOT, 'assets/voice', clipName(k) + '.m4a')), k + ' file');
+    assert.ok(clipOf(clips, k), k);
+    assert.ok(fs.existsSync(path.join(ROOT, clipOf(clips, k) ?? 'missing')), k + ' file');
   }
 });
 
@@ -552,8 +555,8 @@ test('every animal:, part:, number: and foodsg:/foodpl: core vocab key has a com
   assert.ok(keys.length >= 40);
   for (const k of keys) {
     assert.ok(isCoreKey(k), k + ' is core');
-    assert.ok(clips.includes(`"${k}": "assets/voice/${clipName(k)}.m4a"`), k);
-    assert.ok(fs.existsSync(path.join(ROOT, 'assets/voice', clipName(k) + '.m4a')), k + ' file');
+    assert.ok(clipOf(clips, k), k);
+    assert.ok(fs.existsSync(path.join(ROOT, clipOf(clips, k) ?? 'missing')), k + ' file');
   }
 });
 
@@ -563,7 +566,7 @@ test('every phrase:paso- core vocab key has a committed clip (AS-0634)', () => {
   assert.ok(keys.length >= 40);
   for (const k of keys) {
     assert.ok(isCoreKey(k), k + ' is core');
-    assert.ok(clips.includes(`"${k}": "assets/voice/${clipName(k)}.m4a"`), k);
-    assert.ok(fs.existsSync(path.join(ROOT, 'assets/voice', clipName(k) + '.m4a')), k + ' file');
+    assert.ok(clipOf(clips, k), k);
+    assert.ok(fs.existsSync(path.join(ROOT, clipOf(clips, k) ?? 'missing')), k + ' file');
   }
 });

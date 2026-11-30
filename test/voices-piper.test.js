@@ -51,7 +51,7 @@ test('--engine piper renders each key via piper (text on stdin) then afconvert t
     const wav = calls[i].args[calls[i].args.indexOf('-f') + 1];
     assert.deepEqual(calls[i].args, ['-m', MODEL, '-f', wav, '--length-scale', String(DEFAULT_LENGTH_SCALE), '--sentence-silence', '0.15']);
     const dest = path.join(root, 'assets/voice', clipName(key) + '.m4a');
-    assert.deepEqual(calls[i + 1], { cmd: 'afconvert', args: ['-f', 'm4af', '-d', 'aac', '-c', '1', '-b', '40000', wav, dest + '.part.m4a'], input: undefined });
+    assert.deepEqual(calls[i + 1], { cmd: 'afconvert', args: ['-f', 'm4af', '-d', 'aac', '-c', '1', '-b', '28000', wav, dest + '.part.m4a'], input: undefined });
     assert.equal(fs.readFileSync(dest, 'utf8'), 'AAC');
     assert.equal(fs.existsSync(wav), false, 'temp wav removed');
     assert.equal(fs.existsSync(dest + '.part.m4a'), false);

@@ -8,7 +8,7 @@ runtime and the bundler never change:
 - **`say` (default)**: the macOS `say` voice (Paulina, then Mónica).
 - **`piper` (AS-0644)**: [Piper](https://github.com/rhasspy/piper), free local offline neural TTS: a more natural,
   gentle voice. Text goes to Piper on stdin, it writes a WAV (`-f`), then the built-in `afconvert` makes a mono AAC
-  `.m4a` (`-f m4af -d aac -c 1 -b 40000`), and `stripFree` slims it like any other clip.
+  `.m4a` (`-f m4af -d aac -c 1 -b 28000`), and `stripFree` slims it like any other clip.
 
 ## One-time Piper render
 

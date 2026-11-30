@@ -554,3 +554,14 @@ test('every animal:, part:, number: and foodsg:/foodpl: core vocab key has a com
     assert.ok(fs.existsSync(path.join(ROOT, 'assets/voice', clipName(k) + '.m4a')), k + ' file');
   }
 });
+
+test('every phrase:paso- core vocab key has a committed clip (AS-0634)', () => {
+  const clips = fs.readFileSync(path.join(ROOT, CLIPS_FILE), 'utf8');
+  const keys = loadManifest(ROOT).map((e) => e.key).filter((k) => k.startsWith('phrase:paso-'));
+  assert.ok(keys.length >= 40);
+  for (const k of keys) {
+    assert.ok(isCoreKey(k), k + ' is core');
+    assert.ok(clips.includes(`"${k}": "assets/voice/${clipName(k)}.m4a"`), k);
+    assert.ok(fs.existsSync(path.join(ROOT, 'assets/voice', clipName(k) + '.m4a')), k + ' file');
+  }
+});

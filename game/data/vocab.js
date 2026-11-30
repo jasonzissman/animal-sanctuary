@@ -323,6 +323,9 @@
   add('phrase', 'empezar', 'Empezar', 'Start');
   add('phrase', 'otra-vez-mision', 'Otra vez', 'Again');
   add('phrase', 'proximamente', 'Próximamente', 'Coming soon');
+  // AS-0647: the name card's two fixed lines (game/ui/name-card.js) spoke raw text; now they have keys like every other line.
+  add('phrase', 'escribe', 'Escribe', 'Write');   // the ✏️ card: type your own name
+  add('phrase', 'como-se-llama', '¿Cómo se llama?', 'What is it called?');   // the name card's title
 
   SA.data.register('vocab', items);
   SA.vocab = {

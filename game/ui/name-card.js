@@ -105,7 +105,7 @@
         w.setAttribute('aria-label', 'Escribe');
         w.appendChild(el('div', 'font-size:clamp(1.8rem,6vh,2.8rem);line-height:1.1;', '✏️'));
         w.appendChild(el('div', 'max-width:100%;overflow-wrap:anywhere;', 'Escribe'));
-        w.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); if (busy) return; typing = true; say('Escribe'); render(); });
+        w.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); if (busy) return; typing = true; say('phrase:escribe'); render(); });
         row.appendChild(w);
       }
     }
@@ -142,7 +142,7 @@
       finish();
     }
 
-    speaker.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); say('¿Cómo se llama?'); });
+    speaker.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); say('phrase:como-se-llama'); });
     close.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); skip(); });
 
     // opts (AS-0175, the animal friend): { exact: animalId IS the individual id (no resolve), force: rename an animal that already has a name,
@@ -158,7 +158,7 @@
       title.textContent = '🐾 ¿Cómo se llama?';
       render();
       setOpen(true);
-      say('¿Cómo se llama?');
+      say('phrase:como-se-llama');
       return true;
     }
 

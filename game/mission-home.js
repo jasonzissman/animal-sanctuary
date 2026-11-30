@@ -31,7 +31,10 @@
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var SPOT_R = 3.2, PHOTO_REACH = 11, EDGE = 8, TRIES = 4000,   /* AS-0489: seed 733592 with a 30-solid scatter ran out of 900 tries; the first 450 keep the near-start cap, so earlier seeds place the same */ MIN_FROM_START = 16, MAX_FROM_START = 60, FLAT = 0.4, SOLID_GAP = 6;
+  var SPOT_R = 3.2, PHOTO_REACH = 11, EDGE = 8, TRIES = 4000,   /* AS-0489: seed 733592 with a 30-solid scatter ran out of 900 tries; the first 450 keep the near-start cap, so earlier seeds place the same */ MIN_FROM_START = 16, MAX_FROM_START = 60, FLAT = 0.4, SOLID_GAP = 6,
+    // AS-0611 (same tails as game/mission-pantry.js): over the last RELAX_TRIES the SOLID_GAP shrinks to 0 and the very last FREE_TRIES ignore the solids, so place never
+    // returns null on a dense scatter. The early tries (and their random draws) are untouched, so every seed that placed before places identically.
+    NEAR_TRIES = 450, RELAX_TRIES = 600, FREE_TRIES = 100;
   // Where the family waits, in the spot's own frame (x = right, z = out toward the way you come from): the adult beside the spot, the kits around her.
   var SLOTS = { adult: [3.9, 0.4], baby: [[3.0, 1.9], [4.9, 1.7], [2.9, -1.1], [5.0, -0.6], [3.9, 2.8]] };
   var SCALE = { adult: 0.8, baby: 0.8 };      // the kits are already small (babyParts)
@@ -44,7 +47,7 @@
     return { x: 0, z: 0 };
   }
 
-  function spotOk(x, z, biome, solids) {
+  function spotOk(x, z, biome, solids, gap) {
     var M = SA.map, B = M.BOUNDS;
     if (x < B.minX + EDGE || x > B.maxX - EDGE || z < B.minZ + EDGE || z > B.maxZ - EDGE || M.biomeAt(x) !== biome) return false;
     var h = M.groundHeight(x, z);
@@ -56,7 +59,7 @@
     }
     if (SA.station && SA.station.inFootprint && SA.station.inFootprint(x, z, 8)) return false;
     if (SA.player && SA.player.inSpawnZone && SA.player.inSpawnZone(x, z)) return false;
-    for (var i = 0; i < solids.length; i++) if (Math.hypot(solids[i][0] - x, solids[i][1] - z) < solids[i][2] + SOLID_GAP) return false;
+    for (var i = 0; i < solids.length; i++) if (Math.hypot(solids[i][0] - x, solids[i][1] - z) < solids[i][2] + gap) return false;
     return true;
   }
 
@@ -91,8 +94,9 @@
     var rand = M.rng(((typeof seed === 'number' ? seed : 1) >>> 0) + 9173);
     for (var t = 0; t < TRIES; t++) {
       var x = range.lo + EDGE + rand() * (range.hi - range.lo - 2 * EDGE), z = M.BOUNDS.minZ + EDGE + rand() * (M.BOUNDS.maxZ - M.BOUNDS.minZ - 2 * EDGE);
-      var d = Math.hypot(x - S.x, z - S.z);
-      if (d < MIN_FROM_START || (t < 450 && d > MAX_FROM_START) || !spotOk(x, z, biome, solids) || !ringFits(spec, seed, x, z, solids)) continue;
+      var d = Math.hypot(x - S.x, z - S.z), left = TRIES - t, free = left <= FREE_TRIES, use = free ? [] : solids;
+      var gap = left > RELAX_TRIES ? SOLID_GAP : SOLID_GAP * Math.max(0, left - FREE_TRIES) / (RELAX_TRIES - FREE_TRIES);   // full gap, then shrinking to 0
+      if (d < MIN_FROM_START || (t < NEAR_TRIES && d > MAX_FROM_START) || !spotOk(x, z, biome, use, gap) || !ringFits(spec, seed, x, z, use)) continue;
       var spot = { x: x, y: M.groundHeight(x, z), z: z, r: SPOT_R, face: Math.atan2(S.x - x, S.z - z) };
       var f = spec.family, family = [];
       var add = function (role, animal, slot, inside) {

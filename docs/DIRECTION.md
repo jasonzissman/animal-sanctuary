@@ -5,7 +5,7 @@ current; when your change sets or changes something future tickets must follow, 
 
 ## Standing preferences (repeated or explicit)
 
-- **Art pillar: living things are friendly, smooth, rounded cartoon shapes (AS-0523 / AS-0533).** The player, the scientist and every animal
+- **Art pillar: living things are friendly, smooth, rounded cartoon shapes (AS-0523 / AS-0533 / AS-0593).** Still procedural from `THREE` in `game/vendor`: no downloaded models or textures. The player, the scientist and every animal
   are built from spheres, capsules, lathe/revolved profiles, tapered and curved tubes and soft leaf shapes, with smooth shading: never visible
   box assemblies or stacked cubes. Inanimate things (trees, bridges, rocks, mountains, buildings) keep the current low-poly look. Animal parts
   pick their shape through `SA.parts.BUILDERS`; the rounded ones are `capsule`, `ellipsoid` (smooth sphere scaled by the part), `tube` (tapered,
@@ -1109,6 +1109,13 @@ Visual-first and low-reading, correct Spanish grammar agreement, never punish, o
 franchise copies), file:// with vendored three.js, data-driven content, privacy-safe local telemetry.
 
 ## Log
+
+- 2026-11-29: avatar base body and face are rounded, no clown look (AS-0593, slice 1 of AS-0522). `game/render/avatar.js` builds no boxes: it shares one unit
+  sphere (`ball`) and one tapered `CylinderGeometry` per size (`tube`), plus a thin partial `TorusGeometry` arc for the smile. Face: skin-colour nose bump,
+  soft oval brows, no cheeks or lips. Arms are a tapered skin tube with a small hand and thumb (`parts.hands` = `armL/armR.children[2]`); the **sleeves belong to the
+  top style** in `avatar-styles.js` (`camisa` = plain shirt with buttons, no ruff or badge). Backpack is rounded with straps over the shoulders. Hair, glasses, lashes and
+  trims in `avatar-styles.js` still use a few boxes (later slices of AS-0522, as does the scientist's lab coat). Default kid meshes (draw calls): 46 before, 51 after (smile,
+  thumbs, buttons and sleeves are new); distinct geometries 46 before, 10 after (one shared sphere, cached cylinders).
 
 - 2026-11-22: mission compass (AS-0228): a HUD arrow points at the current mission step's target (the piglet, then mamá).
 

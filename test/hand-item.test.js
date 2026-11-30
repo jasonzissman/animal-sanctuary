@@ -14,7 +14,7 @@ const geo = (kind) => function (...args) { return { kind, args, w: args[0], disp
 const THREE = {
   Group: function () { return node(); },
   Mesh: function (g, m) { return Object.assign(node(), { geometry: g, material: m }); },
-  BoxGeometry: geo('box'), CylinderGeometry: geo('cylinder'), SphereGeometry: geo('sphere'), ConeGeometry: geo('cone'),
+  BoxGeometry: geo('box'), CylinderGeometry: geo('cylinder'), SphereGeometry: geo('sphere'), ConeGeometry: geo('cone'), TorusGeometry: geo('torus'),
   MeshLambertMaterial: function (o) { return Object.assign({ dispose() { disposed++; } }, o); },
 };
 const SA = loadGame(['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js', 'game/data/foods.js', 'game/data/items.js',

@@ -285,6 +285,18 @@ test('hair meshes sit on the head: a sculpted cap round it, and nothing in the e
   }
 });
 
+test('short, buzz and long hair end in a scalloped nape, not one level line (AS-0596)', () => {
+  const S = loadGame(STYLED);
+  for (const id of ['short', 'buzz', 'long']) {
+    const a = S.render.createAvatar(THREE, S.avatar.apply(S.avatar.defaults(), 'hairStyle', id));
+    const group = a.group.children[0].children.find((g) => g.children.length >= 2 && g.children.every((m) => m.material && (m.material.color === 0x5a3a22 || m.material.color === 0xf08bb0)));
+    const back = group.children.filter((m) => m.geometry.r === 1 && m.position.z < -0.15 && m.position.y < 1.3);   // the rounded pieces at the back of the head, below the cap's rim
+    const bottoms = new Set(back.map((m) => Math.round((m.position.y - m.scale.y) * 100)));
+    assert.ok(back.length >= 3 && bottoms.size >= 2, `${id}: several rounded pieces ending at different heights at the nape`);
+    assert.ok(group.children.filter((m) => m.geometry.r === 1).every((m) => m.position.y - m.scale.y > 0.85), `${id}: still above the waist`);
+  }
+});
+
 test('the girl\'s lashes are thin round tubes at the outer eye corners (AS-0594)', () => {
   const S = loadGame(STYLED);
   const girl = S.render.createAvatar(THREE, S.avatar.apply(S.avatar.defaults(), 'gender', 'girl'));

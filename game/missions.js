@@ -206,7 +206,20 @@
       return { ok: true, id: p.active.id };
     }
 
-    return { list: list, status: status, next: next, comingSoon: comingSoon, start: start, active: active,
+    // AS-0629 debug (SA.debug.applyMission): makes `id` the active mission at `step`, whatever its lock, night or station gate; drops a running or
+    // parked one and any held mission items. No telemetry. -> { ok, mission?, step?, seed? } | { ok: false, reason: 'unknown' | 'range' }
+    function debugStart(id, step) {
+      var f = find(id);
+      if (!f) return { ok: false, reason: 'unknown' };
+      var s = Number(step === undefined ? 0 : step);
+      if (!isFinite(s) || s !== Math.floor(s) || s < 0 || s >= f.row.steps.length) return { ok: false, reason: 'range' };
+      var p = progress(), seed = freshSeed();
+      write(p.done, act(id, s, seed, p.done.indexOf(id) >= 0), null, p.completions);
+      release(true);
+      return { ok: true, mission: f.row, step: s, seed: seed };
+    }
+
+    return { list: list, status: status, next: next, comingSoon: comingSoon, start: start, active: active, debugStart: debugStart,
       advance: advance, complete: complete, abandon: abandon, settle: settle, create: create };
   }
 

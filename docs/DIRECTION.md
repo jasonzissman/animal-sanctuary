@@ -1150,6 +1150,15 @@ the `#at=` point (else the player) and a `SA.perch` branch spot. `main.js` wires
 species' first instance onto `SA.perch` hopping in that palm, any species) and `rig.teleport` + `rig.climbTree`. Never saved; no
 UI or network calls; with no hash nothing changes.
 
+## Debug mission start (AS-0629)
+
+`index.html#mission=<missionId>&step=<n>` (step defaults to 0) starts that mission at that step, so browser shots can reach a late
+step from disk. `SA.debug.parseMission(hash)` is the pure parser (missing or malformed hash, unknown mission or a step outside the
+mission's steps -> null). `SA.missions.debugStart(id, step)` writes the active mission straight to the save, ignoring the lock,
+night and station gates (a first, real debug write: no hash, no change). Like `#follow=`, the player stands by the nearest tree +
+rock pair (unless `#at=` is given) and `SA.missionFriends.debugGather` puts the friends the chosen step already invited beside
+that wall. No UI or network calls.
+
 ## Unchanged from the spec
 
 Visual-first and low-reading, correct Spanish grammar agreement, never punish, original Easter-egg creatures (no

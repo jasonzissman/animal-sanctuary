@@ -83,7 +83,7 @@
 
   function create(opts) {
     opts = opts || {};
-    var cur = null, listeners = [], solidsSrc = opts.solids || null, last = null;
+    var cur = null, listeners = [], solidsSrc = opts.solids || null, last = null, gatherAt = null;
     var G = SA.missionGrace, grace = G ? G.create(opts.graceSeconds) : { start: function () {}, tick: function () { return false; }, active: function () { return false; }, reset: function () {} };
     function missions() { return opts.missions || SA.missions; }
     function audio() { return opts.audio || SA.audio; }
@@ -107,6 +107,11 @@
       var src = (o && o.solids) || solidsSrc;
       var p = spec ? place(spec, a.seed, { solids: typeof src === 'function' ? src() : src || [] }) : null;
       cur = p ? { key: key, spec: spec, friends: p.friends.map(function (f) { f.f = null; return f; }), tree: p.tree } : null;
+      if (cur && gatherAt) {                                // AS-0629 debug: the friends already invited by the chosen step stand at the given points
+        var n = 0;
+        cur.friends.forEach(function (fr) { if (isInvited(a, fr) && gatherAt[n]) { fr.x = gatherAt[n].x; fr.z = gatherAt[n].z; n++; } });
+      }
+      gatherAt = null;
       last = null;
       emit();
       return cur;
@@ -208,7 +213,9 @@
     }
 
     return { sync: sync, update: update, step: step, locate: locate, target: target, invited: invited, view: function () { return last; },
-      current: function () { return cur; }, linger: linger, lingering: function () { sync(); return grace.active(); }, setSolids: function (s) { solidsSrc = s; },
+      current: function () { return cur; }, linger: linger,
+      debugGather: function (points) { gatherAt = Array.isArray(points) && points.length ? points : null; },   // AS-0629: used once, when the next mission's friends are placed
+ lingering: function () { sync(); return grace.active(); }, setSolids: function (s) { solidsSrc = s; },
       onChange: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
       create: create, INVITE_REACH: INVITE_REACH, TREE_REACH: TREE_REACH, GATHER: GATHER };
   }

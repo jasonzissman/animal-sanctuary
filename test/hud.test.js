@@ -5,9 +5,11 @@ import { loadGame } from './helpers/vm.js';
 
 const SA = loadGame(['game/sa.js', 'game/hud.js']);
 const { hud } = SA;
-const SIZES = [[375, 667], [768, 1024], [1024, 768], [1280, 800], [1920, 1080]];
-// AS-0610: the overlap checks also run on short landscape phones (the stepCentre / pill-size tests keep SIZES: they are out of scope there).
-const CHECK_SIZES = SIZES.concat([[667, 375], [812, 375]]);
+// AS-0621: 667x375 (a short landscape phone) is in SIZES, so the step-pill and prompt-pill tests cover it.
+const SIZES = [[375, 667], [768, 1024], [1024, 768], [1280, 800], [1920, 1080], [667, 375]];
+// AS-0610: the overlap checks also run on 812x375 too (its step-pill sizes are not checked yet).
+const CHECK_SIZES = SIZES.concat([[812, 375]]);
+const pillMax = (h) => Math.max(h * 0.06, 32);   // the pill is <= 6% of the height, but never under the 32 px minimum
 const TRANSIENT = hud.ZONES.transient.concat(['snapshot', 'feedTray']);
 // The mission step pill (stepTop/stepCentre, AS-0422) replaces the free-roam prompt and shows for a moment: it has its own tests below.
 const STEP = hud.ZONES.step;
@@ -46,7 +48,7 @@ test('the step pill: stepTop is a small top-centre pill clear of everything but 
     const r = hud.layout({ width: w, height: h });
     const top = r.stepTop, centre = r.stepCentre;
     assert.equal(top.top, 12);
-    assert.ok(top.height <= h * 0.06, `${w}x${h}: stepTop is small`);
+    assert.ok(top.height <= pillMax(h), `${w}x${h}: stepTop is small`);
     if (w >= hud.COMPACT_BELOW) {   // phones get the wide top row instead (AS-0424, below)
       assert.ok(Math.abs(top.left + top.width / 2 - w / 2) <= 1, `${w}x${h}: stepTop centred`);
       assert.ok(top.width <= w * 0.45, `${w}x${h}: stepTop is narrow`);
@@ -117,7 +119,7 @@ test('mode switches to compact on phone widths; small or odd sizes still return 
 test('the mission prompt is a small pill: <= 6% of the height and <= 45% of the width at the 4 sizes, top-left', () => {
   for (const [w, h] of SIZES) {
     const r = hud.layout({ width: w, height: h }, ['prompt', 'stars']).prompt;
-    assert.ok(r.height <= h * 0.06, `${w}x${h}: height ${r.height}`);
+    assert.ok(r.height <= pillMax(h), `${w}x${h}: height ${r.height}`);
     assert.ok(r.width <= w * 0.45, `${w}x${h}: width ${r.width}`);
     assert.ok(r.height >= 32 && r.width >= 120, `${w}x${h}: still big enough to read and tap ${JSON.stringify(r)}`);
     assert.deepEqual([r.left, r.top], [12, 12]);

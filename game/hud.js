@@ -44,8 +44,9 @@
   };
   // The mission prompt is a small pill, sized from the viewport (never a banner): at most PILL.height of the screen height and
   // PILL.width of its width (the width is also capped in px on big screens). Its SIZES entry is only a placeholder.
-  var PILL = { height: 0.06, width: 0.45, maxWidth: 480 };
-  function pill(W, H) { return [Math.min(Math.floor(W * PILL.width), PILL.maxWidth), Math.floor(H * PILL.height)]; }
+  // AS-0621: never below minHeight px (a readable, tappable pill on a short landscape phone, where 6% of 375 px is only 22 px).
+  var PILL = { height: 0.06, width: 0.45, maxWidth: 480, minHeight: 32 };
+  function pill(W, H) { return [Math.min(Math.floor(W * PILL.width), PILL.maxWidth), Math.max(Math.floor(H * PILL.height), PILL.minHeight)]; }
   var HOTBAR_SLOTS = 10, HOTBAR_MIN = 44, HOTBAR_GAP = 8;   // the hotbar's most slots, smallest tap target (px) and its gap (px)
   var STRIP_MIN = 180;   // narrowest a transient text box may be squeezed beside the touch buttons (AS-0475)
   var GAP = { regular: 8, compact: 6 };
@@ -190,6 +191,14 @@
     if (W - 2 * M < HOTBAR_SLOTS * HOTBAR_MIN + (HOTBAR_SLOTS - 1) * HOTBAR_GAP) {   // AS-0475: the two-row hotbar lifts the touch buttons: stay above them
       ['use', 'jump', 'climb'].forEach(function (id) { if (out[id]) cy2 = Math.min(cy2, out[id].top - G - ch2); });
     }
+    // AS-0621: on a short landscape phone (667x375) the joystick / touch buttons reach up beside the centred pill: it narrows
+    // (still centred) to stay one gap clear of every control on its rows.
+    [joySlot, padSlot, out.use, out.jump, out.climb, out.snapshot, out.stars].forEach(function (o) {
+      if (!o || o.top >= cy2 + ch2 || o.top + o.height <= cy2) return;
+      var edge = o.left + o.width <= W / 2 ? W / 2 - (o.left + o.width) - G : o.left - W / 2 - G;
+      if (o.left < W / 2 && o.left + o.width > W / 2) return;   // straddles the centre line: nothing sensible to do
+      cw2 = Math.max(1, Math.min(cw2, Math.floor(2 * edge)));
+    });
     out.stepCentre = rect((W - cw2) / 2, cy2, cw2, ch2);
 
     // floating elements: park each at the free spot nearest the screen centre.

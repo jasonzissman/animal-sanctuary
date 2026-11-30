@@ -427,8 +427,10 @@ test('the planned core clip set fits SIZE_BUDGET at the committed per-clip size 
   const audio = bufs.map((b) => b.readUInt32BE(b.indexOf('mdat', 0, 'latin1') - 4));
   const header = Math.max(...bufs.map((b, i) => b.length - audio[i]));
   const byPath = new Map(Object.entries(planned.clips).map(([k, p]) => [p, k]));
-  const perChar = Math.max(...files.map((f, i) => audio[i] / es.get(byPath.get('assets/voice/' + f)).length));
-  const total = keys.reduce((s, k) => s + header + perChar * es.get(k).length, 0);
+  // A digit run is spoken as a number word ("Misión 7" -> "Misión siete", AS-0623), so count it as ~6 characters.
+  const spoken = (t) => t.replace(/\d+/g, 'xxxxxx').length;
+  const perChar = Math.max(...files.map((f, i) => audio[i] / spoken(es.get(byPath.get('assets/voice/' + f)))));
+  const total = keys.reduce((s, k) => s + header + perChar * spoken(es.get(k)), 0);
   assert.ok(total <= SIZE_BUDGET, `estimated core set ${Math.round(total)} B > ${SIZE_BUDGET}`);
 });
 
@@ -451,4 +453,25 @@ test('renderClip strips the free padding box say leaves in the AAC file (AS-0588
   renderClip({ exec, voice: 'Paulina', text: 'hola', dest, tmpDir: root });
   assert.equal(fs.readFileSync(dest).length, clip.length - 508);
   assert.equal(fs.existsSync(dest + '.part.m4a'), false);
+});
+
+test('--only renders just the matching keys (exact or prefix*) and leaves others alone', () => {
+  const root = tempRoot();
+  const { exec } = fakeExec();
+  const r = generate({ root, exec, only: ['phrase:mision-numero-*', 'phrase:empezar'] });
+  assert.equal(r.rendered, 16);
+  const want = [...Array.from({ length: 15 }, (_, i) => 'phrase:mision-numero-' + (i + 1)), 'phrase:empezar'];
+  assert.deepEqual(Object.keys(r.clips).sort(), want.sort());
+});
+
+test('Misión N, Empezar, Otra vez and Próximamente phrase keys have committed clips that applyClips attaches (AS-0623)', () => {
+  const keys = [...Array.from({ length: 15 }, (_, i) => 'phrase:mision-numero-' + (i + 1)), 'phrase:empezar', 'phrase:otra-vez-mision', 'phrase:proximamente'];
+  const SA = loadGame(['game/sa.js', 'game/data-registry.js', 'game/data/vocab.js', 'game/data/voice-clips.js']);
+  for (const k of keys) {
+    assert.ok(isCoreKey(k), k + ' is core');
+    const file = 'assets/voice/' + clipName(k) + '.m4a';
+    assert.ok(fs.existsSync(path.join(ROOT, file)), file + ' exists');
+    const entry = SA.data.all('vocab').find((v) => v.key === k);
+    assert.equal(entry.clip, file, k + ' has entry.clip');
+  }
 });

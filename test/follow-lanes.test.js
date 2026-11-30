@@ -6,7 +6,7 @@ import { loadGame } from './helpers/vm.js';
 // gap and across the river ford the followers must not jitter, flip sides over and over, pop about, or sit on top of each other when a
 // side flip puts two of them in the same lane (only the mutual spacing in SA.follow.stepGroup separates them).
 const BASE = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
-  'game/save.js', 'game/map.js', 'game/camera.js', 'game/follow-unstick.js', 'game/follow.js', 'game/heel.js'];
+  'game/save.js', 'game/map.js', 'game/camera.js', 'game/follow-unstick.js', 'game/follow.js', 'game/heel.js', 'game/mission-friends.js'];
 const DT = 1 / 30;
 function setup() {
   const SA = loadGame(BASE, { localStorage: { getItem: () => null, setItem() {} }, SAT: { track() {} } });
@@ -19,17 +19,18 @@ function run(SA, n, solids, from, heading, seconds) {
   const p = { x: from.x, z: from.z, heading, lift: 0 };
   const fs = [], sides = [];
   for (let k = 0; k < n; k++) { const sl = SA.heel.slot(k); sides.push(sl.side); fs.push(SA.follow.create({ x: p.x + Math.cos(heading) * sl.side * 1.7 - Math.sin(heading) * (1 + sl.back), z: p.z - Math.sin(heading) * sl.side * 1.7 - Math.cos(heading) * (1 + sl.back), heading })); }
-  const st = { flips: sides.map(() => 0), minGap: 99, jumps: 0, turns: 0, pops: 0, endDist: 0 };
+  const st = { jam: 0, ghostRun: fs.map(() => 0), flips: sides.map(() => 0), minGap: 99, jumps: 0, turns: 0, pops: 0, endDist: 0 };
   const prev = fs.map((f) => ({ x: f.x, z: f.z, h: f.heading }));
   for (let t = 0; t < seconds; t += DT) {
     p.x += Math.sin(p.heading) * 4 * DT; p.z += Math.cos(p.heading) * 4 * DT;
     const leaders = fs.map((f, k) => {
-      const sl = SA.heel.slot(k), l = SA.heel.leader(p, solids, sides[k], sl.back);
+      const sl = SA.missionFriends.lane(k, sides[k]), l = SA.heel.leader(p, solids, sl.side, sl.back);   // AS-0620: the real lane (flipped ones stagger)
       if (l.side && l.side !== sides[k]) { st.flips[k]++; sides[k] = l.side; }
       return l;
     });
     SA.follow.stepGroup(fs, p, solids, DT, leaders);
     fs.forEach((f, k) => {
+      st.ghostRun[k] = f.ghost ? st.ghostRun[k] + DT : 0; st.jam = Math.max(st.jam, st.ghostRun[k]);   // AS-0620: longest stretch one follower stays ghosted
       if (f.pop) st.pops++;
       else if (Math.hypot(f.x - prev[k].x, f.z - prev[k].z) > 0.5) st.jumps++;        // a visible teleport that was not a pop
       if (Math.abs(Math.atan2(Math.sin(f.heading - prev[k].h), Math.cos(f.heading - prev[k].h))) > 1.2) st.turns++;   // snapped about
@@ -68,6 +69,14 @@ test('walking past trees on the left lane: the left followers flip right, share 
     const st = run(SA, n, trees, { x: -10, z: -6 }, 0, 9);
     calm(st, 'trees n=' + n, SA.follow.BODY + SA.follow.MATE_R - 0.05);
   }
+});
+
+test('AS-0620: four followers beside a tree wall do not jam: nobody stays ghosted more than 1 s, nobody pops', () => {
+  const SA = setup();
+  const wall = []; for (let z = -4; z <= 30; z += 2.5) wall.push([-11.3, z, 0.7]);   // a tree wall down the whole left lane
+  const st = run(SA, 4, wall, { x: -10, z: -6 }, 0, 12);
+  assert.ok(st.jam <= 1, 'jam ' + show(st) + ' ' + st.jam);
+  calm(st, 'wall n=4', SA.follow.BODY + SA.follow.MATE_R - 0.05);
 });
 
 test('a narrow gap between trunks: single file, no one clips, nobody lost', () => {

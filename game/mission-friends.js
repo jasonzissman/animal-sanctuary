@@ -13,6 +13,7 @@
  *   SA.missionFriends.step(dt, player, solids?) -> [{ id, x, z, heading, lift, moving, following, pop, dancing }] | null   moves the invited
  *                                      friends (the renderer draws these); the others stand where they were placed. While a 'party' or 'photo' step is
  *                                      current (AS-0328, SA.missionParty) they stop following, gather round the tree facing it and `dancing` is true
+ *   SA.missionFriends.lane(k, heelSide?) -> { side, back }   AS-0620: friend k's heel lane; a friend flipped to the other side waits half a row back
  *   SA.missionFriends.locate(id)       -> { x, z, r } | null   the tree, but only while every friend is invited and near it
  *   SA.missionFriends.target(step, from?) -> { x, z, role, id } | null   compass: the friend of an 'invite' step, then the tree
  *   SA.missionFriends.linger()         AS-0330: the finale photo completed the mission: keep the party scene (friends dancing round the tree)
@@ -69,6 +70,15 @@
       friends.push({ id: spec.animals[i], x: p.x, z: p.z, y: p.y, rotY: rand() * Math.PI * 2 });
     }
     return { friends: friends, tree: { id: spec.tree, x: tp.x, z: tp.z, y: tp.y, monkey: spec.monkey || null } };
+  }
+
+  // AS-0620: the lane of friend `k`: its SA.heel slot, but on the side it actually heels (`heelSide`, kept so it does not flip back and forth).
+  // A flipped friend (an obstacle pushed it to the other side) waits half a row further back, so it never shares a spot with the friend
+  // whose own slot is on that side (two of them standing on one point block each other in ghost mode until one pops).
+  function lane(H, k, heelSide) {
+    var sl = H.slot(k);
+    if (!heelSide || heelSide === sl.side) return { side: sl.side, back: sl.back };
+    return { side: heelSide, back: sl.back + H.ROW / 2 };
   }
 
   function create(opts) {
@@ -159,7 +169,7 @@
         var walk = typeof solids === 'function' ? solids() : solids || [], H = SA.heel, leaders = null;
         if (H) {                          // AS-0472: each friend heels in its own lane (sides alternate, rows behind), off the camera line
           leaders = mine.map(function (fr, k) {
-            var sl = H.slot(k), l = H.leader(player, walk, fr.heelSide || sl.side, sl.back);
+            var sl = lane(H, k, fr.heelSide), l = H.leader(player, walk, sl.side, sl.back);
             if (l.side) fr.heelSide = l.side;
             return l;
           });
@@ -205,5 +215,6 @@
 
   var api = create();
   api.place = place;
+  api.lane = function (k, heelSide) { return lane(SA.heel, k, heelSide); };
   SA.missionFriends = api;
 })(typeof window !== 'undefined' ? window : globalThis);

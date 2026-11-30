@@ -40758,7 +40758,7 @@
   var SA = root.SA;
   SA.render = SA.render || {};
 
-  var SPARKS = 10, CRYSTALS = 7, LID_OPEN = 1.9, T_LID = 1.1, T_CUE = 0.6, T_SAVE = 2.4, T_REWARD = 3.0, T_END = 5.2, DRIP_FOR = 1.7, HIDE_AT = -0.5;
+  var SPARKS = 10, CRYSTALS = 7, LID_OPEN = 1.9, T_LID = 1.1, T_CUE = 0.6, T_SAVE = 2.4, T_REWARD = 3.0, T_END = 5.2, DRIP_FOR = 1.7, HIDE_AT = -0.5, SHOW_SLACK = 0.5;   // SHOW_SLACK (AS-0606): hysteresis, walking out the rock only shows again at HIDE_AT + SHOW_SLACK, once the camera has left the cave mouth
   var CRYSTAL_COLORS = [0x6fe8ff, 0xff8fe0, 0xffe36a, 0x9fffa8];
 
   function mat(THREE, color, extra) {
@@ -40946,7 +40946,7 @@
           var mine = z && z.site === v.site;
           // The rock hides from the curtain's back (lx <= HIDE_AT) down the tunnel strip and in the cave, so the camera, which trails 5 m behind (in the cave
           // when you walk out, outside when you walk in), always sees you; not behind the cave's back wall (lx <= chamber.lx - ringR) nor on top of the cliff (y > tunnel.top); the splash and drips cover the toggle. One threshold, no flicker at the cave mouth (AS-0574).
-          showHidden(v, !!(mine && (z.zone === 'chamber' || (z.lx <= HIDE_AT && z.lx > v.site.chamber.lx - v.site.chamber.ringR && Math.abs(z.lz) < GP.HALF_W + 0.3 && !(player.y > v.site.tunnel.top)))));
+          showHidden(v, !!(mine && (z.zone === 'chamber' || (z.lx <= HIDE_AT + (v.hidden ? SHOW_SLACK : 0) && z.lx > v.site.chamber.lx - v.site.chamber.ringR && Math.abs(z.lz) < GP.HALF_W + 0.3 && !(player.y > v.site.tunnel.top)))));
           if (mine) {   // through the curtain: a splash and drips on the screen
             if (Math.abs(z.lz) < GP.HALF_W + 0.3 && ((v.lastLx > 0.2 && z.lx <= 0.2) || (v.lastLx < -0.1 && z.lx >= -0.1 && v.lastLx > -3))) { sfx('splash', 0.9); showDrips(); }
             v.lastLx = z.lx;

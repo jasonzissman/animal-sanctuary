@@ -33,6 +33,12 @@
       if (SA.debug && SA.debug.applyCanopy && stage.climbTargets && stage.ambient && stage.rig) SA.debug.applyCanopy(root.location && root.location.hash, {
         trees: stage.climbTargets(), rig: stage.rig, ref: stage.rig.getPlayer(), perch: stage.ambient.debugPerch });
     } catch (e) { report('debug.canopy', e); }
+    // AS-0629 debug: index.html#mission=<id>&step=<n> starts that mission at that step, the player by a tree and a rock, its followers beside them.
+    try {
+      if (SA.debug && SA.debug.applyMission && SA.missions && SA.missions.debugStart && SA.decorPlan && stage.rig) SA.debug.applyMission(root.location && root.location.hash, {
+        missions: SA.missions, friends: SA.missionFriends, plan: SA.decorPlan.plan(), teleport: stage.rig.teleport, ref: stage.rig.getPlayer(),
+        kindOf: function (id) { var d = SA.data.get('decor', id); return !d || !d.solid ? null : d.kind ? 'tree' : d.height && !d.prick ? 'rock' : null; } });
+    } catch (e) { report('debug.mission', e); }
     var ctl = null, unlocks = null, hintFlow = null;
     // A soft pop on every animal / body-part pick (wrong picks also get their boing from the round/care controllers).
     try { SA.pickSfx.install(); } catch (e) { report('pickSfx.start', e); }

@@ -146,6 +146,41 @@
     } catch (e) { return false; }
   }
 
-  SA.debug = { parseAt: parseAt, teleport: teleport, setHandler: setHandler, applyHash: applyHash, boards: BOARDS.slice(), parseOpen: parseOpen, applyOpen: applyOpen, nameAnimal: nameAnimal,
+  // AS-0629: index.html#mission=<missionId>&step=<n> starts that mission at that step (default 0), so a browser tool can reach a late step from disk.
+  // Pure parsing here; the player stands by a tree + rock pair as #follow= does, and the friends the step already invited stand beside them.
+
+  /** '#mission=fiesta&step=3' (also '#at=1,2&mission=fiesta') -> { id, step }, or null when missing, malformed, an unknown mission or a step out of range.
+   *  `lookup(id)` (optional) returns the mission row ({ steps: [...] }) or null; the default asks SA.data and says no when the data is not loaded. */
+  function parseMission(hash, lookup) {
+    if (typeof hash !== 'string') return null;
+    var m = /(?:^#?|&)mission=([a-z][a-z0-9_-]*)(?:&|$)/.exec(hash);
+    if (!m) return null;
+    var s = /(?:^#?|&)step=([^&]*)(?:&|$)/.exec(hash), step = 0;
+    if (s) { if (!/^\d{1,3}$/.test(s[1])) return null; step = parseInt(s[1], 10); }
+    var row = null;
+    try { row = typeof lookup === 'function' ? lookup(m[1]) : SA.data && SA.data.get ? SA.data.get('missions', m[1]) : null; } catch (e) { row = null; }
+    return row && Array.isArray(row.steps) && step < row.steps.length ? { id: m[1], step: step } : null;
+  }
+
+  /** Applies a hash's #mission once at boot. deps: { missions: { debugStart(id, step) }, friends?: { debugGather(points) }, plan, kindOf, ref?, teleport?(x, z)
+   *  (only without #at), lookup? }. Sets the friends' spots (a short row in front of the pair) before the mission starts. True only when it started. Never throws. */
+  function applyMission(hash, deps) {
+    try {
+      deps = deps || {};
+      var p = parseMission(hash, deps.lookup);
+      if (!p || !deps.missions || typeof deps.missions.debugStart !== 'function') return false;
+      var at = parseAt(hash), spot = followSpot(deps.plan, deps.kindOf, at || deps.ref);
+      if (spot && !at && typeof deps.teleport === 'function') deps.teleport(spot.player.x, spot.player.z);
+      if (spot && deps.friends && typeof deps.friends.debugGather === 'function') {
+        var dx = spot.player.x - spot.x, dz = spot.player.z - spot.z, len = Math.hypot(dx, dz) || 1, ux = dx / len, uz = dz / len, pts = [];
+        for (var k = 0; k < 6; k++) pts.push({ x: spot.x + ux * 1.5 - uz * (k - 2.5) * 1.2, z: spot.z + uz * 1.5 + ux * (k - 2.5) * 1.2 });   // 1.5 m off the wall, side by side
+        deps.friends.debugGather(pts);
+      }
+      var r = deps.missions.debugStart(p.id, p.step);
+      return !!(r && r.ok);
+    } catch (e) { return false; }
+  }
+
+  SA.debug = { parseMission: parseMission, applyMission: applyMission, parseAt: parseAt, teleport: teleport, setHandler: setHandler, applyHash: applyHash, boards: BOARDS.slice(), parseOpen: parseOpen, applyOpen: applyOpen, nameAnimal: nameAnimal,
     parseFollow: parseFollow, followSpot: followSpot, applyFollow: applyFollow, parseCanopy: parseCanopy, canopySpot: canopySpot, applyCanopy: applyCanopy };
 })(typeof window !== 'undefined' ? window : globalThis);

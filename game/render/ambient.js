@@ -229,6 +229,20 @@
 
     function setAvoid(points) { rigList.forEach(function (r) { r.w.setAvoid(points); }); }
 
-    return { update: update, hold: hold, release: release, pin: pin, unpin: unpin, setCue: setCue, setTangled: setTangled, flyLoop: flyLoop, setAvoid: setAvoid, rigs: rigs, rigKeys: rigKeys, rigList: rigList };   // AS-0500: the cached arrays, for per-frame loops (sleep-fx)
+    // AS-0628 debug (SA.debug.applyCanopy): puts the first instance of this species on the branches of one palm (SA.perch hops it between that
+    // tree's spots), whatever its usual habits. False when the species has no instance in the scene.
+    function debugPerch(animalId, tree) {
+      var r = rigFor(animalId);
+      if (!r || !SA.perch || !tree) return false;
+      var h = SA.perch.create({ biome: SA.map.biomeAt(tree.x), trees: [tree], seed: 100, home: { x: tree.x, z: tree.z }, bodyRadius: r.r });
+      r.w = {
+        update: function (dt) { var p = h.update(dt); return { x: p.x, z: p.z, y: p.y, heading: p.heading, moving: p.hopping, perched: true }; },
+        hold: h.hold, release: h.release, setAvoid: function () {},
+      };
+      r.perched = true; r.g.userData.perched = true; r.sleeping = false;
+      return true;
+    }
+
+    return { debugPerch: debugPerch, update: update, hold: hold, release: release, pin: pin, unpin: unpin, setCue: setCue, setTangled: setTangled, flyLoop: flyLoop, setAvoid: setAvoid, rigs: rigs, rigKeys: rigKeys, rigList: rigList };   // AS-0500: the cached arrays, for per-frame loops (sleep-fx)
   };
 })(typeof window !== 'undefined' ? window : globalThis);

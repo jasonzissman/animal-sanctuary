@@ -316,6 +316,12 @@
   add('phrase', 'continuar', 'Continuar', 'Continue');   // the running mission's button (SA.missionsBoard.CONTINUAR)
   add('phrase', 'cambiar-mision', '¿Cambiar de misión?', 'Switch mission?');   // the gentle confirm (SA.missionsBoard.CAMBIAR)
   add('phrase', 'espera-noche', 'Espera a la noche', 'Wait for night');   // a night mission tapped by day (SA.missionsBoard.ESPERA_NOCHE)
+  // AS-0612: the rest of the board's labels. A locked row says only "Misión N" (1..15: the built missions plus headroom for new ones; a test
+  // fails when a row's number has no key) and the buttons/cards say Empezar, Otra vez and Próximamente (the board's "Otra vez ↻" is keyed by its word).
+  for (var mn = 1; mn <= 15; mn++) add('phrase', 'mision-numero-' + mn, 'Misión ' + mn, 'Mission ' + mn);
+  add('phrase', 'empezar', 'Empezar', 'Start');
+  add('phrase', 'otra-vez-mision', 'Otra vez', 'Again');
+  add('phrase', 'proximamente', 'Próximamente', 'Coming soon');
 
   SA.data.register('vocab', items);
   SA.vocab = {

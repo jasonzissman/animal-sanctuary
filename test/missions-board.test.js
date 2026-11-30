@@ -272,7 +272,7 @@ test('a locked card speaks its number but never starts', () => {
   const { SA, said, menu, cards } = board(3);
   SA.station.open('use');
   cards()[2].listeners.click();
-  assert.deepEqual(said, ['Misión 3']);
+  assert.deepEqual(said, ['phrase:mision-numero-3'], 'AS-0612: the Misión N vocab key (recorded clip), not plain text');
   assert.equal(SA.missions.active(), null);
   assert.equal(menu.isOpen(), true);
 });
@@ -307,7 +307,7 @@ test('the active mission shows En curso with Continuar and Abandonar that work',
   assert.equal(SA.missions.active(), null);
   assert.equal(plain(SA.missions.list()).map((m) => m.status).join(), 'available,locked,locked');
   assert.equal(cards()[0].children[1].textContent, '⭐', 'the board refreshes');
-  assert.deepEqual(said, ['Misión 2', 'phrase:continuar']);
+  assert.deepEqual(said, ['phrase:mision-numero-2', 'phrase:continuar']);
 });
 
 test('AS-0267: Abandonar tells SA.focus at once so the small-task flow restarts and frees a pinned animal', () => {

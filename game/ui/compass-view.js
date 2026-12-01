@@ -5,6 +5,7 @@
  * sits on the prompt pill, the star badge or the fixed buttons. No text, no numbers. A no-op without a DOM.
  * `faint: true` (AS-0365) makes the same arrow a low-opacity (0.35) hint pointer: it shows only while SA.missionDirections.hint() is true (after the 2nd
  * 🔊 repeat of a listen-only step) and points at SA.missionRuntime.hintTarget(); it hides again when the next step starts. Same placement and maths.
+ * `guide` (AS-0661): optional () -> target | null (SA.guide's `{ x, z, role: 'help' }`), tried after the mission step target and before the board cue; a 🐾 badge sits on the arrow.
  * `nudge` (AS-0624): optional () -> { pulse, t } from SA.idleNudge; while pulse is true the arrow beats bigger with a warm glow (one short pulse).
  *   rig  camera rig (getPlayer(), getState())      camera  object with `aspect`
  */
@@ -31,7 +32,6 @@
       badge = doc.createElement('div');
       badge.setAttribute('aria-hidden', 'true');
       badge.style.cssText = 'position:fixed;z-index:4;display:none;margin:0;padding:0;pointer-events:none;text-align:center;line-height:1;';
-      badge.textContent = SA.homeCue ? SA.homeCue.ICON : '🏠';
       doc.body.appendChild(badge);
     }
     if (o.faint) el.style.opacity = String(FAINT);
@@ -53,6 +53,8 @@
           if (!o.faint) target = runtime() && runtime().target ? runtime().target() : null;
           else if (directions() && directions().hint()) target = runtime() && runtime().hintTarget ? runtime().hintTarget() : null;   // faint: only after the repeats
         } catch (e) { target = null; }
+        // AS-0661: the first minute (and just after a finished task): the arrow points at the nearest animal that needs help (SA.guide), 🐾 on it.
+        if (!target && !o.faint && typeof o.guide === 'function') { try { target = o.guide(); } catch (e) { target = null; } }
         // AS-0636: no mission running and one left to start -> the arrow points at the Misiones board (SA.boardCue; gone once a mission starts).
         if (!target && !o.faint) { try { if (SA.boardCue && SA.boardCue.active()) target = SA.boardCue.target(); } catch (e) { target = null; } }
         // AS-0638: nothing else to point at and the player is far from the station -> the arrow points home, with a 🏠 badge (SA.homeCue).
@@ -71,9 +73,11 @@
         el.style.transform = 'rotate(' + (-res.angle) + 'rad) scale(' + (res.scale * pulse).toFixed(3) + ')';
         el.style.display = 'block';
         shown = true;
-        var home = !!(target && target.role === 'home');
+        var icon = target && target.role === 'home' ? (SA.homeCue ? SA.homeCue.ICON : '🏠') : target && target.role === 'help' ? (SA.guide ? SA.guide.ICON : '🐾') : '';
+        var home = !!icon;
         if (home) {
           if (!badge) makeBadge();
+          if (badge.textContent !== icon) badge.textContent = icon;
           var bs = Math.round(spot.size * 0.42);
           badge.style.left = Math.round(spot.left + (spot.size - bs) / 2) + 'px'; badge.style.top = Math.round(spot.top + (spot.size - bs) / 2) + 'px';
           badge.style.width = bs + 'px'; badge.style.height = bs + 'px'; badge.style.fontSize = bs + 'px';

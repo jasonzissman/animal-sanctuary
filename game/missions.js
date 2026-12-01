@@ -41,6 +41,7 @@
         else if (root.SAT && root.SAT.track) root.SAT.track(type, fields);
       } catch (e) { /* telemetry never breaks play */ }
     }
+    var startedAt = null, startedId = null;      // AS-0661: when this page started the active mission (for round.complete seconds)
     function find(id) {
       var r = rows();
       for (var i = 0; i < r.length; i++) if (r[i].id === id) return { row: r[i], index: i, all: r };
@@ -140,6 +141,7 @@
       var seed = freshSeed();
       write(p.done, act(id, 0, seed, replay), parked, p.completions);
       release(true);
+      startedAt = Date.now(); startedId = id;
       track('mission.start', { id: id, replay: replay });
       return { ok: true, mission: f.row, replay: replay, seed: seed };
     }
@@ -150,6 +152,17 @@
       var f = find(p.active.id);
       var step = Math.min(Math.max(0, Math.floor(Number(p.active.step) || 0)), f.row.steps.length - 1);
       return { id: f.row.id, step: step, seed: p.active.seed, replay: !!p.active.replay, mission: f.row, stepData: f.row.steps[step] };
+    }
+
+    // AS-0661: a finished story mission is one completed round (rounds_per_session reads round.complete). It is emitted from this one place,
+    // so each finish counts once; `seconds` is left out when this page did not see the start (a reload) or it ran over an hour.
+    function roundComplete(id) {
+      var secs = startedAt !== null && startedId === id ? Math.round((Date.now() - startedAt) / 100) / 10 : null;
+      startedAt = null; startedId = null;
+      var f = { roundId: 'mission:' + id, misses: 0, hints: 0, level: 1 };
+      if (secs !== null && secs >= 0 && secs <= 3600) f.seconds = secs;
+      try { var lv = store().get().settings.scaffold; if (typeof lv === 'number' && lv >= 1) f.level = Math.floor(lv); } catch (e) { /* default level */ }
+      track('round.complete', f);
     }
 
     function complete() {
@@ -164,6 +177,7 @@
       var reward = firstTime && f.row.reward ? Object.assign({}, f.row.reward) : null;
       if (reward && typeof opts.grant === 'function') opts.grant(reward);
       track('mission.complete', { id: f.row.id, replay: !firstTime });
+      roundComplete(f.row.id);
       return { status: 'complete', id: f.row.id, firstTime: firstTime, reward: reward };
     }
 

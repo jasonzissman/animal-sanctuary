@@ -22052,6 +22052,7 @@
         else if (root.SAT && root.SAT.track) root.SAT.track(type, fields);
       } catch (e) { /* telemetry never breaks play */ }
     }
+    var startedAt = null, startedId = null;      // AS-0661: when this page started the active mission (for round.complete seconds)
     function find(id) {
       var r = rows();
       for (var i = 0; i < r.length; i++) if (r[i].id === id) return { row: r[i], index: i, all: r };
@@ -22151,6 +22152,7 @@
       var seed = freshSeed();
       write(p.done, act(id, 0, seed, replay), parked, p.completions);
       release(true);
+      startedAt = Date.now(); startedId = id;
       track('mission.start', { id: id, replay: replay });
       return { ok: true, mission: f.row, replay: replay, seed: seed };
     }
@@ -22161,6 +22163,17 @@
       var f = find(p.active.id);
       var step = Math.min(Math.max(0, Math.floor(Number(p.active.step) || 0)), f.row.steps.length - 1);
       return { id: f.row.id, step: step, seed: p.active.seed, replay: !!p.active.replay, mission: f.row, stepData: f.row.steps[step] };
+    }
+
+    // AS-0661: a finished story mission is one completed round (rounds_per_session reads round.complete). It is emitted from this one place,
+    // so each finish counts once; `seconds` is left out when this page did not see the start (a reload) or it ran over an hour.
+    function roundComplete(id) {
+      var secs = startedAt !== null && startedId === id ? Math.round((Date.now() - startedAt) / 100) / 10 : null;
+      startedAt = null; startedId = null;
+      var f = { roundId: 'mission:' + id, misses: 0, hints: 0, level: 1 };
+      if (secs !== null && secs >= 0 && secs <= 3600) f.seconds = secs;
+      try { var lv = store().get().settings.scaffold; if (typeof lv === 'number' && lv >= 1) f.level = Math.floor(lv); } catch (e) { /* default level */ }
+      track('round.complete', f);
     }
 
     function complete() {
@@ -22175,6 +22188,7 @@
       var reward = firstTime && f.row.reward ? Object.assign({}, f.row.reward) : null;
       if (reward && typeof opts.grant === 'function') opts.grant(reward);
       track('mission.complete', { id: f.row.id, replay: !firstTime });
+      roundComplete(f.row.id);
       return { status: 'complete', id: f.row.id, firstTime: firstTime, reward: reward };
     }
 
@@ -36872,6 +36886,93 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
+/* SA.guide (AS-0661): the gentle "what do I do next?" guide for a new session (pure, no THREE, no DOM; unit-tested in node:vm).
+ * For the first minute of a session, and for a short while after each finished task, it picks the NEAREST animal that needs help as a
+ * target for the HUD compass arrow (role 'help', a 🐾 badge on the arrow) and says one short Spanish phrase with its voice clip, once.
+ * With no open need in range it offers nothing, so the arrow falls back to the Misiones board cue (SA.boardCue) as before. No timers
+ * that fail anything, no punishment, no text beyond the one phrase (the view toasts it and speaks it).
+ *
+ *   var g = SA.guide.create({ track? })
+ *   g.update(dt, { player: {x,z}, needs: [{ x, z, animalId, instanceId? }], busy?, done })
+ *       -> { active, target, speak, key, es }
+ *       done   a number that grows with every finished round (care task, rescue, story mission); a change opens the CHAIN_S window
+ *              that points at the next task at once.
+ *       busy   a mission runs, or a card / the camera view is open: the guide waits (target null) and its window keeps running.
+ *       target { x, z, role: 'help', id: 'need:<instance>', animalId } | null; it keeps the same animal until another is clearly nearer.
+ *       speak  true on the frame the guide points at a new animal (at most once per SPEAK_GAP_S): say `key` and show `es`.
+ *   SA.guide.KEY 'phrase:ayudaanimales' ("¡Ayuda a los animales!", 4 words, has a voice clip); SA.guide.ICON '🐾'
+ * Telemetry: guide.point { kind: 'first' | 'next', animalId, dist } once per spoken re-point.
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA;
+  var FIRST_S = 90;          // the guide is on for this long at the start of a session
+  var CHAIN_S = 40;          // and for this long after each finished round
+  var RANGE = 80;            // an animal further than this is not "near": the board cue takes over
+  var KEEP_SLACK = 6;        // keep the animal pointed at unless another is this much nearer
+  var SPEAK_GAP_S = 12;      // the phrase is spoken at most this often
+  var KEY = 'phrase:ayudaanimales', ICON = '🐾', FALLBACK_ES = '¡Ayuda a los animales!';
+
+  function finite(v) { return typeof v === 'number' && isFinite(v); }
+
+  function phrase() {
+    try { var v = SA.vocab && SA.vocab.get(KEY); if (v && v.es) return v.es; } catch (e) { /* fallback below */ }
+    return FALLBACK_ES;
+  }
+
+  function nearest(player, needs, keepId) {
+    var best = null, bestD = Infinity, keep = null, keepD = Infinity;
+    (needs || []).forEach(function (n) {
+      if (!n || !finite(n.x) || !finite(n.z)) return;
+      var d = Math.hypot(n.x - player.x, n.z - player.z), id = n.instanceId || n.animalId;
+      if (d > RANGE) return;
+      if (d < bestD) { best = n; bestD = d; }
+      if (id === keepId) { keep = n; keepD = d; }
+    });
+    if (keep && keepD <= bestD + KEEP_SLACK) return { n: keep, d: keepD };
+    return best ? { n: best, d: bestD } : null;
+  }
+
+  function create(o) {
+    o = o || {};
+    var clock = 0, until = FIRST_S, lastDone = null, kind = 'first', spokenAt = -Infinity, pointedId = null;
+    function track(type, fields) {
+      try { if (o.track) o.track(type, fields); else if (root.SAT && root.SAT.track) root.SAT.track(type, fields); } catch (e) { /* telemetry never breaks play */ }
+    }
+    return {
+      update: function (dt, input) {
+        clock += Math.max(0, finite(dt) ? dt : 0);
+        var out = { active: false, target: null, speak: false, key: KEY, es: phrase() };
+        var done = input && finite(input.done) ? input.done : 0;
+        if (lastDone === null) lastDone = done;
+        if (done !== lastDone) {                        // a round was just finished: point at the next task right away
+          if (done > lastDone) { until = clock + CHAIN_S; kind = 'next'; pointedId = null; spokenAt = -Infinity; }
+          lastDone = done;
+        }
+        var p = input && input.player;
+        if (clock > until || !p || !finite(p.x) || !finite(p.z) || (input && input.busy)) return out;
+        var hit = nearest(p, input.needs, pointedId);
+        if (!hit) return out;
+        var id = hit.n.instanceId || hit.n.animalId;
+        out.active = true;
+        out.target = { x: hit.n.x, z: hit.n.z, role: 'help', id: 'need:' + id, animalId: hit.n.animalId };
+        if (id !== pointedId) {
+          pointedId = id;
+          if (clock - spokenAt >= SPEAK_GAP_S) {
+            spokenAt = clock; out.speak = true;
+            track('guide.point', { kind: kind, animalId: hit.n.animalId, dist: Math.round(hit.d) });
+          }
+        }
+        return out;
+      },
+      reset: function () { clock = 0; until = FIRST_S; lastDone = null; kind = 'first'; spokenAt = -Infinity; pointedId = null; },
+    };
+  }
+
+  SA.guide = { create: create, KEY: KEY, ICON: ICON, FIRST_S: FIRST_S, CHAIN_S: CHAIN_S, RANGE: RANGE, SPEAK_GAP_S: SPEAK_GAP_S };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
 /* SA.targetRing (AS-0626): pure logic for the soft ground ring under the current mission step's target. No THREE, no DOM.
  * When the compass arrow is hidden because the target is near and on screen (SA.compass reason 'near'), nothing else marks the
  * target in 3D, so a small ring fades in on the ground there. It never shows while the arrow shows; no text.
@@ -36963,6 +37064,7 @@
  * sits on the prompt pill, the star badge or the fixed buttons. No text, no numbers. A no-op without a DOM.
  * `faint: true` (AS-0365) makes the same arrow a low-opacity (0.35) hint pointer: it shows only while SA.missionDirections.hint() is true (after the 2nd
  * 🔊 repeat of a listen-only step) and points at SA.missionRuntime.hintTarget(); it hides again when the next step starts. Same placement and maths.
+ * `guide` (AS-0661): optional () -> target | null (SA.guide's `{ x, z, role: 'help' }`), tried after the mission step target and before the board cue; a 🐾 badge sits on the arrow.
  * `nudge` (AS-0624): optional () -> { pulse, t } from SA.idleNudge; while pulse is true the arrow beats bigger with a warm glow (one short pulse).
  *   rig  camera rig (getPlayer(), getState())      camera  object with `aspect`
  */
@@ -36989,7 +37091,6 @@
       badge = doc.createElement('div');
       badge.setAttribute('aria-hidden', 'true');
       badge.style.cssText = 'position:fixed;z-index:4;display:none;margin:0;padding:0;pointer-events:none;text-align:center;line-height:1;';
-      badge.textContent = SA.homeCue ? SA.homeCue.ICON : '🏠';
       doc.body.appendChild(badge);
     }
     if (o.faint) el.style.opacity = String(FAINT);
@@ -37011,6 +37112,8 @@
           if (!o.faint) target = runtime() && runtime().target ? runtime().target() : null;
           else if (directions() && directions().hint()) target = runtime() && runtime().hintTarget ? runtime().hintTarget() : null;   // faint: only after the repeats
         } catch (e) { target = null; }
+        // AS-0661: the first minute (and just after a finished task): the arrow points at the nearest animal that needs help (SA.guide), 🐾 on it.
+        if (!target && !o.faint && typeof o.guide === 'function') { try { target = o.guide(); } catch (e) { target = null; } }
         // AS-0636: no mission running and one left to start -> the arrow points at the Misiones board (SA.boardCue; gone once a mission starts).
         if (!target && !o.faint) { try { if (SA.boardCue && SA.boardCue.active()) target = SA.boardCue.target(); } catch (e) { target = null; } }
         // AS-0638: nothing else to point at and the player is far from the station -> the arrow points home, with a 🏠 badge (SA.homeCue).
@@ -37029,9 +37132,11 @@
         el.style.transform = 'rotate(' + (-res.angle) + 'rad) scale(' + (res.scale * pulse).toFixed(3) + ')';
         el.style.display = 'block';
         shown = true;
-        var home = !!(target && target.role === 'home');
+        var icon = target && target.role === 'home' ? (SA.homeCue ? SA.homeCue.ICON : '🏠') : target && target.role === 'help' ? (SA.guide ? SA.guide.ICON : '🐾') : '';
+        var home = !!icon;
         if (home) {
           if (!badge) makeBadge();
+          if (badge.textContent !== icon) badge.textContent = icon;
           var bs = Math.round(spot.size * 0.42);
           badge.style.left = Math.round(spot.left + (spot.size - bs) / 2) + 'px'; badge.style.top = Math.round(spot.top + (spot.size - bs) / 2) + 'px';
           badge.style.width = bs + 'px'; badge.style.height = bs + 'px'; badge.style.fontSize = bs + 'px';
@@ -43131,8 +43236,30 @@
           replay: function (b) { if (ctl && ctl.pulseReplay) ctl.pulseReplay(b); } });
       }
     } catch (e) { report('idle.drive.start', e); }
+    // First-minute guide (AS-0661): the arrow points at the nearest animal that needs help (and again after each finished task), with one short
+    // spoken Spanish phrase (SA.guide). It yields to a running mission, an open card and the care task itself.
+    var guide = null, guideRes = null, guideSay = false, guideNeeds = [];
+    try { if (SA.guide) guide = SA.guide.create(); } catch (e) { report('guide.start', e); }
+    function updateGuide(dt) {
+      var list = ctl && ctl.encounterNeeds ? ctl.encounterNeeds() : [], n = 0;
+      for (var i = 0; i < list.length; i++) {
+        var g = SA.render && SA.render.instances ? SA.render.instances.get(stage.animals, list[i].instanceId || list[i].animalId) : null;
+        if (g && g.position) guideNeeds[n++] = { animalId: list[i].animalId, instanceId: list[i].instanceId, x: g.position.x, z: g.position.z };
+      }
+      guideNeeds.length = n;
+      var sv = SA.save.get(), busy = !!(SA.missions && SA.missions.active && SA.missions.active()) || SA.picking.isPaused() || !!(SA.station && SA.station.isOpen && SA.station.isOpen());
+      guideRes = guide.update(dt, { player: stage.rig.getPlayer(), needs: guideNeeds, busy: busy,
+        done: ((sv.rounds && sv.rounds.completed) || 0) + ((sv.missions && sv.missions.completions) || 0) });
+      if (guideRes.speak) guideSay = true;
+      if (guideSay && guideRes.active && !(SA.audio && SA.audio.speaking && SA.audio.speaking())) {      // wait for the greeting / a spoken line to end
+        guideSay = false;
+        try { SA.audio.say(guideRes.key); } catch (e) { /* the arrow still guides */ }
+        try { if (ctl && ctl.toast) ctl.toast(SA.guide.ICON + ' ' + guideRes.es); } catch (e) { /* no toast */ }
+      }
+    }
     var compass = null;
-    try { if (SA.compassView) compass = SA.compassView.create({ doc: root.document, runtime: rt, rig: stage.rig, camera: stage.camera, nudge: function () { return nudge; } }); }
+    try { if (SA.compassView) compass = SA.compassView.create({ doc: root.document, runtime: rt, rig: stage.rig, camera: stage.camera, nudge: function () { return nudge; },
+      guide: function () { return guideRes && guideRes.target; } }); }
     catch (e) { report('compass.start', e); }
     // Target ring (AS-0626): a soft ground ring at the step's target while the arrow is hidden because the target is near and on screen.
     var ringLogic = null, ringView = null, ringTarget = null;
@@ -43389,6 +43516,7 @@
       if (ctl && ctl.updateTasks) { try { ctl.updateTasks(); } catch (e) { ctl.updateTasks = null; report('taskGate.update', e); } }
       if (ctl && ctl.updatePill) { try { ctl.updatePill(); } catch (e) { ctl.updatePill = null; report('missionPill.update', e); } }
       if (idle) { try { nudge = idle.update(dt, { pos: stage.rig.getPlayer(), busy: SA.picking.isPaused() }); } catch (e) { idle = null; nudge = { pulse: false, t: 0 }; report('idle.update', e); } }
+      if (guide) { try { updateGuide(dt); } catch (e) { guide = null; guideRes = null; report('guide.update', e); } }
       if (compass) { try { var cres = compass.update(dt); arrowShown = !!(cres && cres.show); arrowReason = cres && cres.reason || 'none'; } catch (e) { compass = null; arrowShown = false; arrowReason = 'none'; report('compass.update', e); } }
       if (ringLogic && ringView) {
         try {

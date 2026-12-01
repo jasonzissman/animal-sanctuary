@@ -54,5 +54,12 @@
     return cover(eye, look, fovDeg, aspect, L.walls) > MAX_COVER ? FADED : 1;
   }
 
-  SA.wallFade = { NEAR: NEAR, MAX_COVER: MAX_COVER, FADED: FADED, cover: cover, target: target, inside: inside, dist: dist };
+  /** AS-0670: the avatar is inside and the camera sits outside the front wall (a player just inside the door is framed from out the door):
+   * the FRONT wall (its own material) is see-through so the room, the missions board and the bed show. Otherwise 1. */
+  function frontTarget(p, eye, L) {
+    if (!p || !eye || !L || !inside(p, L)) return 1;
+    return eye.z < L.cz - L.halfD + L.wallT / 2 ? FADED : 1;
+  }
+
+  SA.wallFade = { frontTarget: frontTarget, NEAR: NEAR, MAX_COVER: MAX_COVER, FADED: FADED, cover: cover, target: target, inside: inside, dist: dist };
 })(typeof window !== 'undefined' ? window : globalThis);

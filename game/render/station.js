@@ -13,6 +13,7 @@
   function mats(THREE) {
     var m = {};
     Object.keys(COLORS).forEach(function (k) { m[k] = new THREE.MeshPhongMaterial({ color: COLORS[k], flatShading: true, specular: 0x000000 }); });
+    m.wallFront = new THREE.MeshPhongMaterial({ color: COLORS.wall, flatShading: true, specular: 0x000000 });   // AS-0670: the front wall fades alone from inside
     return m;
   }
 
@@ -78,10 +79,10 @@
     g.add(slab(THREE, m.floor, x0, x1, y0, y0 + 0.08, z0, z1));
 
     // Walls: the solid pieces come from the layout (the doorway is the gap in the front wall).
-    L.walls.forEach(function (b) { g.add(slab(THREE, m.wall, b.x0, b.x1, b.y0, b.y1, b.z0, b.z1)); });
+    L.walls.forEach(function (b) { g.add(slab(THREE, b.z1 <= z0 + t + 1e-6 ? m.wallFront : m.wall, b.x0, b.x1, b.y0, b.y1, b.z0, b.z1)); });
     // Lintel over the door and a frame so the opening reads clearly.
     var d = L.door, dx0 = d.x - d.width / 2, dx1 = d.x + d.width / 2, fz = d.z;
-    g.add(slab(THREE, m.wall, dx0, dx1, y0 + d.height, yTop, fz - t, fz + t));
+    g.add(slab(THREE, m.wallFront, dx0, dx1, y0 + d.height, yTop, fz - t, fz + t));
     // The frame is plain decoration: the doorway is no Use target and has no tap volume (AS-0211); walking through just enters.
     g.add(slab(THREE, m.trim, dx0 - 0.12, dx0, y0, y0 + d.height + 0.1, fz - t - 0.04, fz + t + 0.04));
     g.add(slab(THREE, m.trim, dx1, dx1 + 0.12, y0, y0 + d.height + 0.1, fz - t - 0.04, fz + t + 0.04));
@@ -213,18 +214,26 @@
 
     // AS-0669: the wall never fills the chase view. update(dt, player, camera) eases the wall material to SA.wallFade.target(): see-through
     // while the wall would cover > 25% of the view within ~7 m, opaque again further away. (No depth write while faded, so the room shows through.)
-    var fade = { opacity: 1 };
+    // AS-0670: from inside, with the camera out the door, only the front wall (m.wallFront) fades; outside, both fade together.
+    var fade = { opacity: 1, front: 1 };
+    function setOp(mat, cur, want, k) {
+      var op = cur + (want - cur) * k;
+      if (Math.abs(op - want) < 0.01) op = want;
+      if (op === cur) return cur;
+      var wasT = mat.transparent;
+      mat.opacity = op; mat.transparent = op < 1; mat.depthWrite = op >= 1;
+      if (wasT !== mat.transparent) mat.needsUpdate = true;
+      return op;
+    }
     fade.update = function (dt, player, camera) {
       if (!SA.wallFade || !player || !camera) return;
       var dir = new THREE.Vector3(); camera.getWorldDirection(dir);
       var eye = camera.position, look = { x: eye.x + dir.x, y: eye.y + dir.y, z: eye.z + dir.z };
       var want = SA.wallFade.target(player, eye, look, camera.fov, camera.aspect, L);
-      var k = Math.min(1, (dt || 0.016) * 8), op = fade.opacity + (want - fade.opacity) * k;
-      if (Math.abs(op - want) < 0.01) op = want;
-      if (op === fade.opacity) return;
-      var wasT = m.wall.transparent;
-      fade.opacity = op; m.wall.opacity = op; m.wall.transparent = op < 1; m.wall.depthWrite = op >= 1;
-      if (wasT !== m.wall.transparent) m.wall.needsUpdate = true;
+      var wantFront = SA.wallFade.inside(player, L) ? SA.wallFade.frontTarget(player, eye, L) : want;
+      var k = Math.min(1, (dt || 0.016) * 8);
+      fade.opacity = setOp(m.wall, fade.opacity, want, k);
+      fade.front = setOp(m.wallFront, fade.front, wantFront, k);
     };
     g.userData.wallFade = fade;
     return g;

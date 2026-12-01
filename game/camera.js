@@ -227,18 +227,39 @@
   }
 
   /** How far along the ground line from the player to the wanted camera spot the camera may go and still be roomMargin inside the room
-   * box (walls AND the doorway: the camera never leaves through the door while the player is inside). Never above `full`, never below 0.
+   * box (walls; the front wall too, unless the wanted spot lies clear outside it: see frontOpen, AS-0670). Never above `full`, never below 0.
    * A player not inside the room is not limited (returns `full`). */
   function roomClear(playerPos, desiredCamPos, room, o) {
     o = o || DEFAULTS;
+    var open = frontOpen(desiredCamPos, room, o) && inRoom(playerPos, room);   // AS-0670: the camera may sit outside the (see-through) front wall
     var px = finite(playerPos && playerPos.x, 0), pz = finite(playerPos && playerPos.z, 0);
     var dx = finite(desiredCamPos && desiredCamPos.x, px) - px, dz = finite(desiredCamPos && desiredCamPos.z, pz) - pz;
     var full = Math.sqrt(dx * dx + dz * dz);
     if (!(full > 0) || !inRoom(playerPos, room)) return full > 0 ? full : 0;
     var m = finite(o.roomMargin, 0.4), ux = dx / full, uz = dz / full, best = full;
     if (ux > 1e-9) best = Math.min(best, (room.x1 - m - px) / ux); else if (ux < -1e-9) best = Math.min(best, (room.x0 + m - px) / ux);
-    if (uz > 1e-9) best = Math.min(best, (room.z1 - m - pz) / uz); else if (uz < -1e-9) best = Math.min(best, (room.z0 + m - pz) / uz);
+    if (uz > 1e-9) best = Math.min(best, (room.z1 - m - pz) / uz); else if (uz < -1e-9 && !open) best = Math.min(best, (room.z0 + m - pz) / uz);
+    // Open front, but a side wall stops the camera short of being clear of the front wall (it would end inside its thickness): hold it inside.
+    if (open && uz < -1e-9 && pz + uz * best > room.z0 - room.t - m) best = Math.min(best, (room.z0 + m - pz) / uz);
     return Math.max(0, best);
+  }
+
+  /** AS-0670: a player just inside the door cannot be framed from inside the room (the front wall is right behind them: the camera would
+   * be 0.2 m away and look straight down at their hair, with the missions board off screen). So when the wanted camera spot lies clear
+   * OUTSIDE the front wall (beyond its outer face, minus roomMargin), the camera may go there: the render fades the front wall to
+   * see-through while it does (SA.wallFade.frontTarget). room.t is the wall thickness; a room without it has no open front. */
+  function frontOpen(want, room, o) {
+    o = o || DEFAULTS;
+    if (!room || !(room.t > 0)) return false;
+    var z = finite(want && want.z, NaN);
+    return z <= room.z0 - room.t - finite(o.roomMargin, 0.4);
+  }
+
+  /** The wall boxes without the station's front-wall pieces (those lying on the room's front face): while the camera is outside the open front. */
+  function withoutFront(walls, room) {
+    var list = Array.isArray(walls) ? walls : [];
+    if (!room || !(room.t > 0)) return list;
+    return list.filter(function (w) { return !(w && w.z1 <= room.z0 + 1e-6 && w.z0 >= room.z0 - room.t - 1e-6); });
   }
 
   /** Camera height (absolute y) held below the ceiling (ceilMargin under it) while the player is inside the room; otherwise unchanged. */
@@ -285,7 +306,7 @@
   }
 
   SA.camera = {
-    foliageBlockers: foliageBlockers, inRoom: inRoom, roomClear: roomClear, roomHeight: roomHeight, viewPitch: viewPitch, chasePosition: chasePosition, pulledHeight: pulledHeight, clearPath: clearPath, easeClearance: easeClearance,
+    foliageBlockers: foliageBlockers, inRoom: inRoom, frontOpen: frontOpen, withoutFront: withoutFront, roomClear: roomClear, roomHeight: roomHeight, viewPitch: viewPitch, chasePosition: chasePosition, pulledHeight: pulledHeight, clearPath: clearPath, easeClearance: easeClearance,
     easeAngle: easeAngle, chaseTarget: chaseTarget, chaseStart: chaseStart, chaseFollow: chaseFollow, decayOffset: decayOffset,
     DEFAULTS: DEFAULTS, clampState: clampState, worldPerPixel: worldPerPixel, panByPixels: panByPixels,
     orbitByPixels: orbitByPixels, orbitByKeys: orbitByKeys, clampOrbit: clampOrbit,

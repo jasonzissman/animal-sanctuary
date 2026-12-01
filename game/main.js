@@ -182,8 +182,30 @@
           replay: function (b) { if (ctl && ctl.pulseReplay) ctl.pulseReplay(b); } });
       }
     } catch (e) { report('idle.drive.start', e); }
+    // First-minute guide (AS-0661): the arrow points at the nearest animal that needs help (and again after each finished task), with one short
+    // spoken Spanish phrase (SA.guide). It yields to a running mission, an open card and the care task itself.
+    var guide = null, guideRes = null, guideSay = false, guideNeeds = [];
+    try { if (SA.guide) guide = SA.guide.create(); } catch (e) { report('guide.start', e); }
+    function updateGuide(dt) {
+      var list = ctl && ctl.encounterNeeds ? ctl.encounterNeeds() : [], n = 0;
+      for (var i = 0; i < list.length; i++) {
+        var g = SA.render && SA.render.instances ? SA.render.instances.get(stage.animals, list[i].instanceId || list[i].animalId) : null;
+        if (g && g.position) guideNeeds[n++] = { animalId: list[i].animalId, instanceId: list[i].instanceId, x: g.position.x, z: g.position.z };
+      }
+      guideNeeds.length = n;
+      var sv = SA.save.get(), busy = !!(SA.missions && SA.missions.active && SA.missions.active()) || SA.picking.isPaused() || !!(SA.station && SA.station.isOpen && SA.station.isOpen());
+      guideRes = guide.update(dt, { player: stage.rig.getPlayer(), needs: guideNeeds, busy: busy,
+        done: ((sv.rounds && sv.rounds.completed) || 0) + ((sv.missions && sv.missions.completions) || 0) });
+      if (guideRes.speak) guideSay = true;
+      if (guideSay && guideRes.active && !(SA.audio && SA.audio.speaking && SA.audio.speaking())) {      // wait for the greeting / a spoken line to end
+        guideSay = false;
+        try { SA.audio.say(guideRes.key); } catch (e) { /* the arrow still guides */ }
+        try { if (ctl && ctl.toast) ctl.toast(SA.guide.ICON + ' ' + guideRes.es); } catch (e) { /* no toast */ }
+      }
+    }
     var compass = null;
-    try { if (SA.compassView) compass = SA.compassView.create({ doc: root.document, runtime: rt, rig: stage.rig, camera: stage.camera, nudge: function () { return nudge; } }); }
+    try { if (SA.compassView) compass = SA.compassView.create({ doc: root.document, runtime: rt, rig: stage.rig, camera: stage.camera, nudge: function () { return nudge; },
+      guide: function () { return guideRes && guideRes.target; } }); }
     catch (e) { report('compass.start', e); }
     // Target ring (AS-0626): a soft ground ring at the step's target while the arrow is hidden because the target is near and on screen.
     var ringLogic = null, ringView = null, ringTarget = null;
@@ -440,6 +462,7 @@
       if (ctl && ctl.updateTasks) { try { ctl.updateTasks(); } catch (e) { ctl.updateTasks = null; report('taskGate.update', e); } }
       if (ctl && ctl.updatePill) { try { ctl.updatePill(); } catch (e) { ctl.updatePill = null; report('missionPill.update', e); } }
       if (idle) { try { nudge = idle.update(dt, { pos: stage.rig.getPlayer(), busy: SA.picking.isPaused() }); } catch (e) { idle = null; nudge = { pulse: false, t: 0 }; report('idle.update', e); } }
+      if (guide) { try { updateGuide(dt); } catch (e) { guide = null; guideRes = null; report('guide.update', e); } }
       if (compass) { try { var cres = compass.update(dt); arrowShown = !!(cres && cres.show); arrowReason = cres && cres.reason || 'none'; } catch (e) { compass = null; arrowShown = false; arrowReason = 'none'; report('compass.update', e); } }
       if (ringLogic && ringView) {
         try {

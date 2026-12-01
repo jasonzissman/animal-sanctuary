@@ -30,7 +30,8 @@
     var player = SA.climb.step(SA.player.spawn(), {}, 0), moving = false, camY = player.y || 0;   // camY: eased height of the avatar's feet
     var camYaw = CC.yawFor(player.heading);   // the camera's yaw: eased round behind the avatar
     var wallK = 1;                // eased 0..1 share of the full distance kept when a station wall is in the way
-    var pointers = {};            // id -> { x, y, sx, sy, mode, moved }
+    var frontOpenNow = false, frontClosing = false;   // the station's front wall is open for the wanted camera spot / easing shut (AS-0672)
+    var pointers = {};          // id -> { x, y, sx, sy, mode, moved }
     var held = {};                // key -> true
     var stickX = 0, stickY = 0;   // on-screen joystick (unit disc, +y down): walks the player like the arrow keys
     var pinchDist = 0, mid = null;
@@ -79,14 +80,18 @@
     }
     // Share of the full distance the camera may keep: the station's walls (and its room, from inside) and bushes it would sit inside pull
     // it in. Trees, rocks, props and animals never move the camera (Jason 2026-11-30: one constant view).
-    function wallKeep() {
-      if (player.climb) return 1;
+    // forceOpen: the keep as if the wanted spot were out the open front (AS-0672: the ceiling for the eased front close). frontOpenNow
+    // records whether the front is open for the real wanted spot.
+    function wallKeep(forceOpen) {
+      if (player.climb) { frontOpenNow = false; return 1; }
       var full = CC.DEFAULTS.back, y = camYaw * Math.PI / 180, st = SA.station && SA.station.layout ? SA.station : null;
       var want = { x: player.x + Math.sin(y) * full, z: player.z + Math.cos(y) * full };
       var walls = st ? st.layout().walls : [], room = st && st.room ? st.room() : null, inside = !!room && C.inRoom(player, room);
-      if (inside && C.frontOpen(want, room)) walls = C.withoutFront(walls, room);   // AS-0670: the front wall is see-through: the camera may sit out the door
+      var open = inside && C.frontOpen(want, room);
+      if (!forceOpen) frontOpenNow = open;
+      if (inside && (open || forceOpen)) walls = C.withoutFront(walls, room);   // AS-0670: the front wall is see-through: the camera may sit out the door
       var k = C.clearPath(player, want, foliageInWay(want), null, walls) / full;
-      if (inside) k = Math.min(k, C.roomClear(player, want, room) / full);
+      if (inside) k = Math.min(k, C.roomClear(player, want, room, null, forceOpen) / full);
       return isFinite(k) ? Math.max(0, Math.min(1, k)) : 1;
     }
     // The current view in SA.camera orbit-state form, measured from the avatar's (eased) feet height camY: SA.camera.position(s) is the eye
@@ -258,8 +263,15 @@
         }
         camYaw = CC.follow(camYaw, player.heading, dt);   // swing round behind the avatar as it turns
         // A station wall in the way pulls the camera in at once (never through the wall) and lets it back out slowly.
-        var keep = wallKeep();
-        wallK = keep < wallK ? keep : wallK + (keep - wallK) * (1 - Math.exp(-2 * Math.min(dt, 0.1)));
+        // AS-0672: ...except when the front wall closes behind the camera (the wanted spot moves from out the door to inside the wall line):
+        // that target drops ~1.5 m at once, so it eases in (capped by the open-front keep, so it never passes a side wall) instead of popping.
+        var wasOpen = frontOpenNow, keep = wallKeep();
+        if (wasOpen && !frontOpenNow) frontClosing = true;
+        if (frontOpenNow || player.climb) frontClosing = false;
+        if (frontClosing && keep < wallK) {
+          wallK = Math.min(C.easeFrontClose(wallK, keep, dt), wallKeep(true));
+          if (wallK <= keep) frontClosing = false;
+        } else wallK = keep < wallK ? keep : wallK + (keep - wallK) * (1 - Math.exp(-2 * Math.min(dt, 0.1)));
         apply();
       },
       /** The avatar's { x, z, y, heading, climb } (climb: null | 'up' | 'canopy' | 'down'), whether it moved this frame, and the

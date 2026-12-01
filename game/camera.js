@@ -20,7 +20,7 @@
     chaseDist: 13.4, chasePitch: 13.5, lookAhead: 7, lookY: 0.4, minBack: 2.4, followRate: 10, turnRate: 6, offsetDecay: 1.5,
     // AS-0399: every "closest the camera can get" value (minDist, minBack, minClear) is 20% larger than before (4 / 2 / 1.5).
     // Collision: the camera stays camMargin outside obstacle circles but never comes closer than minClear to the player.
-    camMargin: 0.6, foliageMargin: 0.3, wallMargin: 0.6, roomMargin: 0.4, ceilMargin: 0.5, minClear: 1.8, clearInRate: 14, clearOutRate: 2.5,
+    camMargin: 0.6, foliageMargin: 0.3, wallMargin: 0.6, roomMargin: 0.4, ceilMargin: 0.5, minClear: 1.8, clearInRate: 14, clearOutRate: 2.5, frontInRate: 6,
   };
   var RAD = Math.PI / 180;
 
@@ -229,9 +229,9 @@
   /** How far along the ground line from the player to the wanted camera spot the camera may go and still be roomMargin inside the room
    * box (walls; the front wall too, unless the wanted spot lies clear outside it: see frontOpen, AS-0670). Never above `full`, never below 0.
    * A player not inside the room is not limited (returns `full`). */
-  function roomClear(playerPos, desiredCamPos, room, o) {
+  function roomClear(playerPos, desiredCamPos, room, o, forceOpen) {
     o = o || DEFAULTS;
-    var open = frontOpen(desiredCamPos, room, o) && inRoom(playerPos, room);   // AS-0670: the camera may sit outside the (see-through) front wall
+    var open = (forceOpen || frontOpen(desiredCamPos, room, o)) && inRoom(playerPos, room);   // AS-0670: the camera may sit outside the (see-through) front wall
     var px = finite(playerPos && playerPos.x, 0), pz = finite(playerPos && playerPos.z, 0);
     var dx = finite(desiredCamPos && desiredCamPos.x, px) - px, dz = finite(desiredCamPos && desiredCamPos.z, pz) - pz;
     var full = Math.sqrt(dx * dx + dz * dz);
@@ -240,7 +240,7 @@
     if (ux > 1e-9) best = Math.min(best, (room.x1 - m - px) / ux); else if (ux < -1e-9) best = Math.min(best, (room.x0 + m - px) / ux);
     if (uz > 1e-9) best = Math.min(best, (room.z1 - m - pz) / uz); else if (uz < -1e-9 && !open) best = Math.min(best, (room.z0 + m - pz) / uz);
     // Open front, but a side wall stops the camera short of being clear of the front wall (it would end inside its thickness): hold it inside.
-    if (open && uz < -1e-9 && pz + uz * best > room.z0 - room.t - m) best = Math.min(best, (room.z0 + m - pz) / uz);
+    if (open && !forceOpen && uz < -1e-9 && pz + uz * best > room.z0 - room.t - m) best = Math.min(best, (room.z0 + m - pz) / uz);
     return Math.max(0, best);
   }
 
@@ -277,6 +277,17 @@
     return c + (t - c) * k;
   }
 
+  /** AS-0672: the kept fraction while the front wall CLOSES behind the camera (the wanted spot moved from out the door to inside the wall
+   * line, so the pull-in target drops ~1.5 m at once). Eases in at frontInRate instead of snapping; the caller caps it by the open-front
+   * keep so it never passes a side wall. Frame-rate independent; snaps the last sliver so it ends exactly on `target`. */
+  function easeFrontClose(cur, target, dt, o) {
+    o = o || DEFAULTS;
+    var c = clamp(finite(cur, 1), 0, 1), t = clamp(finite(target, 1), 0, 1);
+    if (t >= c) return t;
+    var n = c + (t - c) * (1 - Math.exp(-finite(o.frontInRate, 6) * Math.max(0, Math.min(finite(dt, 0), 0.1))));
+    return n - t < 0.01 ? t : n;
+  }
+
   /** How far the view axis (camera -> look point at lookY) dips below the horizon, in degrees, for an orbit state. */
   function viewPitch(s, lookY, o) {
     o = o || DEFAULTS;
@@ -306,7 +317,7 @@
   }
 
   SA.camera = {
-    foliageBlockers: foliageBlockers, inRoom: inRoom, frontOpen: frontOpen, withoutFront: withoutFront, roomClear: roomClear, roomHeight: roomHeight, viewPitch: viewPitch, chasePosition: chasePosition, pulledHeight: pulledHeight, clearPath: clearPath, easeClearance: easeClearance,
+    foliageBlockers: foliageBlockers, inRoom: inRoom, frontOpen: frontOpen, withoutFront: withoutFront, roomClear: roomClear, roomHeight: roomHeight, viewPitch: viewPitch, chasePosition: chasePosition, pulledHeight: pulledHeight, clearPath: clearPath, easeClearance: easeClearance, easeFrontClose: easeFrontClose,
     easeAngle: easeAngle, chaseTarget: chaseTarget, chaseStart: chaseStart, chaseFollow: chaseFollow, decayOffset: decayOffset,
     DEFAULTS: DEFAULTS, clampState: clampState, worldPerPixel: worldPerPixel, panByPixels: panByPixels,
     orbitByPixels: orbitByPixels, orbitByKeys: orbitByKeys, clampOrbit: clampOrbit,

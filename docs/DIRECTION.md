@@ -108,6 +108,8 @@ current; when your change sets or changes something future tickets must follow, 
   AS-0670: just inside the door that rise gave a top-down shot of hair with the board off screen. Now, while the avatar is inside, a wanted camera spot clear
   outside the front wall is allowed (`SA.camera.frontOpen`, `withoutFront`; `roomClear` skips the front face; `room().t` = wall thickness) and the FRONT wall
   (its own material `m.wallFront`) fades see-through (`SA.wallFade.frontTarget`), so the view stays level and the missions board and bed show. Pinned by `test/camera-room.test.js`.
+  AS-0672: where the wanted spot crosses the front wall line (~8.5 m away) the front "closes" and the keep drops ~1.5 m; the rig eases that one pull-in
+  (`SA.camera.easeFrontClose`, capped by the open-front keep) instead of snapping. Every other wall pull-in stays instant. Pinned by `test/camera-front-snap.test.js`.
   AS-0666: the one thing that is NOT camera-moved is the station scientist (`game/npc-cull.js`, pure; `scene.js cullScientist`): `SA.npcCull.hidden` un-draws her only while she is
   under 3.5 m from the camera (her head would fill a corner over the hotbar; her tap volume is then ignored too), and `outlineHidden` drops only her yellow Use rim while she stands just
   behind the avatar's head on the sight line (it read as a second head with a ring). Walking straight up to her she stays drawn and talkable.

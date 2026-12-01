@@ -126,7 +126,16 @@ current; when your change sets or changes something future tickets must follow, 
   wall or its corner. Anything new the kid starts or walks toward must not put a big solid in front of the chase view: move the spawn /
   heading / scene, not the camera. `test/station-spawn-view.test.js` pins spawn coverage (< 40%), clearance and framing while walking.
   Tests: `test/chase-cam.test.js` (framing at 6 viewports, wall pull-in, ceiling/hill heights) and `test/camera-rig.test.js` (no input
-  moves the camera). **Do not add camera behaviours, modes or framing effects.** If something is hard to see, fix the scene (move or
+  moves the camera).
+  AS-0667 (headless playtest after AS-0665, 1280x800 + 800x450 Chrome, real game, `browser-shot.js` with arrow-key holds). **Spawn:** the greeting card
+  ("¡Ayuda a los animales! / Elige una misión en la estación", 🔊 and ✕) shows centred, the 🐾 arrow is at the top pointing right at the door and the
+  scientist stands beside the door: the first-minute guidance still reads. The card covers the avatar's torso while it is open (it closes on the first
+  step); the wall covers the right ~40%. **Turned views (wall coverage is NOT within a quarter):** walking east along the facade ~43%; turning ~40° into
+  the wall ~65%; facing the facade squarely from the door ~90% (only the avatar, scientist, door and bench show, the arrow and hint bubble land on wall);
+  the avatar is always framed above the hotbar. Walking away from the wall (west / south) is fine (open view of the river, trees, animals). **Going through
+  the door**, the chase view turns into a steep top-down shot of the avatar's hair over an empty floor (board and bed not visible). Spawn heading alone
+  cannot fix these (the kid can turn anywhere); the fix needs a scene change (e.g. the facade fading out when it would fill the view), not camera modes.
+  **Do not add camera behaviours, modes or framing effects.** If something is hard to see, fix the scene (move or
   shrink the thing), not the camera. Changing the numbers in `SA.chaseCam.DEFAULTS` is fine with those tests passing.
 - **The game starts at a research station (AS-0141, slice 1 = AS-0145).** A small low-poly building (door, window, roof, dish, antenna,
   "Estación" sign with an atom icon, bench, crates) stands on the flattest dry ground by the bosque/selva border; the kid spawns just outside

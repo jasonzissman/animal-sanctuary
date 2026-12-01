@@ -210,6 +210,23 @@
       var crate = slab(THREE, i % 2 ? m.wood : m.crate, c.x - c.size / 2, c.x + c.size / 2, base, base + c.size, c.z - c.size / 2, c.z + c.size / 2);
       g.add(crate);
     });
+
+    // AS-0669: the wall never fills the chase view. update(dt, player, camera) eases the wall material to SA.wallFade.target(): see-through
+    // while the wall would cover > 25% of the view within ~7 m, opaque again further away. (No depth write while faded, so the room shows through.)
+    var fade = { opacity: 1 };
+    fade.update = function (dt, player, camera) {
+      if (!SA.wallFade || !player || !camera) return;
+      var dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+      var eye = camera.position, look = { x: eye.x + dir.x, y: eye.y + dir.y, z: eye.z + dir.z };
+      var want = SA.wallFade.target(player, eye, look, camera.fov, camera.aspect, L);
+      var k = Math.min(1, (dt || 0.016) * 8), op = fade.opacity + (want - fade.opacity) * k;
+      if (Math.abs(op - want) < 0.01) op = want;
+      if (op === fade.opacity) return;
+      var wasT = m.wall.transparent;
+      fade.opacity = op; m.wall.opacity = op; m.wall.transparent = op < 1; m.wall.depthWrite = op >= 1;
+      if (wasT !== m.wall.transparent) m.wall.needsUpdate = true;
+    };
+    g.userData.wallFade = fade;
     return g;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

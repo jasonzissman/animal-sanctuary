@@ -51,18 +51,11 @@ test('the pad blends into the hills and the low area in front of it with no hard
   for (let z = -2; z <= 16; z += 1) assert.ok(Math.abs(ground(-21.5, z) - nat(-21.5, z)) < 0.1, `river bank barely touched at z=${z}`);
 });
 
-test('at spawn the scientist and the door are in view, even on a narrow portrait screen, and the player does not hide her', () => {
-  const sp = S.spawn(), sci = L.scientist, st = C.chaseStart({ x: sp.x, z: sp.z, heading: sp.heading }, M.BOUNDS);
-  const cam = C.chasePosition(st, sp);
-  assert.ok(Math.abs(cam.x - sp.x) < 1e-6 && cam.z < sp.z - O.minBack + 1e-6, 'the camera is behind the player, facing the station');
-  const aspect = 9 / 16, halfH = Math.atan(Math.tan(O.fovDeg * RAD / 2) * aspect) / RAD;   // a phone held upright: the narrowest screen
-  const off = (p) => Math.abs(Math.atan2(p.x - cam.x, p.z - cam.z) / RAD);
-  assert.ok(off(sci) < halfH, 'the scientist is in view');
-  assert.ok(off(L.door) < halfH, `the doorway is in view (${off(L.door).toFixed(1)} deg off the axis, half view ${halfH.toFixed(1)})`);
+// (AS-0665: the spawn view itself, wall coverage and framing, is pinned in test/station-spawn-view.test.js.)
+test('at spawn the scientist stands between the player and the front wall, near the door', () => {
+  const sp = S.spawn(), sci = L.scientist;
   assert.ok(sci.z > sp.z && sci.z < L.door.z, 'she stands between the player and the front wall');
-  // Looking over the player's head: the sight line from the camera to her head passes above a ~1.6 m kid.
-  const dCam = Math.hypot(sci.x - cam.x, sci.z - cam.z), dKid = Math.hypot(sp.x - cam.x, sp.z - cam.z), headY = 1.7;
-  assert.ok(cam.y + (headY - cam.y) * dKid / dCam > 1.6, 'the scientist shows over the kid');
+  assert.ok(Math.abs(sci.x - L.door.x) < 3, 'beside the doorway');
 });
 
 test('running past the station walls, the chase camera never ends inside a wall, crosses one, or sits within its near plane of one', () => {

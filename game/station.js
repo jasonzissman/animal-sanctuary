@@ -22,7 +22,7 @@
  *   SA.station.pad(x, z, h)       -> the ground height with the station's levelled pad applied to the natural height h (SA.map.groundHeight calls it, AS-0425)
  *   SA.station.collisionBoxes()   -> [box] the solid parts at ground level: the wall pieces (doorway left open) and the crates
  *   SA.station.obstacles()         -> [[x, z, r], ...] those boxes as circle chains for SA.player.step / SA.camera.clearPath
- *   SA.station.spawn()             -> { x, z, heading } outside the door, straight in front of the scientist's post, facing her and the station (heading 0 = looking toward +z)
+ *   SA.station.spawn()             -> { x, z, heading } outside the door, straight in front of the scientist's post, looking along the facade toward +x (AS-0665; heading 0 = looking toward +z)
  *   SA.station.inFootprint(x, z, pad?) true within pad of the building, bench and crates (decor and animals keep out)
  *   SA.station.avoidPoints()       -> [[x, z], ...] sparse points across the footprint for placement code that spaces by distance
  *   SA.station.climbTarget()       -> the station as a generic SA.climb target (AS-0194), plain data:
@@ -41,6 +41,9 @@
   var OLD_HALF_W = 3.2, OLD_HALF_D = 2.6, HALF_W = 7.0, HALF_D = 5.6, WALL_H = 8.7, WALL_T = 0.5, DOOR_W = 2.2, DOOR_H = 2.1;
   var BOARD_D = 0.12;    // how far the missions board stands out from the back wall's inner face
   var SPAWN_GAP = 2.6;  // spawn this far in front of the front wall's outer face
+  // AS-0665: the kid spawns looking ALONG the facade (toward +x, the open pad and the selva), not at it: facing the 8.7 m wall from 2.6 m the
+  // facade filled ~60% of the chase view; this way it covers < 40% and the world ahead shows (test/station-spawn-view.test.js).
+  var SPAWN_HEADING = 1.3;
   var SCI_X = 1.7, SCI_GAP = 0.9;   // the scientist's post: this far right of the door's centre line, this far in front of the front wall's outer face
   // AS-0425: the station is ~14 x 11, bigger than any naturally flat patch beside the bosque/selva border (the rolling hills and the lake
   // there span >1 m over that area), so it stands on a levelled PAD: SA.map.groundHeight calls SA.station.pad(x, z, h), which flattens the
@@ -105,10 +108,10 @@
       lamp: { x: cx + 1.35, y: y0 + 2.1, z: fz - t - 0.12 },
       crates: crates, walls: walls,
       plinth: box(wx0 - PLINTH_SIDE, wx1 + PLINTH_SIDE, wz0 - PLINTH_FRONT, wz1 + PLINTH_SIDE, y0 - PLINTH_DEPTH, y0 + PLINTH_TOP),   // AS-0427
-      // The scientist's post (SA.npc reads it). The kid spawns straight in front of her, looking at her (heading 0 = +z, toward
-      // the building), so she fills the view with the doorway just left of her (AS-0212).
+      // The scientist's post (SA.npc reads it). The kid spawns straight in front of her, 1.7 m from her (AS-0212); since AS-0665 they
+      // look along the facade (east), so she and the door are beside the view and the hint arrow / prompt point to the station.
       scientist: { x: cx + SCI_X, z: fz - t - SCI_GAP },
-      spawn: { x: cx + SCI_X, z: fz - t - SPAWN_GAP, heading: 0 },
+      spawn: { x: cx + SCI_X, z: fz - t - SPAWN_GAP, heading: SPAWN_HEADING },
     };
   }
 

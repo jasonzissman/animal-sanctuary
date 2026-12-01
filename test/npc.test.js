@@ -42,15 +42,15 @@ function offAxis(p, x, z) {
   return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * 180 / Math.PI;
 }
 
-test('at the spawn the scientist is straight ahead and close, with the station door in the view cone (AS-0212)', () => {
-  const SA = loadGame(FILES), L = SA.station.layout(), s = SA.npc.scientist(), p = SA.player ? SA.player.spawn() : SA.station.spawn();
+// AS-0665 (overrides AS-0212): the kid spawns looking along the facade so the wall never fills the chase view; the scientist stays close
+// by (waves at the spawn) but is beside the view, not straight ahead.
+test('at the spawn the scientist is close by, in front of the building, and the kid looks along the facade (AS-0665)', () => {
+  const SA = loadGame(FILES), s = SA.npc.scientist(), p = SA.player ? SA.player.spawn() : SA.station.spawn();
   assert.deepEqual(p, SA.station.spawn());
-  assert.ok(offAxis(p, s.x, s.z) <= 15, 'scientist within 15 degrees of straight ahead: ' + offAxis(p, s.x, s.z));
   const dist = SA.npc.distance(s, p);
   assert.ok(dist <= 3 && dist > SA.npc.obstacle()[2] + 0.6, 'close, but not on top of her: ' + dist);
-  assert.ok(s.z > p.z, 'she is in front (toward the building), not behind');
-  assert.ok(offAxis(p, L.door.x, L.door.z) <= 40, 'the door is inside the forward view cone: ' + offAxis(p, L.door.x, L.door.z));
-  assert.ok(offAxis(p, L.door.x, L.door.z) > 0, 'the doorway is beside her, not hidden behind her');
+  assert.ok(s.z > p.z, 'she is toward the building, not behind');
+  assert.ok(offAxis(p, s.x, s.z) > 30, 'the scientist is not straight ahead (the wall would fill the view): ' + offAxis(p, s.x, s.z));
 });
 
 test('mode: wave inside the near radius, idle beyond the far radius, hysteresis between', () => {

@@ -116,6 +116,12 @@ current; when your change sets or changes something future tickets must follow, 
   rules with `crown` (roble, abedul) skip any spot within `CAM_CLEAR` (9 m) of the station where a crown of any planned size would cover the eye
   (`SA.decorPlan.crownCoversEye`); `test/decor-plan-crown-clearance.test.js` pins it. **Standing preference: the avatar is fully visible in the chase
   view, everywhere.** Any new broad tree or prop near the walkable pad must keep clear of the eye height, in the scene.
+  AS-0665 (headless playtest: at spawn the station facade filled ~60% of the view): **standing preference: the chase camera must show the world
+  ahead, not walls or foliage.** `SA.station.spawn()` now looks ALONG the facade (heading 1.3, east over the open pad), not at it, so the
+  wall covers < 40% of the view at every viewport; the scientist is beside the view (the arrow / prompt point to the door). The wall clamp
+  (`SA.camera.clearPath` walls) now grows each wall box by `wallMargin` (0.6, past the 0.5 near plane) so the eye never ends flush against a
+  wall or its corner. Anything new the kid starts or walks toward must not put a big solid in front of the chase view: move the spawn /
+  heading / scene, not the camera. `test/station-spawn-view.test.js` pins spawn coverage (< 40%), clearance and framing while walking.
   Tests: `test/chase-cam.test.js` (framing at 6 viewports, wall pull-in, ceiling/hill heights) and `test/camera-rig.test.js` (no input
   moves the camera). **Do not add camera behaviours, modes or framing effects.** If something is hard to see, fix the scene (move or
   shrink the thing), not the camera. Changing the numbers in `SA.chaseCam.DEFAULTS` is fine with those tests passing.
@@ -127,8 +133,8 @@ current; when your change sets or changes something future tickets must follow, 
   would lift the river bank). The plinth is `layout().plinth` (a 5 cm lip on the flat pad, foot buried; `test/station-playtest.test.js` pins plinth/pad, spawn view and camera clearance);
   `SA.map.groundHeight` applies it last (after the peaks). Interior items hang off the walls (missions board back wall, Insignias on the front wall's
   left strip, photo board west wall, bed in the back-east corner); long wall runs are left free for posters (next slice). **Spawn pose (AS-0212):** on every load the kid stands ~2.6 in front of the front wall, straight in front of the scientist's post
-  (`layout().scientist`, 1.7 right of the door's centre line, 0.9 in front of the wall) and faces her and the building (heading 0 = +z); she
-  fills the view and the doorway is beside her (~30° off-axis). `SA.station.spawn()` / `SA.player.spawn()` stay the single source;
+  (`layout().scientist`, 1.7 right of the door's centre line, 0.9 in front of the wall) and (since AS-0665, overriding the old "faces her") looks along
+  the facade, heading 1.3 rad (east), so the wall never fills the view; she is beside the view. `SA.station.spawn()` / `SA.player.spawn()` stay the single source;
   `SA.npc.scientist()` reads her post from the layout. `SA.station` (game/station.js, pure) is the one source: `layout()`, `collisionBoxes()` (doorway left open),
   `obstacles()` (those boxes as circle chains, appended to the player's obstacle list in scene.js), `spawn()` (what `SA.player.spawn()`
   returns when the module is loaded) and `inFootprint()` (decor and animal placement keep out). `game/render/station.js` builds the model

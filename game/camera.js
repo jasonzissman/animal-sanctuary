@@ -20,7 +20,7 @@
     chaseDist: 13.4, chasePitch: 13.5, lookAhead: 7, lookY: 0.4, minBack: 2.4, followRate: 10, turnRate: 6, offsetDecay: 1.5,
     // AS-0399: every "closest the camera can get" value (minDist, minBack, minClear) is 20% larger than before (4 / 2 / 1.5).
     // Collision: the camera stays camMargin outside obstacle circles but never comes closer than minClear to the player.
-    camMargin: 0.6, foliageMargin: 0.3, wallMargin: 0.25, roomMargin: 0.4, ceilMargin: 0.5, minClear: 1.8, clearInRate: 14, clearOutRate: 2.5,
+    camMargin: 0.6, foliageMargin: 0.3, wallMargin: 0.6, roomMargin: 0.4, ceilMargin: 0.5, minClear: 1.8, clearInRate: 14, clearOutRate: 2.5,
   };
   var RAD = Math.PI / 180;
 
@@ -204,13 +204,16 @@
       var w = list[i], x0 = finite(w && w.x0, NaN), x1 = finite(w && w.x1, NaN), z0 = finite(w && w.z0, NaN), z1 = finite(w && w.z1, NaN);
       if (x0 !== x0 || x1 !== x1 || z0 !== z0 || z1 !== z1) continue;
       if (px >= x0 && px <= x1 && pz >= z0 && pz <= z1) continue;
-      var lo = 0, hi = full, ok = true;
-      [[px, ux, x0, x1], [pz, uz, z0, z1]].forEach(function (a) {   // slab test per axis
+      // AS-0665: the box grown by wallMargin on every side, so a ray that only grazes a wall's end or corner also stops a margin short (a
+      // plain "lo - margin" left the eye 0.1 m from a corner). A player already inside the grown box (hugging the wall) uses the plain box.
+      var m = finite(o.wallMargin, 0.25), grown = !(px >= x0 - m && px <= x1 + m && pz >= z0 - m && pz <= z1 + m);
+      var g = grown ? m : 0, lo = 0, hi = full, ok = true;
+      [[px, ux, x0 - g, x1 + g], [pz, uz, z0 - g, z1 + g]].forEach(function (a) {   // slab test per axis
         if (Math.abs(a[1]) < 1e-9) { if (a[0] < a[2] || a[0] > a[3]) ok = false; return; }
         var ta = (a[2] - a[0]) / a[1], tb = (a[3] - a[0]) / a[1];
         lo = Math.max(lo, Math.min(ta, tb)); hi = Math.min(hi, Math.max(ta, tb));
       });
-      if (ok && lo <= hi && lo > 0) best = Math.min(best, Math.max(0, lo - finite(o.wallMargin, 0.25)));
+      if (ok && lo <= hi && lo > 0) best = Math.min(best, Math.max(0, grown ? lo : lo - m));
     }
     return best;
   }

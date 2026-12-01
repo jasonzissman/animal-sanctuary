@@ -66,8 +66,8 @@ test('the spawn is just outside the door, clear of walls, facing the scientist a
   assert.ok(sp.z < L.door.z, 'outside: further from the building than the front wall');
   assert.ok(Math.abs(sp.x - L.door.x) < L.halfW, 'in front of the building');
   assert.ok(L.door.z - sp.z <= 4, 'close to the door');
-  // Facing in (AS-0212): the heading's forward vector points toward the building, opposite to the way the door faces.
-  assert.ok(Math.abs(Math.sin(sp.heading) + L.facing.x) < 1e-9 && Math.abs(Math.cos(sp.heading) + L.facing.z) < 1e-9);
+  // AS-0665: the kid looks ALONG the facade (east, over the open pad), not at the wall: the forward vector points mostly in +x.
+  assert.ok(Math.sin(sp.heading) > 0.8 && Math.cos(sp.heading) > 0, 'looking east along the facade, a little toward the building');
   assert.equal(SA.map.biomeAt(sp.x), 'bosque');
   assert.ok(!SA.map.isWater(sp.x, sp.z));
   for (const [x, z, r] of S.obstacles()) assert.ok(Math.hypot(sp.x - x, sp.z - z) > r + SA.player.RADIUS, 'spawn not wedged');

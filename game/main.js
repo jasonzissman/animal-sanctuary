@@ -205,8 +205,6 @@
     var raceCount = null;
     try { if (SA.raceCountView) raceCount = SA.raceCountView.create({ doc: root.document }); }
     catch (e) { report('raceCount.start', e); }
-    // Icon-only rotate/tilt buttons so touch players can orbit the camera (same path as Q/E/R/F).
-    try { if (SA.orbitPad) SA.orbitPad.create(root.document, stage.rig, root); } catch (e) { report('orbitPad.start', e); }
     // Virtual joystick (bottom-left, shown at the first touch) so touch players can walk without a keyboard.
     try { if (SA.joystickView) SA.joystickView.create(root.document, stage.rig, root); } catch (e) { report('joystick.start', e); }
     // Icon-only climb button: 🧗 next to a tree, ⬇️ while up one (same as Space / C).

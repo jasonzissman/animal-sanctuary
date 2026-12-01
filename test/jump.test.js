@@ -100,7 +100,7 @@ test('a takeoff can be blocked (up a tree) and cancel drops back to the ground',
 // --- the camera rig: Space wiring, forward momentum, blocking in the air, terrain landing, no canopy reach ---
 function makeRig(obstacles = [], audioLog = [], trees = null) {
   const keys = {};
-  const SA = loadGame([...FILES, 'game/picking.js', 'game/render/camera-rig.js', (sa) => { sa.audio = { sfx: (n) => { audioLog.push(n); return true; } }; }],
+  const SA = loadGame([...FILES, 'game/picking.js', 'game/chase-cam.js', 'game/render/camera-rig.js', (sa) => { sa.audio = { sfx: (n) => { audioLog.push(n); return true; } }; }],
     { addEventListener: (t, f) => { keys[t] = f; } });
   const canvas = { style: {}, clientHeight: 600, addEventListener() {} };
   const camera = { position: { set() {} }, lookAt() {} };
@@ -339,7 +339,7 @@ test('with the camera equipped Space still jumps through the key path; E / Enter
   const keys = {}, log = [];
   const SA = loadGame([...FILES, 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
     'game/data/foods.js', 'game/data/items.js', 'game/save.js', 'game/inventory.js', 'game/picking.js', 'game/photo.js', 'game/photo-shutter.js',
-    'game/render/camera-rig.js', (sa) => { sa.audio = { sfx: (n) => { log.push(n); return true; } }; }],
+    'game/chase-cam.js', 'game/render/camera-rig.js', (sa) => { sa.audio = { sfx: (n) => { log.push(n); return true; } }; }],
     { addEventListener: (t, f) => { keys[t] = f; } });
   SA.save.reset();
   SA.inventory.equip('camara');

@@ -124,7 +124,7 @@ function makeRig() {
   const ctx = vm.createContext({ console });
   ctx.window = ctx;
   ctx.addEventListener = (t, f) => { keys[t] = f; };
-  for (const f of ['game/sa.js', 'game/map.js', 'game/camera.js', 'game/player.js', 'game/perch.js', 'game/climb.js', 'game/joystick.js', 'game/picking.js', 'game/render/camera-rig.js']) {
+  for (const f of ['game/sa.js', 'game/map.js', 'game/camera.js', 'game/player.js', 'game/perch.js', 'game/climb.js', 'game/joystick.js', 'game/picking.js', 'game/chase-cam.js', 'game/render/camera-rig.js']) {
     vm.runInContext(fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), ctx, { filename: f });
   }
   const camera = { position: { set() {} }, lookAt() {} };
@@ -150,21 +150,4 @@ test('rig: the joystick walks and turns the avatar with no keyboard; centring it
   rig.setStick(NaN, 'x');   // junk is treated as centred
   run(rig, 2);
   assert.equal(rig.getPlayer().moving, false);
-});
-
-test('rig: with the stick held, a one-finger drag on the ground still swings the camera and a tap never does', () => {
-  const { rig, listeners } = makeRig();
-  const y0 = rig.getState().yaw;
-  listeners.pointerdown(pev({}));
-  listeners.pointermove(pev({ clientX: 304, clientY: 303 }));
-  listeners.pointerup(pev({ clientX: 304, clientY: 303 }));
-  run(rig, 1);
-  assert.equal(rig.getState().yaw, y0, 'a tap does not turn the view');
-  listeners.pointerdown(pev({ pointerId: 2 }));
-  listeners.pointermove(pev({ pointerId: 2, clientX: 360, clientY: 300 }));
-  listeners.pointermove(pev({ pointerId: 2, clientX: 440, clientY: 300 }));
-  const p = rig.getPlayer();
-  run(rig, 1);
-  assert.notEqual(rig.getState().yaw, y0, 'dragging swings the camera');
-  assert.equal(rig.getPlayer().x, p.x, 'and does not walk the player');
 });

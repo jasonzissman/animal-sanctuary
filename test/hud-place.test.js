@@ -190,7 +190,7 @@ test('index.html and the manifest load hud-place.js right after hud.js', () => {
     const src = readFileSync(url(f), 'utf8');
     assert.ok(src.indexOf('game/hud.js') > 0 && src.indexOf('game/ui/hud-place.js') > src.indexOf('game/hud.js'), f);
     assert.ok(src.indexOf('game/ui/hud-place.js') < src.indexOf('game/ui/prompt.js'), f);
-    for (const m of ['hotbar-view', 'joystick-view', 'orbit-pad', 'hint-arrow', 'sandbox-view']) {
+    for (const m of ['hotbar-view', 'joystick-view', 'hint-arrow', 'sandbox-view']) {
       assert.ok(src.indexOf('game/ui/hud-place.js') < src.indexOf('game/ui/' + m + '.js'), `${f}: ${m}`);
     }
   }

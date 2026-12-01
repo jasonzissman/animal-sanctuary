@@ -17,6 +17,7 @@
  *   SA.groundCoverPlan.NEAR / nearScale(dist, band) / fadeAt(x, z, px, pz, cx?, cz?)   AS-0575: the near-fade. Cover within NEAR.player.hide of the
  *       player or NEAR.camera.hide of the camera is hidden, growing smoothly to full size at `full` (0..1 factor), so tall blades and leaves never
  *       cover the avatar's legs or the lens. The renderer applies it whenever it refills the pools.
+ *   SA.groundCoverPlan.foliageNear(px, pz, radius) -> [[x, z, r, topY], ...] bushes / low foliage (plants with a `volume`) near a point. AS-0662.
  * Ground cover is soft: it is never an obstacle (SA.blocking and the decor list never see it). game/render/ground-cover.js draws it.
  */
 (function (root) {
@@ -175,6 +176,35 @@
   /** Instances the renderer reserves for one pool: grass is a fixed 1400; a plant gets ~45% of its entries (about 3x what select() ever returns). */
   function poolSize(kind, entryCount) { return kind === 'grass' ? 1400 : Math.ceil(entryCount * 0.45) + 32; }
 
+  var foliageCells = null;   // AS-0662: the bushes and low foliage with a data `volume`, bucketed by CELL; built once on first use
+
+  function foliageIndex() {
+    if (foliageCells) return foliageCells;
+    var vols = {}, cells = {};
+    plants().forEach(function (p) { if (p.volume) vols[p.id] = p.volume; });
+    plan().forEach(function (e) {
+      var v = e.plant && vols[e.plant];
+      if (!v) return;
+      var key = Math.floor(e.x / CELL) + ',' + Math.floor(e.z / CELL);
+      (cells[key] = cells[key] || []).push([e.x, e.z, v[0] * e.scale, e.y + v[1] * e.scale]);
+    });
+    foliageCells = cells;
+    return cells;
+  }
+
+  /** AS-0662: bush / low-foliage volumes within `radius` of (px, pz), as [x, z, radius, topY] (topY = absolute height of the top). Plants are
+   * soft for the player, but the chase camera must never sit inside one (SA.camera.foliageBlockers). Seed-7 plan, the one the renderer draws. */
+  function foliageNear(px, pz, radius) {
+    var cells = foliageIndex(), out = [], r = Math.max(0, radius || 0);
+    for (var cx = Math.floor((px - r) / CELL); cx <= Math.floor((px + r) / CELL); cx++) {
+      for (var cz = Math.floor((pz - r) / CELL); cz <= Math.floor((pz + r) / CELL); cz++) {
+        var cell = cells[cx + ',' + cz] || [];
+        for (var i = 0; i < cell.length; i++) if (Math.hypot(cell[i][0] - px, cell[i][1] - pz) <= r) out.push(cell[i]);
+      }
+    }
+    return out;
+  }
+
   // AS-0575: nothing tall close to the avatar or the lens (data constants, metres). The camera sits ~3 m up, so its band is wider.
   var NEAR = { player: { hide: 1.4, full: 3.6 }, camera: { hide: 2.0, full: 4.5 } };
 
@@ -194,5 +224,5 @@
     return f;
   }
 
-  SA.groundCoverPlan = { NEAR: NEAR, nearScale: nearScale, fadeAt: fadeAt, poolSize: poolSize, RULES: RULES, CELL: CELL, plants: plants, palette: palette, plan: plan, solidDecor: solidDecor, makeGrid: makeGrid, select: select };
+  SA.groundCoverPlan = { foliageNear: foliageNear, NEAR: NEAR, nearScale: nearScale, fadeAt: fadeAt, poolSize: poolSize, RULES: RULES, CELL: CELL, plants: plants, palette: palette, plan: plan, solidDecor: solidDecor, makeGrid: makeGrid, select: select };
 })(typeof window !== 'undefined' ? window : globalThis);

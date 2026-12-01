@@ -70,14 +70,21 @@
       camera.position.set(v.eye.x, v.eye.y, v.eye.z);
       camera.lookAt(v.look.x, v.look.y, v.look.z);
     }
-    // Share of the full distance the camera may keep: only the station's walls (and its room, from inside) pull it in. Trees, rocks,
-    // props and animals never move the camera (Jason 2026-11-30: one constant view).
+    // AS-0662: bushes and low foliage the wanted eye would sit inside (a slope keeps the eye only ~0.6 m over the ground, bushes are ~1 m
+    // tall). Same pull-in as a wall (the height rises, the avatar stays framed); on open ground the eye is ~3 m up and this is empty.
+    function foliageInWay(want) {
+      if (!SA.groundCoverPlan || !SA.groundCoverPlan.foliageNear || !C.foliageBlockers) return [];
+      var ey = SA.map.cameraHeight(camY + CC.DEFAULTS.height, want.x, want.z, undefined, player.y);
+      return C.foliageBlockers({ y: ey }, SA.groundCoverPlan.foliageNear(player.x, player.z, CC.DEFAULTS.back + 3));
+    }
+    // Share of the full distance the camera may keep: the station's walls (and its room, from inside) and bushes it would sit inside pull
+    // it in. Trees, rocks, props and animals never move the camera (Jason 2026-11-30: one constant view).
     function wallKeep() {
-      if (player.climb || !SA.station || !SA.station.layout) return 1;
-      var full = CC.DEFAULTS.back, y = camYaw * Math.PI / 180;
+      if (player.climb) return 1;
+      var full = CC.DEFAULTS.back, y = camYaw * Math.PI / 180, st = SA.station && SA.station.layout ? SA.station : null;
       var want = { x: player.x + Math.sin(y) * full, z: player.z + Math.cos(y) * full };
-      var k = C.clearPath(player, want, [], null, SA.station.layout().walls) / full;
-      if (SA.station.room && C.inRoom(player, SA.station.room())) k = Math.min(k, C.roomClear(player, want, SA.station.room()) / full);
+      var k = C.clearPath(player, want, foliageInWay(want), null, st ? st.layout().walls : []) / full;
+      if (st && st.room && C.inRoom(player, st.room())) k = Math.min(k, C.roomClear(player, want, SA.station.room()) / full);
       return isFinite(k) ? Math.max(0, Math.min(1, k)) : 1;
     }
     // The current view in SA.camera orbit-state form, measured from the avatar's (eased) feet height camY: SA.camera.position(s) is the eye

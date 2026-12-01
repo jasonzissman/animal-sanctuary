@@ -47,6 +47,7 @@ globalThis.SA_MANIFEST = {
     'game/camera.js',
     'game/camera-fit.js',
     'game/chase-cam.js',
+    'game/wall-fade.js',
     'game/npc-cull.js',
     'game/station.js',
     'game/station-board.js',

@@ -125,6 +125,12 @@ current; when your change sets or changes something future tickets must follow, 
   (`SA.camera.clearPath` walls) now grows each wall box by `wallMargin` (0.6, past the 0.5 near plane) so the eye never ends flush against a
   wall or its corner. Anything new the kid starts or walks toward must not put a big solid in front of the chase view: move the spawn /
   heading / scene, not the camera. `test/station-spawn-view.test.js` pins spawn coverage (< 40%), clearance and framing while walking.
+  AS-0669 (headless playtest AS-0667: walking along the facade the wall covered ~43% of the view, turned 40 degrees into it ~65%, facing it from
+  the door ~90%): **standing preference (repeated request): the station wall never fills the chase view, whatever the heading.** Fixed in the
+  scene, not with a new camera mode: `SA.wallFade` (`game/wall-fade.js`, pure) measures how much of the view the wall boxes cover; within 7 m of the
+  station (and outside the room) the wall material goes see-through (opacity 0.25, no depth write) when that exceeds ~20-25%, and is eased back to
+  opaque beyond 7 m (`render/station.js` `userData.wallFade.update`, called from `scene.js` after the rig). Pinned across headings 0..2pi by
+  `test/station-wall-fade.test.js` (shared ray oracle `test/helpers/wall-cover.js`). Any new wall / big solid near the walkable area must do the same.
   Tests: `test/chase-cam.test.js` (framing at 6 viewports, wall pull-in, ceiling/hill heights) and `test/camera-rig.test.js` (no input
   moves the camera).
   AS-0667 (headless playtest after AS-0665, 1280x800 + 800x450 Chrome, real game, `browser-shot.js` with arrow-key holds). **Spawn:** the greeting card

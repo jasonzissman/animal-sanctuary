@@ -25,9 +25,8 @@ current; when your change sets or changes something future tickets must follow, 
   different part of an active, non-feed task (never on correct taps or with no task; a right part with the wrong tool keeps its tool hint);
   `SA.render.createPartHintFx` (`game/render/part-hint-fx.js`) draws it. Emits `care.part_hint { part, tapped }`. No animal-id special cases.
 
-- **Third-person exploration game.** You play a kid character in a free-roam world, with the camera behind and a
-  little above them. You walk up to animals to do things. The old top-down/orbit view is no longer the main view;
-  the orbit keys and buttons now swing the camera around the player.
+- **Third-person exploration game.** You play a kid character in a free-roam world, seen from behind and a little above by
+  one fixed chase camera (see "Camera" below). You walk up to animals to do things.
 - **Something is always in hand: ✋ la mano (AS-0549).** `SA.hotbar.slots()[0]` is always the `mano` item (`kind: 'hand'`, slot 0, key 0, not
   counted in `MAX_SLOTS`) and is selected whenever nothing else is held. Internally the hand is still `SA.inventory.equipped() === null`, so
   petting, hands care tasks and missions that mean "empty hands" are unchanged. Tapping the held tool again, pressing 0 or tapping ✋ returns to
@@ -94,72 +93,21 @@ current; when your change sets or changes something future tickets must follow, 
   camisa/camiseta/sudadera, bottoms shorts/trousers/skirt, shoes sneaker/boot (`shape` in the data), accessory sombrero/gafas, and the boy (broader) / girl
   (slimmer, lashes) build. `SA.avatar.style(avatar)` is the pure option→part mapping; variants are built lazily and then only shown/hidden by `setLook`.
   **Adding an avatar option = a data entry (with `icon`, and `shape` for shoes) plus its builder in `avatar-styles.js`** (a test fails if one is missing).
-- **The avatar stays framed above the bottom HUD (AS-0546).** The default chase view keeps the avatar's head, chest, hips and knees on screen and above
-  the hotbar while standing, walking and running, at desktop, 4:3 tablet and landscape-phone sizes (pure check: `SA.cameraFit`, `game/camera-fit.js`;
-  `test/camera-fit.test.js`). It is tuned with `SA.camera.DEFAULTS.lookY` (0.4): change a chase default only with that test passing.
 - **The station inside is one open double-height room (AS-0543).** The 8.7 m walls' band, cornice and window frames are strips on the
   OUTSIDE faces only (`upperWalls`, `game/render/station.js`); nothing spans the room or juts from the inner faces below the roof underside.
-  Indoors the chase camera rises to 4 m, looks nearly level and widens its fov so the high ceiling shows (`SA.camera.roomView`,
-  `game/camera-room.js`, eased in and out by the rig; `test/station-open.test.js`). The room is still wall to wall (`roomClear`). Pinned within ~1.7 m of a wall (just after the door) `roomView` blends in a solved pose (`SA.camera.tightView` with the knees as the low point, AS-0577) so head, torso and legs stay above the hotbar; the wall is never faded or skipped.
-  AS-0453: the indoor view dips 10 deg at fov 76, and the eye comes down when a wall pins the camera close (`ROOM.kneeRise`), so the avatar
-  clears the hotbar indoors too whenever the camera is at least ~1.6 m behind it (`test/camera-verify.test.js`, desktop and tablet).
-  AS-0578 browser check (headless Chrome from `index.html`, 1920x1080 and 1024x768, outdoors / station / up a palm): the avatar's head, torso
-  and legs sat above the hotbar everywhere (indoors the feet touch the hotbar edge mid-stride at 1024x768), so `DEFAULTS` stayed unchanged.
-  A perched animal can stand between the camera and the avatar up a tree; that is the animal's position, not a framing constant.
-- **Treetop framing (AS-0547).** Up a tree (a climb top) the camera pulls back and up until the avatar AND any animal perched within
-  ~4 m are on screen above the bottom HUD (`SA.camera.canopyFrame`, `game/camera-canopy.js`, solved from the chase geometry and the
-  viewport the rig passes; `test/camera-canopy.test.js` at desktop, tablet and landscape-phone sizes). Leaves/branches never collide with
-  the camera up a tree, and a trunk pull-in left from the ground relaxes within ~0.5 s of climbing. AS-0608: when a perched animal
-  stands on the camera-avatar line (it would hide the avatar), the frame carries `addSide` and the rig slides the camera sideways (up to
-  3.5 m, the look-at unchanged) until the line clears; 0 when nothing blocks. No animal-id cases; constants in `CANOPY_DEFAULTS`.
-  AS-0619: hysteresis so a hopping animal does not flicker the slide: the rig passes the on-screen slide as `ctx.prevSide`; a slide
-  under way is released only at clearance `blockRadius + releaseGap` (0.3) and keeps its side.
-- **The avatar must stay framed, in foliage too (AS-0655, standing preference; see AS-0531, AS-0546).** The head and torso stay on screen above the
-  hotbar whatever is around the camera. Foliage, trunks and props never pull the chase camera closer than `SA.camera.COVER.minDist` (2.2 m;
-  `coverClear` floors there instead of at 25% of its reach, and the rig's `clearPath` circle floor is raised to match; walls may still pull in
-  closer). `tightView` is proven to frame head and torso from there (`test/camera-clear.test.js`). Never add a camera effect that lets
-  scenery push the camera in until the avatar's head is cropped. AS-0657: playtest scenes 04/05 at 1280x800 and 1024x768 showed the head
-  cropped mid-hop in dense jungle (the camera ignored the 1.2 m `lift`); in a tight view the rig now adds `hop.lift * tightWeight` to the
-  camera and look-at heights (`test/camera-hop-tight.test.js`). Open ground is unchanged.
-- **The camera never gets lost (AS-0638).** `SA.camera.coverClear` (`game/camera-clear.js`, pure) pulls the chase camera in along its line
-  until trunks or station walls between it and the avatar cover at most 30% of the view width (`viewCover`); walls are ignored indoors. With no
-  mission target (or board cue) and the player over 30 m from the station door, the compass arrow points home with a 🏠 badge (`SA.homeCue`, `game/home-cue.js`).
-- **One camera: the chase camera.** Everything happens from behind the player: finding animals, care, reveals. No
-  overhead, close-up or focus views, and no camera that leaves the player. To draw attention to something, turn the
-  player and chase camera toward it. In code: `SA.render.createCameraRig` is chase-only (the classic top-down mode,
-  `focusOn` and `release` are deleted); `rig.glideTo(x, z)` turns the player toward a point (hint arrow, easter-egg
-  reveal) with a ~300 ms eased, shortest-angle turn (`SA.turn`, pure); walking input cancels it. Care tasks do not touch the camera at all. The camera does not clip through trees, rocks or big animals:
-  `SA.camera.clearPath(player, wantedCamPos, obstacles)` (same `[[x, z, r], ...]` list the player collides with) returns
-  how far out the camera may sit (never below `minClear` for circles), smoothed by `easeClearance` (pulls in fast, relaxes slowly).
-  AS-0429: an optional 5th argument, the station's wall boxes (`SA.station.layout().walls`), is exempt from that floor, so a camera swung
-  at a wall from close in is pulled toward the player instead of ending up outside the building.
-- **The default chase view is level and looks ahead (AS-0393).** Over the shoulder: look point `lookAhead` 7 m in front at `lookY` 1.4, orbit
-  `chaseDist` 13.4 (measured from the look point, so the camera sits ~6 m behind the player and ~3.2 m up) at `chasePitch` 14, so the view axis
-  dips only ~8° (`SA.camera.viewPitch`), the horizon is in the upper third, the ground 15-20 m ahead is visible and the avatar's feet stay on
-  screen. (The old 7 m / 3 m-ahead view had the same ~8° axis; no code path ever steepened it. It felt steep because the camera sat 3.7 m back and
-  the screen centre was only ~10 m ahead.) Every boot starts here; the camera never reads or writes storage, and a kid's R/F or drag tilt lasts
-  only for the session. `SA.camera.chasePosition` keeps the camera at least `minBack` (2.4 m; AS-0399 made every closest-camera value 20% larger: `minDist` 4.8, `minBack` 2.4, `minClear` 1.8) behind the player at every zoom and tilt (the orbit
-  centre is ahead of the player, so without it a close zoom or steep tilt would put the camera in front of the avatar). When collision pulls the
-  camera in, `SA.camera.pulledHeight` shrinks its height too so the angle never steepens.
-  **A following friend never blocks the view (AS-0399).** Followers are never in the camera's collision list. The animal friend follows `SA.heel.leader`
-  (a point 1.7 m to the player's side, kept side flips only when blocked) instead of the player's own footprints, so it walks beside-and-behind and
-  stays out of the lower middle of the frame (`SA.heel.offscreen`). Mission followers heel the same way (AS-0472): `SA.missionBaby` takes the left lane,
-  `SA.missionFriends` give each invited friend its own `SA.heel.slot(index)` (sides alternate, every second one a row further back), passed to
-  `SA.follow.stepGroup(..., leaders)`. New followers must heel too, never trail the raw footprints. (AS-0609: followers keep `MATE_R + BODY` = 1.1 apart,
-  also when a side flip puts two in one lane; a leader point that jumps > 1.5 in one frame drops the follower's old crumbs; a heel point rebuilt every
-  frame counts as one target for the stuck timer, so a steadily trailing follower is not popped.)
-- **The chase camera shows what is above you (AS-0116).** Near tree animals or up in a canopy it eases back and tilts
-  up on its own so birds and monkeys are on screen; on open ground it eases back to normal. Still one camera, no
-  button to learn (`SA.camera.frameAbove` in `game/camera-frame.js`: extra distance, lower pitch, higher look-at, small fov
-  widening, eased ~0.5 s; a drag overrides it; `hooks.chase.above()` supplies perched animals). Space jumps everywhere, including in a canopy (AS-0115).
-  **Never tilt away from a ground animal (AS-0216):** a Use target on the ground in reach (`hooks.chase.ground()`: animal part,
-  pickup, NPC) cancels the look-up; a perched animal counts only inside a ±50° forward cone and after ~0.6 s standing still
-  (`SA.camera.frameHold`; walking resets it at once); the look-at rises only enough to keep the player's feet and the animal
-  on screen. Canopy framing is unchanged.
-  **Seeing ahead wins over seeing treetops (AS-0402):** while the player moves or turns on the ground the framing adds nothing
-  (no pitch, distance, look-at or fov; `ctx.moving`). Standing still ~1.2 s facing a perched animal applies only a soft, capped
-  look-up (≤ 2.5° pitch, +1.5 m back, ≤ 1.5 m look-at, +3° fov), eased in slowly (`SA.camera.frameRate`: 1.5 in, 3 when
-  climbing, 4 out). Climbing / the canopy keeps the full framing.
+- **Camera: ONE constant chase view (Jason, 2026-11-30, standing rule).** "Just give me one constant camera view that always works and
+  doesn't change really ever." After many tickets of layered camera behaviours (automatic framing, treetop and room views, tight views,
+  trunk pull-ins, NPC fades, orbit/tilt/zoom) the camera kept jumping around and the avatar got lost, so it was replaced by one fixed view:
+  `SA.chaseCam` (`game/chase-cam.js`, pure) puts the camera 8 m behind and 3.2 m above the avatar's feet, swings it round behind the
+  avatar as it turns, and tilts it so the WHOLE avatar sits in the lower part of the screen (middle at 71% of the height, feet at most
+  83%, above the hotbar) at every viewport. `SA.render.createCameraRig` only applies it. No mouse or touch orbit, no tilt, no zoom (wheel
+  or pinch), no orbit keys or buttons, no automatic framing, and trees, rocks, props and animals never move the camera. The only
+  corrections are safety ones: never under the terrain or inside a peak, never through the station's walls or ceiling (`clearPath` with
+  the wall boxes, `roomClear`, `roomHeight`). Pinned close by a station wall the camera rises instead (`SA.chaseCam.heightFor`: same distance
+  to the avatar, looking down more steeply, capped under the ceiling); the tilt is recomputed from the corrected position, so the whole avatar stays on screen.
+  Tests: `test/chase-cam.test.js` (framing at 6 viewports, wall pull-in, ceiling/hill heights) and `test/camera-rig.test.js` (no input
+  moves the camera). **Do not add camera behaviours, modes or framing effects.** If something is hard to see, fix the scene (move or
+  shrink the thing), not the camera. Changing the numbers in `SA.chaseCam.DEFAULTS` is fine with those tests passing.
 - **The game starts at a research station (AS-0141, slice 1 = AS-0145).** A small low-poly building (door, window, roof, dish, antenna,
   "Estación" sign with an atom icon, bench, crates) stands on the flattest dry ground by the bosque/selva border; the kid spawns just outside
   the door. **Size (AS-0425, slice 1 of AS-0378):** the building is at least 2x as long and 2x as wide as the original (HALF_W 7.0 x HALF_D 5.6, outer
@@ -336,7 +284,7 @@ current; when your change sets or changes something future tickets must follow, 
   then a page reload) appears after a ~2 s press-and-hold (pointer, touch or held Enter/Space); letting go early starts over, and closing locks it again. The pure timing is
   `SA.grownupGate` (`grownup-gate.js`: time passed in, `press/release/progress/update`, plus the icon+Spanish choice lists). Kids never see this panel by accident; keep new grown-up settings here.
   Touch controls only on touch (AS-0196, `game/touch.js`, pure): `SA.touch.get(win)` is true on `(pointer: coarse)` or after the
-  first touch/pen pointerdown (a mouse never counts). The joystick, orbit pad and jump button show only then; the climb and use
+  first touch/pen pointerdown (a mouse never counts). The joystick and jump button show only then; the climb and use
   buttons also need to be able to act (`SA.touch.visible(touch, canAct)`: something climbable in reach / a usable target). E, C and
   Space never depend on the buttons. With mouse and keyboard only pill, stars and hotbar are visible. Hotbar and name chip, joystick, orbit pad, use/jump/climb sit in their zones, the sandbox
   prop tray uses the `feedTray` slot and its messages the `toast` slot, and the roaming hint arrow is nudged clear of every rect
@@ -356,8 +304,8 @@ current; when your change sets or changes something future tickets must follow, 
   **E or Enter uses** the equipped item on the outlined target (climb, pick up, care, photo), 1-9 picks a hotbar item,
   click/tap on the outline also uses it. Wherever the notes below say "Space" for using/acting, read E/Enter.
   Implemented (AS-0111): `SA.spaceUse.isUseKey(e)` (game/space-use.js) is the one key map (E/e/Enter/KeyE; modified keys,
-  Space and focused buttons/inputs never). Space does nothing there, so jump (AS-0112) can own it. E no longer orbits the
-  camera: swing left/right is **Q / T** (R/F tilt). There is no keyboard hint on screen; touch keeps the big use button.
+  Space and focused buttons/inputs never). Space does nothing there, so jump (AS-0112) can own it. The camera takes no
+  input (one constant view). There is no keyboard hint on screen; touch keeps the big use button.
 - **Space hops (AS-0113, slice 1 of AS-0112).** `SA.jump` (game/jump.js, pure) is a vertical `lift` on top of walking: about 1.2 units
   high, 0.6 s in the air, simple gravity. It never touches x/z, so a jump while walking or running keeps its momentum and trees and
   rocks still block in the air. It is **not a climb**: `lift` is kept apart from the player's standing `y` (which `SA.reach` and the

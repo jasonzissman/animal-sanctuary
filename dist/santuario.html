@@ -4825,256 +4825,6 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
-/* SA.camera.canopyFrame (AS-0547): pure treetop framing. No THREE, no DOM. Load after game/camera.js, before game/camera-frame.js.
- * Up a tree (player.climb) the chase camera pulls back and up, and raises its look-at point, just far enough that the avatar (head to
- * knees) AND every animal perched within `near` units are on screen above the bottom HUD. Leaves and branches never pull the camera in
- * (the rig passes no obstacles up a tree), so this is the whole treetop view; it is solved from the chase geometry, not guessed.
- *
- *   SA.camera.canopyFrame(player, animals, ctx?) -> { addDist, addPitch, addLookY, addFov, fits }
- *       player { x, z, y?, heading? }  animals [{ x, y, z }] (perched animals, world positions; only those within `near` count)
- *       ctx { dist, pitch, fov, aspect, hudTop }: the chase view being framed (default: the chase defaults), the viewport aspect
- *       (default 4:3, the narrowest tested) and the top of the bottom HUD as a fraction of the height (default 0.7).
- *       Offsets are added to the chase dist / pitch (degrees) / look-at height / fov (degrees). fits=false: even the farthest view
- *       cannot hold everything (the best effort is returned). Never throws; junk animals are ignored.
- *       AS-0608: addSide = a small sideways slide (units, + = right of the player->camera line) when a perched animal stands between the
- *       camera and the avatar and would hide it; 0 when nothing blocks. The rig moves the camera (not the look-at) by that much.
- *       AS-0619: ctx.prevSide = the slide on screen now (the rig's eased addSide). A slide under way is released only once the animal is
- *       clearly off the line (clearance blockRadius + releaseGap), and it keeps its side: hopping animals do not flicker it.
- *   SA.camera.canopySide(player, animals, { dist, pitch }, prevSide?) -> addSide  the same slide for an already-framed view.
- *   SA.camera.canopyPoints(player, animals) -> [{ x, y, z }]  the world points the solver keeps in view.
- */
-(function (root) {
-  'use strict';
-  var SA = root.SA, C = SA.camera, D = C.DEFAULTS, RAD = Math.PI / 180;
-
-  var K = {
-    near: 4.25,         // perched animals within this horizontal distance of the player are framed with them (~4 m, plus rounding slack)
-    addPitch: -6, addFov: 8, baseDist: 4, maxAdd: 18, step: 1, minLook: 1.5, lookStep: 0.25, maxLook: 7,   // the search space (maxAdd: farthest pull-back)
-    head: 1.45, animalTop: 1.0, animalLow: -0.2,   // body extents (above the feet / the perch) that must be on screen
-    pad: 0.05,          // keep every point this fraction of the screen inside the edges and above the HUD
-    chest: 0.8, blockRadius: 0.7,   // AS-0608: an animal within this of the camera->avatar-chest line hides the avatar; the camera slides sideways
-    sideStep: 0.25, maxSide: 3.5,   // ... in these steps, never more than this far (a nearer animal needs a bigger slide: the line pivots on the avatar)
-    holdSide: 0.05,     // AS-0619 hysteresis: a slide already under way (|previous addSide| above this) is kept until the animal is clearly off the line:
-    releaseGap: 0.3,    // ... clearance blockRadius + this (not just blockRadius), and it keeps its side, so an animal hopping on / off the line does not flicker.
-  };
-
-  function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
-
-  /** The world points that must stay in view: the avatar's head and feet and, for each near animal, its feet and top. */
-  function canopyPoints(player, animals) {
-    var px = num(player && player.x, 0), pz = num(player && player.z, 0), py = num(player && player.y, 0), pts = [];
-    pts.push({ x: px, y: py + K.animalLow, z: pz }, { x: px, y: py + K.head, z: pz });
-    (animals || []).forEach(function (a) {
-      if (!a || !isFinite(num(a.x, NaN) + num(a.y, NaN) + num(a.z, NaN))) return;
-      if (Math.hypot(a.x - px, a.z - pz) > K.near) return;
-      pts.push({ x: a.x, y: a.y + K.animalLow, z: a.z }, { x: a.x, y: a.y + K.animalTop, z: a.z });
-    });
-    return pts;
-  }
-
-  /** Does the view (dist, pitch, lookY above the feet, fov) hold every point? Mirrors the rig: look point `lookAhead` in front. */
-  function holds(player, pts, view, aspect, hudTop) {
-    var h = num(player.heading, 0), sh = Math.sin(h), ch = Math.cos(h), py = num(player.y, 0);
-    var s = { x: player.x + sh * D.lookAhead, z: player.z + ch * D.lookAhead, dist: view.dist, yaw: h / RAD + 180, pitch: C.clampPitch(view.pitch) };
-    var p = C.chasePosition(s, player), eye = { x: p.x, y: py + p.y, z: p.z }, look = { x: s.x, y: py + view.lookY, z: s.z };
-    var fx = look.x - eye.x, fy = look.y - eye.y, fz = look.z - eye.z, fl = Math.sqrt(fx * fx + fy * fy + fz * fz) || 1;
-    fx /= fl; fy /= fl; fz /= fl;
-    var rx = -fz, rz = fx, rl = Math.sqrt(rx * rx + rz * rz) || 1;   // right = forward x world-up, normalised (as SA.cameraFit.project)
-    rx /= rl; rz /= rl;
-    var ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;          // up = right x forward
-    var t = Math.tan(view.fov * RAD / 2);
-    for (var i = 0; i < pts.length; i++) {
-      var dx = pts[i].x - eye.x, dy = pts[i].y - eye.y, dz = pts[i].z - eye.z, depth = dx * fx + dy * fy + dz * fz;
-      if (!(depth > 0.1)) return false;
-      var sx = 0.5 + (dx * rx + dz * rz) / (depth * t * aspect * 2), sy = 0.5 - (dx * ux + dy * uy + dz * uz) / (depth * t * 2);
-      if (sx < K.pad || sx > 1 - K.pad || sy < K.pad || sy > hudTop - K.pad) return false;
-    }
-    return true;
-  }
-
-  /** Distance (3D) from point m to the segment a-b. */
-  function segDist(a, b, m) {
-    var vx = b.x - a.x, vy = b.y - a.y, vz = b.z - a.z, l2 = vx * vx + vy * vy + vz * vz || 1;
-    var t = Math.max(0, Math.min(1, ((m.x - a.x) * vx + (m.y - a.y) * vy + (m.z - a.z) * vz) / l2));
-    return Math.hypot(m.x - a.x - vx * t, m.y - a.y - vy * t, m.z - a.z - vz * t);
-  }
-
-  /** AS-0608: how far (units, + = to the right of the player->camera line, - = left) the camera must slide sideways so no perched animal
-   *  hides the avatar. 0 when nothing is on the camera-avatar line. `view` = the framed { dist, pitch } (the chase view plus the pull-back). */
-  function sideShift(pl, animals, view, prev) {
-    // AS-0619: `prev` = the slide on screen now (the rig's eased addSide); while one is under way the thresholds widen (hysteresis).
-    var on = Math.abs(num(prev, 0)) > K.holdSide, release = K.blockRadius + (on ? K.releaseGap : 0), near = [];
-    (animals || []).forEach(function (a) {
-      if (!a || !isFinite(num(a.x, NaN) + num(a.y, NaN) + num(a.z, NaN)) || Math.hypot(a.x - pl.x, a.z - pl.z) > K.near) return;
-      near.push({ x: a.x, y: a.y + (K.animalLow + K.animalTop) / 2, z: a.z });
-    });
-    if (!near.length) return 0;
-    var h = pl.heading, s = { x: pl.x + Math.sin(h) * D.lookAhead, z: pl.z + Math.cos(h) * D.lookAhead, dist: view.dist, yaw: h / RAD + 180, pitch: C.clampPitch(view.pitch) };
-    var p = C.chasePosition(s, pl), dx = p.x - pl.x, dz = p.z - pl.z, dl = Math.hypot(dx, dz) || 1, rx = -dz / dl, rz = dx / dl;
-    var chest = { x: pl.x, y: pl.y + K.chest, z: pl.z };
-    function clearance(shift) {
-      var eye = { x: p.x + rx * shift, y: pl.y + p.y, z: p.z + rz * shift }, c = Infinity;
-      near.forEach(function (m) { c = Math.min(c, segDist(chest, eye, m)); });
-      return c;
-    }
-    if (clearance(0) >= release) return 0;
-    var best = 0, bestC = clearance(0), first = on && prev < 0 ? -1 : 1;   // a slide under way keeps its side
-    for (var m = K.sideStep; m <= K.maxSide + 1e-9; m += K.sideStep) {
-      for (var k = 0; k < 2; k++) {
-        var sg = k ? -first : first, c = clearance(m * sg);
-        if (c >= K.blockRadius) return m * sg;
-        if (c > bestC) { bestC = c; best = m * sg; }
-      }
-    }
-    return best;
-  }
-
-  function canopyFrame(player, animals, ctx) {
-    ctx = ctx || {};
-    var pl = { x: num(player && player.x, 0), z: num(player && player.z, 0), y: num(player && player.y, 0), heading: num(player && player.heading, 0) };
-    var dist = num(ctx.dist, D.chaseDist), pitch = num(ctx.pitch, D.chasePitch), fov = num(ctx.fov, D.fovDeg);
-    var aspect = Math.max(0.5, num(ctx.aspect, 4 / 3)), hudTop = Math.max(0.4, Math.min(1, num(ctx.hudTop, 0.7)));
-    var pts = canopyPoints(pl, animals), best = null;
-    for (var add = K.baseDist; add <= K.maxAdd + 1e-9 && !best; add += K.step) {
-      for (var look = K.minLook; look <= K.maxLook + 1e-9; look += K.lookStep) {
-        var lookY = D.lookY + look;
-        if (holds(pl, pts, { dist: dist + add, pitch: pitch + K.addPitch, lookY: lookY, fov: fov + K.addFov }, aspect, hudTop)) {
-          best = { addDist: add, addPitch: K.addPitch, addLookY: look, addFov: K.addFov, fits: true }; break;
-        }
-      }
-    }
-    best = best || { addDist: K.maxAdd, addPitch: K.addPitch, addLookY: Math.min(K.maxLook, 2), addFov: K.addFov, fits: false };
-    best.addSide = sideShift(pl, animals, { dist: dist + best.addDist, pitch: pitch + best.addPitch }, ctx.prevSide);
-    return best;
-  }
-
-  C.canopyFrame = canopyFrame;
-  C.canopyPoints = canopyPoints;
-  C.canopySide = sideShift;
-  C.CANOPY_DEFAULTS = K;
-})(typeof window !== 'undefined' ? window : globalThis);
-</script>
-  <script>
-/* SA.camera.frameAbove: pure "what is above me?" framing for the chase camera (AS-0116, AS-0216). No THREE, no DOM. Load after game/camera.js.
- * Standard third-person automatic framing, not a mode: when the player stands still facing a perched animal above them (and has
- * nothing to use on the ground), the chase camera eases back, drops a little, raises its look-at point only enough to keep the
- * player's feet AND the animal on screen, and widens the view slightly. Up a canopy it frames the branches around you.
- * On open ground every offset is 0 and the normal chase view returns.
- * AS-0402 (seeing ahead wins over seeing treetops): while the player moves or turns on the ground the framing adds NOTHING; a perched
- * animal ahead frames only after ~1.2 s standing still, softly and capped (<= 2.5 deg pitch, 1.5 m back, 1.5 m look-at), eased in slowly
- * (SA.camera.frameRate). Up a canopy / climbing the full framing stays. ctx.moving = the player moves or turns now.
- * AS-0547: up a canopy with an animal perched within ~4 m, game/camera-canopy.js solves the pull-back so the avatar AND the animal fit
- * on screen above the bottom HUD (ctx.aspect, ctx.hudTop = HUD top as a fraction of the height; the rig passes both).
- *
- *   SA.camera.frameAbove(player, points, o?, ctx?) -> { weight, addDist, addPitch, addLookY, addFov, addSide? }  (addSide: AS-0608, camera-canopy.js)
- *       player { x, z, y?, heading?, climb? }  points [{ x, y, z }] (perched animals, canopy pickups: world positions)
- *       ctx { ground, still, dist, pitch, fov }: ground = a Use target (animal, pickup, NPC) is in reach on the ground -> no
- *       framing (the animal at the foot of the tree wins); still = seconds standing still (framing waits for 0.6 s; default: no
- *       wait); dist/pitch/fov = the chase view being framed (default: the chase defaults).
- *       A perched animal counts only inside a +-50 deg cone of player.heading (0 faces +z, like SA.player).
- *       Offsets are for the full weight scaled by weight (0..1): add them to the chase dist / pitch (degrees, negative =
- *       lower camera) / look-at height / fov (degrees). Never throws, ignores junk points.
- *   SA.camera.frameHold(hold, speed, dt) -> seconds standing still (0 the moment the player moves; feed it every frame)
- *   SA.camera.easeFrame(cur, target, dt, rate?) -> frame   frame-rate independent ease of every field (~0.5 s at rate 6)
- *   SA.camera.NO_FRAME                                      the all-zero frame
- */
-(function (root) {
-  'use strict';
-  var SA = root.SA, C = SA.camera;
-
-  var F = {
-    range: 10,        // horizontal reach (units) within which an animal above counts
-    fullRange: 6,     // weight is 1 inside this, fading to 0 at `range`
-    minAbove: 1.5,    // an animal this much higher than the player counts as "above" (on the ground)
-    canopyBelow: 3,   // up a tree: branches down to this far below still count
-    addDist: 4, addPitch: -6, addFov: 8, canopyLook: 1.5, lookPerUnit: 0.5, maxLook: 4,   // up a canopy / climbing (AS-0116)
-    groundDist: 1.5, groundPitch: -2.5, groundFov: 3, groundLook: 1.5,   // AS-0402: the soft, capped look-up on the ground (a fraction of the canopy's)
-    coneDeg: 50,      // a perched animal counts only within this angle either side of the player's heading
-    holdSec: 1.2,     // stand (nearly) still this long before the camera tilts up to a perched animal (AS-0402: seeing ahead wins)
-    stillSpeed: 0.3,  // units/s: slower than this counts as standing still
-    animalTop: 0.6,   // the animal's centre is its perch y + this (so its body, not just its feet, is framed)
-    margin: 0.85,     // keep both the feet and the animal inside this fraction of the half-fov
-  };
-  var NO_FRAME = { weight: 0, addDist: 0, addPitch: 0, addLookY: 0, addFov: 0 };
-  var RAD = Math.PI / 180;
-
-  function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
-
-  function frameHold(hold, speed, dt, o) {
-    o = o || F;
-    return num(speed, 0) > o.stillSpeed ? 0 : num(hold, 0) + Math.max(0, num(dt, 0));
-  }
-
-  /** Raise the look-at point just enough to keep the player's feet AND the animal (up `up`, `d` ahead) inside the view. */
-  function lookFor(up, d, o, ctx) {
-    var D = C.DEFAULTS;
-    var dist = num(ctx.dist, D.chaseDist) + o.addDist, pitch = Math.max(D.minPitch, num(ctx.pitch, D.chasePitch) + o.addPitch);
-    var cy = dist * Math.sin(pitch * RAD), hl = dist * Math.cos(pitch * RAD);   // camera height above the feet, horizontal distance to the look point
-    var h = Math.max(D.minBack, hl - D.lookAhead);                                // ... and to the player (the look point is lookAhead in front of them)
-    var vm = (num(ctx.fov, D.fovDeg) + o.addFov) / 2 * RAD * o.margin;
-    var feet = -Math.atan2(cy, h), top = Math.atan2(up + o.animalTop - cy, h + d);   // angles above the horizon, seen from the camera
-    var l = Math.max(top - vm, Math.min(feet + vm, (top + feet) / 2));             // view-axis angle that fits both whenever possible
-    return Math.max(0, Math.min(o.maxLook, cy + hl * Math.tan(l) - D.lookY));
-  }
-
-  function frameAbove(player, points, o, ctx) {
-    o = o || F; ctx = ctx || {};
-    if (!(player && player.climb) && ctx.moving) return { weight: 0, addDist: 0, addPitch: 0, addLookY: 0, addFov: 0 };   // running past trees adds nothing (AS-0402)
-    var px = num(player && player.x, 0), pz = num(player && player.z, 0), py = num(player && player.y, 0);
-    var heading = player && typeof player.heading === 'number' && isFinite(player.heading) ? player.heading : null;
-    var inCanopy = !!(player && player.climb);
-    if (!inCanopy && (ctx.ground || num(ctx.still, Infinity) < o.holdSec)) return { weight: 0, addDist: 0, addPitch: 0, addLookY: 0, addFov: 0 };
-    var bestW = 0, bestUp = 0, bestD = 0, list = points || [], cone = Math.cos(o.coneDeg * RAD);
-    for (var i = 0; i < list.length; i++) {
-      var p = list[i];
-      if (!p || typeof p.x !== 'number' || typeof p.z !== 'number' || typeof p.y !== 'number' || !isFinite(p.x + p.y + p.z)) continue;
-      var up = p.y - py;
-      if (up < (inCanopy ? -o.canopyBelow : o.minAbove)) continue;
-      var d = Math.hypot(p.x - px, p.z - pz);
-      if (d > o.range) continue;
-      // Only frame what you face: outside the forward cone never tilts the camera (right overhead has no direction: it counts).
-      if (!inCanopy && heading !== null && d > 0.8 && (Math.sin(heading) * (p.x - px) + Math.cos(heading) * (p.z - pz)) / d < cone) continue;
-      var w = d <= o.fullRange ? 1 : 1 - (d - o.fullRange) / (o.range - o.fullRange);
-      if (w > bestW || (w === bestW && up > bestUp)) { bestW = w; bestUp = Math.max(0, up); bestD = d; }
-    }
-    if (inCanopy) bestW = 1;   // up a tree you always see the canopy around you
-    if (!(bestW > 0)) return { weight: 0, addDist: 0, addPitch: 0, addLookY: 0, addFov: 0 };
-    if (inCanopy) {
-      // AS-0547: an animal perched within ~4 m: pull back and up until the avatar AND the animal are on screen above the HUD.
-      if (C.canopyFrame && C.canopyPoints(player, list).length > 2) {
-        var cf = C.canopyFrame(player, list, ctx);
-        return { weight: 1, addDist: cf.addDist, addPitch: cf.addPitch, addLookY: cf.addLookY, addFov: cf.addFov, addSide: cf.addSide || 0 };   // AS-0608: addSide slides the camera past a blocking animal
-      }
-      var look = Math.max(o.canopyLook, Math.min(o.maxLook, bestUp * o.lookPerUnit));
-      return { weight: bestW, addDist: o.addDist * bestW, addPitch: o.addPitch * bestW, addLookY: look * bestW, addFov: o.addFov * bestW };
-    }
-    // On the ground: the same framing at a capped strength (a few degrees of pitch at most).
-    var g = { addDist: o.groundDist, addPitch: o.groundPitch, addFov: o.groundFov, maxLook: o.groundLook, margin: o.margin, animalTop: o.animalTop };
-    return { weight: bestW, addDist: g.addDist * bestW, addPitch: g.addPitch * bestW, addLookY: lookFor(bestUp, bestD, g, ctx) * bestW, addFov: g.addFov * bestW };
-  }
-
-  function easeFrame(cur, target, dt, rate) {
-    var k = 1 - Math.exp(-(rate || 6) * Math.max(0, num(dt, 0))), c = cur || NO_FRAME, t = target || NO_FRAME, r = {};
-    // addSide (AS-0608) eases too; absent = 0
-    Object.keys(NO_FRAME).concat(c.addSide || t.addSide ? ['addSide'] : []).forEach(function (f) { r[f] = num(c[f], 0) + (num(t[f], 0) - num(c[f], 0)) * k; });
-    return r;
-  }
-
-  /** Ease rate for the rig: slow in (a little quicker up a canopy), moderate out (a walk-off clears the tilt in under a second). */
-  function frameRate(cur, target, climbing) {
-    var c = num(cur && cur.weight, 0), t = num(target && target.weight, 0);
-    return t > c ? (climbing ? 3 : 1.5) : 4;
-  }
-
-  C.frameRate = frameRate;
-  C.frameAbove = frameAbove;
-  C.frameHold = frameHold;
-  C.easeFrame = easeFrame;
-  C.NO_FRAME = NO_FRAME;
-  C.FRAME_DEFAULTS = F;
-})(typeof window !== 'undefined' ? window : globalThis);
-</script>
-  <script>
 /* SA.cameraFit (AS-0546): pure "is the avatar framed above the bottom HUD?" check for the chase camera. No THREE, no DOM; loadable in
  * node:vm. Load after game/camera.js and game/hud.js. It does the same perspective maths as a THREE.PerspectiveCamera.lookAt.
  *
@@ -5158,287 +4908,83 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
-/* SA.camera.roomView (AS-0543): the chase camera's INDOOR view of the station, so the room reads as one open double-height space.
- * Pure (no THREE, no DOM); loadable in node:vm after game/camera.js.
+/* SA.chaseCam: the ONE camera view (pure math, no THREE, no DOM).
  *
- *   SA.camera.roomView(player, room, eye, look, o?) -> null | { eyeY, lookY, fovDeg }
- *       player { x, z, y? } and room { x0, x1, z0, z1, y0, y1 } (SA.station.room()); eye / look are the camera's and the look point's
- *       { x, z } (ground positions). null when the player is not inside the room (nothing changes outside, on the roof or up a tree).
- *       eyeY  absolute camera height: ROOM.eyeAbove (4 m) over the floor, always ceilMargin under the ceiling, lower when the camera is
- *             pinned close behind the avatar (see ROOM.kneeRise).
- *       lookY absolute height of the look point: the view axis dips only ROOM.dipDeg below level, so with the wider fov the frame's top
- *             edge reaches the ceiling (the roof underside) well inside the room instead of staring at the floor.
- *       fovDeg the wider indoor vertical fov (ROOM.fovDeg); the avatar's head stays in frame from about 3 m away.
- *       Pinned within ROOM.pinFrom (1.7 m) of a wall the pose is solved by SA.camera.tightView so head, torso and legs stay above the hotbar (AS-0577);
- *       o.hudTop (fraction of the height) says where the hotbar starts.
- *   SA.camera.ROOM  the tuning numbers.
+ * Jason (2026-11-30): "Just give me one constant camera view that always works and doesn't change really ever."
+ * So: a chase camera at a FIXED distance behind and height above the avatar, always facing the way the avatar faces, tilted so
+ * the whole avatar sits in the lower part of the screen (its middle at `frac` of the view height from the top, its feet never
+ * below `feetFrac`, which is above the hotbar). There is no orbit, no tilt control, no zoom, no automatic framing and no pull-in
+ * around trees, rocks, props or animals. The only corrections the rig makes are safety ones: never under the terrain or inside a
+ * peak, and never through the station's walls or ceiling. The tilt is recomputed from the camera's actual distance and height,
+ * so after such a correction the avatar is still fully on screen.
+ * Do not add camera behaviours here or in render/camera-rig.js; see docs/DIRECTION.md "Camera".
+ *
+ *   SA.chaseCam.DEFAULTS                     { back, height, mid, frac, feetFrac, aimDist, turnRate }
+ *   SA.chaseCam.yawFor(heading)              camera yaw (deg) that sits straight behind an avatar facing `heading` (rad)
+ *   SA.chaseCam.follow(yaw, heading, dt)     eased yaw toward yawFor(heading), the short way round (frame-rate independent)
+ *   SA.chaseCam.heightFor(k, o?)             camera height above the feet when a wall keeps it k * back behind (rises as k shrinks)
+ *   SA.chaseCam.axisDip(fovDeg, o?, k?, h?)  how far (deg) the view axis dips below the horizon for a camera k * back behind
+ *                                            (k in (0, 1]: a station wall pulled it in) and h above the avatar's feet
+ *   SA.chaseCam.pose(player, yaw, baseY, fovDeg, o?, k?, h?) -> { eye: {x,y,z}, look: {x,y,z} }
+ *       player { x, z }, baseY = the (eased) height of the avatar's feet, h = camera height above them (default heightFor(k)).
+ *       Camera yaw convention as SA.camera.position: the camera sits at (sin yaw, cos yaw) from the avatar.
  */
 (function (root) {
   'use strict';
-  var SA = root.SA, C = SA.camera, RAD = Math.PI / 180;
+  var SA = root.SA;
+  var RAD = Math.PI / 180;
 
-  // AS-0453: dipDeg 10 and fovDeg 76 (were 7 / 70): from 4 m up the avatar sat low and its hips / knees hid behind the hotbar; this lifts it
-  // clear of the HUD (tablet and desktop) while the frame's top edge still reaches the ceiling inside the room (test/camera-verify.test.js).
-  // minEye / kneeRise: pinned against a wall the camera comes down (kneeRise m of height per metre behind the avatar, never below minEye).
-  var ROOM = { eyeAbove: 4.0, dipDeg: 10, fovDeg: 76, minEye: 1.5, kneeRise: 0.85, pinFrom: 1.7, pinTo: 1.2, kneeY: 0.28 };
+  var DEFAULTS = {
+    back: 8,         // metres behind the avatar (horizontal)
+    height: 3.2,     // metres above the avatar's feet
+    mid: 0.8,        // the avatar's middle, metres above its feet (it is ~1.6 m tall; SA.cameraFit BODY)
+    frac: 0.71,      // where that middle sits on screen, as a fraction of the view height from the top (feet ~0.82, head ~0.59)
+    feetFrac: 0.83,  // the feet never sit lower than this (the hotbar starts at ~0.84 on a phone, ~0.9 on a desktop)
+    aimDist: 20,     // how far ahead the look point is placed (only its direction matters)
+    turnRate: 4,     // 1/s: how quickly the camera swings round behind the avatar after it turns
+  };
 
-  function num(v, fallback) { return typeof v === 'number' && isFinite(v) ? v : fallback; }
+  function finite(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
+  function wrap(deg) { var w = finite(deg, 0) % 360; if (w > 180) w -= 360; else if (w <= -180) w += 360; return w; }
 
-  function roomView(player, room, eye, look, o) {
-    o = o || ROOM;
-    if (!room || !C.inRoom(player, room)) return null;
-    // AS-0453: pinned against a wall the camera is only a step behind the avatar; 4 m up it would look straight down past it. So the eye
-    // never rises faster than `kneeRise` m per metre of distance from the avatar (its knees stay above the hotbar), but not below minEye.
-    var pd = Math.hypot(num(eye && eye.x, num(player.x, 0)) - num(player.x, 0), num(eye && eye.z, num(player.z, 0)) - num(player.z, 0));
-    var above = Math.min(num(o.eyeAbove, ROOM.eyeAbove), Math.max(ROOM.minEye, 0.28 + ROOM.kneeRise * pd));
-    var eyeY = Math.min(room.y0 + above, room.y1 - num(C.DEFAULTS.ceilMargin, 0.5));
-    var hd = Math.hypot(num(look && look.x, 0) - num(eye && eye.x, 0), num(look && look.z, 0) - num(eye && eye.z, 0));
-    var res = { eyeY: eyeY, lookY: eyeY - Math.max(hd, 1) * Math.tan(num(o.dipDeg, ROOM.dipDeg) * RAD), fovDeg: num(o.fovDeg, ROOM.fovDeg) };
-    // AS-0577: pinned closer than ~1.7 m to a wall no plain height shows the whole body, so solve the pose (SA.camera.tightView) for head AND
-    // knees above the hotbar, eased in as the camera gets closer. o.hudTop: the top of the bottom HUD as a fraction of the height.
-    var w = pinWeight(pd);
-    if (w > 0 && C.tightView) {
-      var tv = C.tightView(pd, { fov: res.fovDeg, hudTop: o.hudTop, low: ROOM.kneeY });
-      var ty = Math.min(room.y0 + tv.camY, room.y1 - num(C.DEFAULTS.ceilMargin, 0.5)), tl = ty - Math.max(hd, 1) * Math.tan(tv.axisDeg * RAD);   // under the ceiling
-      res = { eyeY: eyeY + (ty - eyeY) * w, lookY: res.lookY + (tl - res.lookY) * w, fovDeg: res.fovDeg + tv.fovAdd * w };
-    }
-    return res;
+  function yawFor(heading) { return wrap(finite(heading, 0) / RAD + 180); }
+
+  function follow(yaw, heading, dt) {
+    var k = 1 - Math.exp(-DEFAULTS.turnRate * Math.max(0, Math.min(0.1, finite(dt, 0))));
+    var cur = finite(yaw, yawFor(heading));
+    return wrap(cur + wrap(yawFor(heading) - cur) * k);
   }
 
-  /** 0 while the camera is >= ROOM.pinFrom behind the avatar, 1 at ROOM.pinTo or closer; smooth in between. */
-  function pinWeight(back) {
-    var t = Math.max(0, Math.min(1, (ROOM.pinFrom - num(back, ROOM.pinFrom)) / (ROOM.pinFrom - ROOM.pinTo)));
-    return t * t * (3 - 2 * t);
+  function kept(k) { return Math.max(0.05, Math.min(1, finite(k, 1))); }
+
+  // Camera height above the feet for a camera k * back behind: the full height, raised when a station wall pulls the camera in so it stays
+  // as far from the avatar as usual (looking down more steeply) and the whole avatar still fits; the rig then caps it under the ceiling.
+  function heightFor(k, o) {
+    o = o || DEFAULTS;
+    var d = o.back * kept(k), slant = Math.hypot(o.back, o.height);
+    return Math.max(o.height, Math.sqrt(Math.max(0, slant * slant - d * d)));
   }
 
-  C.roomView = roomView;
-  C.roomPinWeight = pinWeight;
-  C.ROOM = ROOM;
-})(typeof window !== 'undefined' ? window : globalThis);
-</script>
-  <script>
-/* SA.camera.tightView (AS-0575): the chase camera's view when a trunk (or other obstacle) pulls it in close behind the avatar. Pure (no THREE,
- * no DOM); load after game/camera.js. Pulling the camera in scales its height down with it (SA.camera.pulledHeight keeps the view angle), so
- * against a tree the lens ends up ~1 m up and ~2 m back, looking along the ground: the avatar fills the frame and its torso drops behind the
- * hotbar. This solves a better pose from the geometry instead: the camera rises just enough, the view axis is aimed, and the fov widens a
- * little if needed, so the avatar's head AND torso (hips) sit on screen above the hotbar. (o.low replaces the hips height, AS-0577.)
- *
- *   SA.camera.tightView(back, o?) -> { camY, axisDeg, fovAdd, fits }
- *       back  horizontal distance (units) from the camera to the avatar (the pulled-in distance). o { fov, hudTop, camY }: the base vertical fov
- *       (degrees; default the chase fov), the top of the bottom HUD as a fraction of the height (default 0.7), the camera height the pull-in
- *       already gives (units above the feet; the solver prefers the lowest height >= this that fits).
- *       camY     camera height above the avatar's feet.  axisDeg  view-axis angle below the horizontal (positive = looking down).
- *       fovAdd   degrees to add to the base fov (0..TIGHT.maxFov).  fits=false: even the widest view cannot hold both points (best effort).
- *   SA.camera.tightWeight(clearK) -> 0..1   how much of the tight view to use for the rig's kept fraction (1 = free camera -> 0; pulled well in -> 1).
- *   SA.camera.TIGHT  the tuning numbers.
- */
-(function (root) {
-  'use strict';
-  var SA = root.SA, C = SA.camera, RAD = Math.PI / 180;
-
-  // head / hips: heights above the feet that must show (SA.cameraFit.BODY: head 1.45, hips 0.55); topPad / botPad: screen-fraction margins.
-  // AS-0576: head is the hair crown (~1.62 with the tallest hair), not the head centre: a 4:3 check showed the crown clipped at 1.45.
-  var TIGHT = { head: 1.6, hips: 0.55, topPad: 0.06, botPad: 0.04, minCam: 0.9, maxCam: 2.6, camStep: 0.1, maxFov: 16, fovStep: 2, from: 0.9, to: 0.6 };
-
-  function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
-
-  // Screen fractions (0 top .. 1 bottom) of the head and the hips for a camera at height H, `back` away, axis `ax` (radians below level), half-fov tangent T.
-  function screenY(H, back, ax, T, y) { return 0.5 - Math.tan(Math.atan2(y - H, back) + ax) / (2 * T); }
-
-  /** The axis angle (radians below level) that puts the head at topPad. Bisection: the head's screen y falls as the axis tips down. */
-  function axisFor(H, back, T, topPad) {
-    var lo = -1.4, hi = 1.4;
-    for (var i = 0; i < 40; i++) {
-      var mid = (lo + hi) / 2;
-      if (screenY(H, back, mid, T, TIGHT.head) < topPad) hi = mid; else lo = mid;
-    }
-    return (lo + hi) / 2;
+  function axisDip(fovDeg, o, k, h) {
+    o = o || DEFAULTS;
+    var back = o.back * kept(k), up = Math.max(0.3, finite(h, heightFor(k, o))), half = Math.tan(finite(fovDeg, 45) * RAD / 2);
+    // A point at angle a below the horizon shows at 0.5 + tan(a - dip) / (2 tan(fov/2)) of the height: solve for the dip that puts
+    // the middle at frac, and the one that puts the feet at feetFrac; the larger (steeper) one satisfies both.
+    var forMid = Math.atan2(up - o.mid, back) - Math.atan((2 * o.frac - 1) * half);
+    var forFeet = Math.atan2(up, back) - Math.atan((2 * o.feetFrac - 1) * half);
+    return Math.max(forMid, forFeet) / RAD;
   }
 
-  function tightView(back, o) {
-    o = o || {};
-    var b = Math.max(0.5, num(back, C.DEFAULTS.minClear)), fov = num(o.fov, C.DEFAULTS.fovDeg);
-    var low = num(o.low, TIGHT.hips);   // AS-0577: the lowest body height that must clear the hotbar (indoors the knees, so legs show too)
-    var hudTop = Math.max(0.4, Math.min(1, num(o.hudTop, 0.7))), start = Math.min(TIGHT.maxCam, Math.max(TIGHT.minCam, num(o.camY, TIGHT.minCam))), best = null;   // start <= maxCam: a camera already higher than that (a slope) still solves, never a null `best`
-    for (var add = 0; add <= TIGHT.maxFov + 1e-9; add += TIGHT.fovStep) {
-      var T = Math.tan((fov + add) * RAD / 2);
-      for (var H = start; H <= TIGHT.maxCam + 1e-9; H += TIGHT.camStep) {
-        var ax = axisFor(H, b, T, TIGHT.topPad), hips = screenY(H, b, ax, T, low);
-        if (hips <= hudTop - TIGHT.botPad) return { camY: H, axisDeg: ax / RAD, fovAdd: add, fits: true };
-        if (!best || hips < best.hips) best = { camY: H, axisDeg: ax / RAD, fovAdd: add, fits: false, hips: hips };
-      }
-    }
-    return { camY: best.camY, axisDeg: best.axisDeg, fovAdd: best.fovAdd, fits: false };
+  function pose(player, yaw, baseY, fovDeg, o, k, h) {
+    o = o || DEFAULTS;
+    var s = kept(k), up = Math.max(0.3, finite(h, heightFor(s, o))), y = finite(yaw, 0) * RAD, ux = Math.sin(y), uz = Math.cos(y);
+    var px = finite(player && player.x, 0), pz = finite(player && player.z, 0), by = finite(baseY, 0);
+    var eye = { x: px + ux * o.back * s, y: by + up, z: pz + uz * o.back * s };
+    var dip = axisDip(fovDeg, o, s, up) * RAD;
+    return { eye: eye, look: { x: eye.x - ux * o.aimDist, y: eye.y - Math.tan(dip) * o.aimDist, z: eye.z - uz * o.aimDist } };
   }
 
-  /** 0 while the camera keeps >= TIGHT.from of its reach, 1 once it is pulled in to TIGHT.to or less; smooth in between. */
-  function tightWeight(clearK) {
-    var k = num(clearK, 1), t = Math.max(0, Math.min(1, (TIGHT.from - k) / (TIGHT.from - TIGHT.to)));
-    return t * t * (3 - 2 * t);
-  }
-
-  C.tightView = tightView;
-  C.tightWeight = tightWeight;
-  C.TIGHT = TIGHT;
-})(typeof window !== 'undefined' ? window : globalThis);
-</script>
-  <script>
-/* SA.camera.viewCover / coverClear (AS-0638): the anti-lost chase camera. Pure (no THREE, no DOM); load after game/camera.js.
- * SA.camera.clearPath keeps the camera off the line to the avatar, but a trunk or wall right BESIDE the camera (or the minClear floor) could
- * still fill the side of the view ("a huge dark trunk covering the right side"). These measure that and pull the camera in until it is small.
- *
- *   SA.camera.viewCover(cam, aim, player, obstacles, walls, o?) -> 0..1
- *       the share of the horizontal view (o.fovDeg vertical, o.aspect) covered by obstacle circles ([x, z, r]) and wall boxes ({ x0..z1 })
- *       that sit between the camera and the avatar (nearer than `aim`, the point the camera looks at). Solids the avatar hugs (a tree it
- *       stands next to, the station it is inside) are skipped, so they never push the camera into the avatar.
- *   SA.camera.coverClear(player, want, obstacles, walls, o?) -> distance (0..full) along the player -> want line the camera may go and
- *       still cover <= o.maxCover (COVER.max) of the view; shorter only when needed (never below COVER.minKeep of the full distance, nor
- *       below min(full, o.minDist = COVER.minDist) so the avatar's head stays in frame, AS-0655).
- *   SA.camera.COVER  { max: 0.3, steps: 10, minKeep: 0.25, hug: 0.6, minDist: 2.2 }
- */
-(function (root) {
-  'use strict';
-  var SA = root.SA, C = SA.camera, RAD = Math.PI / 180;
-  var COVER = { max: 0.3, steps: 10, minKeep: 0.25, hug: 0.6, minDist: 2.2 };
-
-  function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
-
-  function halfH(o) { return Math.atan(Math.tan(num(o && o.fovDeg, C.DEFAULTS.fovDeg) * RAD / 2) * num(o && o.aspect, 4 / 3)); }
-
-  function circleSpan(cam, ux, uz, ob) {
-    var cx = ob[0] - cam.x, cz = ob[1] - cam.z, r = ob[2], d = Math.hypot(cx, cz);
-    if (d <= r) return [-Math.PI / 2, Math.PI / 2];   // the camera is inside it
-    var fwd = cx * ux + cz * uz;
-    if (fwd <= 0) return null;
-    var a = Math.atan2(cx * uz - cz * ux, fwd), hw = Math.asin(r / d);   // signed angle off the view axis (only the sign convention matters)
-    return [a - hw, a + hw];
-  }
-
-  function boxSpan(cam, ux, uz, w) {
-    if (cam.x >= w.x0 && cam.x <= w.x1 && cam.z >= w.z0 && cam.z <= w.z1) return [-Math.PI / 2, Math.PI / 2];
-    var lo = Infinity, hi = -Infinity, any = false;
-    [[w.x0, w.z0], [w.x1, w.z0], [w.x0, w.z1], [w.x1, w.z1]].forEach(function (c) {
-      var cx = c[0] - cam.x, cz = c[1] - cam.z, fwd = cx * ux + cz * uz, side = cx * uz - cz * ux;
-      if (fwd > 0.05) any = true;
-      var a = fwd > 0.05 ? Math.atan2(side, fwd) : (side >= 0 ? Math.PI / 2 : -Math.PI / 2);
-      lo = Math.min(lo, a); hi = Math.max(hi, a);
-    });
-    return any ? [lo, hi] : null;
-  }
-
-  function viewCover(cam, aim, player, obstacles, walls, o) {
-    var cx = num(cam && cam.x, 0), cz = num(cam && cam.z, 0), dx = num(aim && aim.x, cx) - cx, dz = num(aim && aim.z, cz) - cz;
-    var dist = Math.hypot(dx, dz);
-    if (!(dist > 0)) return 0;
-    var ux = dx / dist, uz = dz / dist, px = num(player && player.x, 0), pz = num(player && player.z, 0), spans = [], c = { x: cx, z: cz };
-    (Array.isArray(obstacles) ? obstacles : []).forEach(function (ob) {
-      var x = num(ob && ob[0], NaN), z = num(ob && ob[1], NaN), r = num(ob && ob[2], 0);
-      if (x !== x || z !== z || !(r > 0)) return;
-      if (Math.hypot(x - px, z - pz) <= r + COVER.hug) return;                // the avatar hugs it: not "between"
-      if (Math.hypot(x - cx, z - cz) - r > dist) return;                      // beyond the avatar
-      var s = circleSpan(c, ux, uz, [x, z, r]);
-      if (s) spans.push(s);
-    });
-    (Array.isArray(walls) ? walls : []).forEach(function (w) {
-      if (!w || num(w.x0, NaN) !== num(w.x0, NaN) || num(w.x1, NaN) !== num(w.x1, NaN) || num(w.z0, NaN) !== num(w.z0, NaN) || num(w.z1, NaN) !== num(w.z1, NaN)) return;
-      if (px >= w.x0 - COVER.hug && px <= w.x1 + COVER.hug && pz >= w.z0 - COVER.hug && pz <= w.z1 + COVER.hug) return;   // inside or against it
-      var nx = Math.max(w.x0, Math.min(cx, w.x1)), nz = Math.max(w.z0, Math.min(cz, w.z1));
-      if (Math.hypot(nx - cx, nz - cz) > dist) return;                        // beyond the avatar
-      var s = boxSpan(c, ux, uz, w);
-      if (s) spans.push(s);
-    });
-    if (!spans.length) return 0;
-    var half = halfH(o), total = 0, edge = -half;
-    spans.map(function (s) { return [Math.max(s[0], -half), Math.min(s[1], half)]; })
-      .filter(function (s) { return s[1] > s[0]; }).sort(function (a, b) { return a[0] - b[0]; })
-      .forEach(function (s) { var from = Math.max(s[0], edge); if (s[1] > from) { total += s[1] - from; edge = s[1]; } });
-    return Math.min(1, total / (2 * half));
-  }
-
-  function coverClear(player, want, obstacles, walls, o) {
-    var px = num(player && player.x, 0), pz = num(player && player.z, 0), dx = num(want && want.x, px) - px, dz = num(want && want.z, pz) - pz;
-    var full = Math.hypot(dx, dz);
-    if (!(full > 0)) return 0;
-    var max = num(o && o.maxCover, COVER.max), near = [];
-    (Array.isArray(obstacles) ? obstacles : []).forEach(function (ob) {
-      if (ob && Math.hypot(num(ob[0], 1e9) - px, num(ob[1], 1e9) - pz) < full + num(ob[2], 0) + 2) near.push(ob);
-    });
-    // AS-0655: foliage never pulls the camera closer than minDist (SA.camera.tightView keeps head + torso above the hotbar from there);
-    // a camera that close is better than one so close the head leaves the top of the screen.
-    var floor = Math.min(full, Math.max(full * COVER.minKeep, num(o && o.minDist, COVER.minDist)));
-    for (var i = 0; i <= COVER.steps; i++) {
-      var f = 1 - i / COVER.steps * (1 - COVER.minKeep), cam = { x: px + dx * f, z: pz + dz * f };
-      if (full * f <= floor) return floor;
-      if (viewCover(cam, player, player, near, walls, o) <= max) return full * f;
-    }
-    return floor;
-  }
-
-  C.viewCover = viewCover;
-  C.coverClear = coverClear;
-  C.COVER = COVER;
-})(typeof window !== 'undefined' ? window : globalThis);
-</script>
-  <script>
-/* SA.camera.npcFade: pure "is the avatar covering an NPC from the chase camera?" test (AS-0658). No THREE, no DOM. Load after game/camera.js.
- * Walking straight at the scientist, the avatar's head sits right in front of hers from the chase camera. The fix is a soft fade of the
- * avatar (never a camera move, so AS-0531 / AS-0655 framing is untouched): while the avatar is on the camera -> NPC sight line and
- * close to her, the avatar turns see-through; it eases back to solid once you step aside or walk away.
- *
- *   SA.camera.npcFade(cam, player, npcs, o?) -> 0..1   target fade: 1 = the avatar hides an NPC right behind it, 0 = nothing covered
- *       cam { x, z }  the chase camera   player { x, z }  the avatar   npcs [{ x, z }]  (SA.npc.scientist())
- *       Horizontal test: the avatar must lie between the camera and the NPC, within o.near metres of her, and within o.lateral metres of
- *       the sight line (full fade inside o.lateralFull, smooth to 0 at o.lateral). Never throws; junk gives 0.
- *   SA.camera.easeNpcFade(cur, target, dt)   -> 0..1   frame-rate independent ease (~0.3 s), no snapping
- *   SA.camera.npcOpacity(fade)               -> avatar material opacity (1 solid .. NPC_FADE.minOpacity)
- * The avatar applies it (game/render/avatar.js setOpacity); game/render/scene.js feeds it the camera, player and NPC each frame.
- */
-(function (root) {
-  'use strict';
-  var SA = root.SA, C = SA.camera;
-
-  var N = { near: 6, lateralFull: 0.4, lateral: 0.9, minOpacity: 0.28, inRate: 7, outRate: 5 };
-
-  function num(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
-
-  function npcFade(cam, player, npcs, o) {
-    o = o || N;
-    var cx = num(cam && cam.x), cz = num(cam && cam.z), px = num(player && player.x), pz = num(player && player.z);
-    if (cx === null || cz === null || px === null || pz === null || !npcs) return 0;
-    var best = 0;
-    for (var i = 0; i < npcs.length; i++) {
-      var n = npcs[i], nx = num(n && n.x), nz = num(n && n.z);
-      if (nx === null || nz === null) continue;
-      var dx = nx - cx, dz = nz - cz, len = Math.hypot(dx, dz), gap = Math.hypot(nx - px, nz - pz);
-      if (len < 1e-6 || gap > o.near) continue;
-      var t = ((px - cx) * dx + (pz - cz) * dz) / len;           // distance of the avatar along camera -> NPC
-      if (t <= 0 || t >= len) continue;                           // behind the camera, or already past her
-      var lat = Math.abs((px - cx) * dz - (pz - cz) * dx) / len;  // how far the avatar sits off the sight line
-      var w = lat <= o.lateralFull ? 1 : lat >= o.lateral ? 0 : 1 - (lat - o.lateralFull) / (o.lateral - o.lateralFull);
-      w = w * w * (3 - 2 * w);
-      if (gap > o.near - 1) w *= o.near - gap;                    // fade the fade out over the last metre of range
-      if (w > best) best = w;
-    }
-    return best;
-  }
-
-  function easeNpcFade(cur, target, dt, o) {
-    o = o || N;
-    var c = num(cur) === null ? 0 : cur, t = num(target) === null ? 0 : target;
-    var k = 1 - Math.exp(-(t > c ? o.inRate : o.outRate) * Math.max(0, num(dt) || 0));
-    return Math.max(0, Math.min(1, c + (t - c) * k));
-  }
-
-  function npcOpacity(fade, o) {
-    o = o || N;
-    var f = Math.max(0, Math.min(1, num(fade) || 0));
-    return 1 - (1 - o.minOpacity) * f;
-  }
-
-  C.npcFade = npcFade;
-  C.easeNpcFade = easeNpcFade;
-  C.npcOpacity = npcOpacity;
-  C.NPC_FADE = N;
+  SA.chaseCam = { DEFAULTS: DEFAULTS, yawFor: yawFor, follow: follow, heightFor: heightFor, axisDip: axisDip, pose: pose };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -13460,19 +13006,17 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
-/* SA.render.createCameraRig(THREE, canvas, camera, hooks): input -> SA.camera math -> THREE camera.
- * Pointer events cover mouse AND touch. One pointer drag orbits (left/right = yaw, up/down = pitch); a
- * shift- or right/middle-button drag pans; two pointers pinch (zoom) and drag together (pan).
- * A press that never travels past the tap threshold does nothing, so tapping an animal never turns the view.
- * Keys: arrows/WASD pan, hold Shift to run, Space hops (SA.jump: a vertical `lift` only, never a climb), Q/T rotate, R/F tilt, wheel zooms. Everything is clamped by SA.camera.
- * Third person only (one camera, always the chase camera): the avatar walks, the camera chases it. There is no
- * overhead, close-up or focus view; to draw attention somewhere glideTo() turns the player toward it (eased ~300 ms with
- * SA.turn, the short way round; any walking input cancels the turn).
- * Automatic framing (AS-0116, SA.camera.frameAbove): hooks.chase.above() -> [{ x, y, z }] perched animals; near one above the
- * player, or up a canopy, the chase camera eases back, lowers and looks higher (and widens the fov a little); a drag overrides.
- * AS-0216: it only frames what the player faces, after ~0.6 s standing still, and never while hooks.chase.ground() is true (a
- * Use target such as an animal or pickup is in reach on the ground).
- * hooks.canOrbit(event) -> false lets a press start something else (e.g. brushing a part) without orbiting.
+/* SA.render.createCameraRig(THREE, canvas, camera, hooks): input -> the avatar -> ONE fixed chase view (SA.chaseCam) -> THREE camera.
+ * The camera never takes input: no mouse/touch orbit, no tilt, no zoom (wheel or pinch), no orbit keys or buttons. It sits at a
+ * fixed distance behind and above the avatar, swings round behind it as it turns, and keeps the whole avatar in the lower part of the
+ * screen. The only corrections are safety ones: never under the terrain or inside a peak, and never through the station's walls or
+ * ceiling (a wall pull-in shrinks distance and height together, so the avatar stays at the same screen spot).
+ * Jason (2026-11-30): "one constant camera view that always works and doesn't change really ever". See docs/DIRECTION.md "Camera".
+ * Pointer events cover mouse AND touch: a shift- or right/middle-button drag, or two fingers, walk the avatar (pan); a plain drag does
+ * nothing, and a press that never travels past the tap threshold is a tap (animals, parts).
+ * Keys: arrows/WASD walk and turn, hold Shift to run, Space hops (SA.jump: a vertical `lift` only, never a climb), C climbs.
+ * glideTo() turns the player toward a point (eased ~300 ms with SA.turn; any walking input cancels the turn); the camera follows.
+ * hooks.canOrbit(event) -> false lets a press start something else (e.g. brushing a part).
  */
 (function (root) {
   'use strict';
@@ -13483,25 +13027,19 @@
     ArrowLeft: [-1, 0], a: [-1, 0], A: [-1, 0], ArrowRight: [1, 0], d: [1, 0], D: [1, 0],
     ArrowUp: [0, -1], w: [0, -1], W: [0, -1], ArrowDown: [0, 1], s: [0, 1], S: [0, 1],
   };
-  // E is the "use" key (AS-0111, SA.spaceUse) so it no longer orbits: swing right is T now (Q left, R/F tilt); drag and the pad also orbit.
-  var ORBIT_KEYS = { q: [-1, 0], Q: [-1, 0], t: [1, 0], T: [1, 0], r: [0, 1], R: [0, 1], f: [0, -1], F: [0, -1] };
-
   SA.render.createCameraRig = function (THREE, canvas, camera, hooks) {
-    var C = SA.camera, B = SA.map.BOUNDS;
-    var CLIMB_EASE = { clearInRate: C.DEFAULTS.clearInRate, clearOutRate: 8 };   // AS-0547: up a tree the camera reaches back out fast
-    // AS-0655: trunks and props never pull the camera closer than COVER.minDist (the head would leave the top of the screen); walls still can.
-    var CLEAR_OPTS = C.COVER ? Object.assign({}, C.DEFAULTS, { minClear: Math.max(C.DEFAULTS.minClear, C.COVER.minDist) }) : null;
+    var C = SA.camera, B = SA.map.BOUNDS, CC = SA.chaseCam;
     var threshold = (SA.picking && SA.picking.DRAG_THRESHOLD) || 10;
     // hooks.chase = { obstacles() -> [[x, z, r], ...] }: WASD/arrows walk the SA.player avatar (up/down = walk,
-    // left/right = turn), the camera follows from behind, Q/E/R/F and drags swing it round the player, and pan gestures
+    // left/right = turn), the camera follows from behind (nothing else moves it), and pan gestures
     // (shift/right drag, two fingers) walk the player so touch screens can still move.
     // hooks.chase.pricklies() -> [[x, z, r], ...]: the cacti (SA.blocking.pricklies); touching one knocks the player back (SA.prick).
     // hooks.chase.trees() -> [{ x, z, y?, scale?, kind? }]: the climbable trees (SA.climb); the player state carries y and climb.
-    var player = SA.climb.step(SA.player.spawn(), {}, 0), moving = false, offset = 0, camY = player.y;   // offset: swing from directly behind (deg)
-    var state = C.chaseStart(player, B);
+    var player = SA.climb.step(SA.player.spawn(), {}, 0), moving = false, camY = player.y || 0;   // camY: eased height of the avatar's feet
+    var camYaw = CC.yawFor(player.heading);   // the camera's yaw: eased round behind the avatar
+    var wallK = 1;                // eased 0..1 share of the full distance kept when a station wall is in the way
     var pointers = {};            // id -> { x, y, sx, sy, mode, moved }
     var held = {};                // key -> true
-    var padYaw = 0, padPitch = 0; // on-screen rotate/tilt buttons (-1..1): the same axes as Q/E and F/R
     var stickX = 0, stickY = 0;   // on-screen joystick (unit disc, +y down): walks the player like the arrow keys
     var pinchDist = 0, mid = null;
     var isRunning = false;        // moved forward at run speed this frame (the avatar plays a faster stride)
@@ -13512,13 +13050,9 @@
     var prick = SA.prick ? SA.prick.create() : { lift: 0, hurt: 0 };   // cactus knockback (SA.prick): its lift/hurt ride on the avatar
     var jumpTap = false;       // the on-screen jump button was tapped: one frame of "Space pressed" (same one-hop-per-landing rule)
     var run = false;            // Shift held: the avatar runs (SA.player RUN_SPEED) while moving forward
-    var clearK = 1;             // smoothed fraction (0..1) of the camera's reach kept by SA.camera.clearPath
-    var frame = C.NO_FRAME || { weight: 0, addDist: 0, addPitch: 0, addLookY: 0, addFov: 0 };   // eased SA.camera.frameAbove offsets (AS-0116)
-    var roomK = 0, roomLast = null;   // AS-0543: eased 0..1 weight of the indoor view (SA.camera.roomView) and its last values
-    var still = 0;            // seconds standing still (SA.camera.frameHold): the look-up waits ~0.6 s (AS-0216)
     var autoTimer = null;      // SA.climb.autoStep push timer (AS-0157): pushing forward into a tree for AUTO_CLIMB_MS climbs it
     var turn = null;           // eased avatar turn from glideTo (SA.turn); any walking/turning input cancels it (AS-0089)
-    var baseFov = typeof camera.fov === 'number' ? camera.fov : C.DEFAULTS.fovDeg, lastFov = baseFov;
+    var baseFov = typeof camera.fov === 'number' ? camera.fov : C.DEFAULTS.fovDeg;   // never changed: one constant view
 
     function viewH() { return canvas.clientHeight || 600; }
     function ids() { return Object.keys(pointers); }
@@ -13531,67 +13065,47 @@
       return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     }
 
-    // The orbit state with the automatic "look up" framing added: farther, a little lower, never past the pitch limits.
-    function framed() {
-      return { x: state.x, z: state.z, dist: state.dist + frame.addDist, yaw: state.yaw, pitch: C.clampPitch(state.pitch + frame.addPitch) };
+    // The full chase view for this frame, after the station-wall pull-in (wallK) and the terrain / peak / ceiling safety lifts.
+    function view() {
+      var e = CC.pose(player, camYaw, camY, baseFov, null, wallK).eye;
+      var py = SA.map.cameraHeight(e.y, e.x, e.z, undefined, player.y);   // never under the terrain (player.y: a bridge deck is the floor, AS-0305)
+      if (SA.station && SA.station.room && !player.climb) py = C.roomHeight(py, player, SA.station.room());   // below the station ceiling (AS-0519)
+      if (SA.peaks && SA.peaks.cameraY) py = SA.peaks.cameraY(e.x, py, e.z, player.x, (player.y || 0) + 1, player.z, 0.4);   // never inside a peak (AS-0214)
+      return CC.pose(player, camYaw, camY, baseFov, null, wallK, py - camY);   // re-aimed from the safe height: the avatar stays framed
     }
     function apply() {
-      var fr = framed(), p = C.chasePosition(fr, player);   // never in front of the player, whatever the zoom or tilt (AS-0393)
-      // Pull the camera in along the line from the player when a tree/prop/big animal would be between them (or around it).
-      var px = player.x + (p.x - player.x) * clearK, pz = player.z + (p.z - player.z) * clearK;
-      if (frame.addSide) {   // AS-0608: slide sideways (the look-at stays) so a perched animal on the camera-avatar line does not hide the avatar
-        var sx = p.x - player.x, sz = p.z - player.z, sl = Math.hypot(sx, sz) || 1;
-        px += -sz / sl * frame.addSide; pz += sx / sl * frame.addSide;
-      }
-      // camY: the chase camera rises with the player (up a tree, up a hill); it never dips below the terrain under it.
-      // When collision pulls the camera in, its height shrinks too (SA.camera.pulledHeight) so the view never steepens (AS-0393).
-      var look = C.DEFAULTS.lookY + frame.addLookY;
-      var py = SA.map.cameraHeight(C.pulledHeight(fr, p, px, pz, look) + camY, px, pz, undefined, player.y);   // player.y: a bridge deck under the camera is the floor when you walk on it (AS-0305)
-      var lookAtY = look + camY, fovNow = baseFov + frame.addFov;
-      if (SA.station && SA.station.room && !player.climb) {
-        var room = SA.station.room();
-        // AS-0543: inside the station the camera rises (4 m), looks nearly level and widens its fov, so the high ceiling shows (eased in / out).
-        var rsize = { width: canvas.clientWidth || viewH() * 4 / 3, height: viewH() };   // AS-0577: pinned to a wall, keep head and legs above the hotbar
-        var rv = C.roomView ? C.roomView(player, room, { x: px, z: pz }, { x: state.x, z: state.z },
-          { hudTop: SA.cameraFit && SA.hud ? SA.cameraFit.hudTop(rsize) / rsize.height : undefined }) : null;
-        if (rv) roomLast = rv;
-        if (roomLast && roomK > 0.001) {
-          py += (roomLast.eyeY - py) * roomK; lookAtY += (roomLast.lookY - lookAtY) * roomK; fovNow += (roomLast.fovDeg - baseFov) * roomK;
-        }
-        py = C.roomHeight(py, player, room);   // AS-0519: below the ceiling while the player is in the station
-      }
-      var tw = C.tightWeight && !player.climb && !(SA.station && SA.station.room && C.inRoom(player, SA.station.room())) ? C.tightWeight(clearK) : 0;
-      if (tw > 0.001) {
-        // AS-0575: a trunk pulled the camera in close: rise and re-aim so the avatar's head and torso stay above the hotbar (eased by clearK).
-        var tsize = { width: canvas.clientWidth || viewH() * 4 / 3, height: viewH() };
-        var tv = C.tightView(Math.hypot(px - player.x, pz - player.z),
-          { fov: baseFov, camY: py - camY, hudTop: SA.cameraFit && SA.hud ? SA.cameraFit.hudTop(tsize) / tsize.height : undefined });
-        var ty = camY + tv.camY, tl = ty - Math.hypot(state.x - px, state.z - pz) * Math.tan(tv.axisDeg * Math.PI / 180);
-        py += (ty - py) * tw; lookAtY += (tl - lookAtY) * tw; fovNow += tv.fovAdd * tw;
-        // AS-0657: a hop (SA.jump lift, up to 1.2 m) lifts the head out of a tight view; follow it with the same weight, so the head stays above the hotbar.
-        if (hop && hop.lift > 0) { py += hop.lift * tw; lookAtY += hop.lift * tw; }
-      }
-      if (SA.peaks && SA.peaks.cameraY) py = SA.peaks.cameraY(px, py, pz, player.x, (player.y || 0) + 1, player.z, 0.4);   // never inside / behind a peak (AS-0214)
-      camera.position.set(px, py, pz);
-      camera.lookAt(state.x, lookAtY, state.z);   // look at about animal height (higher near treetops)
-      if (typeof camera.fov === 'number' && Math.abs(fovNow - lastFov) > 0.01) {
-        lastFov = fovNow; camera.fov = lastFov;
-        if (camera.updateProjectionMatrix) camera.updateProjectionMatrix();
-      }
+      var v = view();
+      camera.position.set(v.eye.x, v.eye.y, v.eye.z);
+      camera.lookAt(v.look.x, v.look.y, v.look.z);
+    }
+    // Share of the full distance the camera may keep: only the station's walls (and its room, from inside) pull it in. Trees, rocks,
+    // props and animals never move the camera (Jason 2026-11-30: one constant view).
+    function wallKeep() {
+      if (player.climb || !SA.station || !SA.station.layout) return 1;
+      var full = CC.DEFAULTS.back, y = camYaw * Math.PI / 180;
+      var want = { x: player.x + Math.sin(y) * full, z: player.z + Math.cos(y) * full };
+      var k = C.clearPath(player, want, [], null, SA.station.layout().walls) / full;
+      if (SA.station.room && C.inRoom(player, SA.station.room())) k = Math.min(k, C.roomClear(player, want, SA.station.room()) / full);
+      return isFinite(k) ? Math.max(0, Math.min(1, k)) : 1;
+    }
+    // The current view in SA.camera orbit-state form, measured from the avatar's (eased) feet height camY: SA.camera.position(s) is the eye
+    // and (x, lookY, z) a point on the view axis. The look point is taken one camera distance ahead, so pitch stays well inside SA.camera's range.
+    function stateNow() {
+      var v = view(), y = camYaw * Math.PI / 180, ux = Math.sin(y), uz = Math.cos(y);
+      var hd = CC.DEFAULTS.back, aim = CC.DEFAULTS.aimDist, dip = (v.eye.y - v.look.y) / aim;
+      var up = v.eye.y - camY;
+      return { x: v.eye.x - ux * hd, z: v.eye.z - uz * hd, dist: Math.hypot(hd, up), yaw: camYaw,
+        pitch: Math.atan2(up, hd) * 180 / Math.PI, lookY: up - dip * hd };
     }
     function obstacles() { return hooks && hooks.chase && hooks.chase.obstacles ? hooks.chase.obstacles() : []; }
-    // Orbit input swings the offset around the player.
-    function orbitWith(fn) {
-      var r = fn({ x: state.x, z: state.z, dist: state.dist, yaw: offset, pitch: state.pitch });
-      offset = r.yaw; state = { x: state.x, z: state.z, dist: state.dist, yaw: state.yaw, pitch: r.pitch };
-    }
     /** True during the climb up/down animation (no hopping then); standing in the canopy is not "climbing". */
     function climbing() { return !!player.climb && !SA.climb.onTop(player); }
     function trees() { return hooks && hooks.chase && hooks.chase.trees ? hooks.chase.trees() : []; }
     function panWith(dx, dy) {
       if (player.climb) return;   // up a tree you walk with the keys / stick only
       turn = null;
-      var m = C.panByPixels({ x: player.x, z: player.z, dist: state.dist, yaw: state.yaw, pitch: state.pitch }, dx, dy, viewH(), B);
+      var s = stateNow();
+      var m = C.panByPixels({ x: player.x, z: player.z, dist: s.dist, yaw: s.yaw, pitch: s.pitch }, dx, dy, viewH(), B);
       player = SA.climb.step({ x: m.x, z: m.z, heading: player.heading }, {}, 0, obstacles());
     }
     /** Climb up when next to a tree, down when up one (the climb button, Space and C). Returns the new prompt. */
@@ -13622,12 +13136,10 @@
         }
         var dx = e.clientX - p.x, dy = e.clientY - p.y;
         p.x = e.clientX; p.y = e.clientY;
-        if (p.mode === 'orbit') orbitWith(function (s) { return C.orbitByPixels(s, dx, dy, B); });
-        else if (p.mode === 'pan') panWith(dx, dy);
+        if (p.mode === 'pan') panWith(dx, dy);   // a plain drag ('orbit') does nothing: the camera takes no input
       } else if (n === 2) {
         p.x = e.clientX; p.y = e.clientY;
-        var d = spread(), m = midpoint();
-        if (pinchDist > 0 && d > 0) state = C.zoomByScale(state, d / pinchDist, B);
+        var d = spread(), m = midpoint();   // two fingers walk the avatar; pinching does not zoom
         if (mid) panWith(m.x - mid.x, m.y - mid.y);
         pinchDist = d; mid = m;
       }
@@ -13638,11 +13150,8 @@
       pinchDist = two ? spread() : 0;
       mid = two ? midpoint() : null;
     }
-    function onWheel(e) {
-      e.preventDefault();
-      state = C.zoomByWheel(state, e.deltaY, B);
-    }
-    function isKey(k) { return KEYS[k] || ORBIT_KEYS[k]; }
+    function onWheel(e) { e.preventDefault(); }   // no zoom; the page must not scroll either
+    function isKey(k) { return KEYS[k]; }
     // Shift (either side) = run. Holding it turns "w" into "W", so letters are stored lower-case: releasing Shift before
     // the letter must not leave the old key stuck. Shift itself does nothing else (the key event is left alone).
     function keyOf(k) { return k && k.length === 1 ? k.toLowerCase() : k; }
@@ -13679,17 +13188,13 @@
     canvas.addEventListener('wheel', onWheel, { passive: false });
     root.addEventListener('keydown', onKeyDown);
     root.addEventListener('keyup', onKeyUp);
-    root.addEventListener('blur', function () { held = {}; run = false; jumpHeld = false; pointers = {}; padYaw = 0; padPitch = 0; stickX = 0; stickY = 0; });
+    root.addEventListener('blur', function () { held = {}; run = false; jumpHeld = false; pointers = {}; stickX = 0; stickY = 0; });
 
     return {
       /** Call once per frame (dt in seconds). */
       update: function (dt) {
-        var ax = 0, az = 0, ayaw = 0, apitch = 0;
-        Object.keys(held).forEach(function (k) {
-          if (KEYS[k]) { ax += KEYS[k][0]; az += KEYS[k][1]; } else { ayaw += ORBIT_KEYS[k][0]; apitch += ORBIT_KEYS[k][1]; }
-        });
-        ayaw += padYaw; apitch += padPitch;
-        if (ayaw || apitch) orbitWith(function (s) { return C.orbitByKeys(s, ayaw, apitch, dt, B); });
+        var ax = 0, az = 0;
+        Object.keys(held).forEach(function (k) { if (KEYS[k]) { ax += KEYS[k][0]; az += KEYS[k][1]; } });
         var before = player, obs = obstacles();   // one list per frame: walking, the hop's landing surface and the camera share it
         var J = SA.joystick ? SA.joystick.toInput({ x: stickX, y: stickY }) : { forward: 0, back: 0, left: 0, right: 0, run: false };
         if (turn) {   // the eased glideTo turn: walking input (or a climb) hands control straight back, from the current heading
@@ -13750,34 +13255,10 @@
           moveSnd = ms.state;
           ms.events.forEach(function (ev) { SA.audio.sfx(ev.sfx, ev.volume, ev.rate); });
         }
-        offset = C.decayOffset(offset, az < 0 || J.forward > 0, dt);
-        state = C.chaseFollow(state, player, offset, dt, B);
-        // Automatic framing: perched animals above / being up a canopy pull the camera back and tilt it up; a drag or the
-        // orbit keys override it (the offsets ease to 0), then it eases back in. Open ground eases to the normal chase view.
-        if (C.frameAbove) {
-          var dragging = !!(ayaw || apitch) || ids().some(function (k) { return pointers[k].moved && pointers[k].mode === 'orbit'; });
-          var above = hooks && hooks.chase && hooks.chase.above ? hooks.chase.above() : [];
-          // AS-0216: walking resets the wait at once; a usable ground target (hooks.chase.ground()) cancels the look-up.
-          still = moving ? 0 : C.frameHold(still, dt > 0 ? Math.hypot(player.x - before.x, player.z - before.z) / dt : 0, dt);   // AS-0402: turning counts as moving
-          var ground = !!(hooks && hooks.chase && hooks.chase.ground && hooks.chase.ground());
-          var size = { width: canvas.clientWidth || viewH() * 4 / 3, height: viewH() };   // AS-0547: the treetop framing keeps animals above the bottom HUD
-          var hudTop = player.climb && SA.cameraFit && SA.hud ? SA.cameraFit.hudTop(size) / size.height : undefined;
-          var ftarget = dragging ? C.NO_FRAME : C.frameAbove(player, above, null,
-            { ground: ground, still: still, moving: moving, dist: state.dist, pitch: state.pitch, fov: baseFov, aspect: size.width / size.height, hudTop: hudTop, prevSide: frame.addSide });   // AS-0619: prevSide = hysteresis for the treetop slide
-          frame = C.easeFrame(frame, ftarget, dt, C.frameRate ? C.frameRate(frame, ftarget, !!player.climb) : 6);   // AS-0402: slow in, no snapping
-        }
-        var inside = !!(SA.station && SA.station.room && !player.climb && C.inRoom(player, SA.station.room()));
-        roomK += ((inside ? 1 : 0) - roomK) * (1 - Math.exp(-4 * Math.min(dt, 0.1)));
-        var want = C.chasePosition(framed(), player), full = Math.hypot(want.x - player.x, want.z - player.z);
-        var kept = full > 1e-6 ? C.clearPath(player, want, player.climb ? [] : obs, CLEAR_OPTS, player.climb || !SA.station ? [] : SA.station.layout().walls) / full : 1;   // up a tree: nothing in the way
-        if (kept > 0 && full > 1e-6 && SA.station && SA.station.room && !player.climb) kept = Math.min(kept, C.roomClear(player, want, SA.station.room()) / full);   // AS-0519: inside the room, wall to wall
-        // AS-0638: a trunk or wall beside the camera must never fill the view: pull in until it covers only a small part of it.
-        if (kept > 0 && full > 1e-6 && C.coverClear && !player.climb) {
-          var cw = canvas.clientWidth || viewH() * 4 / 3;
-          kept = Math.min(kept, C.coverClear(player, want, obs, SA.station && !inside ? SA.station.layout().walls : [], { fovDeg: baseFov, aspect: cw / viewH() }) / full);
-        }
-        // AS-0547: a pull-in left over from the trunk on the ground relaxes quickly once you are up the tree (nothing there to hit).
-        clearK = C.easeClearance(clearK, kept, dt, player.climb ? CLIMB_EASE : null);
+        camYaw = CC.follow(camYaw, player.heading, dt);   // swing round behind the avatar as it turns
+        // A station wall in the way pulls the camera in at once (never through the wall) and lets it back out slowly.
+        var keep = wallKeep();
+        wallK = keep < wallK ? keep : wallK + (keep - wallK) * (1 - Math.exp(-2 * Math.min(dt, 0.1)));
         apply();
       },
       /** The avatar's { x, z, y, heading, climb } (climb: null | 'up' | 'canopy' | 'down'), whether it moved this frame, and the
@@ -13793,7 +13274,7 @@
       teleport: function (x, z) {
         if (!isFinite(x) || !isFinite(z)) return;
         player = SA.climb.step({ x: x, z: z, heading: player.heading }, {}, 0, obstacles());
-        state = C.chaseStart(player, B); offset = 0; camY = player.y || 0; clearK = 1;
+        camYaw = CC.yawFor(player.heading); camY = player.y || 0; wallK = 1;
       },
       /** { tree, progress 0..1 } while the player pushes into a climbable trunk (the filling ring), else null. */
       autoClimb: function () { return autoTimer && autoTimer.tree && autoTimer.progress > 0 ? { tree: autoTimer.tree, progress: autoTimer.progress } : null; },
@@ -13806,8 +13287,8 @@
       },
       /** Climb a specific tree (the one Space chose); no-op when out of range or already up a tree. */
       climbTree: function (tree) { player = SA.climb.start(player, tree); },
-      /** On-screen buttons hold yaw/pitch axes (-1, 0, 1); update() runs them through the same clamped orbitByKeys path as the keys. */
-      setOrbitAxes: function (yaw, pitch) { padYaw = yaw > 0 ? 1 : yaw < 0 ? -1 : 0; padPitch = pitch > 0 ? 1 : pitch < 0 ? -1 : 0; },
+      /** Kept for old callers: the camera takes no orbit input, so this does nothing. */
+      setOrbitAxes: function () {},
       /** The on-screen joystick (unit disc, +y down). update() feeds it to SA.player.step with the keys. */
       setStick: function (x, y) {
         var c = function (v) { return typeof v === 'number' && isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0; };
@@ -13821,13 +13302,9 @@
           if (SA.turn && !player.climb) turn = SA.turn.start(player.heading, aim);   // ease over ~300 ms, the short way round
           else player = { x: player.x, z: player.z, heading: aim, y: player.y, climb: player.climb };
         }
-        offset = 0;
       },
-      getState: function () {
-        // lookY: the chase camera looks at about animal height, not the ground
-        var e = framed();
-        return { x: e.x, z: e.z, dist: e.dist, yaw: e.yaw, pitch: e.pitch, lookY: C.DEFAULTS.lookY + frame.addLookY };
-      },
+      /** The view as an SA.camera orbit state (SA.camera.position(state) = the eye; look at (x, lookY, z)), for the compass, hints and labels. */
+      getState: stateNow,
     };
   };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -18939,118 +18416,6 @@
   }
 
   SA.touch = { isTouchPointer: isTouchPointer, isCoarse: isCoarse, visible: visible, create: create, get: get };
-})(typeof window !== 'undefined' ? window : globalThis);
-</script>
-  <script>
-/* SA.orbitButtons: pure mapping from the on-screen rotate/tilt buttons to camera orbit axes.
- * Axes use the same convention as the keyboard (Q/E = yaw -1/+1, F/R = pitch -1/+1), so the camera rig feeds
- * them through the same clamped SA.camera.orbitByKeys path. No DOM, no THREE: unit-testable in node:vm.
- */
-(function (root) {
-  'use strict';
-  var SA = root.SA;
-
-  var MIN_SIZE = 44;   // px: smallest allowed touch target
-  var BUTTONS = [
-    { id: 'rotLeft', icon: '↺', label: 'Girar a la izquierda', yaw: -1, pitch: 0 },    // = Q
-    { id: 'rotRight', icon: '↻', label: 'Girar a la derecha', yaw: 1, pitch: 0 },      // = E
-    { id: 'tiltUp', icon: '▲', label: 'Mirar desde arriba', yaw: 0, pitch: 1 },        // = R
-    { id: 'tiltDown', icon: '▼', label: 'Mirar desde abajo', yaw: 0, pitch: -1 },      // = F
-  ];
-
-  function find(id) {
-    for (var i = 0; i < BUTTONS.length; i++) if (BUTTONS[i].id === id) return BUTTONS[i];
-    return null;
-  }
-
-  /** Axes { yaw, pitch } (each -1, 0 or 1) for one button id; unknown ids give { 0, 0 }. */
-  function axesFor(id) {
-    var b = find(id);
-    return b ? { yaw: b.yaw, pitch: b.pitch } : { yaw: 0, pitch: 0 };
-  }
-
-  /** Combined axes for every button currently held (ids array). Opposite buttons cancel out. */
-  function combine(ids) {
-    var yaw = 0, pitch = 0;
-    (ids || []).forEach(function (id) { var a = axesFor(id); yaw += a.yaw; pitch += a.pitch; });
-    return { yaw: Math.max(-1, Math.min(1, yaw)), pitch: Math.max(-1, Math.min(1, pitch)) };
-  }
-
-  SA.orbitButtons = { BUTTONS: BUTTONS, MIN_SIZE: MIN_SIZE, axesFor: axesFor, combine: combine };
-})(typeof window !== 'undefined' ? window : globalThis);
-</script>
-  <script>
-/* SA.orbitPad.create(doc, rig): four icon-only buttons (rotate left/right, tilt up/down) for touch players.
- * Holding a button calls rig.setOrbitAxes(yaw, pitch), which runs the same clamped orbit code as Q/E/R/F.
- * The wrapper ignores pointer events, so only the buttons themselves catch taps; the animals stay pickable.
- * No-op without a DOM. Axis mapping lives in SA.orbitButtons (pure, tested).
- */
-(function (root) {
-  'use strict';
-  var SA = root.SA;
-
-  var SIZE = Math.max(56, (SA.orbitButtons && SA.orbitButtons.MIN_SIZE) || 44);
-  var BTN = 'width:' + SIZE + 'px;height:' + SIZE + 'px;margin:0;padding:0;border-radius:50%;border:.1em solid #24543a;' +
-    'background:rgba(255,248,214,.85);color:#24543a;font:700 1.8rem system-ui,sans-serif;cursor:pointer;opacity:.85;' +
-    'touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 .1em .4em rgba(0,0,0,.3);pointer-events:auto;';
-
-  function create(doc, rig, win) {
-    if (!doc || typeof doc.createElement !== 'function' || !doc.body || !rig || !SA.orbitButtons) return { release: function () {} };
-    var held = {};   // pointerId -> button id
-
-    function push() {
-      var a = SA.orbitButtons.combine(Object.keys(held).map(function (k) { return held[k]; }));
-      rig.setOrbitAxes(a.yaw, a.pitch);
-    }
-    function release() { held = {}; push(); }
-
-    var wrap = doc.createElement('div');
-    // The 2x2 block's rect comes from SA.hud ('orbitPad'); each button is half of it minus the gap.
-    wrap.style.cssText = 'position:fixed;z-index:4;display:grid;gap:8px;pointer-events:none;box-sizing:border-box;' +
-      'grid-template-columns:repeat(2,' + SIZE + 'px);align-content:start;justify-content:start;';
-    var btns = [];
-    SA.orbitButtons.BUTTONS.forEach(function (def) {
-      var b = doc.createElement('button');
-      b.type = 'button';
-      b.setAttribute('aria-label', def.label);
-      b.textContent = def.icon;
-      b.style.cssText = BTN;
-      b.addEventListener('pointerdown', function (e) {
-        e.preventDefault();
-        held[e.pointerId] = def.id;
-        push();
-      });
-      var up = function (e) { delete held[e.pointerId]; push(); };
-      b.addEventListener('pointerup', up);
-      b.addEventListener('pointercancel', up);
-      b.addEventListener('pointerleave', up);
-      b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-      wrap.appendChild(b); btns.push(b);
-    });
-    wrap.style.display = 'none';   // touch devices only (Q/E/R/F and drag-to-look cover the mouse)
-    doc.body.appendChild(wrap);
-    if (SA.hudPlace) SA.hudPlace.register('orbitPad', wrap, { reserve: true, onPlace: function (r) {
-      var s = Math.floor((r.width - 8) / 2);
-      wrap.style.gridTemplateColumns = 'repeat(2,' + s + 'px)';
-      btns.forEach(function (b) { b.style.width = s + 'px'; b.style.height = s + 'px'; });
-    } });
-    var touch = SA.touch ? SA.touch.get(win || root) : null;   // shared: coarse pointer, or the first touch / pen pointerdown
-    var shown = null;
-    function apply() {
-      var want = !!touch && SA.touch.visible(touch.is());
-      if (want === shown) return;
-      var was = shown;
-      shown = want; wrap.style.display = want ? 'grid' : 'none';
-      if (!want && was) release();
-      if (SA.hudPlace) SA.hudPlace.refresh();
-    }
-    if (touch) touch.onChange(apply);
-    apply();
-    if (typeof root.addEventListener === 'function') root.addEventListener('blur', release);
-    return { release: release, element: wrap };
-  }
-
-  SA.orbitPad = { create: create };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <!-- Icon-only walking joystick (bottom-left, shown at the first touch): pure vector mapping, then the DOM pad. -->
@@ -43783,8 +43148,6 @@
     var raceCount = null;
     try { if (SA.raceCountView) raceCount = SA.raceCountView.create({ doc: root.document }); }
     catch (e) { report('raceCount.start', e); }
-    // Icon-only rotate/tilt buttons so touch players can orbit the camera (same path as Q/E/R/F).
-    try { if (SA.orbitPad) SA.orbitPad.create(root.document, stage.rig, root); } catch (e) { report('orbitPad.start', e); }
     // Virtual joystick (bottom-left, shown at the first touch) so touch players can walk without a keyboard.
     try { if (SA.joystickView) SA.joystickView.create(root.document, stage.rig, root); } catch (e) { report('joystick.start', e); }
     // Icon-only climb button: 🧗 next to a tree, ⬇️ while up one (same as Space / C).

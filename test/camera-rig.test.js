@@ -11,7 +11,7 @@ function make(hooks) {
   const ctx = vm.createContext({ console });
   ctx.window = ctx;
   ctx.addEventListener = (t, f) => { keys[t] = f; };
-  for (const f of ['game/sa.js', 'game/map.js', 'game/camera.js', 'game/player.js', 'game/perch.js', 'game/climb.js', 'game/turn.js', 'game/picking.js', 'game/footsteps.js', 'game/render/camera-rig.js']) {
+  for (const f of ['game/sa.js', 'game/map.js', 'game/camera.js', 'game/player.js', 'game/perch.js', 'game/climb.js', 'game/turn.js', 'game/picking.js', 'game/footsteps.js', 'game/chase-cam.js', 'game/render/camera-rig.js']) {
     vm.runInContext(fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), ctx, { filename: f });
   }
   const placed = { pos: null, look: null };
@@ -48,54 +48,10 @@ test('hooks.canOrbit false (rubbing a muddy part) does not orbit', () => {
   assert.deepEqual(rig.getState().pitch, before.pitch);
 });
 
-test('two-finger pinch zooms; cancel and release reset cleanly', () => {
-  const { rig, listeners } = make();
-  const d0 = rig.getState().dist;
-  listeners.pointerdown(ev({ pointerId: 1, clientX: 100, clientY: 100 }));
-  listeners.pointerdown(ev({ pointerId: 2, clientX: 200, clientY: 100 }));
-  listeners.pointermove(ev({ pointerId: 2, clientX: 300, clientY: 100 }));
-  assert.ok(rig.getState().dist < d0);
-  listeners.pointercancel(ev({ pointerId: 2 }));
-  listeners.pointerup(ev({ pointerId: 1 }));
-});
-
-test('the wheel zooms the chase camera (always, there is no focus mode that locks it)', () => {
-  const { rig, listeners } = make();
-  const d0 = rig.getState().dist;
-  listeners.wheel(ev({ deltaY: -400 }));
-  assert.notEqual(rig.getState().dist, d0);
-});
-
-test('a tree between the player and the chase camera pulls the camera in', () => {
-  const open = chaseRig();
-  frames(open.rig, 40);
-  const p = open.rig.getPlayer(), fwd = { x: Math.sin(p.heading), z: Math.cos(p.heading) };
-  const free = Math.hypot(open.placed.pos.x - p.x, open.placed.pos.z - p.z);
-  const tree = [p.x - fwd.x * 3, p.z - fwd.z * 3, 1];   // directly behind the player, inside the camera's reach
-  const blocked = chaseRig([tree]);
-  frames(blocked.rig, 40);
-  const near = Math.hypot(blocked.placed.pos.x - p.x, blocked.placed.pos.z - p.z);
-  assert.ok(near < free - 0.5, `camera pulled in: ${near} < ${free}`);
-  assert.ok(near >= blocked.SA.camera.DEFAULTS.minClear - 1e-6, 'never closer than the minimum');
-  assert.ok(Math.hypot(blocked.placed.pos.x - tree[0], blocked.placed.pos.z - tree[1]) >= tree[2] - 1e-6, 'camera is outside the tree');
-});
-
 test('there is no overhead or focus camera API: focusOn and release are gone', () => {
   const { rig } = make();
   assert.equal(rig.focusOn, undefined);
   assert.equal(rig.release, undefined);
-});
-
-test('opens with the camera a few metres behind the avatar, near ground level, looking at animal height', () => {
-  const { rig, placed } = chaseRig();
-  rig.update(0.016);
-  const p = rig.getPlayer();
-  const fwd = { x: Math.sin(p.heading), z: Math.cos(p.heading) };
-  const behind = -((placed.pos.x - p.x) * fwd.x + (placed.pos.z - p.z) * fwd.z);
-  assert.ok(behind > 2 && behind < 8, 'behind by ' + behind);
-  assert.ok(placed.pos.y > 1 && placed.pos.y < 4, 'height ' + placed.pos.y);
-  assert.ok(placed.look.y > 0.5 && placed.look.y < 2.5, 'looks at ' + placed.look.y);
-  assert.equal(p.moving, false);
 });
 
 test('footsteps: soft steps while walking, quicker running, stepWet in water, silent when still (AS-0118)', () => {
@@ -221,34 +177,6 @@ test('A/D turn the avatar and the camera swings round behind it', () => {
   assert.ok(Math.abs(SA_wrap(rig.getState().yaw - want)) < 0.5 && rig.getState().yaw !== y0);
 });
 
-test('Q/T and the orbit pad swing the camera around the standing player without moving them; E no longer orbits', () => {
-  const { rig, keys } = chaseRig();
-  const p0 = rig.getPlayer();
-  const yawBefore = rig.getState().yaw;
-  press(keys, 'e');
-  frames(rig, 10);
-  keys.keyup({ key: 'e' });
-  assert.equal(rig.getState().yaw, yawBefore, 'E is the use key, not an orbit key');
-  press(keys, 't');
-  frames(rig, 10);
-  keys.keyup({ key: 't' });
-  frames(rig, 60);
-  const s = rig.getState(), p1 = rig.getPlayer();
-  assert.equal(p1.x, p0.x); assert.equal(p1.heading, p0.heading);
-  const behind = SA_wrap(p0.heading * 180 / Math.PI + 180);
-  assert.ok(Math.abs(SA_wrap(s.yaw - behind)) > 20, 'camera is now off to the side');
-  rig.setOrbitAxes(0, 1);
-  frames(rig, 100);
-  assert.equal(rig.getState().pitch, 89);
-  rig.setOrbitAxes(0, -1);
-  frames(rig, 200);
-  assert.equal(rig.getState().pitch, 10);
-  rig.setOrbitAxes(0, 0);
-  press(keys, 'w');   // walking drifts the swing back behind the player
-  frames(rig, 100, 0.05);
-  keys.keyup({ key: 'w' });
-});
-
 test('walking into an animal slides around it, so its tail and feet can be reached', () => {
   const { rig, keys } = chaseRig([[-9, 8, 1.3]]);   // an animal straight ahead of the spawn point
   press(keys, 'w');
@@ -304,24 +232,6 @@ test('glideTo eases the avatar turn over ~300 ms the short way, and walking inpu
   assert.equal(rig.getPlayer().heading, mid, 'the cancelled turn never resumes');
 });
 
-test('dragging orbits the camera around the player without moving them', () => {
-  const { rig, listeners } = chaseRig();
-  const p0 = rig.getPlayer(), pitch0 = rig.getState().pitch, yaw0 = rig.getState().yaw;
-  listeners.pointerdown(ev({}));
-  listeners.pointermove(ev({ clientX: 160, clientY: 100 }));
-  listeners.pointermove(ev({ clientX: 260, clientY: 140 }));
-  listeners.pointerup(ev({ clientX: 260, clientY: 140 }));
-  frames(rig, 40);
-  assert.ok(rig.getState().pitch > pitch0, 'pitch changed');
-  assert.ok(rig.getState().yaw !== yaw0, 'yaw changed');
-  assert.equal(rig.getPlayer().x, p0.x);
-});
-
-test('getState carries lookY (animal height) so the hint arrow aims where the camera looks', () => {
-  const { rig, SA } = chaseRig();
-  assert.equal(rig.getState().lookY, SA.camera.DEFAULTS.lookY);
-});
-
 test('an easter-egg reveal / care task turns the player toward the creature; the camera stays behind the player', () => {
   const { rig, placed, SA } = chaseRig();
   frames(rig, 30);
@@ -336,4 +246,60 @@ test('an easter-egg reveal / care task turns the player toward the creature; the
   const fwd = { x: Math.sin(p.heading), z: Math.cos(p.heading) };
   assert.ok(-((placed.pos.x - p.x) * fwd.x + (placed.pos.z - p.z) * fwd.z) > 2, 'camera is behind the player, facing the creature');
   assert.ok(placed.pos.y < 5, 'never lifted overhead: y ' + placed.pos.y);
+});
+
+// ---- One constant chase view (Jason 2026-11-30): nothing but the avatar's own movement ever moves the camera.
+const near = (a, b, eps = 1e-6) => Math.abs(a - b) < eps;
+const sameSpot = (a, b) => near(a.pos.x, b.pos.x) && near(a.pos.y, b.pos.y) && near(a.pos.z, b.pos.z) && near(a.look.x, b.look.x) && near(a.look.y, b.look.y) && near(a.look.z, b.look.z);
+const snap = (placed) => ({ pos: { ...placed.pos }, look: { ...placed.look } });
+
+test('opens straight behind the avatar at the fixed chase distance and height, looking ahead and a little down', () => {
+  const { rig, placed, SA } = chaseRig();
+  rig.update(0.016);
+  const p = rig.getPlayer(), D = SA.chaseCam.DEFAULTS;
+  const fwd = { x: Math.sin(p.heading), z: Math.cos(p.heading) };
+  const behind = -((placed.pos.x - p.x) * fwd.x + (placed.pos.z - p.z) * fwd.z);
+  assert.ok(near(behind, D.back, 1e-3), 'behind by ' + behind);
+  assert.ok(placed.pos.y >= p.y + D.height - 1e-6, 'height ' + placed.pos.y);
+  const ahead = (placed.look.x - placed.pos.x) * fwd.x + (placed.look.z - placed.pos.z) * fwd.z;
+  assert.ok(ahead > 0 && placed.look.y < placed.pos.y);
+  assert.equal(p.moving, false);
+});
+
+test('drags, the wheel, the old orbit keys and setOrbitAxes never move the camera (pinch zoom is gone: see test/chase-cam.test.js)', () => {
+  const { rig, listeners, keys, placed } = chaseRig();
+  frames(rig, 10);
+  const before = snap(placed);
+  listeners.pointerdown(ev({}));
+  for (let i = 1; i <= 10; i++) listeners.pointermove(ev({ clientX: 100 + i * 30, clientY: 100 + i * 20 }));
+  listeners.pointerup(ev({ clientX: 400, clientY: 300 }));
+  listeners.wheel(ev({ deltaY: -800 })); listeners.wheel(ev({ deltaY: 900 }));
+  for (const k of ['q', 't', 'r', 'f', 'Q', 'T', 'R', 'F', 'e']) press(keys, k);
+  rig.setOrbitAxes(1, -1);
+  frames(rig, 20);
+  for (const k of ['q', 't', 'r', 'f', 'Q', 'T', 'R', 'F', 'e']) keys.keyup(ev({ key: k }));
+  assert.ok(sameSpot(snap(placed), before), 'the camera did not move');
+});
+
+test('trees, rocks and props right behind the avatar never move the camera (no pull-in)', () => {
+  const free = chaseRig(), blocked = chaseRig([[0, 0, 0]]);
+  const p = free.rig.getPlayer(), y = free.SA.chaseCam.yawFor(p.heading) * Math.PI / 180;
+  const tree = [p.x + Math.sin(y) * 4, p.z + Math.cos(y) * 4, 0.8];
+  const withTree = chaseRig([tree]);
+  frames(free.rig, 20); frames(withTree.rig, 20);
+  assert.ok(sameSpot(snap(withTree.placed), snap(free.placed)));
+  assert.ok(blocked);
+});
+
+test('getState describes the real view: SA.camera.position(state) is the eye and (x, lookY, z) lies on the view axis', () => {
+  const { rig, placed, SA, keys } = chaseRig();
+  press(keys, 'a'); frames(rig, 15); keys.keyup(ev({ key: 'a' })); frames(rig, 40);
+  const s = rig.getState(), P = SA.camera.position(s);
+  const feet = rig.getPlayer().y;
+  assert.ok(near(P.x, placed.pos.x, 1e-6) && near(P.z, placed.pos.z, 1e-6) && near(P.y + feet, placed.pos.y, 1e-3), 'eye matches');
+  const ax = placed.look.x - placed.pos.x, ay = placed.look.y - placed.pos.y, az = placed.look.z - placed.pos.z;
+  const bx = s.x - placed.pos.x, by = s.lookY + feet - placed.pos.y, bz = s.z - placed.pos.z;
+  const cos = (ax * bx + ay * by + az * bz) / Math.hypot(ax, ay, az) / Math.hypot(bx, by, bz);
+  assert.ok(cos > 0.99999, 'the state look point is on the view axis');
+  assert.ok(s.pitch >= SA.camera.DEFAULTS.minPitch && s.lookY >= 0 && s.lookY <= 3, 'inside the ranges the hint arrow and compass expect');
 });

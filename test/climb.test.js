@@ -154,7 +154,7 @@ test('rig: C climbs when next to a tree and down again, and getPlayer reports y'
   const ctx = vm.createContext({ console });
   ctx.window = ctx;
   ctx.addEventListener = (t, f) => { keys[t] = f; };
-  for (const f of ['game/sa.js', 'game/map.js', 'game/camera.js', 'game/player.js', 'game/perch.js', 'game/climb.js', 'game/picking.js', 'game/render/camera-rig.js']) {
+  for (const f of ['game/sa.js', 'game/map.js', 'game/camera.js', 'game/player.js', 'game/perch.js', 'game/climb.js', 'game/picking.js', 'game/chase-cam.js', 'game/render/camera-rig.js']) {
     vm.runInContext(fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), ctx, { filename: f });
   }
   const placed = {};
@@ -193,7 +193,7 @@ test('rig: C does nothing (and is not swallowed) away from a tree', () => {
   const ctx = vm.createContext({ console });
   ctx.window = ctx;
   ctx.addEventListener = (t, f) => { keys[t] = f; };
-  for (const f of ['game/sa.js', 'game/map.js', 'game/camera.js', 'game/player.js', 'game/perch.js', 'game/climb.js', 'game/picking.js', 'game/render/camera-rig.js']) {
+  for (const f of ['game/sa.js', 'game/map.js', 'game/camera.js', 'game/player.js', 'game/perch.js', 'game/climb.js', 'game/picking.js', 'game/chase-cam.js', 'game/render/camera-rig.js']) {
     vm.runInContext(fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), ctx, { filename: f });
   }
   const camera = { position: { set() {} }, lookAt() {} };
@@ -293,7 +293,7 @@ test('rig: holding Up against a tree climbs it after 0.6 s, releasing first does
   const ctx = vm.createContext({ console });
   ctx.window = ctx;
   ctx.addEventListener = (t, f) => { keys[t] = f; };
-  for (const f of ['game/sa.js', 'game/map.js', 'game/camera.js', 'game/player.js', 'game/perch.js', 'game/climb.js', 'game/picking.js', 'game/render/camera-rig.js']) {
+  for (const f of ['game/sa.js', 'game/map.js', 'game/camera.js', 'game/player.js', 'game/perch.js', 'game/climb.js', 'game/picking.js', 'game/chase-cam.js', 'game/render/camera-rig.js']) {
     vm.runInContext(fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), ctx, { filename: f });
   }
   const S = ctx.window.SA, sp = S.player.spawn();

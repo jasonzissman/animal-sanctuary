@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
 
-const FILES = ['game/sa.js', 'game/hud.js', 'game/ui/hud-place.js', 'game/joystick.js', 'game/touch.js', 'game/orbit-buttons.js',
-  'game/ui/joystick-view.js', 'game/ui/orbit-pad.js', 'game/ui/jump-button.js', 'game/ui/climb-button.js'];
+const FILES = ['game/sa.js', 'game/hud.js', 'game/ui/hud-place.js', 'game/joystick.js', 'game/touch.js',
+  'game/ui/joystick-view.js', 'game/ui/jump-button.js', 'game/ui/climb-button.js'];
 
 const el = (tag) => ({ tag, style: {}, children: [], l: {}, attrs: {}, appendChild(c) { this.children.push(c); },
   addEventListener(t, f) { this.l[t] = f; }, setAttribute(k, v) { this.attrs[k] = v; },
@@ -40,26 +40,26 @@ test('visibility rule: touch only; context buttons also need canAct', () => {
 function mount(coarse) {
   const SA = loadGame(FILES), body = el('body'), doc = { createElement: el, body }, win = fakeWin(coarse);
   let prompt = null;
-  const rig = { setStick() {}, setOrbitAxes() {}, jump() {}, toggleClimb() {}, climbPrompt: () => prompt };
-  SA.joystickView.create(doc, rig, win); SA.orbitPad.create(doc, rig, win);
+  const rig = { setStick() {}, jump() {}, toggleClimb() {}, climbPrompt: () => prompt };
+  SA.joystickView.create(doc, rig, win);
   SA.jumpButton.create(doc, rig, win);
   const climb = SA.climbButton.create(doc, rig, win);
-  const [pad, orbit, jump, climbEl] = body.children;
-  return { win, pad, orbit, jump, climbEl, climb, setPrompt: (p) => { prompt = p; } };
+  const [pad, jump, climbEl] = body.children;   // no orbit pad: the camera takes no input (one constant view)
+  return { win, pad, jump, climbEl, climb, setPrompt: (p) => { prompt = p; } };
 }
 
 test('with a mouse and keyboard no touch control ever shows, even next to a tree', () => {
   const m = mount(false);
   m.setPrompt('up'); m.climb.update();
-  for (const e of [m.pad, m.orbit, m.jump, m.climbEl]) assert.equal(e.style.display, 'none');
+  for (const e of [m.pad, m.jump, m.climbEl]) assert.equal(e.style.display, 'none');
   m.win.l.pointerdown({ pointerType: 'mouse' });
-  for (const e of [m.pad, m.orbit, m.jump, m.climbEl]) assert.equal(e.style.display, 'none');
+  for (const e of [m.pad, m.jump, m.climbEl]) assert.equal(e.style.display, 'none');
 });
 
 test('after the first touch the controls appear; climb still waits until it can act', () => {
   const m = mount(false);
   m.win.l.pointerdown({ pointerType: 'touch' });
-  assert.deepEqual([m.pad.style.display, m.orbit.style.display, m.jump.style.display], ['block', 'grid', 'block']);
+  assert.deepEqual([m.pad.style.display, m.jump.style.display], ['block', 'block']);
   m.climb.update();
   assert.equal(m.climbEl.style.display, 'none', 'nothing climbable in reach');
   m.setPrompt('up'); m.climb.update();
@@ -70,5 +70,5 @@ test('after the first touch the controls appear; climb still waits until it can 
 
 test('a coarse pointer shows the touch controls straight away', () => {
   const m = mount(true);
-  assert.deepEqual([m.pad.style.display, m.orbit.style.display, m.jump.style.display], ['block', 'grid', 'block']);
+  assert.deepEqual([m.pad.style.display, m.jump.style.display], ['block', 'block']);
 });

@@ -11081,6 +11081,9 @@
     var m = {};
     Object.keys(COLORS).forEach(function (k) { m[k] = new THREE.MeshPhongMaterial({ color: COLORS[k], flatShading: true, specular: 0x000000 }); });
     m.wallFront = new THREE.MeshPhongMaterial({ color: COLORS.wall, flatShading: true, specular: 0x000000 });   // AS-0670: the front wall fades alone from inside
+    // AS-0671: the front wall's outside dressing (trim band, cornice, upper-window frames, sign) has its own copies of the materials so it can
+    // fade with m.wallFront; otherwise it hangs in the air as a dark strip across the top of the doorway view.
+    m.frontDress = ['trim', 'sign', 'letter', 'icon'].map(function (k) { var c = m[k].clone(); m[k + 'Front'] = c; return c; });
     return m;
   }
 
@@ -11113,7 +11116,7 @@
     var bandY = L.floorY + L.wallH * 0.4, wy = bandY + 0.7, wh = 1.5, ww = 1.2, f = 0.1, hw = ww / 2;
     function add(mat, a, b, c, d, p, q) { g.add(slab(THREE, mat, a, b, c, d, p, q)); boxes.push({ x0: a, x1: b, y0: c, y1: d, z0: p, z1: q }); }
     [bandY, yTop - 0.35].forEach(function (y) {   // a ring of four strips just outside the walls' outer faces
-      add(m.trim, x0 - t - e, x1 + t + e, y, y + 0.22, z0 - t - e, z0 - t);   // front
+      add(m.trimFront, x0 - t - e, x1 + t + e, y, y + 0.22, z0 - t - e, z0 - t);   // front (fades with the front wall, AS-0671)
       add(m.trim, x0 - t - e, x1 + t + e, y, y + 0.22, z1 + t, z1 + t + e);   // back
       add(m.trim, x0 - t - e, x0 - t, y, y + 0.22, z0 - t, z1 + t);           // west
       add(m.trim, x1 + t, x1 + t + e, y, y + 0.22, z0 - t, z1 + t);           // east
@@ -11122,7 +11125,7 @@
     function pane(x, z, alongX, side) {
       var out = side * t, a = out + (side < 0 ? -0.08 : 0), b = out + (side > 0 ? 0.08 : 0);
       if (alongX) {
-        add(m.trim, x - hw - f, x + hw + f, wy - f, wy + wh + f, z + a, z + b);
+        add(side < 0 ? m.trimFront : m.trim, x - hw - f, x + hw + f, wy - f, wy + wh + f, z + a, z + b);   // side < 0 on z0 = the front wall
         add(m.glass, x - hw, x + hw, wy, wy + wh, z - t - 0.04, z + t + 0.04);   // 4 cm proud each side: no z-fighting, no ledge
       } else {
         add(m.trim, x + a, x + b, wy - f, wy + wh + f, z - hw - f, z + hw + f);
@@ -11196,10 +11199,10 @@
     g.add(mast, tip);
 
     // Sign over the door: a board with the atom icon and "Estación" in block letters (readable from the front, -z).
-    var s = L.sign, px = 0.08, word = signText(THREE, m, s.text, px), bw = word.width + 1.0;
-    g.add(slab(THREE, m.sign, s.x - bw / 2, s.x + bw / 2, s.y - 0.3, s.y + 0.3, s.z - 0.04, s.z + 0.08));
+    var s = L.sign, px = 0.08, word = SA.render.blockText(THREE, m.letterFront, s.text, px), bw = word.width + 1.0;
+    g.add(slab(THREE, m.signFront,s.x - bw / 2, s.x + bw / 2, s.y - 0.3, s.y + 0.3, s.z - 0.04, s.z + 0.08));
     word.group.position.set(s.x - 0.3, s.y, s.z - 0.08);
-    var icon = atom(THREE, m);
+    var icon = atom(THREE, { icon: m.iconFront });
     icon.scale.setScalar(0.8);
     icon.position.set(s.x + bw / 2 - 0.4, s.y, s.z - 0.12);
     g.add(word.group, icon);
@@ -11300,9 +11303,12 @@
       var wantFront = SA.wallFade.inside(player, L) ? SA.wallFade.frontTarget(player, eye, L) : want;
       var k = Math.min(1, (dt || 0.016) * 8);
       fade.opacity = setOp(m.wall, fade.opacity, want, k);
+      var prev = fade.front;
       fade.front = setOp(m.wallFront, fade.front, wantFront, k);
+      if (fade.front !== prev) m.frontDress.forEach(function (d) { setOp(d, prev, fade.front, 1); });   // AS-0671: the front dressing follows the wall
     };
     g.userData.wallFade = fade;
+    g.userData.frontDressing = m.frontDress;   // exposed for test/station-front-dressing.test.js
     return g;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -4777,18 +4777,39 @@
   }
 
   /** How far along the ground line from the player to the wanted camera spot the camera may go and still be roomMargin inside the room
-   * box (walls AND the doorway: the camera never leaves through the door while the player is inside). Never above `full`, never below 0.
+   * box (walls; the front wall too, unless the wanted spot lies clear outside it: see frontOpen, AS-0670). Never above `full`, never below 0.
    * A player not inside the room is not limited (returns `full`). */
   function roomClear(playerPos, desiredCamPos, room, o) {
     o = o || DEFAULTS;
+    var open = frontOpen(desiredCamPos, room, o) && inRoom(playerPos, room);   // AS-0670: the camera may sit outside the (see-through) front wall
     var px = finite(playerPos && playerPos.x, 0), pz = finite(playerPos && playerPos.z, 0);
     var dx = finite(desiredCamPos && desiredCamPos.x, px) - px, dz = finite(desiredCamPos && desiredCamPos.z, pz) - pz;
     var full = Math.sqrt(dx * dx + dz * dz);
     if (!(full > 0) || !inRoom(playerPos, room)) return full > 0 ? full : 0;
     var m = finite(o.roomMargin, 0.4), ux = dx / full, uz = dz / full, best = full;
     if (ux > 1e-9) best = Math.min(best, (room.x1 - m - px) / ux); else if (ux < -1e-9) best = Math.min(best, (room.x0 + m - px) / ux);
-    if (uz > 1e-9) best = Math.min(best, (room.z1 - m - pz) / uz); else if (uz < -1e-9) best = Math.min(best, (room.z0 + m - pz) / uz);
+    if (uz > 1e-9) best = Math.min(best, (room.z1 - m - pz) / uz); else if (uz < -1e-9 && !open) best = Math.min(best, (room.z0 + m - pz) / uz);
+    // Open front, but a side wall stops the camera short of being clear of the front wall (it would end inside its thickness): hold it inside.
+    if (open && uz < -1e-9 && pz + uz * best > room.z0 - room.t - m) best = Math.min(best, (room.z0 + m - pz) / uz);
     return Math.max(0, best);
+  }
+
+  /** AS-0670: a player just inside the door cannot be framed from inside the room (the front wall is right behind them: the camera would
+   * be 0.2 m away and look straight down at their hair, with the missions board off screen). So when the wanted camera spot lies clear
+   * OUTSIDE the front wall (beyond its outer face, minus roomMargin), the camera may go there: the render fades the front wall to
+   * see-through while it does (SA.wallFade.frontTarget). room.t is the wall thickness; a room without it has no open front. */
+  function frontOpen(want, room, o) {
+    o = o || DEFAULTS;
+    if (!room || !(room.t > 0)) return false;
+    var z = finite(want && want.z, NaN);
+    return z <= room.z0 - room.t - finite(o.roomMargin, 0.4);
+  }
+
+  /** The wall boxes without the station's front-wall pieces (those lying on the room's front face): while the camera is outside the open front. */
+  function withoutFront(walls, room) {
+    var list = Array.isArray(walls) ? walls : [];
+    if (!room || !(room.t > 0)) return list;
+    return list.filter(function (w) { return !(w && w.z1 <= room.z0 + 1e-6 && w.z0 >= room.z0 - room.t - 1e-6); });
   }
 
   /** Camera height (absolute y) held below the ceiling (ceilMargin under it) while the player is inside the room; otherwise unchanged. */
@@ -4835,7 +4856,7 @@
   }
 
   SA.camera = {
-    foliageBlockers: foliageBlockers, inRoom: inRoom, roomClear: roomClear, roomHeight: roomHeight, viewPitch: viewPitch, chasePosition: chasePosition, pulledHeight: pulledHeight, clearPath: clearPath, easeClearance: easeClearance,
+    foliageBlockers: foliageBlockers, inRoom: inRoom, frontOpen: frontOpen, withoutFront: withoutFront, roomClear: roomClear, roomHeight: roomHeight, viewPitch: viewPitch, chasePosition: chasePosition, pulledHeight: pulledHeight, clearPath: clearPath, easeClearance: easeClearance,
     easeAngle: easeAngle, chaseTarget: chaseTarget, chaseStart: chaseStart, chaseFollow: chaseFollow, decayOffset: decayOffset,
     DEFAULTS: DEFAULTS, clampState: clampState, worldPerPixel: worldPerPixel, panByPixels: panByPixels,
     orbitByPixels: orbitByPixels, orbitByKeys: orbitByKeys, clampOrbit: clampOrbit,
@@ -5063,7 +5084,14 @@
     return cover(eye, look, fovDeg, aspect, L.walls) > MAX_COVER ? FADED : 1;
   }
 
-  SA.wallFade = { NEAR: NEAR, MAX_COVER: MAX_COVER, FADED: FADED, cover: cover, target: target, inside: inside, dist: dist };
+  /** AS-0670: the avatar is inside and the camera sits outside the front wall (a player just inside the door is framed from out the door):
+   * the FRONT wall (its own material) is see-through so the room, the missions board and the bed show. Otherwise 1. */
+  function frontTarget(p, eye, L) {
+    if (!p || !eye || !L || !inside(p, L)) return 1;
+    return eye.z < L.cz - L.halfD + L.wallT / 2 ? FADED : 1;
+  }
+
+  SA.wallFade = { frontTarget: frontTarget, NEAR: NEAR, MAX_COVER: MAX_COVER, FADED: FADED, cover: cover, target: target, inside: inside, dist: dist };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -5386,7 +5414,7 @@
    * for SA.camera.roomClear / roomHeight, which keep the chase camera inside while the player is. */
   function room() {
     var L = layout(), t = L.wallT / 2;
-    return { x0: L.cx - L.halfW + t, x1: L.cx + L.halfW - t, z0: L.cz - L.halfD + t, z1: L.cz + L.halfD - t, y0: L.floorY, y1: L.roof.y };
+    return { x0: L.cx - L.halfW + t, x1: L.cx + L.halfW - t, z0: L.cz - L.halfD + t, z1: L.cz + L.halfD - t, y0: L.floorY, y1: L.roof.y, t: L.wallT };   // t: wall thickness (AS-0670)
   }
 
   SA.station = { pad: pad, layout: layout, room: room, collisionBoxes: collisionBoxes, obstacles: obstacles, spawn: spawn, inFootprint: inFootprint, avoidPoints: avoidPoints, climbTarget: climbTarget,
@@ -11052,6 +11080,7 @@
   function mats(THREE) {
     var m = {};
     Object.keys(COLORS).forEach(function (k) { m[k] = new THREE.MeshPhongMaterial({ color: COLORS[k], flatShading: true, specular: 0x000000 }); });
+    m.wallFront = new THREE.MeshPhongMaterial({ color: COLORS.wall, flatShading: true, specular: 0x000000 });   // AS-0670: the front wall fades alone from inside
     return m;
   }
 
@@ -11117,10 +11146,10 @@
     g.add(slab(THREE, m.floor, x0, x1, y0, y0 + 0.08, z0, z1));
 
     // Walls: the solid pieces come from the layout (the doorway is the gap in the front wall).
-    L.walls.forEach(function (b) { g.add(slab(THREE, m.wall, b.x0, b.x1, b.y0, b.y1, b.z0, b.z1)); });
+    L.walls.forEach(function (b) { g.add(slab(THREE, b.z1 <= z0 + t + 1e-6 ? m.wallFront : m.wall, b.x0, b.x1, b.y0, b.y1, b.z0, b.z1)); });
     // Lintel over the door and a frame so the opening reads clearly.
     var d = L.door, dx0 = d.x - d.width / 2, dx1 = d.x + d.width / 2, fz = d.z;
-    g.add(slab(THREE, m.wall, dx0, dx1, y0 + d.height, yTop, fz - t, fz + t));
+    g.add(slab(THREE, m.wallFront, dx0, dx1, y0 + d.height, yTop, fz - t, fz + t));
     // The frame is plain decoration: the doorway is no Use target and has no tap volume (AS-0211); walking through just enters.
     g.add(slab(THREE, m.trim, dx0 - 0.12, dx0, y0, y0 + d.height + 0.1, fz - t - 0.04, fz + t + 0.04));
     g.add(slab(THREE, m.trim, dx1, dx1 + 0.12, y0, y0 + d.height + 0.1, fz - t - 0.04, fz + t + 0.04));
@@ -11252,18 +11281,26 @@
 
     // AS-0669: the wall never fills the chase view. update(dt, player, camera) eases the wall material to SA.wallFade.target(): see-through
     // while the wall would cover > 25% of the view within ~7 m, opaque again further away. (No depth write while faded, so the room shows through.)
-    var fade = { opacity: 1 };
+    // AS-0670: from inside, with the camera out the door, only the front wall (m.wallFront) fades; outside, both fade together.
+    var fade = { opacity: 1, front: 1 };
+    function setOp(mat, cur, want, k) {
+      var op = cur + (want - cur) * k;
+      if (Math.abs(op - want) < 0.01) op = want;
+      if (op === cur) return cur;
+      var wasT = mat.transparent;
+      mat.opacity = op; mat.transparent = op < 1; mat.depthWrite = op >= 1;
+      if (wasT !== mat.transparent) mat.needsUpdate = true;
+      return op;
+    }
     fade.update = function (dt, player, camera) {
       if (!SA.wallFade || !player || !camera) return;
       var dir = new THREE.Vector3(); camera.getWorldDirection(dir);
       var eye = camera.position, look = { x: eye.x + dir.x, y: eye.y + dir.y, z: eye.z + dir.z };
       var want = SA.wallFade.target(player, eye, look, camera.fov, camera.aspect, L);
-      var k = Math.min(1, (dt || 0.016) * 8), op = fade.opacity + (want - fade.opacity) * k;
-      if (Math.abs(op - want) < 0.01) op = want;
-      if (op === fade.opacity) return;
-      var wasT = m.wall.transparent;
-      fade.opacity = op; m.wall.opacity = op; m.wall.transparent = op < 1; m.wall.depthWrite = op >= 1;
-      if (wasT !== m.wall.transparent) m.wall.needsUpdate = true;
+      var wantFront = SA.wallFade.inside(player, L) ? SA.wallFade.frontTarget(player, eye, L) : want;
+      var k = Math.min(1, (dt || 0.016) * 8);
+      fade.opacity = setOp(m.wall, fade.opacity, want, k);
+      fade.front = setOp(m.wallFront, fade.front, wantFront, k);
     };
     g.userData.wallFade = fade;
     return g;
@@ -13275,8 +13312,10 @@
       if (player.climb) return 1;
       var full = CC.DEFAULTS.back, y = camYaw * Math.PI / 180, st = SA.station && SA.station.layout ? SA.station : null;
       var want = { x: player.x + Math.sin(y) * full, z: player.z + Math.cos(y) * full };
-      var k = C.clearPath(player, want, foliageInWay(want), null, st ? st.layout().walls : []) / full;
-      if (st && st.room && C.inRoom(player, st.room())) k = Math.min(k, C.roomClear(player, want, SA.station.room()) / full);
+      var walls = st ? st.layout().walls : [], room = st && st.room ? st.room() : null, inside = !!room && C.inRoom(player, room);
+      if (inside && C.frontOpen(want, room)) walls = C.withoutFront(walls, room);   // AS-0670: the front wall is see-through: the camera may sit out the door
+      var k = C.clearPath(player, want, foliageInWay(want), null, walls) / full;
+      if (inside) k = Math.min(k, C.roomClear(player, want, room) / full);
       return isFinite(k) ? Math.max(0, Math.min(1, k)) : 1;
     }
     // The current view in SA.camera orbit-state form, measured from the avatar's (eased) feet height camY: SA.camera.position(s) is the eye

@@ -83,8 +83,10 @@
       if (player.climb) return 1;
       var full = CC.DEFAULTS.back, y = camYaw * Math.PI / 180, st = SA.station && SA.station.layout ? SA.station : null;
       var want = { x: player.x + Math.sin(y) * full, z: player.z + Math.cos(y) * full };
-      var k = C.clearPath(player, want, foliageInWay(want), null, st ? st.layout().walls : []) / full;
-      if (st && st.room && C.inRoom(player, st.room())) k = Math.min(k, C.roomClear(player, want, SA.station.room()) / full);
+      var walls = st ? st.layout().walls : [], room = st && st.room ? st.room() : null, inside = !!room && C.inRoom(player, room);
+      if (inside && C.frontOpen(want, room)) walls = C.withoutFront(walls, room);   // AS-0670: the front wall is see-through: the camera may sit out the door
+      var k = C.clearPath(player, want, foliageInWay(want), null, walls) / full;
+      if (inside) k = Math.min(k, C.roomClear(player, want, room) / full);
       return isFinite(k) ? Math.max(0, Math.min(1, k)) : 1;
     }
     // The current view in SA.camera orbit-state form, measured from the avatar's (eased) feet height camY: SA.camera.position(s) is the eye

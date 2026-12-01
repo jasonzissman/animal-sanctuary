@@ -277,7 +277,7 @@
    * for SA.camera.roomClear / roomHeight, which keep the chase camera inside while the player is. */
   function room() {
     var L = layout(), t = L.wallT / 2;
-    return { x0: L.cx - L.halfW + t, x1: L.cx + L.halfW - t, z0: L.cz - L.halfD + t, z1: L.cz + L.halfD - t, y0: L.floorY, y1: L.roof.y };
+    return { x0: L.cx - L.halfW + t, x1: L.cx + L.halfW - t, z0: L.cz - L.halfD + t, z1: L.cz + L.halfD - t, y0: L.floorY, y1: L.roof.y, t: L.wallT };   // t: wall thickness (AS-0670)
   }
 
   SA.station = { pad: pad, layout: layout, room: room, collisionBoxes: collisionBoxes, obstacles: obstacles, spawn: spawn, inFootprint: inFootprint, avoidPoints: avoidPoints, climbTarget: climbTarget,

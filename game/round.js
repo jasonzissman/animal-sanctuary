@@ -13,7 +13,7 @@
  *       answerIds = every animal in play that satisfies the clue (SA.clues.matches); answerId is the one the hint shows.
  *   game.pick({ animalId, part }) -> { status: 'ignored' | 'wrong' | 'correct', ... }
  *       correct for ANY animal in round.answerIds ("the one that swims": duck or turtle); result.animalId is the picked one.
- *       Emits part.tap {part, correct}. A wrong pick only counts a miss (no penalty, the round continues).
+ *       Emits part.tap {part, correct} once per pick made with empty hands or la cámara (a tool in hand emits none, AS-0660). A wrong pick only counts a miss (no penalty, the round continues).
  *       The right animal emits round.complete {roundId, seconds, misses, hints, level}, awards 1 star in SA.save
  *       and ends the round ({ status: 'correct', animalId, seconds, stars }).
  *   game.hint() -> round | null       reveals the silhouette (counts a hint when it was hidden).
@@ -139,7 +139,8 @@
       if (!round || round.done || !p || typeof p.animalId !== 'string') return { status: 'ignored' };
       var correct = round.answerIds.indexOf(p.animalId) >= 0;
       round.picks += 1;
-      track('part.tap', { part: String(p.part || 'cuerpo'), correct: correct });
+      // AS-0660: a tap with a tool in hand (brush, bottle...) is not a choice of animal: only empty hands or la cámara report a part.tap.
+      if (!p.item || p.item === 'camara') track('part.tap', { part: String(p.part || 'cuerpo'), correct: correct });
       if (correct) return complete(p.animalId);
       round.misses += 1;
       return { status: 'wrong', misses: round.misses };

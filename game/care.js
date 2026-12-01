@@ -24,7 +24,7 @@
  *   care.tap({ animalId, part, item? }) -> { status: 'ignored' | 'wrong' | 'scrub' | 'done', ... }
  *       `item` is the equipped item id (absent = empty hands). Each task carries its action (game/data/actions.js):
  *       `task.action`, `task.item` (the tool that fits: 'cepillo' | 'botella' | 'hands' | 'food'), `sfx`, `reaction`.
- *       Emits part.tap {part, correct}. The right tool on the right part counts one rub ('scrub' with `remaining`,
+ *       Emits part.tap {part, correct} only when the held tool fits (a wrong tool is a miss with no part.tap, AS-0660). The right tool on the right part counts one rub ('scrub' with `remaining`,
  *       spots left in `spotsLeft`); the last rub finishes the task: +1 star, rounds.completed +1, round.complete
  *       {roundId, seconds, misses, hints, level}. Any other pairing only counts a miss and returns `reason`
  *       ('tool' | 'part'), the part's Spanish `label` and the held tool's `itemLabel` (a learning moment, no penalty);
@@ -241,7 +241,9 @@
       var heldId = typeof p.item === 'string' && p.item ? p.item : null;
       var toolOk = SA.actions.fits(SA.data.get('actions', task.action), heldId);
       var correct = toolOk && part === task.part;
-      track('part.tap', { part: part, correct: correct });
+      // AS-0660: only an aimed pick counts for tap accuracy. With the wrong tool (empty hands, the camera, another tool) the kid is petting,
+      // not choosing a body part, so no part.tap is sent (the miss, the funny reaction and round.complete.misses still happen).
+      if (toolOk) track('part.tap', { part: part, correct: correct });
       if (!correct) {
         task.misses += 1;
         var def = SA.data.get('parts', part);

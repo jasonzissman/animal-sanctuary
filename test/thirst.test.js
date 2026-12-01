@@ -86,7 +86,7 @@ test('darbeber: the bottle on la cabeza gives one drink, says ¡Qué rica el agu
   assert.deepEqual([done.kind, done.say, done.sfx, done.reaction, done.misses], ['beber', 'phrase:quericaagua', 'splash', 'nod', 3]);
   assert.equal(SA.save.get().stars, stars + 1);
   assert.equal(SA.save.get().rounds.completed, rounds + 1);
-  assert.equal(events.filter((e) => e.type === 'part.tap').length, 4);
+  assert.equal(events.filter((e) => e.type === 'part.tap').length, 2, 'only the right-tool taps report: one wrong part, one right');
   assert.equal(events.filter((e) => e.type === 'part.tap' && e.correct).length, 1);
   assert.equal(events.filter((e) => e.type === 'round.complete').length, 1);
 });

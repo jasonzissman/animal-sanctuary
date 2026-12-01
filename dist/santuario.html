@@ -15614,7 +15614,7 @@
  *       answerIds = every animal in play that satisfies the clue (SA.clues.matches); answerId is the one the hint shows.
  *   game.pick({ animalId, part }) -> { status: 'ignored' | 'wrong' | 'correct', ... }
  *       correct for ANY animal in round.answerIds ("the one that swims": duck or turtle); result.animalId is the picked one.
- *       Emits part.tap {part, correct}. A wrong pick only counts a miss (no penalty, the round continues).
+ *       Emits part.tap {part, correct} once per pick made with empty hands or la cámara (a tool in hand emits none, AS-0660). A wrong pick only counts a miss (no penalty, the round continues).
  *       The right animal emits round.complete {roundId, seconds, misses, hints, level}, awards 1 star in SA.save
  *       and ends the round ({ status: 'correct', animalId, seconds, stars }).
  *   game.hint() -> round | null       reveals the silhouette (counts a hint when it was hidden).
@@ -15740,7 +15740,8 @@
       if (!round || round.done || !p || typeof p.animalId !== 'string') return { status: 'ignored' };
       var correct = round.answerIds.indexOf(p.animalId) >= 0;
       round.picks += 1;
-      track('part.tap', { part: String(p.part || 'cuerpo'), correct: correct });
+      // AS-0660: a tap with a tool in hand (brush, bottle...) is not a choice of animal: only empty hands or la cámara report a part.tap.
+      if (!p.item || p.item === 'camara') track('part.tap', { part: String(p.part || 'cuerpo'), correct: correct });
       if (correct) return complete(p.animalId);
       round.misses += 1;
       return { status: 'wrong', misses: round.misses };
@@ -21028,7 +21029,7 @@
  *   care.tap({ animalId, part, item? }) -> { status: 'ignored' | 'wrong' | 'scrub' | 'done', ... }
  *       `item` is the equipped item id (absent = empty hands). Each task carries its action (game/data/actions.js):
  *       `task.action`, `task.item` (the tool that fits: 'cepillo' | 'botella' | 'hands' | 'food'), `sfx`, `reaction`.
- *       Emits part.tap {part, correct}. The right tool on the right part counts one rub ('scrub' with `remaining`,
+ *       Emits part.tap {part, correct} only when the held tool fits (a wrong tool is a miss with no part.tap, AS-0660). The right tool on the right part counts one rub ('scrub' with `remaining`,
  *       spots left in `spotsLeft`); the last rub finishes the task: +1 star, rounds.completed +1, round.complete
  *       {roundId, seconds, misses, hints, level}. Any other pairing only counts a miss and returns `reason`
  *       ('tool' | 'part'), the part's Spanish `label` and the held tool's `itemLabel` (a learning moment, no penalty);
@@ -21245,7 +21246,9 @@
       var heldId = typeof p.item === 'string' && p.item ? p.item : null;
       var toolOk = SA.actions.fits(SA.data.get('actions', task.action), heldId);
       var correct = toolOk && part === task.part;
-      track('part.tap', { part: part, correct: correct });
+      // AS-0660: only an aimed pick counts for tap accuracy. With the wrong tool (empty hands, the camera, another tool) the kid is petting,
+      // not choosing a body part, so no part.tap is sent (the miss, the funny reaction and round.complete.misses still happen).
+      if (toolOk) track('part.tap', { part: part, correct: correct });
       if (!correct) {
         task.misses += 1;
         var def = SA.data.get('parts', part);
@@ -29815,7 +29818,10 @@
     function animalName(id) { var v = SA.vocab && SA.vocab.get('animal:' + id); return v ? v.es : ''; }
     function react(id, name) { if (fx && fx.play) fx.play(id, name); }
 
+    // AS-0660: one part.tap per real animal choice (the find step, the photo step); care.js reports its own part picks, never both.
+    // A tool in hand (brush, bottle...) is not a choice: only empty hands or la cámara report.
     function trackTap(p, correct) {
+      if (p.item && p.item !== 'camara') return;
       var part = String(p.part || 'cuerpo');
       if (SA.stats && SA.stats.recordTap) SA.stats.recordTap(part, correct);
       try { if (root.SAT && root.SAT.track) root.SAT.track('part.tap', { part: part, correct: correct }); } catch (e) { /* telemetry never breaks play */ }
@@ -29969,7 +29975,7 @@
       var m = cur();
       if (!p.shutter) sfx('shutter');           // a shutter shot (SA.photoShutter) already clicked
       var res = SA.photo.take(mission, p);      // also saves the photo (save.photos) and dates its album page
-      trackTap(p, res.status === 'correct');
+      if (res.status !== 'early') trackTap(p, res.status === 'correct');      // 'early' = the right animal, its help isn't done yet: not a wrong pick
       if (res.status === 'correct') {
         unpin();                        // the mission is complete: the animal wanders again
         levelCue(res.levelChange);

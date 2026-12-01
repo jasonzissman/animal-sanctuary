@@ -13909,15 +13909,7 @@
       body.scale.set(1 - squash * 0.5, 1 + squash, 1 - squash * 0.5);
       prevAir = air; prevLift = hop;
     }
-    // AS-0658: opacity 1 = solid; below 1 the avatar is see-through (SA.camera.npcOpacity), so it never hides the scientist from the chase camera.
-    var opacity = 1;
-    function setOpacity(o) {
-      o = typeof o === 'number' && isFinite(o) ? Math.max(0, Math.min(1, o)) : 1;
-      if (Math.abs(o - opacity) < 0.004) return;
-      opacity = o;
-      mats.forEach(function (m) { m.transparent = o < 0.999; m.opacity = o; m.depthWrite = o >= 0.5; });
-    }
-    return { group: group, update: update, setLook: setLook, setOpacity: setOpacity, parts: { body: body, head: head, armL: armL, armR: armR, legL: legL, legR: legR, eyes: [eyeL, eyeR], hands: [armL.children[2], armR.children[2]], shoes: [legL.children[3], legR.children[3]] } };
+    return { group: group, update: update, setLook: setLook, parts: { body: body, head: head, armL: armL, armR: armR, legL: legL, legR: legR, eyes: [eyeL, eyeR], hands: [armL.children[2], armR.children[2]], shoes: [legL.children[3], legR.children[3]] } };
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>

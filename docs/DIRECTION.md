@@ -105,6 +105,8 @@ current; when your change sets or changes something future tickets must follow, 
   corrections are safety ones: never under the terrain or inside a peak, never through the station's walls or ceiling (`clearPath` with
   the wall boxes, `roomClear`, `roomHeight`). Pinned close by a station wall the camera rises instead (`SA.chaseCam.heightFor`: same distance
   to the avatar, looking down more steeply, capped under the ceiling); the tilt is recomputed from the corrected position, so the whole avatar stays on screen.
+  AS-0666: the one thing that is NOT camera-moved is the station scientist: `SA.npcCull.hidden` (`game/npc-cull.js`, pure) un-draws her (model and Use outline)
+  while she is under 3.5 m from the camera (her head would fill a corner over the hotbar) or right behind the avatar on the sight line (her head would poke over the avatar's).
   AS-0662: the same wall-style pull-in also keeps the eye out of bushes / low foliage (plants whose data has a `volume` [radius, height]; `SA.groundCoverPlan.foliageNear`
   -> `SA.camera.foliageBlockers` -> `clearPath`). It only applies when the wanted eye is lower than a bush top (steep ground keeps the eye ~0.6 m up); on open ground
   the eye is ~3 m up, nothing is in the list and the view is unchanged. Trees, rocks, props and animals still never move the camera.

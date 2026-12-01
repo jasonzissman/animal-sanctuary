@@ -8,6 +8,7 @@
  *       Nothing lands in water, on the spawn clearing, on a forest dirt path (SA.forestPaths), on the station footprint, or within `gap` of an earlier item.
  *       Memoised per seed (AS-0502): repeated calls return the same frozen array of frozen entries; copy before mutating. resetCache() clears it.
  *       `size` is a ready scale for the builder (null for items with a fixed shape); `rot` is a yaw in radians.
+ *       AS-0664: rules with a `crown` (oak, birch) skip spots near the station pad where the crown would sit at the chase-camera eye (crownCoversEye).
  *   SA.decorPlan.quadrant(biomeId, x, z) -> 0..3 (bit 0 = east half, bit 1 = south half)
  * game/render/decor.js turns each entry into a mesh; the peaks (SA.peaks) are placed there but reserve space here.
  */
@@ -18,12 +19,17 @@
   var EDGE = 2;           // keep this far inside BOUNDS in z
   var DRY = 0.45;         // ground must be this far above the water level
 
+  // AS-0664: a broad crown spans CROWN[0]..CROWN[1] m above its base at size 1 (render/trees.js oak/birch slabs: undersides ~4.2, tops ~5.5). Near the raised
+  // station pad (floorY 0.6 over natural ground ~ -0.7) such a crown can sit at the chase-camera eye (3.2 m over the avatar's feet) and hide the avatar's
+  // legs, so rules with `crown` skip any spot within CAM_CLEAR m of the station where a crown of ANY planned size (TREE_MIN..TREE_MAX) would cover the eye.
+  var CROWN = [4.1, 5.6], TREE_MIN = 0.8, TREE_MAX = 1.4, CAM_CLEAR = 9, EYE_FALLBACK = 3.2;
+
   // Counts are roughly double the old 160 x 50 map's, matching the ~2x area (AS-0247). size: 'tree' 0.8..1.4, 'rock' 0.8..1.8, null = fixed.
   var RULES = [
     // AS-0296: each biome has 2-3 tree kinds (pino/roble/abedul, jungle/palmera/ceiba, acacia/yuca + cactus, pinonieve/abeto); totals match the old counts.
     { decor: 'pino', biome: 'bosque', count: 22, gap: 3, size: 'tree' },
-    { decor: 'roble', biome: 'bosque', count: 20, gap: 3.2, size: 'tree' },
-    { decor: 'abedul', biome: 'bosque', count: 14, gap: 3, size: 'tree' },
+    { decor: 'roble', biome: 'bosque', count: 20, gap: 3.2, size: 'tree', crown: CROWN },
+    { decor: 'abedul', biome: 'bosque', count: 14, gap: 3, size: 'tree', crown: CROWN },
     { decor: 'roca', biome: 'bosque', count: 20, gap: 2, size: 'rock' },
     { decor: 'jungle', biome: 'selva', count: 26, gap: 3.2, size: 'tree' },
     { decor: 'palmera', biome: 'selva', count: 20, gap: 3, size: 'tree' },
@@ -64,6 +70,13 @@
     return true;
   }
 
+  /** True when a crown (rows [lo, hi] m over its base at size 1) planted at (x, z) could cover the chase eye over the station pad. */
+  function crownCoversEye(x, z, crown) {
+    if (!crown || !SA.station || !SA.station.inFootprint(x, z, CAM_CLEAR)) return false;
+    var floorY = SA.station.layout().floorY, eye = floorY + (SA.chaseCam ? SA.chaseCam.DEFAULTS.height : EYE_FALLBACK), y = SA.map.groundHeight(x, z);
+    return y + crown[0] * TREE_MIN <= eye + 0.1 && y + crown[1] * TREE_MAX >= floorY;
+  }
+
   function compute(seed) {
     var M = SA.map, rand = M.rng(seed), B = M.BOUNDS, out = [], taken = [];
     if (SA.peaks) SA.peaks.LIST.forEach(function (p) {
@@ -80,7 +93,7 @@
         var xa = east ? Math.max(cx, x0) : x0, xb = east ? x1 : Math.min(cx, x1), za = south ? 0 : z0, zb = south ? z1 : 0;
         for (var t = 0; t < 40; t++) {
           var x = xa + rand() * (xb - xa), z = za + rand() * (zb - za);
-          if (!usable(x, z)) continue;
+          if (!usable(x, z) || crownCoversEye(x, z, rule.crown)) continue;
           var ok = true;
           for (var k = 0; k < taken.length; k++) {
             var dx = taken[k][0] - x, dz = taken[k][1] - z;
@@ -111,5 +124,5 @@
   /** Forget the memo (only needed if a test swaps one of the optional modules usable() consults after the first plan). */
   function resetCache() { cache = {}; }
 
-  SA.decorPlan = { RULES: RULES, plan: plan, quadrant: quadrant, tintAt: tintAt, resetCache: resetCache };
+  SA.decorPlan = { RULES: RULES, CAM_CLEAR: CAM_CLEAR, crownCoversEye: crownCoversEye, plan: plan, quadrant: quadrant, tintAt: tintAt, resetCache: resetCache };
 })(typeof window !== 'undefined' ? window : globalThis);

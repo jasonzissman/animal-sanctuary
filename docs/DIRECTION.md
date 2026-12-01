@@ -108,6 +108,10 @@ current; when your change sets or changes something future tickets must follow, 
   AS-0662: the same wall-style pull-in also keeps the eye out of bushes / low foliage (plants whose data has a `volume` [radius, height]; `SA.groundCoverPlan.foliageNear`
   -> `SA.camera.foliageBlockers` -> `clearPath`). It only applies when the wanted eye is lower than a bush top (steep ground keeps the eye ~0.6 m up); on open ground
   the eye is ~3 m up, nothing is in the list and the view is unchanged. Trees, rocks, props and animals still never move the camera.
+  AS-0663 (headless 1280x800 walks west into the bosque and east into the selva): the eye (3.2 m up) was inside oak, birch and jungle-tree crowns
+  (undersides 2.1-3.1 m). Fixed in the SCENE: those crowns (and the palm fronds) are now flat slabs whose underside is >= 4.2 m at size 1
+  (>= 3.3 m at the smallest planned size 0.8, above the eye), perch heights follow (oak 5.5, birch 5.6). `test/camera-canopy.test.js` pins it;
+  keep any new broad tree's underside above `SA.chaseCam.DEFAULTS.height` at size 0.8. Pines, firs and desert trees are narrow cones/low and are not covered.
   Tests: `test/chase-cam.test.js` (framing at 6 viewports, wall pull-in, ceiling/hill heights) and `test/camera-rig.test.js` (no input
   moves the camera). **Do not add camera behaviours, modes or framing effects.** If something is hard to see, fix the scene (move or
   shrink the thing), not the camera. Changing the numbers in `SA.chaseCam.DEFAULTS` is fine with those tests passing.

@@ -8348,7 +8348,7 @@
   // Canopy standing height + branch ring radius per tree kind (game/render/trees.js builds each; AS-0296 added the kinds after pine/jungle).
   var KINDS = {
     jungle: { height: 5.2, radius: 0.9 }, pine: { height: 3.2, radius: 0.55 },
-    oak: { height: 4.2, radius: 0.8 }, birch: { height: 3.8, radius: 0.6 },
+    oak: { height: 5.5, radius: 0.8 }, birch: { height: 5.6, radius: 0.6 },   // AS-0663: canopy undersides above the chase camera's eye (see game/render/trees.js)
     palm: { height: 5.0, radius: 0.55 }, kapok: { height: 5.8, radius: 1.0 },
     acacia: { height: 3.1, radius: 0.9 }, yucca: { height: 2.6, radius: 0.5 },
     snowpine: { height: 3.2, radius: 0.55 }, fir: { height: 4.6, radius: 0.5 },
@@ -9961,34 +9961,36 @@
       },
       jungle: function (t) {
         var L = leaf('jungle', t), g = shell('jungle', 3.4, 5.13, 1.5, L);
-        g.add(cyl(0.25, 0.4, 3.4, 6, solid('t1', TRUNK.brown), 1.7));
-        fol(g, blob(1.7, 0.7, L, 0, 4.1, 0));
+        g.add(cyl(0.25, 0.4, 4.5, 6, solid('t1', TRUNK.brown), 2.25));
+        fol(g, blob(1.7, 0.34, L, 0, 4.7, 0));
         return g;
       },
+      // AS-0663: the broad canopies (jungle, oak, birch) are flat slabs whose underside stays above the chase camera's eye (3.2 m up, SA.chaseCam;
+      // test/camera-canopy.test.js), so walking through the woods never puts the lens inside a crown. Perch heights follow the slab tops.
       oak: function (t) {
-        var L = leaf('oak', t), g = shell('oak', 2.0, 4.13, 1.0, L);
-        g.add(cyl(0.3, 0.45, 2.2, 6, solid('t2', TRUNK.dark), 1.1));
-        fol(g, blob(1.7, 0.85, L, 0, 3.3, 0)); fol(g, blob(1.1, 0.8, L, 0.9, 3.8, 0.4)); fol(g, blob(0.9, 0.8, L, -0.9, 3.6, -0.5));
+        var L = leaf('oak', t), g = shell('oak', 2.0, 5.43, 1.0, L);
+        g.add(cyl(0.3, 0.45, 4.8, 6, solid('t2', TRUNK.dark), 2.4));
+        fol(g, blob(1.7, 0.4, L, 0, 4.85, 0)); fol(g, blob(1.1, 0.4, L, 0.9, 5.05, 0.4)); fol(g, blob(0.9, 0.4, L, -0.9, 4.95, -0.5));
         return g;
       },
       birch: function (t) {
-        var L = leaf('birch', t), g = shell('birch', 2.4, 3.73, 0.8, L);
-        g.add(cyl(0.14, 0.22, 3.2, 6, solid('t3', TRUNK.birch), 1.6));
-        g.add(cyl(0.23, 0.23, 0.06, 6, solid('t4', '#3b3b3b'), 1.0)); g.add(cyl(0.18, 0.18, 0.06, 6, solid('t4', '#3b3b3b'), 2.0));   // dark bark bands
-        fol(g, blob(1.0, 1.25, L, 0, 3.7, 0)); fol(g, blob(0.7, 1.2, L, 0.35, 4.5, 0.15));
+        var L = leaf('birch', t), g = shell('birch', 2.4, 5.53, 0.8, L);
+        g.add(cyl(0.14, 0.22, 5.0, 6, solid('t3', TRUNK.birch), 2.5));
+        g.add(cyl(0.23, 0.23, 0.06, 6, solid('t4', '#3b3b3b'), 1.0)); g.add(cyl(0.18, 0.18, 0.06, 6, solid('t4', '#3b3b3b'), 2.0)); g.add(cyl(0.16, 0.16, 0.06, 6, solid('t4', '#3b3b3b'), 3.0));   // dark bark bands
+        fol(g, blob(1.0, 0.7, L, 0, 4.9, 0)); fol(g, blob(0.7, 0.6, L, 0.35, 5.2, 0.15));
         return g;
       },
       palm: function (t) {
         var L = leaf('palm', t), g = shell('palm', 4.2, 4.93, 0.9, L), tm = solid('t5', TRUNK.grey);
-        g.add(cyl(0.2, 0.3, 1.6, 6, tm, 0.8, 0, 0), cyl(0.17, 0.2, 1.6, 6, tm, 2.3, 0.15, 0), cyl(0.15, 0.17, 1.4, 6, tm, 3.7, 0.3, 0));
+        g.add(cyl(0.2, 0.3, 1.6, 6, tm, 0.8, 0, 0), cyl(0.17, 0.2, 1.6, 6, tm, 2.3, 0.15, 0), cyl(0.15, 0.17, 1.7, 6, tm, 3.85, 0.3, 0));   // AS-0663: fronds start at 4.85 (above the camera eye)
         for (var i = 0; i < 6; i++) {
-          var a = i * Math.PI / 3, f = cone(0.32, 2.0, 4, L, 4.55);
+          var a = i * Math.PI / 3, f = cone(0.32, 2.0, 4, L, 4.85);
           f.scale.z = 0.35;
           f.rotation.order = 'YZX'; f.rotation.y = -a; f.rotation.z = -1.25;   // a frond drooping outward from the crown
           f.position.x = 0.3 + Math.cos(a) * 0.8; f.position.z = Math.sin(a) * 0.8;
           fol(g, f);
         }
-        fol(g, blob(0.4, 1, solid('t6', '#5a4630'), 0.3, 4.4, 0));
+        fol(g, blob(0.4, 1, solid('t6', '#5a4630'), 0.3, 4.7, 0));
         return g;
       },
       kapok: function (t) {

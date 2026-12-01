@@ -1476,6 +1476,7 @@
  *   scale    [lo, hi] size multiplier range, 0.2 <= lo <= hi <= 3 (each plant gets its own seeded size)
  *   tints    [dark, mid, light] hex colours; each plant picks a seeded tone across them
  *   sway     wind bend in metres at the top of a unit-height shape, 0..0.4 (0 = stiff, like cacti)
+ *   volume   optional [radius, height] in metres of its body at scale 1 (AS-0662): the chase camera is kept out of it (SA.groundCoverPlan.foliageNear)
  */
 (function (root) {
   'use strict';
@@ -1498,25 +1499,27 @@
     }
     if (p.tints[0] === p.tints[2]) fail('tints', 'dark and light must differ so plants vary in colour');
     if (typeof p.sway !== 'number' || !(p.sway >= 0 && p.sway <= 0.4)) fail('sway', 'must be a number in [0, 0.4]');
+    var v = p.volume;
+    if (v !== undefined && (!Array.isArray(v) || v.length !== 2 || !(v[0] > 0 && v[0] <= 3 && v[1] > 0 && v[1] <= 4))) fail('volume', 'must be [radius, height] in metres, both > 0');
     if (p.solid !== undefined || p.radius !== undefined) fail('solid', 'plants are always soft; a blocking plant is decor (game/data/decor.js)');
   }
 
   SA.data.defineKind('plant', validatePlant);
   SA.data.register('plant', [
     // bosque: bushes and ferns
-    { id: 'arbusto', biome: 'bosque', family: 'bush', shape: 'bush', count: 260, scale: [0.7, 1.5], tints: ['#2f6a35', '#4a8f44', '#7cb35a'], sway: 0.04 },
-    { id: 'helecho', biome: 'bosque', family: 'fern', shape: 'fern', count: 700, scale: [0.7, 1.3], tints: ['#2c6b3a', '#3f8d4a', '#76b660'], sway: 0.12 },
+    { id: 'arbusto', biome: 'bosque', family: 'bush', shape: 'bush', count: 260, scale: [0.7, 1.5], tints: ['#2f6a35', '#4a8f44', '#7cb35a'], sway: 0.04, volume: [0.7, 0.75] },
+    { id: 'helecho', biome: 'bosque', family: 'fern', shape: 'fern', count: 700, scale: [0.7, 1.3], tints: ['#2c6b3a', '#3f8d4a', '#76b660'], sway: 0.12, volume: [0.5, 0.8] },
     // selva: big-leaf plants and vines
-    { id: 'hojagrande', biome: 'selva', family: 'bigleaf', shape: 'bigleaf', count: 420, scale: [0.8, 1.6], tints: ['#1f6a3a', '#2e9a4a', '#6cc25a'], sway: 0.1 },
-    { id: 'liana', biome: 'selva', family: 'vine', shape: 'vine', count: 360, scale: [0.8, 1.5], tints: ['#2a6b2a', '#4a9a3a', '#8ac04a'], sway: 0.1 },
+    { id: 'hojagrande', biome: 'selva', family: 'bigleaf', shape: 'bigleaf', count: 420, scale: [0.8, 1.6], tints: ['#1f6a3a', '#2e9a4a', '#6cc25a'], sway: 0.1, volume: [0.55, 1.0] },
+    { id: 'liana', biome: 'selva', family: 'vine', shape: 'vine', count: 360, scale: [0.8, 1.5], tints: ['#2a6b2a', '#4a9a3a', '#8ac04a'], sway: 0.1, volume: [0.35, 1.5] },
     // desierto: dry shrubs and three cactus shapes
-    { id: 'matorral', biome: 'desierto', family: 'shrub', shape: 'dryshrub', count: 320, scale: [0.7, 1.3], tints: ['#8a6a3a', '#b8935a', '#d9bd7e'], sway: 0.08 },
+    { id: 'matorral', biome: 'desierto', family: 'shrub', shape: 'dryshrub', count: 320, scale: [0.7, 1.3], tints: ['#8a6a3a', '#b8935a', '#d9bd7e'], sway: 0.08, volume: [0.55, 0.7] },
     { id: 'barril', biome: 'desierto', family: 'cactus', shape: 'barrel', count: 120, scale: [0.6, 1.3], tints: ['#3e7d44', '#59a050', '#8cc06a'], sway: 0 },
     { id: 'nopal', biome: 'desierto', family: 'cactus', shape: 'paddle', count: 110, scale: [0.7, 1.4], tints: ['#3a7a4a', '#55a060', '#86c07a'], sway: 0 },
     { id: 'columna', biome: 'desierto', family: 'cactus', shape: 'column', count: 90, scale: [0.6, 1.2], tints: ['#47864a', '#62a557', '#93c471'], sway: 0 },
     // montana: alpine flowers and low pines
     { id: 'floralpina', biome: 'montana', family: 'flower', shape: 'alpineflower', count: 520, scale: [0.7, 1.3], tints: ['#e8d8f4', '#f6e27a', '#ffffff'], sway: 0.1 },
-    { id: 'pinobajo', biome: 'montana', family: 'pine', shape: 'lowpine', count: 220, scale: [0.7, 1.4], tints: ['#1f5a44', '#2f7a58', '#5a9a74'], sway: 0.03 },
+    { id: 'pinobajo', biome: 'montana', family: 'pine', shape: 'lowpine', count: 220, scale: [0.7, 1.4], tints: ['#1f5a44', '#2f7a58', '#5a9a74'], sway: 0.03, volume: [0.55, 1.0] },
   ]);
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -4567,7 +4570,7 @@
     chaseDist: 13.4, chasePitch: 13.5, lookAhead: 7, lookY: 0.4, minBack: 2.4, followRate: 10, turnRate: 6, offsetDecay: 1.5,
     // AS-0399: every "closest the camera can get" value (minDist, minBack, minClear) is 20% larger than before (4 / 2 / 1.5).
     // Collision: the camera stays camMargin outside obstacle circles but never comes closer than minClear to the player.
-    camMargin: 0.6, wallMargin: 0.25, roomMargin: 0.4, ceilMargin: 0.5, minClear: 1.8, clearInRate: 14, clearOutRate: 2.5,
+    camMargin: 0.6, foliageMargin: 0.3, wallMargin: 0.25, roomMargin: 0.4, ceilMargin: 0.5, minClear: 1.8, clearInRate: 14, clearOutRate: 2.5,
   };
   var RAD = Math.PI / 180;
 
@@ -4729,6 +4732,19 @@
     return Math.min(kept, wallClear(px, pz, ux, uz, full, walls, o));
   }
 
+  /** AS-0662: the bushes / low foliage ([x, z, r, topY] volumes, SA.groundCoverPlan.foliageNear) the camera at `eye` ({ y } absolute) could
+   * end up inside: those whose top is above the eye (plus foliageMargin). Returns plain [x, z, r] circles for clearPath. Plants are soft for
+   * the player, so they are not in SA.blocking; a camera 3 m up on flat ground clears them all, so this only bites on slopes and in thick cover. */
+  function foliageBlockers(eye, volumes, o) {
+    o = o || DEFAULTS;
+    var ey = finite(eye && eye.y, Infinity), m = finite(o.foliageMargin, 0.3), out = [], list = volumes || [];
+    for (var i = 0; i < list.length; i++) {
+      var v = list[i];
+      if (v && finite(v[3], -Infinity) + m > ey) out.push([v[0], v[1], v[2]]);
+    }
+    return out;
+  }
+
   /** AS-0429: how far along the ray (px, pz) + t*(ux, uz) the camera may go before it would be through a solid wall box
    * ({ x0, x1, z0, z1 } list), wallMargin short of the face. Unlike circles this has NO minClear floor: a camera swung at a wall
    * from close in is pulled toward the player instead of ending up outside the building. A player already inside a box is skipped. */
@@ -4816,7 +4832,7 @@
   }
 
   SA.camera = {
-    inRoom: inRoom, roomClear: roomClear, roomHeight: roomHeight, viewPitch: viewPitch, chasePosition: chasePosition, pulledHeight: pulledHeight, clearPath: clearPath, easeClearance: easeClearance,
+    foliageBlockers: foliageBlockers, inRoom: inRoom, roomClear: roomClear, roomHeight: roomHeight, viewPitch: viewPitch, chasePosition: chasePosition, pulledHeight: pulledHeight, clearPath: clearPath, easeClearance: easeClearance,
     easeAngle: easeAngle, chaseTarget: chaseTarget, chaseStart: chaseStart, chaseFollow: chaseFollow, decayOffset: decayOffset,
     DEFAULTS: DEFAULTS, clampState: clampState, worldPerPixel: worldPerPixel, panByPixels: panByPixels,
     orbitByPixels: orbitByPixels, orbitByKeys: orbitByKeys, clampOrbit: clampOrbit,
@@ -7768,6 +7784,7 @@
  *   SA.groundCoverPlan.NEAR / nearScale(dist, band) / fadeAt(x, z, px, pz, cx?, cz?)   AS-0575: the near-fade. Cover within NEAR.player.hide of the
  *       player or NEAR.camera.hide of the camera is hidden, growing smoothly to full size at `full` (0..1 factor), so tall blades and leaves never
  *       cover the avatar's legs or the lens. The renderer applies it whenever it refills the pools.
+ *   SA.groundCoverPlan.foliageNear(px, pz, radius) -> [[x, z, r, topY], ...] bushes / low foliage (plants with a `volume`) near a point. AS-0662.
  * Ground cover is soft: it is never an obstacle (SA.blocking and the decor list never see it). game/render/ground-cover.js draws it.
  */
 (function (root) {
@@ -7926,6 +7943,35 @@
   /** Instances the renderer reserves for one pool: grass is a fixed 1400; a plant gets ~45% of its entries (about 3x what select() ever returns). */
   function poolSize(kind, entryCount) { return kind === 'grass' ? 1400 : Math.ceil(entryCount * 0.45) + 32; }
 
+  var foliageCells = null;   // AS-0662: the bushes and low foliage with a data `volume`, bucketed by CELL; built once on first use
+
+  function foliageIndex() {
+    if (foliageCells) return foliageCells;
+    var vols = {}, cells = {};
+    plants().forEach(function (p) { if (p.volume) vols[p.id] = p.volume; });
+    plan().forEach(function (e) {
+      var v = e.plant && vols[e.plant];
+      if (!v) return;
+      var key = Math.floor(e.x / CELL) + ',' + Math.floor(e.z / CELL);
+      (cells[key] = cells[key] || []).push([e.x, e.z, v[0] * e.scale, e.y + v[1] * e.scale]);
+    });
+    foliageCells = cells;
+    return cells;
+  }
+
+  /** AS-0662: bush / low-foliage volumes within `radius` of (px, pz), as [x, z, radius, topY] (topY = absolute height of the top). Plants are
+   * soft for the player, but the chase camera must never sit inside one (SA.camera.foliageBlockers). Seed-7 plan, the one the renderer draws. */
+  function foliageNear(px, pz, radius) {
+    var cells = foliageIndex(), out = [], r = Math.max(0, radius || 0);
+    for (var cx = Math.floor((px - r) / CELL); cx <= Math.floor((px + r) / CELL); cx++) {
+      for (var cz = Math.floor((pz - r) / CELL); cz <= Math.floor((pz + r) / CELL); cz++) {
+        var cell = cells[cx + ',' + cz] || [];
+        for (var i = 0; i < cell.length; i++) if (Math.hypot(cell[i][0] - px, cell[i][1] - pz) <= r) out.push(cell[i]);
+      }
+    }
+    return out;
+  }
+
   // AS-0575: nothing tall close to the avatar or the lens (data constants, metres). The camera sits ~3 m up, so its band is wider.
   var NEAR = { player: { hide: 1.4, full: 3.6 }, camera: { hide: 2.0, full: 4.5 } };
 
@@ -7945,7 +7991,7 @@
     return f;
   }
 
-  SA.groundCoverPlan = { NEAR: NEAR, nearScale: nearScale, fadeAt: fadeAt, poolSize: poolSize, RULES: RULES, CELL: CELL, plants: plants, palette: palette, plan: plan, solidDecor: solidDecor, makeGrid: makeGrid, select: select };
+  SA.groundCoverPlan = { foliageNear: foliageNear, NEAR: NEAR, nearScale: nearScale, fadeAt: fadeAt, poolSize: poolSize, RULES: RULES, CELL: CELL, plants: plants, palette: palette, plan: plan, solidDecor: solidDecor, makeGrid: makeGrid, select: select };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -13078,14 +13124,21 @@
       camera.position.set(v.eye.x, v.eye.y, v.eye.z);
       camera.lookAt(v.look.x, v.look.y, v.look.z);
     }
-    // Share of the full distance the camera may keep: only the station's walls (and its room, from inside) pull it in. Trees, rocks,
-    // props and animals never move the camera (Jason 2026-11-30: one constant view).
+    // AS-0662: bushes and low foliage the wanted eye would sit inside (a slope keeps the eye only ~0.6 m over the ground, bushes are ~1 m
+    // tall). Same pull-in as a wall (the height rises, the avatar stays framed); on open ground the eye is ~3 m up and this is empty.
+    function foliageInWay(want) {
+      if (!SA.groundCoverPlan || !SA.groundCoverPlan.foliageNear || !C.foliageBlockers) return [];
+      var ey = SA.map.cameraHeight(camY + CC.DEFAULTS.height, want.x, want.z, undefined, player.y);
+      return C.foliageBlockers({ y: ey }, SA.groundCoverPlan.foliageNear(player.x, player.z, CC.DEFAULTS.back + 3));
+    }
+    // Share of the full distance the camera may keep: the station's walls (and its room, from inside) and bushes it would sit inside pull
+    // it in. Trees, rocks, props and animals never move the camera (Jason 2026-11-30: one constant view).
     function wallKeep() {
-      if (player.climb || !SA.station || !SA.station.layout) return 1;
-      var full = CC.DEFAULTS.back, y = camYaw * Math.PI / 180;
+      if (player.climb) return 1;
+      var full = CC.DEFAULTS.back, y = camYaw * Math.PI / 180, st = SA.station && SA.station.layout ? SA.station : null;
       var want = { x: player.x + Math.sin(y) * full, z: player.z + Math.cos(y) * full };
-      var k = C.clearPath(player, want, [], null, SA.station.layout().walls) / full;
-      if (SA.station.room && C.inRoom(player, SA.station.room())) k = Math.min(k, C.roomClear(player, want, SA.station.room()) / full);
+      var k = C.clearPath(player, want, foliageInWay(want), null, st ? st.layout().walls : []) / full;
+      if (st && st.room && C.inRoom(player, st.room())) k = Math.min(k, C.roomClear(player, want, SA.station.room()) / full);
       return isFinite(k) ? Math.max(0, Math.min(1, k)) : 1;
     }
     // The current view in SA.camera orbit-state form, measured from the avatar's (eased) feet height camY: SA.camera.position(s) is the eye

@@ -20,7 +20,7 @@
     chaseDist: 13.4, chasePitch: 13.5, lookAhead: 7, lookY: 0.4, minBack: 2.4, followRate: 10, turnRate: 6, offsetDecay: 1.5,
     // AS-0399: every "closest the camera can get" value (minDist, minBack, minClear) is 20% larger than before (4 / 2 / 1.5).
     // Collision: the camera stays camMargin outside obstacle circles but never comes closer than minClear to the player.
-    camMargin: 0.6, wallMargin: 0.25, roomMargin: 0.4, ceilMargin: 0.5, minClear: 1.8, clearInRate: 14, clearOutRate: 2.5,
+    camMargin: 0.6, foliageMargin: 0.3, wallMargin: 0.25, roomMargin: 0.4, ceilMargin: 0.5, minClear: 1.8, clearInRate: 14, clearOutRate: 2.5,
   };
   var RAD = Math.PI / 180;
 
@@ -182,6 +182,19 @@
     return Math.min(kept, wallClear(px, pz, ux, uz, full, walls, o));
   }
 
+  /** AS-0662: the bushes / low foliage ([x, z, r, topY] volumes, SA.groundCoverPlan.foliageNear) the camera at `eye` ({ y } absolute) could
+   * end up inside: those whose top is above the eye (plus foliageMargin). Returns plain [x, z, r] circles for clearPath. Plants are soft for
+   * the player, so they are not in SA.blocking; a camera 3 m up on flat ground clears them all, so this only bites on slopes and in thick cover. */
+  function foliageBlockers(eye, volumes, o) {
+    o = o || DEFAULTS;
+    var ey = finite(eye && eye.y, Infinity), m = finite(o.foliageMargin, 0.3), out = [], list = volumes || [];
+    for (var i = 0; i < list.length; i++) {
+      var v = list[i];
+      if (v && finite(v[3], -Infinity) + m > ey) out.push([v[0], v[1], v[2]]);
+    }
+    return out;
+  }
+
   /** AS-0429: how far along the ray (px, pz) + t*(ux, uz) the camera may go before it would be through a solid wall box
    * ({ x0, x1, z0, z1 } list), wallMargin short of the face. Unlike circles this has NO minClear floor: a camera swung at a wall
    * from close in is pulled toward the player instead of ending up outside the building. A player already inside a box is skipped. */
@@ -269,7 +282,7 @@
   }
 
   SA.camera = {
-    inRoom: inRoom, roomClear: roomClear, roomHeight: roomHeight, viewPitch: viewPitch, chasePosition: chasePosition, pulledHeight: pulledHeight, clearPath: clearPath, easeClearance: easeClearance,
+    foliageBlockers: foliageBlockers, inRoom: inRoom, roomClear: roomClear, roomHeight: roomHeight, viewPitch: viewPitch, chasePosition: chasePosition, pulledHeight: pulledHeight, clearPath: clearPath, easeClearance: easeClearance,
     easeAngle: easeAngle, chaseTarget: chaseTarget, chaseStart: chaseStart, chaseFollow: chaseFollow, decayOffset: decayOffset,
     DEFAULTS: DEFAULTS, clampState: clampState, worldPerPixel: worldPerPixel, panByPixels: panByPixels,
     orbitByPixels: orbitByPixels, orbitByKeys: orbitByKeys, clampOrbit: clampOrbit,

@@ -105,6 +105,9 @@ current; when your change sets or changes something future tickets must follow, 
   corrections are safety ones: never under the terrain or inside a peak, never through the station's walls or ceiling (`clearPath` with
   the wall boxes, `roomClear`, `roomHeight`). Pinned close by a station wall the camera rises instead (`SA.chaseCam.heightFor`: same distance
   to the avatar, looking down more steeply, capped under the ceiling); the tilt is recomputed from the corrected position, so the whole avatar stays on screen.
+  AS-0662: the same wall-style pull-in also keeps the eye out of bushes / low foliage (plants whose data has a `volume` [radius, height]; `SA.groundCoverPlan.foliageNear`
+  -> `SA.camera.foliageBlockers` -> `clearPath`). It only applies when the wanted eye is lower than a bush top (steep ground keeps the eye ~0.6 m up); on open ground
+  the eye is ~3 m up, nothing is in the list and the view is unchanged. Trees, rocks, props and animals still never move the camera.
   Tests: `test/chase-cam.test.js` (framing at 6 viewports, wall pull-in, ceiling/hill heights) and `test/camera-rig.test.js` (no input
   moves the camera). **Do not add camera behaviours, modes or framing effects.** If something is hard to see, fix the scene (move or
   shrink the thing), not the camera. Changing the numbers in `SA.chaseCam.DEFAULTS` is fine with those tests passing.

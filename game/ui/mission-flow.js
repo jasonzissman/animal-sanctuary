@@ -80,7 +80,10 @@
     function animalName(id) { var v = SA.vocab && SA.vocab.get('animal:' + id); return v ? v.es : ''; }
     function react(id, name) { if (fx && fx.play) fx.play(id, name); }
 
+    // AS-0660: one part.tap per real animal choice (the find step, the photo step); care.js reports its own part picks, never both.
+    // A tool in hand (brush, bottle...) is not a choice: only empty hands or la cámara report.
     function trackTap(p, correct) {
+      if (p.item && p.item !== 'camara') return;
       var part = String(p.part || 'cuerpo');
       if (SA.stats && SA.stats.recordTap) SA.stats.recordTap(part, correct);
       try { if (root.SAT && root.SAT.track) root.SAT.track('part.tap', { part: part, correct: correct }); } catch (e) { /* telemetry never breaks play */ }
@@ -234,7 +237,7 @@
       var m = cur();
       if (!p.shutter) sfx('shutter');           // a shutter shot (SA.photoShutter) already clicked
       var res = SA.photo.take(mission, p);      // also saves the photo (save.photos) and dates its album page
-      trackTap(p, res.status === 'correct');
+      if (res.status !== 'early') trackTap(p, res.status === 'correct');      // 'early' = the right animal, its help isn't done yet: not a wrong pick
       if (res.status === 'correct') {
         unpin();                        // the mission is complete: the animal wanders again
         levelCue(res.levelChange);

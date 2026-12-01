@@ -99,9 +99,16 @@
     } });
     var avatar = SA.render.createAvatar(THREE, options && options.avatar);
     scene.add(avatar.group);
-    // AS-0666: the scientist is not drawn while she is at the camera or right behind the avatar (her head and outline would poke over the avatar / hotbar).
+    // AS-0666: the scientist is not drawn only while she is at the camera (her head would fill a corner over the hotbar); walking up to her she stays drawn.
+    // Her yellow Use rim alone is dropped while she stands right behind the avatar's head (it read as a second head with a ring). `outline` is declared below.
     function cullScientist() {
-      if (scientist && SA.npcCull) scientist.group.visible = !SA.npcCull.hidden(camera.position, rig.getPlayer(), SA.npc.scientist());
+      if (!scientist || !SA.npcCull) return;
+      var cam = camera.position, pl = rig.getPlayer(), post = SA.npc.scientist();
+      scientist.group.visible = !SA.npcCull.hidden(cam, pl, post);
+      if (outline && outline.material) {   // the rim material is shared, so only drop it while HER rim is the one showing
+        var tg = spaceUse && spaceUse.target ? spaceUse.target() : null;
+        outline.material.visible = !(tg && tg.kind === 'npc' && tg.ref && tg.ref.id === 'scientist' && SA.npcCull.outlineHidden(cam, pl, post));
+      }
     }
     // The equipped item (SA.inventory) shows as a small model in the avatar's right hand; it swaps as the equipped item changes.
     var handItem = SA.render.createHandItem ? SA.render.createHandItem(THREE, { hand: avatar.parts.armR }) : null;

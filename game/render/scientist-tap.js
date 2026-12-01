@@ -17,7 +17,7 @@
 
     function hitsScientist(x, y) {
       var r = canvas.getBoundingClientRect();
-      if (!node || !r.width || !r.height) return false;
+      if (!node || node.visible === false || !r.width || !r.height) return false;   // AS-0666: a culled (not drawn) scientist is not tappable
       ndc.set(((x - r.left) / r.width) * 2 - 1, -(((y - r.top) / r.height) * 2 - 1));
       raycaster.setFromCamera(ndc, camera);
       var hit = raycaster.intersectObject(node, true)[0];

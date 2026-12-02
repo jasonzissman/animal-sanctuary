@@ -113,9 +113,14 @@ current; when your change sets or changes something future tickets must follow, 
   AS-0666: the one thing that is NOT camera-moved is the station scientist (`game/npc-cull.js`, pure; `scene.js cullScientist`): `SA.npcCull.hidden` un-draws her only while she is
   under 3.5 m from the camera (her head would fill a corner over the hotbar; her tap volume is then ignored too), and `outlineHidden` drops only her yellow Use rim while she stands just
   behind the avatar's head on the sight line (it read as a second head with a ring). Walking straight up to her she stays drawn and talkable.
-  AS-0662: the same wall-style pull-in also keeps the eye out of bushes / low foliage (plants whose data has a `volume` [radius, height]; `SA.groundCoverPlan.foliageNear`
-  -> `SA.camera.foliageBlockers` -> `clearPath`). It only applies when the wanted eye is lower than a bush top (steep ground keeps the eye ~0.6 m up); on open ground
-  the eye is ~3 m up, nothing is in the list and the view is unchanged. Trees, rocks, props and animals still never move the camera.
+  AS-0662 (changed by AS-0677): the eye is kept out of bushes / low foliage (plants whose data has a `volume` [radius, height]; `SA.groundCoverPlan.foliageNear`
+  -> `SA.camera.foliageLift`) by LIFTING it just over the bush top (at most 1.2 m above the normal eye), never by pulling the camera in. The first version pulled in like a
+  wall, which raised the eye toward the 8.6 m slant height almost over the avatar (a ~60 degree dip, no horizon: the AS-0677 playtest shot). On open ground the eye is ~3 m up and the view is unchanged.
+  Trees, rocks, props and animals still never move the camera.
+  AS-0677 (**standing preference, repeated: AS-0393, AS-0402, AS-0531, AS-0659): the camera stays level and the horizon stays visible while walking.** Outside the station
+  wall pull-in, `SA.chaseCam.axisDip` caps the view axis at `MAX_DIP` (18 deg; the vertical half-fov is 22.5) when the eye is lifted by terrain, a drop, water edge or peak,
+  relaxing only as far as needed to keep the feet on screen (a very high mountain lift). Only a station wall pull-in (k < 1, inside the room) is exempt, because the avatar must
+  stay framed there. Never pull the camera in (raise it) for anything soft (foliage, trees, props, animals). Pinned by `test/camera-pitch-clamp.test.js` and `test/camera-rig-foliage.test.js`.
   AS-0663 (headless 1280x800 walks west into the bosque and east into the selva): the eye (3.2 m up) was inside oak, birch and jungle-tree crowns
   (undersides 2.1-3.1 m). Fixed in the SCENE: those crowns (and the palm fronds) are now flat slabs whose underside is >= 4.2 m at size 1
   (>= 3.3 m at the smallest planned size 0.8, above the eye), perch heights follow (oak 5.5, birch 5.6). `test/camera-canopy.test.js` pins it;

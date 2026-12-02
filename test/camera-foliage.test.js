@@ -2,39 +2,34 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
 
-// AS-0662: the chase camera is never left inside a bush / low foliage volume. Plants are soft for the player, so they are not in SA.blocking;
-// the camera gets them through SA.groundCoverPlan.foliageNear (data `volume`) and SA.camera.foliageBlockers -> clearPath.
+// AS-0662 / AS-0677: the chase camera is never left inside a bush / low foliage volume. Plants are soft for the player, so they are not in
+// SA.blocking; the camera gets them through SA.groundCoverPlan.foliageNear (data `volume`) and SA.camera.foliageLift (a bounded eye lift:
+// pulling the camera in raised it to a near top-down shot).
 const SA = loadGame(['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/decor.js', 'game/data/plants.js',
   'game/map.js', 'game/peaks.js', 'game/save.js', 'game/station.js', 'game/player.js', 'game/decor-plan.js', 'game/ground-cover-plan.js', 'game/camera.js']);
 const C = SA.camera;
 const G = SA.groundCoverPlan;
 const plain = (o) => JSON.parse(JSON.stringify(o));   // arrays made inside the vm are from another realm: compare plain copies
-const player = { x: 0, z: 0 };
-const want = { x: 0, z: 8 };   // the camera wants to sit 8 m behind (south of) the player
 
-test('a bush between the player and the wanted camera spot pulls the camera in short of it', () => {
-  const bush = [0, 5, 0.7, 1.1];   // x, z, radius, top (1.1 m up)
-  const blockers = C.foliageBlockers({ y: 0.6 }, [bush]);   // an eye on a slope, 0.6 m up: inside the bush's height band
-  assert.deepEqual(plain(blockers), [[0, 5, 0.7]]);
-  const d = C.clearPath(player, want, blockers);
-  assert.ok(d < 5 - 0.7, `camera stops short of the bush: ${d}`);
-  assert.ok(d >= C.DEFAULTS.minClear, 'but never closer than minClear');
-  assert.ok(Math.abs(d - (5 - 0.7 - C.DEFAULTS.camMargin)) < 1e-9, `just outside it with the margin: ${d}`);
+test('an eye standing over a bush is lifted just above its top; the lift never exceeds the ceiling', () => {
+  const bush = [0, 8, 0.7, 1.1];   // x, z, radius, top (1.1 m up)
+  const lifted = C.foliageLift({ x: 0, y: 0.6, z: 8 }, [bush], 5);   // an eye on a slope, 0.6 m up: inside the bush's height band
+  assert.ok(Math.abs(lifted - (1.1 + C.DEFAULTS.foliageMargin)) < 1e-9, `just over the top: ${lifted}`);
+  assert.equal(C.foliageLift({ x: 0, y: 0.6, z: 8 }, [[0, 8, 0.7, 50]], 2), 2, 'a huge volume only lifts to the ceiling');
+  assert.equal(C.foliageLift({ x: 0, y: 3, z: 8 }, [[0, 8, 0.7, 50]], 2), 3, 'an eye already above the ceiling is never lowered');
 });
 
-test('a camera high above the foliage (open ground, ~3 m up) is untouched: framing unchanged', () => {
-  const bush = [0, 5, 0.7, 1.1];
-  assert.deepEqual(plain(C.foliageBlockers({ y: 3.2 }, [bush])), []);
-  assert.equal(C.clearPath(player, want, C.foliageBlockers({ y: 3.2 }, [bush])), 8);
-  assert.equal(C.clearPath(player, want, C.foliageBlockers({ y: 3.2 }, [])), 8);
+test('a camera high above the foliage (open ground, ~3 m up), or beside it, is untouched: framing unchanged', () => {
+  const bush = [0, 8, 0.7, 1.1];
+  assert.equal(C.foliageLift({ x: 0, y: 3.2, z: 8 }, [bush], 5), 3.2);
+  assert.equal(C.foliageLift({ x: 4, y: 0.6, z: 8 }, [bush], 5), 0.6, 'a bush off to the side');
+  assert.equal(C.foliageLift({ x: 0, y: 0.6, z: 8 }, [], 5), 0.6);
 });
 
-test('bushes off to the side or behind the player do not move the camera; junk is ignored', () => {
-  const side = [4, 5, 0.7, 1.1], behind = [0, -5, 0.7, 1.1];
-  assert.equal(C.clearPath(player, want, C.foliageBlockers({ y: 0.6 }, [side, behind])), 8);
-  assert.deepEqual(plain(C.foliageBlockers({ y: 0.6 }, null)), []);
-  assert.deepEqual(plain(C.foliageBlockers(null, [[0, 5, 0.7, 1.1]])), []);
-  assert.deepEqual(plain(C.foliageBlockers({ y: 0.6 }, [null, [0, 5, 0.7, NaN]])), []);
+test('junk is ignored', () => {
+  assert.equal(C.foliageLift({ x: 0, y: 0.6, z: 8 }, null, 5), 0.6);
+  assert.ok(Number.isNaN(C.foliageLift(null, [[0, 8, 0.7, 1.1]], 5)));
+  assert.equal(C.foliageLift({ x: 0, y: 0.6, z: 8 }, [null, [0, 8, 0.7, NaN]], 5), 0.6);
 });
 
 test('the data marks the bosque bush and low foliage with a volume; flowers stay out', () => {
@@ -58,10 +53,9 @@ test('foliageNear lists the planned bushes around a point, sized by their placed
   assert.deepEqual(plain(G.foliageNear(1e5, 1e5, 5)), [], 'far outside the map there is nothing');
 });
 
-test('in the real plan, a low camera looking back through bosque cover is stopped before every bush on its line', () => {
+test('in the real plan, a low eye over bosque cover is lifted above the bush it stands in', () => {
   const entry = G.plan().find((e) => e.plant === 'arbusto');
-  const p = { x: entry.x, z: entry.z - 6 }, w = { x: entry.x, z: entry.z + 2 };   // the bush sits between the player and the camera
-  const blockers = C.foliageBlockers({ y: entry.y + 0.6 }, G.foliageNear(p.x, p.z, 12));
-  const d = C.clearPath(p, w, blockers);
-  assert.ok(d < 8, `pulled in: ${d}`);
+  const vols = G.foliageNear(entry.x, entry.z, 3);
+  const y = C.foliageLift({ x: entry.x, y: entry.y + 0.2, z: entry.z }, vols, entry.y + 5);
+  assert.ok(y > entry.y + 0.2, `lifted: ${y}`);
 });

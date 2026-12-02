@@ -62,6 +62,7 @@
     function view() {
       var e = CC.pose(player, camYaw, camY, baseFov, null, wallK).eye;
       var py = SA.map.cameraHeight(e.y, e.x, e.z, undefined, player.y);   // never under the terrain (player.y: a bridge deck is the floor, AS-0305)
+      py = foliageLift(e, py);
       if (SA.station && SA.station.room && !player.climb) py = C.roomHeight(py, player, SA.station.room());   // below the station ceiling (AS-0519)
       if (SA.peaks && SA.peaks.cameraY) py = SA.peaks.cameraY(e.x, py, e.z, player.x, (player.y || 0) + 1, player.z, 0.4);   // never inside a peak (AS-0214)
       return CC.pose(player, camYaw, camY, baseFov, null, wallK, py - camY);   // re-aimed from the safe height: the avatar stays framed
@@ -71,15 +72,16 @@
       camera.position.set(v.eye.x, v.eye.y, v.eye.z);
       camera.lookAt(v.look.x, v.look.y, v.look.z);
     }
-    // AS-0662: bushes and low foliage the wanted eye would sit inside (a slope keeps the eye only ~0.6 m over the ground, bushes are ~1 m
-    // tall). Same pull-in as a wall (the height rises, the avatar stays framed); on open ground the eye is ~3 m up and this is empty.
-    function foliageInWay(want) {
-      if (!SA.groundCoverPlan || !SA.groundCoverPlan.foliageNear || !C.foliageBlockers) return [];
-      var ey = SA.map.cameraHeight(camY + CC.DEFAULTS.height, want.x, want.z, undefined, player.y);
-      return C.foliageBlockers({ y: ey }, SA.groundCoverPlan.foliageNear(player.x, player.z, CC.DEFAULTS.back + 3));
+    // AS-0662 / AS-0677: bushes and low foliage the eye would sit inside (a slope keeps the eye only ~0.6 m over the ground, bushes are ~1 m
+    // tall). The eye is lifted just over them by at most FOLIAGE_LIFT m, at the SAME distance: pulling it in (as for a wall) raised it toward
+    // a near top-down shot with no horizon. On open ground the eye is ~3 m up and nothing changes.
+    var FOLIAGE_LIFT = 1.2;
+    function foliageLift(eye, y) {
+      if (!SA.groundCoverPlan || !SA.groundCoverPlan.foliageNear || !C.foliageLift) return y;
+      return C.foliageLift({ x: eye.x, y: y, z: eye.z }, SA.groundCoverPlan.foliageNear(eye.x, eye.z, 3), camY + CC.DEFAULTS.height + FOLIAGE_LIFT);
     }
-    // Share of the full distance the camera may keep: the station's walls (and its room, from inside) and bushes it would sit inside pull
-    // it in. Trees, rocks, props and animals never move the camera (Jason 2026-11-30: one constant view).
+    // Share of the full distance the camera may keep: the station's walls (and its room, from inside) pull it in. Bushes only lift it a
+    // little (foliageLift); trees, rocks, props and animals never move the camera (Jason 2026-11-30: one constant view).
     // forceOpen: the keep as if the wanted spot were out the open front (AS-0672: the ceiling for the eased front close). frontOpenNow
     // records whether the front is open for the real wanted spot.
     function wallKeep(forceOpen) {
@@ -90,7 +92,7 @@
       var open = inside && C.frontOpen(want, room);
       if (!forceOpen) frontOpenNow = open;
       if (inside && (open || forceOpen)) walls = C.withoutFront(walls, room);   // AS-0670: the front wall is see-through: the camera may sit out the door
-      var k = C.clearPath(player, want, foliageInWay(want), null, walls) / full;
+      var k = C.clearPath(player, want, null, null, walls) / full;
       if (inside) k = Math.min(k, C.roomClear(player, want, room, null, forceOpen) / full);
       return isFinite(k) ? Math.max(0, Math.min(1, k)) : 1;
     }

@@ -237,7 +237,9 @@
       var m = cur();
       if (!p.shutter) sfx('shutter');           // a shutter shot (SA.photoShutter) already clicked
       var res = SA.photo.take(mission, p);      // also saves the photo (save.photos) and dates its album page
-      if (res.status !== 'early') trackTap(p, res.status === 'correct');      // 'early' = the right animal, its help isn't done yet: not a wrong pick
+      // AS-0674: only the photo step asks for a photo. 'early' = the right animal, its help isn't done yet; a shot of any animal while the
+      // help task is still open (step 'help') answers no question either: neither is a wrong pick (the miss and the nudge still happen).
+      if (res.status !== 'early' && (res.status === 'correct' || res.step === 'photo')) trackTap(p, res.status === 'correct');
       if (res.status === 'correct') {
         unpin();                        // the mission is complete: the animal wanders again
         levelCue(res.levelChange);

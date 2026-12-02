@@ -194,13 +194,13 @@
       }
       guideNeeds.length = n;
       var sv = SA.save.get(), busy = !!(SA.missions && SA.missions.active && SA.missions.active()) || SA.picking.isPaused() || !!(SA.station && SA.station.isOpen && SA.station.isOpen());
-      guideRes = guide.update(dt, { player: stage.rig.getPlayer(), needs: guideNeeds, busy: busy,
+      guideRes = guide.update(dt, { player: stage.rig.getPlayer(), needs: guideNeeds, busy: busy, board: !!(SA.boardCue && SA.boardCue.active()),
         done: ((sv.rounds && sv.rounds.completed) || 0) + ((sv.missions && sv.missions.completions) || 0) });
       if (guideRes.speak) guideSay = true;
       if (guideSay && guideRes.active && !(SA.audio && SA.audio.speaking && SA.audio.speaking())) {      // wait for the greeting / a spoken line to end
         guideSay = false;
         try { SA.audio.say(guideRes.key); } catch (e) { /* the arrow still guides */ }
-        try { if (ctl && ctl.toast) ctl.toast(SA.guide.ICON + ' ' + guideRes.es); } catch (e) { /* no toast */ }
+        try { if (ctl && ctl.toast) ctl.toast((guideRes.board ? '📋' : SA.guide.ICON) + ' ' + guideRes.es); } catch (e) { /* no toast */ }
       }
     }
     var compass = null;

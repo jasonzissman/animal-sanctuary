@@ -70,6 +70,33 @@ test('with no open need the guide offers nothing, so the board cue stays the fal
   assert.deepEqual([r.active, r.target, r.speak], [false, null, false]);
 });
 
+test('AS-0675: no needy animal but a mission left to start: speaks the board phrase once, the board cue keeps the arrow', () => {
+  const SA = load(), events = [], g = SA.guide.create({ track: (t, f) => events.push({ t, ...f }) });
+  const v = SA.vocab.get(SA.guide.BOARD_KEY);
+  assert.ok(v && v.es.split(/\s+/).length <= 6, 'short Spanish phrase');
+  const clips = fs.readFileSync('game/data/voice-clips.js', 'utf8');
+  assert.ok(clips.includes('"' + SA.guide.BOARD_KEY + '"'), 'it has a voice clip');
+  const r = g.update(0.016, input({ needs: [], board: true }));
+  assert.deepEqual([r.active, r.board, r.target, r.speak, r.key], [true, true, null, true, SA.guide.BOARD_KEY]);
+  assert.equal(r.es, v.es);
+  const r2 = g.update(0.016, input({ needs: [], board: true }));
+  assert.deepEqual([r2.active, r2.board, r2.speak], [true, true, false], 'spoken once');
+  assert.equal(events[0].animalId, 'board');
+});
+
+test('AS-0675: after a finished round the board phrase is offered again at once; an animal in need wins over it', () => {
+  const SA = load(), g = SA.guide.create({ track: () => {} });
+  g.update(0.1, input({ needs: [], board: true }));
+  g.update(SA.guide.FIRST_S + 5, input({ needs: [], board: true }));
+  assert.equal(g.update(0.1, input({ needs: [], board: true })).active, false, 'quiet after the window');
+  const r = g.update(0.1, input({ needs: [], board: true, done: 1 }));
+  assert.deepEqual([r.active, r.board, r.speak], [true, true, true]);
+  const h = g.update(0.1, input({ board: true, done: 1 }));
+  assert.equal(h.board, undefined);
+  assert.equal(h.target.role, 'help');
+  assert.equal(g.update(0.1, input({ needs: [], board: false, done: 1 })).active, false, 'no board cue, no need: nothing');
+});
+
 test('index.html and the manifest load guide.js after home-cue.js', () => {
   const html = fs.readFileSync('index.html', 'utf8'), man = fs.readFileSync('game/manifest.js', 'utf8');
   assert.ok(html.indexOf('game/guide.js') > html.indexOf('game/home-cue.js'));

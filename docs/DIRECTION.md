@@ -141,6 +141,9 @@ current; when your change sets or changes something future tickets must follow, 
   station (and outside the room) the wall material goes see-through (opacity 0.25, no depth write) when that exceeds ~20-25%, and is eased back to
   opaque beyond 7 m (`render/station.js` `userData.wallFade.update`, called from `scene.js` after the rig). Pinned across headings 0..2pi by
   `test/station-wall-fade.test.js` (shared ray oracle `test/helpers/wall-cover.js`). Any new wall / big solid near the walkable area must do the same.
+  AS-0678 (the yellow wall outline): the station is also a climbable `building` target, so walking near it made it the Space target and the one
+  yellow rim (`render/target-outline.js`) wrapped every wall box (shells are opaque and ignore the wall fade). `SA.render.targetOutline.outlinable`
+  now refuses `building` targets: the station never gets the rim (Space still climbs it). Pinned in `test/target-outline.test.js`.
   Tests: `test/chase-cam.test.js` (framing at 6 viewports, wall pull-in, ceiling/hill heights) and `test/camera-rig.test.js` (no input
   moves the camera).
   AS-0667 (headless playtest after AS-0665, 1280x800 + 800x450 Chrome, real game, `browser-shot.js` with arrow-key holds). **Spawn:** the greeting card

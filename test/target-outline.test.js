@@ -97,3 +97,21 @@ test('no target node means no outline, and missing getTarget is safe', () => {
   o2.update(0.016);
   assert.equal(o2.active(), false);
 });
+
+test('AS-0678: the station building is never outlined (no yellow shell on the walls); peaks and others still are', () => {
+  const T = SA.render.targetOutline;
+  assert.equal(T.outlinable({ kind: 'tree', ref: { kind: 'building', id: 'station' } }), false);
+  assert.equal(T.outlinable({ kind: 'tree', ref: { kind: 'peak' } }), true);
+  assert.equal(T.outlinable({ kind: 'tree', ref: {} }), true);
+  assert.equal(T.outlinable({ kind: 'board', ref: { id: 'station-bed' } }), true);
+  assert.equal(T.outlinable(null), false);
+  const wall = Mesh(geo(5), {}), station = Group(); station.add(wall);
+  let target = { kind: 'tree', ref: { kind: 'building', id: 'station' } };
+  const o = SA.render.createTargetOutline(THREE, { getTarget: () => target, nodeFor: () => station });
+  o.update(0.016);
+  assert.equal(o.active(), false, 'no shells on the station walls');
+  assert.equal(wall.children.length, 0);
+  target = { kind: 'tree', ref: { kind: 'peak' } };
+  o.update(0.016);
+  assert.equal(o.active(), true, 'a peak still glows');
+});

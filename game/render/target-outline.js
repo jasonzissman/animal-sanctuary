@@ -28,6 +28,9 @@
     pulse: function (t) { return 0.5 + 0.5 * Math.sin(t * Math.PI * 2 * PULSE_HZ); },
     /** Scale that inflates a shell of a geometry with bounding radius r by about THICK world-ish units. */
     grow: function (r) { return 1 + Math.min(MAX_GROW, Math.max(MIN_GROW, r > 0 ? THICK / r : MAX_GROW)); },
+    /** AS-0678: may this target get the yellow rim? A whole climbable BUILDING (the station) never does: its shells wrap every wall box, ignore
+     * the wall fade and fill the side of the view with a yellow shell while the player merely walks past (Space still climbs it). */
+    outlinable: function (target) { return !!target && !(target.kind === 'tree' && target.ref && target.ref.kind === 'building'); },
   };
 
   SA.render.createTargetOutline = function (THREE, opts) {
@@ -78,7 +81,7 @@
       if (kind === curKind && ref === curRef) return;
       detach();
       curKind = kind; curRef = ref; node = null;
-      if (!target || !cache) return;
+      if (!target || !cache || !SA.render.targetOutline.outlinable(target)) return;
       node = opts.nodeFor ? opts.nodeFor(kind, target.ref) : null;
       if (node) attach(node);
     }

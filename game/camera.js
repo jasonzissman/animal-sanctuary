@@ -182,17 +182,20 @@
     return Math.min(kept, wallClear(px, pz, ux, uz, full, walls, o));
   }
 
-  /** AS-0662: the bushes / low foliage ([x, z, r, topY] volumes, SA.groundCoverPlan.foliageNear) the camera at `eye` ({ y } absolute) could
-   * end up inside: those whose top is above the eye (plus foliageMargin). Returns plain [x, z, r] circles for clearPath. Plants are soft for
-   * the player, so they are not in SA.blocking; a camera 3 m up on flat ground clears them all, so this only bites on slopes and in thick cover. */
-  function foliageBlockers(eye, volumes, o) {
+  /** AS-0662 / AS-0677: the eye height (absolute y) that keeps the camera at `eye` ({ x, y, z }) out of the bushes / low foliage
+   * ([x, z, r, topY] volumes, SA.groundCoverPlan.foliageNear) it stands over: raised to just above the tallest such top (plus foliageMargin),
+   * never above `ceilY` (a small, bounded lift: it never moves the camera in, which used to raise it to a near top-down shot). Plants are
+   * soft for the player, so they are not in SA.blocking; a camera 3 m up on flat ground clears them all, so this only bites on slopes. */
+  function foliageLift(eye, volumes, ceilY, o) {
     o = o || DEFAULTS;
-    var ey = finite(eye && eye.y, Infinity), m = finite(o.foliageMargin, 0.3), out = [], list = volumes || [];
+    var ex = finite(eye && eye.x, NaN), ez = finite(eye && eye.z, NaN), y = finite(eye && eye.y, NaN), m = finite(o.foliageMargin, 0.3);
+    if (ex !== ex || ez !== ez || y !== y) return y;
+    var list = volumes || [], want = y;
     for (var i = 0; i < list.length; i++) {
-      var v = list[i];
-      if (v && finite(v[3], -Infinity) + m > ey) out.push([v[0], v[1], v[2]]);
+      var v = list[i], top = finite(v && v[3], -Infinity) + m, r = finite(v && v[2], 0);
+      if (top > want && Math.hypot(ex - finite(v[0], Infinity), ez - finite(v[1], Infinity)) < r + m) want = top;
     }
-    return out;
+    return want > y ? Math.min(want, Math.max(y, finite(ceilY, y))) : y;
   }
 
   /** AS-0429: how far along the ray (px, pz) + t*(ux, uz) the camera may go before it would be through a solid wall box
@@ -317,7 +320,7 @@
   }
 
   SA.camera = {
-    foliageBlockers: foliageBlockers, inRoom: inRoom, frontOpen: frontOpen, withoutFront: withoutFront, roomClear: roomClear, roomHeight: roomHeight, viewPitch: viewPitch, chasePosition: chasePosition, pulledHeight: pulledHeight, clearPath: clearPath, easeClearance: easeClearance, easeFrontClose: easeFrontClose,
+    foliageLift: foliageLift, inRoom: inRoom, frontOpen: frontOpen, withoutFront: withoutFront, roomClear: roomClear, roomHeight: roomHeight, viewPitch: viewPitch, chasePosition: chasePosition, pulledHeight: pulledHeight, clearPath: clearPath, easeClearance: easeClearance, easeFrontClose: easeFrontClose,
     easeAngle: easeAngle, chaseTarget: chaseTarget, chaseStart: chaseStart, chaseFollow: chaseFollow, decayOffset: decayOffset,
     DEFAULTS: DEFAULTS, clampState: clampState, worldPerPixel: worldPerPixel, panByPixels: panByPixels,
     orbitByPixels: orbitByPixels, orbitByKeys: orbitByKeys, clampOrbit: clampOrbit,

@@ -14,7 +14,9 @@
  *   SA.chaseCam.follow(yaw, heading, dt)     eased yaw toward yawFor(heading), the short way round (frame-rate independent)
  *   SA.chaseCam.heightFor(k, o?)             camera height above the feet when a wall keeps it k * back behind (rises as k shrinks)
  *   SA.chaseCam.axisDip(fovDeg, o?, k?, h?)  how far (deg) the view axis dips below the horizon for a camera k * back behind
- *                                            (k in (0, 1]: a station wall pulled it in) and h above the avatar's feet
+ *                                            (k in (0, 1]: a station wall pulled it in) and h above the avatar's feet. With k = 1 it is
+ *                                            capped at MAX_DIP (18 deg, AS-0677) so the horizon stays on screen, unless that would push
+ *                                            the feet off it (a very high eye)
  *   SA.chaseCam.pose(player, yaw, baseY, fovDeg, o?, k?, h?) -> { eye: {x,y,z}, look: {x,y,z} }
  *       player { x, z }, baseY = the (eased) height of the avatar's feet, h = camera height above them (default heightFor(k)).
  *       Camera yaw convention as SA.camera.position: the camera sits at (sin yaw, cos yaw) from the avatar.
@@ -55,6 +57,12 @@
     return Math.max(o.height, Math.sqrt(Math.max(0, slant * slant - d * d)));
   }
 
+  // AS-0677: the most the view axis may dip below the horizon while walking (the vertical half-fov is 22.5 deg, so the horizon stays on
+  // screen with room to spare), and the lowest screen share (from the top) the feet may be pushed to by that clamp: still on screen.
+  var MAX_DIP = 18, FEET_EDGE = 0.97;
+
+  // k >= 0.999 (no wall pull-in): the framing dip is capped at MAX_DIP, unless that would push the feet off the bottom of the view (a
+  // camera lifted high by a peak or the terrain). A wall pull-in (k < 1: the station's walls, indoors) is exempt: the avatar must stay framed.
   function axisDip(fovDeg, o, k, h) {
     o = o || DEFAULTS;
     var back = o.back * kept(k), up = Math.max(0.3, finite(h, heightFor(k, o))), half = Math.tan(finite(fovDeg, 45) * RAD / 2);
@@ -62,7 +70,10 @@
     // the middle at frac, and the one that puts the feet at feetFrac; the larger (steeper) one satisfies both.
     var forMid = Math.atan2(up - o.mid, back) - Math.atan((2 * o.frac - 1) * half);
     var forFeet = Math.atan2(up, back) - Math.atan((2 * o.feetFrac - 1) * half);
-    return Math.max(forMid, forFeet) / RAD;
+    var dip = Math.max(forMid, forFeet) / RAD;
+    if (kept(k) < 0.999) return dip;
+    var visible = (Math.atan2(up, back) - Math.atan((2 * FEET_EDGE - 1) * half)) / RAD;   // the least dip that keeps the feet in view
+    return Math.min(dip, Math.max(MAX_DIP, visible));
   }
 
   function pose(player, yaw, baseY, fovDeg, o, k, h) {
@@ -74,5 +85,5 @@
     return { eye: eye, look: { x: eye.x - ux * o.aimDist, y: eye.y - Math.tan(dip) * o.aimDist, z: eye.z - uz * o.aimDist } };
   }
 
-  SA.chaseCam = { DEFAULTS: DEFAULTS, yawFor: yawFor, follow: follow, heightFor: heightFor, axisDip: axisDip, pose: pose };
+  SA.chaseCam = { DEFAULTS: DEFAULTS, MAX_DIP: MAX_DIP, yawFor: yawFor, follow: follow, heightFor: heightFor, axisDip: axisDip, pose: pose };
 })(typeof window !== 'undefined' ? window : globalThis);

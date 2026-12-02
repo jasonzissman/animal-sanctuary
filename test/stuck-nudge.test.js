@@ -7,14 +7,14 @@ const DATA = ['game/sa.js', 'game/data-registry.js', 'game/data/stuck-nudge.js',
 test('AS-0513: levelFor is 0 before the first threshold, 1 after it and 2 after the second, read from data', () => {
   const SA = loadGame(DATA);
   const th = SA.stuckNudge.thresholds();
-  assert.equal(th.level1Seconds, 12);
-  assert.equal(th.level2Seconds, 20);
+  assert.equal(th.level1Seconds, 8, 'AS-0676: first gentle nudge at ~8 s');
+  assert.equal(th.level2Seconds, 15, 'AS-0676: stronger highlight at ~15 s');
   const L = SA.stuckNudge.levelFor;
   assert.equal(L(0), 0);
-  assert.equal(L(11.9), 0);
-  assert.equal(L(12), 1);
-  assert.equal(L(19.9), 1);
-  assert.equal(L(20), 2);
+  assert.equal(L(7.9), 0);
+  assert.equal(L(8), 1);
+  assert.equal(L(14.9), 1);
+  assert.equal(L(15), 2);
   assert.equal(L(500), 2);
   assert.equal(L(NaN), 0);
   assert.equal(L(5, { level1Seconds: 5, level2Seconds: 9 }), 1, 'explicit thresholds win');
@@ -27,7 +27,9 @@ test('AS-0513: the stuckNudge data validates (0 < level1 < level2)', () => {
   SA.data.register('stuckNudge', [{ id: 'fast', level1Seconds: 3, level2Seconds: 6 }]);
   assert.equal(SA.data.get('stuckNudge', 'fast').level2Seconds, 6);
   const bare = loadGame(['game/sa.js', 'game/stuck-nudge.js']);   // no data kind loaded: documented fallback
-  assert.equal(bare.stuckNudge.thresholds().level1Seconds, 12);
+  assert.equal(bare.stuckNudge.thresholds().level1Seconds, 8);
+  assert.equal(bare.stuckNudge.thresholds().reachMeters, 16);
+  assert.throws(() => SA.data.register('stuckNudge', [{ id: 'c', level1Seconds: 1, level2Seconds: 2, reachMeters: 0 }]), /reachMeters/);
 });
 
 test('AS-0513: the tracker returns each level once, restarts on a new key and resets on none', () => {
@@ -35,11 +37,11 @@ test('AS-0513: the tracker returns each level once, restarts on a new key and re
   const t = SA.stuckNudge.create();
   const seen = [];
   for (let i = 0; i < 50; i++) { const l = t.update(0.5, 'r1'); if (l) seen.push([l, (i + 1) / 2]); }   // 0.5 is exact in binary floating point
-  assert.deepEqual(seen, [[1, 12], [2, 20]]);
+  assert.deepEqual(seen, [[1, 8], [2, 15]]);
   assert.equal(t.level(), 2);
   assert.equal(t.update(0.1, 'r2'), 0, 'a new round starts over');
   assert.equal(t.level(), 0);
-  for (let i = 0; i < 100; i++) t.update(0.1, 'r2');
+  for (let i = 0; i < 60; i++) t.update(0.1, 'r2');
   assert.equal(t.level(), 0);
   t.update(0.1, null);
   assert.equal(t.level(), 0);
@@ -71,7 +73,7 @@ function flowSetup(over = {}) {
 
 test('AS-0513: a clue round gets one replay + one glow at level 1, a wider glow at level 2, and counts a hint each', () => {
   const { SA, log, run } = flowSetup();
-  assert.deepEqual(run(11), []);
+  assert.deepEqual(run(7), []);
   assert.equal(SA.stuckNudge.active(), null, 'nothing before the threshold');
   assert.deepEqual(run(2), [1]);
   assert.equal(log.replay, 1);
@@ -128,7 +130,7 @@ test('AS-0513: a plain round (no step) is nudged too, and a throwing replay neve
 test('AS-0514: the level 1 replay waits for a voice that is playing (an animal\'s own call), then plays once', () => {
   const state = { busy: true };
   const { log, run } = flowSetup({ busy: () => state.busy });
-  assert.deepEqual(run(12.5), [1]);
+  assert.deepEqual(run(8.5), [1]);
   assert.equal(log.replay, 0, 'not talking over the call');
   assert.equal(log.gameNudges, 1, 'the glow and the hint still happen');
   run(1);
@@ -143,12 +145,12 @@ test('AS-0514: the level 1 replay waits for a voice that is playing (an animal\'
 test('AS-0514: a voice that never ends skips the replay after replayMaxWaitSeconds; a new round drops a waiting replay', () => {
   const a = flowSetup({ busy: () => true });
   assert.equal(a.SA.stuckNudge.thresholds().replayMaxWaitSeconds, 4);
-  a.run(12.5);
+  a.run(8.5);
   a.run(5);
   assert.equal(a.log.replay, 0, 'skipped, never punishing: the glow stays');
   assert.equal(a.SA.stuckNudge.active().level, 1);
   const b = flowSetup({ busy: () => true });
-  b.run(12.5);
+  b.run(8.5);
   b.state.round = { ...b.state.round, id: 'r9' };
   b.run(10);
   assert.equal(b.log.replay, 0);
@@ -239,4 +241,98 @@ test('AS-0513: the renderer pulses the target, widens and dims at level 2, and r
   fx.update(0.1);
   assert.equal(fx.active(), false);
   assert.deepEqual([...own(target), ...own(near)], [...targetOwn, ...nearOwn], 'back to the originals');
+});
+
+// ---- AS-0676: the round clock starts when the target is reachable; earlier, escalating stuck help ----
+const ROUND_FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
+  'game/data/vocab.js', 'game/data/clues.js', 'game/clues.js', 'game/save.js', 'game/picking.js', 'game/camera.js', 'game/round.js',
+  'game/data/foods.js', 'game/data/items.js', 'game/inventory.js', 'game/data/actions.js', 'game/data/care.js', 'game/care.js', 'game/mission.js'];
+
+function clockSetup(kind, awaitTarget) {
+  const SA = loadGame(ROUND_FILES);
+  SA.save.reset();
+  const events = [];
+  const clock = { t: 1000 };
+  const opts = { rng: SA.clues.makeRng(5), level: 2, now: () => clock.t, track: (type, f) => events.push({ type, ...f }), awaitTarget };
+  return { SA, events, clock, game: kind === 'round' ? SA.round.create(opts) : SA.mission.create(opts) };
+}
+
+test('AS-0676: a round started far from its target counts `seconds` only from when the target is reachable', () => {
+  const { game, events, clock } = clockSetup('round', true);
+  const r = game.start();
+  assert.equal(r.ready, false);
+  clock.t += 40000;                       // 40 s walking in from another biome
+  assert.equal(game.arm().ready, true);
+  clock.t += 6000;                        // 6 s once the target is in reach
+  game.pick({ animalId: r.answerId, part: 'cuerpo' });
+  const done = events.filter((e) => e.type === 'round.complete');
+  assert.equal(done.length, 1);
+  assert.equal(done[0].seconds, 6, 'the walk-in is not counted');
+  assert.deepEqual(Object.keys(done[0]).sort(), ['hints', 'level', 'misses', 'roundId', 'seconds', 'type']);
+  const next = game.start();
+  clock.t += 5000; game.arm(); clock.t += 1000; game.arm();   // arm is once-only
+  assert.equal(next.ready, true);
+});
+
+test('AS-0676: without awaitTarget (or never armed) `seconds` runs from the start, as before', () => {
+  const a = clockSetup('round');
+  const r = a.game.start();
+  assert.equal(r.ready, true);
+  a.clock.t += 7000;
+  a.game.pick({ animalId: r.answerId, part: 'cuerpo' });
+  assert.equal(a.events.find((e) => e.type === 'round.complete').seconds, 7);
+  const b = clockSetup('round', true);
+  const rb = b.game.start();
+  b.clock.t += 9000;                      // tapped the right animal before ever being armed: fall back to the start, never 0
+  b.game.pick({ animalId: rb.answerId, part: 'cuerpo' });
+  assert.equal(b.events.find((e) => e.type === 'round.complete').seconds, 9);
+});
+
+test('AS-0676: a rescue mission started far away also times from arm(); a nearby-animal start is ready at once', () => {
+  const { SA, game, events, clock } = clockSetup('mission', true);
+  const m = game.start();
+  assert.equal(m.ready, false);
+  clock.t += 30000;
+  game.arm();
+  clock.t += 4000;
+  assert.equal(game.found(m.answerId).status, 'found');
+  m.tasks.forEach((t) => game.taskDone(t.id));
+  game.photo(m.answerId);
+  assert.equal(events.find((e) => e.type === 'round.complete').seconds, 4);
+  assert.equal(game.start({ animalId: m.answerId }).ready, true, 'tied to a nearby animal: nothing to walk to');
+  assert.equal(SA.mission.create({}).arm(), null);
+});
+
+test('AS-0676: isReachable is a ground-plane distance check with a data radius', () => {
+  const SA = loadGame(DATA);
+  const R = SA.stuckNudge.isReachable;
+  assert.equal(R({ x: 0, z: 0 }, { x: 10, z: 10 }), true);   // 14.1 m <= 16
+  assert.equal(R({ x: 0, z: 0 }, { x: 12, z: 12 }), false);  // 17 m
+  assert.equal(R({ x: 0, z: 0 }, { x: 30, z: 0 }, 40), true);
+  assert.equal(R(null, { x: 0, z: 0 }), false);
+  assert.equal(R({ x: 0, z: 0 }, null), false);
+});
+
+test('AS-0676: a not-ready round holds both clocks until the target is near, then arms and nudges at 8 s and 15 s; hints still count', () => {
+  const calls = { arm: 0, nudges: 0 };
+  const state = { near: false, ready: false };
+  const round = { id: 'r1', step: 'find', done: false, answerIds: ['a'], answerId: 'a', get ready() { return state.ready; } };
+  const SA = loadGame([...DATA, 'game/ui/stuck-flow.js']);
+  const game = { current: () => round, nudge: () => { calls.nudges++; }, arm: () => { calls.arm++; state.ready = true; } };
+  const log = [];
+  const flow = SA.stuckFlow.create({ game, replay: () => log.push('replay'), near: () => state.near, track: () => {} });
+  const run = (sec) => { const out = []; for (let i = 0; i < sec * 10; i++) { const l = flow.update(0.1); if (l) out.push(l); } return out; };
+  assert.deepEqual(run(60), [], 'far away: no nudge however long the walk');
+  assert.equal(calls.arm, 0);
+  assert.equal(SA.stuckNudge.active(), null);
+  state.near = true;
+  assert.deepEqual(run(7), [], 'the clock starts only now');
+  assert.equal(calls.arm, 1);
+  assert.deepEqual(run(2), [1], 'first gentle nudge ~8 s after arriving');
+  assert.deepEqual(log, ['replay']);
+  assert.deepEqual(run(6), [], 'nothing between the two');
+  assert.deepEqual(run(2), [2], 'stronger highlight ~15 s');
+  assert.equal(SA.stuckNudge.active().level, 2);
+  assert.equal(calls.nudges, 2, 'each nudge counts one hint (round.complete.hints), never a miss');
+  assert.equal(calls.arm, 1);
 });

@@ -15872,6 +15872,8 @@
  *   game.biomeHint() -> biomeId | null   second-stage hint (see SA.hintStage): counts one hint, once per round.
  *   game.current() -> round | null      (round.biome = the biome it was rolled for; round.picks = picks made so far)
  *   game.hasBiomePool(id) -> boolean    the biome has enough animals of its own (see SA.reroll)
+ *   AS-0676: create({ awaitTarget: true }) starts rounds with round.ready = false; `seconds` runs from game.arm() (target in reach, called
+ *       by SA.stuckFlow), not from start() while the kid is still walking in. Never armed: from start(), as before. Event shape unchanged.
  */
 (function (root) {
   'use strict';
@@ -15907,7 +15909,7 @@
     var now = opts.now || function () { return Date.now(); };
     // AS-0384: in the dark the awake night animals are favoured (SA.sleep.weight reads the animal data's nightWeight)
     var cluesState = { animals: null, recent: [], types: TYPES, weigh: function (id) { return SA.sleep ? SA.sleep.weight(id) : 1; } };
-    var seq = 0, round = null, startedAt = 0;
+    var seq = 0, round = null, startedAt = 0, createdAt = 0;
 
     function animals() {
       var found = SA.save.get().unlockedAnimals;   // unlocked easter eggs join the clue rotation
@@ -15964,13 +15966,22 @@
       round = { id: 'r' + seq + ':' + clue.key, clue: clue, answerId: clue.answer.animalId, answerIds: ids,
         answerPart: typeof clue.answer.part === 'string' ? clue.answer.part : null, level: level,
         hintShown: level <= 1, misses: 0, hints: 0, done: false, picks: 0, biome: typeof biome === 'string' && biome ? biome : null,
-        stage: SA.hintStage ? SA.hintStage.initial(level) : (level <= 1 ? 1 : 0), biomeShown: false };
+        stage: SA.hintStage ? SA.hintStage.initial(level) : (level <= 1 ? 1 : 0), biomeShown: false, ready: !opts.awaitTarget };
+      createdAt = now();
+      startedAt = round.ready ? createdAt : null;
+      return round;
+    }
+
+    /** AS-0676: the target is now reachable: starts the round clock (once). With opts.awaitTarget a round is not ready at start(). */
+    function arm() {
+      if (!round || round.done || round.ready) return round;
+      round.ready = true;
       startedAt = now();
       return round;
     }
 
     function complete(pickedId) {
-      var seconds = Math.max(0, Math.round((now() - startedAt) / 100) / 10);
+      var seconds = Math.max(0, Math.round((now() - (startedAt === null ? createdAt : startedAt)) / 100) / 10);
       round.done = true;
       var s = SA.save.get();
       var stars = s.stars + 1;
@@ -16034,7 +16045,7 @@
       return candidatesForBiome(list, biomeId) !== list;
     }
 
-    return { start: start, pick: pick, hasBiomePool: hasBiomePool, hint: hint, biomeHint: biomeHint, pointerHint: pointerHint, nudge: nudge, current: function () { return round; },
+    return { start: start, arm: arm, pick: pick, hasBiomePool: hasBiomePool, hint: hint, biomeHint: biomeHint, pointerHint: pointerHint, nudge: nudge, current: function () { return round; },
       cancel: function () { round = null; } };      // drops the round quietly: no miss, no round.complete (AS-0222)
   }
 
@@ -20902,6 +20913,9 @@
  *   id, level1Seconds, level2Seconds   seconds since the round/task began; 0 < level1Seconds < level2Seconds
  *   replayMaxWaitSeconds   (AS-0514) optional, default 4: the level 1 prompt replay waits for a voice that is already playing (an animal's
  *                          own call) to finish instead of cutting it off; after this many seconds it is skipped (the glow still shows)
+ *   reachMeters            (AS-0676) optional, default 16: the target is reachable within this distance of the player. The clocks (these nudges and
+ *                          round.complete seconds) start then, so a long walk in from another biome is not counted as being stuck.
+ *   AS-0676: level 1 = 8 s (replay + glow pulse), level 2 = 15 s (wider glow, ring, one wrong candidate dims).
  */
 (function (root) {
   'use strict';
@@ -20911,17 +20925,19 @@
   SA.data.defineKind('stuckNudge', function (n) {
     if (typeof n.level1Seconds !== 'number' || !isFinite(n.level1Seconds) || n.level1Seconds <= 0) fail('level1Seconds', 'must be a number > 0');
     if (typeof n.level2Seconds !== 'number' || !isFinite(n.level2Seconds) || n.level2Seconds <= n.level1Seconds) fail('level2Seconds', 'must be a number > level1Seconds');
+    if (n.reachMeters !== undefined && (typeof n.reachMeters !== 'number' || !isFinite(n.reachMeters) || n.reachMeters <= 0)) fail('reachMeters', 'must be a number > 0');
     if (n.replayMaxWaitSeconds !== undefined && (typeof n.replayMaxWaitSeconds !== 'number' || !isFinite(n.replayMaxWaitSeconds) || n.replayMaxWaitSeconds < 0)) fail('replayMaxWaitSeconds', 'must be a number >= 0');
   });
 
-  SA.data.register('stuckNudge', [{ id: 'default', level1Seconds: 12, level2Seconds: 20, replayMaxWaitSeconds: 4 }]);
+  SA.data.register('stuckNudge', [{ id: 'default', level1Seconds: 8, level2Seconds: 15, replayMaxWaitSeconds: 4, reachMeters: 16 }]);
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
 /* SA.stuckNudge: pure "gentle stuck nudge" logic (no THREE, no DOM; unit-tested in node:vm). AS-0513.
  * A clue round or care task that runs long without a correct answer gets a quiet nudge. Never a fail state, never text.
  *
- *   SA.stuckNudge.thresholds() -> { level1Seconds, level2Seconds }   from SA.data kind 'stuckNudge' (game/data/stuck-nudge.js)
+ *   SA.stuckNudge.thresholds() -> { level1Seconds (8), level2Seconds (15), replayMaxWaitSeconds, reachMeters }   from SA.data kind 'stuckNudge' (game/data/stuck-nudge.js)
+ *   SA.stuckNudge.isReachable(player, target, meters?) -> boolean   target {x, z} within reachMeters of the player (AS-0676: starts the clocks)
  *   SA.stuckNudge.levelFor(seconds, th?) -> 0 | 1 | 2     0 before the first threshold, 1 from it, 2 from the second
  *   SA.stuckNudge.create({ thresholds? }) -> tracker
  *       tracker.update(dt, key) -> 0 | 1 | 2   dt seconds; key identifies the round/task being waited on ('' / null = none: resets).
@@ -20935,15 +20951,23 @@
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var FALLBACK = { level1Seconds: 12, level2Seconds: 20, replayMaxWaitSeconds: 4 };
+  var FALLBACK = { level1Seconds: 8, level2Seconds: 15, replayMaxWaitSeconds: 4, reachMeters: 16 };
   var current = null;
 
   function thresholds() {
     try {
       var d = SA.data.get('stuckNudge', 'default');
-      if (d) return { level1Seconds: d.level1Seconds, level2Seconds: d.level2Seconds, replayMaxWaitSeconds: typeof d.replayMaxWaitSeconds === 'number' ? d.replayMaxWaitSeconds : FALLBACK.replayMaxWaitSeconds };
+      if (d) return { level1Seconds: d.level1Seconds, level2Seconds: d.level2Seconds, replayMaxWaitSeconds: typeof d.replayMaxWaitSeconds === 'number' ? d.replayMaxWaitSeconds : FALLBACK.replayMaxWaitSeconds,
+        reachMeters: typeof d.reachMeters === 'number' ? d.reachMeters : FALLBACK.reachMeters };
     } catch (e) { /* no data loaded: fall back */ }
-    return { level1Seconds: FALLBACK.level1Seconds, level2Seconds: FALLBACK.level2Seconds, replayMaxWaitSeconds: FALLBACK.replayMaxWaitSeconds };
+    return { level1Seconds: FALLBACK.level1Seconds, level2Seconds: FALLBACK.level2Seconds, replayMaxWaitSeconds: FALLBACK.replayMaxWaitSeconds, reachMeters: FALLBACK.reachMeters };
+  }
+
+  /** AS-0676: the target is "reachable" when it is within `reachMeters` (data) of the player on the ground plane. Both {x, z}; false when either is missing. */
+  function isReachable(player, target, meters) {
+    if (!player || !target || typeof player.x !== 'number' || typeof target.x !== 'number') return false;
+    var r = typeof meters === 'number' ? meters : thresholds().reachMeters;
+    return Math.hypot(player.x - target.x, (player.z || 0) - (target.z || 0)) <= r;
   }
 
   function levelFor(seconds, th) {
@@ -20980,7 +21004,7 @@
     return best;
   }
 
-  SA.stuckNudge = { thresholds: thresholds, levelFor: levelFor, create: create, pickDimmed: pickDimmed,
+  SA.stuckNudge = { thresholds: thresholds, isReachable: isReachable, levelFor: levelFor, create: create, pickDimmed: pickDimmed,
     setActive: function (info) { current = info || null; }, active: function () { return current; } };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -21542,6 +21566,9 @@
  *       {roundId, seconds, misses, hints, level} once, and SA.scaffold.record when the level is read from the save.
  *   m.hasBiomePool(biomeId) -> boolean   the biome has enough animals of its own (SA.reroll); mission.biome / .picks feed it too.
  *   m.hint() -> mission | null     counts one hint.      m.current() -> mission | null
+ *   AS-0676: create({ awaitTarget: true }) makes a start() without a nearby animal begin with mission.ready = false: round.complete `seconds`
+ *       then runs from m.arm() (the target is in reach; SA.stuckFlow calls it), not from the start (the kid is still walking in). Never armed
+ *       (or ready from the start): from the start, as before. The event shape is unchanged.
  */
 (function (root) {
   'use strict';
@@ -21567,7 +21594,7 @@
     var now = opts.now || function () { return Date.now(); };
     // AS-0384: in the dark the awake night animals are favoured (SA.sleep.weight reads the animal data's nightWeight)
     var cluesState = { animals: null, recent: [], types: TYPES, weigh: function (id) { return SA.sleep ? SA.sleep.weight(id) : 1; } };
-    var seq = 0, m = null, startedAt = 0;
+    var seq = 0, m = null, startedAt = 0, createdAt = 0;
 
     function animals() {
       var unlocked = SA.save.get().unlockedAnimals;
@@ -21617,9 +21644,21 @@
       seq += 1;
       var ids = list.filter(function (a) { return SA.clues.matches(clue, a); }).map(function (a) { return a.id; });
       if (ids.indexOf(clue.answer.animalId) < 0) ids.unshift(clue.answer.animalId);
+      // AS-0676: with opts.awaitTarget a clue that is not tied to a nearby animal starts its `seconds` clock only at arm() (the target is in reach);
+      // createdAt is the fallback when it is never armed. ready=false also holds the stuck nudge clock (SA.stuckFlow).
+      var ready = !opts.awaitTarget || !!animalId;
       m = { id: 'm' + seq + ':' + clue.key, clue: clue, answerId: clue.answer.animalId, answerIds: ids, level: levelNow(),
-        step: 'find', animalId: null, tasks: [], misses: 0, hints: 0, done: false, picks: 0,
+        step: 'find', animalId: null, tasks: [], misses: 0, hints: 0, done: false, picks: 0, ready: ready,
         biome: typeof biome === 'string' && biome ? biome : null };
+      createdAt = now();
+      startedAt = ready ? createdAt : null;
+      return m;
+    }
+
+    /** AS-0676: the target is now reachable: starts the round clock (once). */
+    function arm() {
+      if (!m || m.done || m.ready) return m;
+      m.ready = true;
       startedAt = now();
       return m;
     }
@@ -21649,7 +21688,7 @@
     }
 
     function complete() {
-      var seconds = Math.max(0, Math.round((now() - startedAt) / 100) / 10);
+      var seconds = Math.max(0, Math.round((now() - (startedAt === null ? createdAt : startedAt)) / 100) / 10);
       m.done = true;
       m.step = 'done';
       var s = SA.save.get();
@@ -21685,7 +21724,7 @@
       return SA.round.candidatesForBiome(list, biomeId) !== list;
     }
 
-    return { start: start, found: found, taskDone: taskDone, photo: photo, hint: hint, hasBiomePool: hasBiomePool,
+    return { start: start, arm: arm, found: found, taskDone: taskDone, photo: photo, hint: hint, hasBiomePool: hasBiomePool,
       current: function () { return m; },
       cancel: function () { m = null; } };      // drops the round quietly: no miss, no round.complete (AS-0222)
   }
@@ -30342,7 +30381,7 @@
 
     var api = { begin: begin, pause: pause, photoStep: photoStep, onPick: onPick, replay: replay, hint: hint, canReroll: canReroll, reroll: reroll, equipCamera: equipCamera,
       onCareDone: onCareDone, onCareFinish: onCareFinish,
-      game: { current: mission.current, hint: function () { hint(); return cur(); }, biomeHint: biomeHint, pointerHint: pointerHint, nudge: nudge,
+      game: { current: mission.current, arm: mission.arm, hint: function () { hint(); return cur(); }, biomeHint: biomeHint, pointerHint: pointerHint, nudge: nudge,
         hasBiomePool: mission.hasBiomePool } };
     live = api;
     return api;
@@ -30363,10 +30402,12 @@
  *     replay   () -> void   speaks the current prompt again (the controller's replay: the clue, or the care task's phrase)
  *     busy     () -> boolean   a voice is playing (SA.audio.speaking): the level 1 replay waits for it so it never cuts an animal's own
  *                      call, and is skipped after data replayMaxWaitSeconds (AS-0514)
+ *     near     (watched) -> boolean   AS-0676: the target of a not-yet-ready round (round.ready === false, SA.round/SA.mission awaitTarget) is within
+ *                      reach of the player (SA.stuckNudge.isReachable). No clock runs until then; then game.arm() starts the round's `seconds`.
  *     paused   () -> boolean   the world is paused (a menu or card is open): the clock waits
  *   flow.update(dt)   once per frame. Watches the care task on screen, else the clue round while it is still in its find step
- *                     (a plain round has no step). Level 1 (data: ~12 s): replays the prompt once, counts one hint and publishes
- *                     the glow target (SA.stuckNudge.setActive). Level 2 (~20 s): counts one hint and widens the glow.
+ *                     (a plain round has no step). Level 1 (data: ~8 s): replays the prompt once, counts one hint and publishes
+ *                     the glow target (SA.stuckNudge.setActive). Level 2 (~15 s): counts one hint and widens the glow.
  *                     A new round/task, or none, clears the glow. Nothing here ends a round, says text or penalises.
  */
 (function (root) {
@@ -30388,7 +30429,7 @@
       }
       var r = o.game && o.game.current && o.game.current();
       if (r && !r.done && (r.step === undefined || r.step === 'find')) {
-        return { key: 'clue:' + r.id, kind: 'clue', animalIds: r.answerIds && r.answerIds.length ? r.answerIds : [r.answerId], part: null };
+        return { key: 'clue:' + r.id, kind: 'clue', animalIds: r.answerIds && r.answerIds.length ? r.answerIds : [r.answerId], part: null, ready: r.ready !== false };
       }
       return null;
     }
@@ -30405,6 +30446,13 @@
       if (pending) {
         if (!isBusy()) tryReplay();
         else if ((waited += dt > 0 ? dt : 0) >= SA.stuckNudge.thresholds().replayMaxWaitSeconds) pending = false;   // skip: the glow already shows
+      }
+      // AS-0676: a clue whose target is still out of reach (the kid is walking in) holds the clock; once near, game.arm() starts the round's `seconds` too.
+      if (w && w.ready === false) {
+        var near = false;
+        try { near = !!(o.near && o.near(w)); } catch (e) { near = false; }
+        if (near) { try { if (o.game.arm) o.game.arm(); } catch (e) { /* the clock never breaks play */ } }
+        else { tracker.update(0, key); return 0; }
       }
       var level = tracker.update(dt, key);
       if (!level || !w) return 0;
@@ -43392,7 +43440,7 @@
     try { if (SA.albumPics && SA.albumPics.sweep) SA.albumPics.sweep(); } catch (e) { report('albumPics.sweep', e); }
     var game = null, nearbyList = [], nearbyPool = [];   // reused by the nearby-animals callback below (AS-0286)
     // The rescue mission (SA.mission, played by SA.missionFlow): find an animal that fits, help it, then la cámara photo.
-    try { game = SA.mission.create({ biome: function () { return SA.round.biomeForRig(stage.rig); } });
+    try { game = SA.mission.create({ awaitTarget: true, biome: function () { return SA.round.biomeForRig(stage.rig); } });
       // Your animal friend (AS-0175) leads the way whenever a hint is used (silhouette, biome glow or the arrow): it runs toward the nearest answer.
       var askHint = game.hint;
       game.hint = function () {
@@ -43431,13 +43479,18 @@
     // Gentle arrow toward the target animal when it is off-screen after ~10 s (counts as a hint when tapped).
     try { if (game) hintFlow = SA.hintFlow.create({ doc: root.document, game: game, animals: stage.animals, rig: stage.rig, camera: stage.camera }); }
     catch (e) { report('hintFlow.start', e); }
-    // Gentle stuck nudge (AS-0513): ~12 s without a correct answer replays the prompt and pulses the target's glow; ~20 s widens it.
+    // Gentle stuck nudge (AS-0513, AS-0676): ~8 s without a correct answer replays the prompt and pulses the target's glow; ~15 s widens it.
+    // The clock (and round.complete seconds) starts once the target is within reach of the player, not while walking in from another biome.
     var stuckFlow = null;
     try {
       if (game && ctl && SA.stuckFlow) {
         stuckFlow = SA.stuckFlow.create({ game: game, care: ctl.careFlow, replay: function () { ctl.replay(); },
           busy: function () { return !!(SA.audio && SA.audio.speaking && SA.audio.speaking()); },
-          paused: function () { return SA.picking.isPaused(); } });
+          paused: function () { return SA.picking.isPaused(); },
+          near: function (w) {
+            var p = stage.rig.getPlayer(), obj = p && SA.render.instances ? SA.render.instances.nearest(stage.animals, w.animalIds) : null;
+            return !!obj && SA.stuckNudge.isReachable(p, obj.position);
+          } });
       }
     } catch (e) { report('stuckFlow.start', e); }
     // Camera settles in another biome for ~2 s with no pick yet: gently start a new round from there.

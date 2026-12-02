@@ -64,7 +64,7 @@
     try { if (SA.albumPics && SA.albumPics.sweep) SA.albumPics.sweep(); } catch (e) { report('albumPics.sweep', e); }
     var game = null, nearbyList = [], nearbyPool = [];   // reused by the nearby-animals callback below (AS-0286)
     // The rescue mission (SA.mission, played by SA.missionFlow): find an animal that fits, help it, then la cámara photo.
-    try { game = SA.mission.create({ biome: function () { return SA.round.biomeForRig(stage.rig); } });
+    try { game = SA.mission.create({ awaitTarget: true, biome: function () { return SA.round.biomeForRig(stage.rig); } });
       // Your animal friend (AS-0175) leads the way whenever a hint is used (silhouette, biome glow or the arrow): it runs toward the nearest answer.
       var askHint = game.hint;
       game.hint = function () {
@@ -103,13 +103,18 @@
     // Gentle arrow toward the target animal when it is off-screen after ~10 s (counts as a hint when tapped).
     try { if (game) hintFlow = SA.hintFlow.create({ doc: root.document, game: game, animals: stage.animals, rig: stage.rig, camera: stage.camera }); }
     catch (e) { report('hintFlow.start', e); }
-    // Gentle stuck nudge (AS-0513): ~12 s without a correct answer replays the prompt and pulses the target's glow; ~20 s widens it.
+    // Gentle stuck nudge (AS-0513, AS-0676): ~8 s without a correct answer replays the prompt and pulses the target's glow; ~15 s widens it.
+    // The clock (and round.complete seconds) starts once the target is within reach of the player, not while walking in from another biome.
     var stuckFlow = null;
     try {
       if (game && ctl && SA.stuckFlow) {
         stuckFlow = SA.stuckFlow.create({ game: game, care: ctl.careFlow, replay: function () { ctl.replay(); },
           busy: function () { return !!(SA.audio && SA.audio.speaking && SA.audio.speaking()); },
-          paused: function () { return SA.picking.isPaused(); } });
+          paused: function () { return SA.picking.isPaused(); },
+          near: function (w) {
+            var p = stage.rig.getPlayer(), obj = p && SA.render.instances ? SA.render.instances.nearest(stage.animals, w.animalIds) : null;
+            return !!obj && SA.stuckNudge.isReachable(p, obj.position);
+          } });
       }
     } catch (e) { report('stuckFlow.start', e); }
     // Camera settles in another biome for ~2 s with no pick yet: gently start a new round from there.

@@ -6,10 +6,12 @@
  *     replay   () -> void   speaks the current prompt again (the controller's replay: the clue, or the care task's phrase)
  *     busy     () -> boolean   a voice is playing (SA.audio.speaking): the level 1 replay waits for it so it never cuts an animal's own
  *                      call, and is skipped after data replayMaxWaitSeconds (AS-0514)
+ *     near     (watched) -> boolean   AS-0676: the target of a not-yet-ready round (round.ready === false, SA.round/SA.mission awaitTarget) is within
+ *                      reach of the player (SA.stuckNudge.isReachable). No clock runs until then; then game.arm() starts the round's `seconds`.
  *     paused   () -> boolean   the world is paused (a menu or card is open): the clock waits
  *   flow.update(dt)   once per frame. Watches the care task on screen, else the clue round while it is still in its find step
- *                     (a plain round has no step). Level 1 (data: ~12 s): replays the prompt once, counts one hint and publishes
- *                     the glow target (SA.stuckNudge.setActive). Level 2 (~20 s): counts one hint and widens the glow.
+ *                     (a plain round has no step). Level 1 (data: ~8 s): replays the prompt once, counts one hint and publishes
+ *                     the glow target (SA.stuckNudge.setActive). Level 2 (~15 s): counts one hint and widens the glow.
  *                     A new round/task, or none, clears the glow. Nothing here ends a round, says text or penalises.
  */
 (function (root) {
@@ -31,7 +33,7 @@
       }
       var r = o.game && o.game.current && o.game.current();
       if (r && !r.done && (r.step === undefined || r.step === 'find')) {
-        return { key: 'clue:' + r.id, kind: 'clue', animalIds: r.answerIds && r.answerIds.length ? r.answerIds : [r.answerId], part: null };
+        return { key: 'clue:' + r.id, kind: 'clue', animalIds: r.answerIds && r.answerIds.length ? r.answerIds : [r.answerId], part: null, ready: r.ready !== false };
       }
       return null;
     }
@@ -48,6 +50,13 @@
       if (pending) {
         if (!isBusy()) tryReplay();
         else if ((waited += dt > 0 ? dt : 0) >= SA.stuckNudge.thresholds().replayMaxWaitSeconds) pending = false;   // skip: the glow already shows
+      }
+      // AS-0676: a clue whose target is still out of reach (the kid is walking in) holds the clock; once near, game.arm() starts the round's `seconds` too.
+      if (w && w.ready === false) {
+        var near = false;
+        try { near = !!(o.near && o.near(w)); } catch (e) { near = false; }
+        if (near) { try { if (o.game.arm) o.game.arm(); } catch (e) { /* the clock never breaks play */ } }
+        else { tracker.update(0, key); return 0; }
       }
       var level = tracker.update(dt, key);
       if (!level || !w) return 0;

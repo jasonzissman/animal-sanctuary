@@ -16,6 +16,9 @@
  *       {roundId, seconds, misses, hints, level} once, and SA.scaffold.record when the level is read from the save.
  *   m.hasBiomePool(biomeId) -> boolean   the biome has enough animals of its own (SA.reroll); mission.biome / .picks feed it too.
  *   m.hint() -> mission | null     counts one hint.      m.current() -> mission | null
+ *   AS-0676: create({ awaitTarget: true }) makes a start() without a nearby animal begin with mission.ready = false: round.complete `seconds`
+ *       then runs from m.arm() (the target is in reach; SA.stuckFlow calls it), not from the start (the kid is still walking in). Never armed
+ *       (or ready from the start): from the start, as before. The event shape is unchanged.
  */
 (function (root) {
   'use strict';
@@ -41,7 +44,7 @@
     var now = opts.now || function () { return Date.now(); };
     // AS-0384: in the dark the awake night animals are favoured (SA.sleep.weight reads the animal data's nightWeight)
     var cluesState = { animals: null, recent: [], types: TYPES, weigh: function (id) { return SA.sleep ? SA.sleep.weight(id) : 1; } };
-    var seq = 0, m = null, startedAt = 0;
+    var seq = 0, m = null, startedAt = 0, createdAt = 0;
 
     function animals() {
       var unlocked = SA.save.get().unlockedAnimals;
@@ -91,9 +94,21 @@
       seq += 1;
       var ids = list.filter(function (a) { return SA.clues.matches(clue, a); }).map(function (a) { return a.id; });
       if (ids.indexOf(clue.answer.animalId) < 0) ids.unshift(clue.answer.animalId);
+      // AS-0676: with opts.awaitTarget a clue that is not tied to a nearby animal starts its `seconds` clock only at arm() (the target is in reach);
+      // createdAt is the fallback when it is never armed. ready=false also holds the stuck nudge clock (SA.stuckFlow).
+      var ready = !opts.awaitTarget || !!animalId;
       m = { id: 'm' + seq + ':' + clue.key, clue: clue, answerId: clue.answer.animalId, answerIds: ids, level: levelNow(),
-        step: 'find', animalId: null, tasks: [], misses: 0, hints: 0, done: false, picks: 0,
+        step: 'find', animalId: null, tasks: [], misses: 0, hints: 0, done: false, picks: 0, ready: ready,
         biome: typeof biome === 'string' && biome ? biome : null };
+      createdAt = now();
+      startedAt = ready ? createdAt : null;
+      return m;
+    }
+
+    /** AS-0676: the target is now reachable: starts the round clock (once). */
+    function arm() {
+      if (!m || m.done || m.ready) return m;
+      m.ready = true;
       startedAt = now();
       return m;
     }
@@ -123,7 +138,7 @@
     }
 
     function complete() {
-      var seconds = Math.max(0, Math.round((now() - startedAt) / 100) / 10);
+      var seconds = Math.max(0, Math.round((now() - (startedAt === null ? createdAt : startedAt)) / 100) / 10);
       m.done = true;
       m.step = 'done';
       var s = SA.save.get();
@@ -159,7 +174,7 @@
       return SA.round.candidatesForBiome(list, biomeId) !== list;
     }
 
-    return { start: start, found: found, taskDone: taskDone, photo: photo, hint: hint, hasBiomePool: hasBiomePool,
+    return { start: start, arm: arm, found: found, taskDone: taskDone, photo: photo, hint: hint, hasBiomePool: hasBiomePool,
       current: function () { return m; },
       cancel: function () { m = null; } };      // drops the round quietly: no miss, no round.complete (AS-0222)
   }

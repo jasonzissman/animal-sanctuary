@@ -20,6 +20,8 @@
  *   game.biomeHint() -> biomeId | null   second-stage hint (see SA.hintStage): counts one hint, once per round.
  *   game.current() -> round | null      (round.biome = the biome it was rolled for; round.picks = picks made so far)
  *   game.hasBiomePool(id) -> boolean    the biome has enough animals of its own (see SA.reroll)
+ *   AS-0676: create({ awaitTarget: true }) starts rounds with round.ready = false; `seconds` runs from game.arm() (target in reach, called
+ *       by SA.stuckFlow), not from start() while the kid is still walking in. Never armed: from start(), as before. Event shape unchanged.
  */
 (function (root) {
   'use strict';
@@ -55,7 +57,7 @@
     var now = opts.now || function () { return Date.now(); };
     // AS-0384: in the dark the awake night animals are favoured (SA.sleep.weight reads the animal data's nightWeight)
     var cluesState = { animals: null, recent: [], types: TYPES, weigh: function (id) { return SA.sleep ? SA.sleep.weight(id) : 1; } };
-    var seq = 0, round = null, startedAt = 0;
+    var seq = 0, round = null, startedAt = 0, createdAt = 0;
 
     function animals() {
       var found = SA.save.get().unlockedAnimals;   // unlocked easter eggs join the clue rotation
@@ -112,13 +114,22 @@
       round = { id: 'r' + seq + ':' + clue.key, clue: clue, answerId: clue.answer.animalId, answerIds: ids,
         answerPart: typeof clue.answer.part === 'string' ? clue.answer.part : null, level: level,
         hintShown: level <= 1, misses: 0, hints: 0, done: false, picks: 0, biome: typeof biome === 'string' && biome ? biome : null,
-        stage: SA.hintStage ? SA.hintStage.initial(level) : (level <= 1 ? 1 : 0), biomeShown: false };
+        stage: SA.hintStage ? SA.hintStage.initial(level) : (level <= 1 ? 1 : 0), biomeShown: false, ready: !opts.awaitTarget };
+      createdAt = now();
+      startedAt = round.ready ? createdAt : null;
+      return round;
+    }
+
+    /** AS-0676: the target is now reachable: starts the round clock (once). With opts.awaitTarget a round is not ready at start(). */
+    function arm() {
+      if (!round || round.done || round.ready) return round;
+      round.ready = true;
       startedAt = now();
       return round;
     }
 
     function complete(pickedId) {
-      var seconds = Math.max(0, Math.round((now() - startedAt) / 100) / 10);
+      var seconds = Math.max(0, Math.round((now() - (startedAt === null ? createdAt : startedAt)) / 100) / 10);
       round.done = true;
       var s = SA.save.get();
       var stars = s.stars + 1;
@@ -182,7 +193,7 @@
       return candidatesForBiome(list, biomeId) !== list;
     }
 
-    return { start: start, pick: pick, hasBiomePool: hasBiomePool, hint: hint, biomeHint: biomeHint, pointerHint: pointerHint, nudge: nudge, current: function () { return round; },
+    return { start: start, arm: arm, pick: pick, hasBiomePool: hasBiomePool, hint: hint, biomeHint: biomeHint, pointerHint: pointerHint, nudge: nudge, current: function () { return round; },
       cancel: function () { round = null; } };      // drops the round quietly: no miss, no round.complete (AS-0222)
   }
 

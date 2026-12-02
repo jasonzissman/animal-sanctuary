@@ -1,7 +1,8 @@
 /* SA.stuckNudge: pure "gentle stuck nudge" logic (no THREE, no DOM; unit-tested in node:vm). AS-0513.
  * A clue round or care task that runs long without a correct answer gets a quiet nudge. Never a fail state, never text.
  *
- *   SA.stuckNudge.thresholds() -> { level1Seconds, level2Seconds }   from SA.data kind 'stuckNudge' (game/data/stuck-nudge.js)
+ *   SA.stuckNudge.thresholds() -> { level1Seconds (8), level2Seconds (15), replayMaxWaitSeconds, reachMeters }   from SA.data kind 'stuckNudge' (game/data/stuck-nudge.js)
+ *   SA.stuckNudge.isReachable(player, target, meters?) -> boolean   target {x, z} within reachMeters of the player (AS-0676: starts the clocks)
  *   SA.stuckNudge.levelFor(seconds, th?) -> 0 | 1 | 2     0 before the first threshold, 1 from it, 2 from the second
  *   SA.stuckNudge.create({ thresholds? }) -> tracker
  *       tracker.update(dt, key) -> 0 | 1 | 2   dt seconds; key identifies the round/task being waited on ('' / null = none: resets).
@@ -15,15 +16,23 @@
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var FALLBACK = { level1Seconds: 12, level2Seconds: 20, replayMaxWaitSeconds: 4 };
+  var FALLBACK = { level1Seconds: 8, level2Seconds: 15, replayMaxWaitSeconds: 4, reachMeters: 16 };
   var current = null;
 
   function thresholds() {
     try {
       var d = SA.data.get('stuckNudge', 'default');
-      if (d) return { level1Seconds: d.level1Seconds, level2Seconds: d.level2Seconds, replayMaxWaitSeconds: typeof d.replayMaxWaitSeconds === 'number' ? d.replayMaxWaitSeconds : FALLBACK.replayMaxWaitSeconds };
+      if (d) return { level1Seconds: d.level1Seconds, level2Seconds: d.level2Seconds, replayMaxWaitSeconds: typeof d.replayMaxWaitSeconds === 'number' ? d.replayMaxWaitSeconds : FALLBACK.replayMaxWaitSeconds,
+        reachMeters: typeof d.reachMeters === 'number' ? d.reachMeters : FALLBACK.reachMeters };
     } catch (e) { /* no data loaded: fall back */ }
-    return { level1Seconds: FALLBACK.level1Seconds, level2Seconds: FALLBACK.level2Seconds, replayMaxWaitSeconds: FALLBACK.replayMaxWaitSeconds };
+    return { level1Seconds: FALLBACK.level1Seconds, level2Seconds: FALLBACK.level2Seconds, replayMaxWaitSeconds: FALLBACK.replayMaxWaitSeconds, reachMeters: FALLBACK.reachMeters };
+  }
+
+  /** AS-0676: the target is "reachable" when it is within `reachMeters` (data) of the player on the ground plane. Both {x, z}; false when either is missing. */
+  function isReachable(player, target, meters) {
+    if (!player || !target || typeof player.x !== 'number' || typeof target.x !== 'number') return false;
+    var r = typeof meters === 'number' ? meters : thresholds().reachMeters;
+    return Math.hypot(player.x - target.x, (player.z || 0) - (target.z || 0)) <= r;
   }
 
   function levelFor(seconds, th) {
@@ -60,6 +69,6 @@
     return best;
   }
 
-  SA.stuckNudge = { thresholds: thresholds, levelFor: levelFor, create: create, pickDimmed: pickDimmed,
+  SA.stuckNudge = { thresholds: thresholds, isReachable: isReachable, levelFor: levelFor, create: create, pickDimmed: pickDimmed,
     setActive: function (info) { current = info || null; }, active: function () { return current; } };
 })(typeof window !== 'undefined' ? window : globalThis);

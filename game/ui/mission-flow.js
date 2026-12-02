@@ -339,7 +339,7 @@
 
     var api = { begin: begin, pause: pause, photoStep: photoStep, onPick: onPick, replay: replay, hint: hint, canReroll: canReroll, reroll: reroll, equipCamera: equipCamera,
       onCareDone: onCareDone, onCareFinish: onCareFinish,
-      game: { current: mission.current, hint: function () { hint(); return cur(); }, biomeHint: biomeHint, pointerHint: pointerHint, nudge: nudge,
+      game: { current: mission.current, arm: mission.arm, hint: function () { hint(); return cur(); }, biomeHint: biomeHint, pointerHint: pointerHint, nudge: nudge,
         hasBiomePool: mission.hasBiomePool } };
     live = api;
     return api;

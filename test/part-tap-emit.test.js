@@ -84,5 +84,25 @@ test('mission-flow: a photo before the help is done ("early") is not a wrong pic
   assert.equal(taps.length, 0, 'early: right animal, help not done');
   const wrong = SA.data.all('animals').find((a) => !m.answerIds.includes(a.id) && !a.easterEgg).id;
   flow.onPick({ animalId: wrong, part: 'cuerpo', item: 'camara' });
-  assert.deepEqual(taps.map((t) => t.correct), [false], 'a photo of another animal is a real wrong pick');
+  assert.equal(taps.length, 0, 'AS-0674: a shot of another animal while the help task is open answers nothing');
+  mis.current().tasks.forEach((t) => mis.taskDone(t.id));
+  assert.equal(mis.current().step, 'photo');
+  flow.onPick({ animalId: wrong, part: 'cuerpo', item: 'camara' });
+  assert.deepEqual(taps.map((t) => t.correct), [false], 'at the photo step a photo of another animal is a real wrong pick');
+});
+
+test('emitted part.tap events feed tap_accuracy_7d: tool taps and early photos are not in the denominator (AS-0674)', async () => {
+  const { computeMetrics } = await import('../src/health.js');
+  const { SA, taps } = setup();
+  const { flow } = mission(SA);
+  const m = flow.begin();
+  const wrong = SA.data.all('animals').find((a) => !m.answerIds.includes(a.id) && !a.easterEgg).id;
+  flow.onPick({ animalId: wrong, part: 'cuerpo', item: 'cepillo' });    // not a choice
+  flow.onPick({ animalId: wrong, part: 'cuerpo' });                     // wrong guess
+  flow.onPick({ animalId: m.answerIds[0], part: 'cuerpo' });            // right
+  flow.onPick({ animalId: m.answerIds[0], part: 'cuerpo', item: 'camara' });   // early
+  const now = new Date('2026-12-02T12:00:00Z');
+  const events = taps.map((t) => ({ ts: now.toISOString(), type: 'part.tap', sid: 's', ...t }));
+  assert.equal(events.length, 2);
+  assert.equal(computeMetrics(events, now).tap_accuracy_7d, 0.5);
 });

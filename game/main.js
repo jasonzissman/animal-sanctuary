@@ -103,7 +103,7 @@
     // Gentle arrow toward the target animal when it is off-screen after ~10 s (counts as a hint when tapped).
     try { if (game) hintFlow = SA.hintFlow.create({ doc: root.document, game: game, animals: stage.animals, rig: stage.rig, camera: stage.camera }); }
     catch (e) { report('hintFlow.start', e); }
-    // Gentle stuck nudge (AS-0513): ~12 s without a correct answer replays the prompt and pulses the target's glow; ~20 s widens it.
+    // Gentle stuck nudge (AS-0513): ~8 s without a correct answer pulses the target's glow; ~15 s widens it and replays the prompt.
     var stuckFlow = null;
     try {
       if (game && ctl && SA.stuckFlow) {

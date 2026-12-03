@@ -20915,9 +20915,9 @@
 </script>
   <script>
 /* Stuck-nudge timing (AS-0513): registers kind "stuckNudge" (SA.data). One entry, id "default".
- * game/stuck-nudge.js reads it: a clue round or care task with no correct answer after `level1Seconds` gets a gentle level 1 nudge
- * (the prompt audio replays once and the target's glow pulses); after `level2Seconds` a level 2 nudge (wider glow, one wrong
- * candidate dims). Neither level ever ends a round or costs anything.
+ * game/stuck-nudge.js reads it: a clue round or care task with no correct answer after `level1Seconds` (8, AS-0680) gets a gentle level 1
+ * nudge (the target's glow pulses); after `level2Seconds` (15) a level 2 nudge (stronger glow and ground ring, one wrong candidate
+ * dims, and the prompt audio replays once). Each level counts one hint (round.complete `hints`). Neither level ever ends a round or costs anything.
  *   id, level1Seconds, level2Seconds   seconds since the round/task began; 0 < level1Seconds < level2Seconds
  *   replayMaxWaitSeconds   (AS-0514) optional, default 4: the level 1 prompt replay waits for a voice that is already playing (an animal's
  *                          own call) to finish instead of cutting it off; after this many seconds it is skipped (the glow still shows)
@@ -20933,7 +20933,7 @@
     if (n.replayMaxWaitSeconds !== undefined && (typeof n.replayMaxWaitSeconds !== 'number' || !isFinite(n.replayMaxWaitSeconds) || n.replayMaxWaitSeconds < 0)) fail('replayMaxWaitSeconds', 'must be a number >= 0');
   });
 
-  SA.data.register('stuckNudge', [{ id: 'default', level1Seconds: 12, level2Seconds: 20, replayMaxWaitSeconds: 4 }]);
+  SA.data.register('stuckNudge', [{ id: 'default', level1Seconds: 8, level2Seconds: 15, replayMaxWaitSeconds: 4 }]);
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -20954,7 +20954,7 @@
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var FALLBACK = { level1Seconds: 12, level2Seconds: 20, replayMaxWaitSeconds: 4 };
+  var FALLBACK = { level1Seconds: 8, level2Seconds: 15, replayMaxWaitSeconds: 4 };   // AS-0680: escalate sooner (was 12 / 20)
   var current = null;
 
   function thresholds() {
@@ -30384,8 +30384,8 @@
  *                      call, and is skipped after data replayMaxWaitSeconds (AS-0514)
  *     paused   () -> boolean   the world is paused (a menu or card is open): the clock waits
  *   flow.update(dt)   once per frame. Watches the care task on screen, else the clue round while it is still in its find step
- *                     (a plain round has no step). Level 1 (data: ~12 s): replays the prompt once, counts one hint and publishes
- *                     the glow target (SA.stuckNudge.setActive). Level 2 (~20 s): counts one hint and widens the glow.
+ *                     (a plain round has no step). Level 1 (data: ~8 s): counts one hint and publishes the glow target
+ *                     (SA.stuckNudge.setActive). Level 2 (~15 s): counts one hint, widens the glow and replays the prompt once (AS-0680).
  *                     A new round/task, or none, clears the glow. Nothing here ends a round, says text or penalises.
  */
 (function (root) {
@@ -30428,7 +30428,8 @@
       var level = tracker.update(dt, key);
       if (!level || !w) return 0;
       try { if (w.kind === 'care') o.care.nudge(); else o.game.nudge(); } catch (e) { /* a count never breaks play */ }
-      if (level === 1) { if (isBusy()) { pending = true; waited = 0; } else tryReplay(); }   // never talk over an animal's call
+      // AS-0680: level 1 (~8 s) is a silent pulse; the prompt replays with the stronger level 2 cue (~15 s). Never talk over an animal's call.
+      if (level === 2) { if (isBusy()) { pending = true; waited = 0; } else tryReplay(); }
       SA.stuckNudge.setActive({ kind: w.kind, level: level, animalIds: w.animalIds, part: w.part });
       track(w.kind, level);
       return level;
@@ -43450,7 +43451,7 @@
     // Gentle arrow toward the target animal when it is off-screen after ~10 s (counts as a hint when tapped).
     try { if (game) hintFlow = SA.hintFlow.create({ doc: root.document, game: game, animals: stage.animals, rig: stage.rig, camera: stage.camera }); }
     catch (e) { report('hintFlow.start', e); }
-    // Gentle stuck nudge (AS-0513): ~12 s without a correct answer replays the prompt and pulses the target's glow; ~20 s widens it.
+    // Gentle stuck nudge (AS-0513): ~8 s without a correct answer pulses the target's glow; ~15 s widens it and replays the prompt.
     var stuckFlow = null;
     try {
       if (game && ctl && SA.stuckFlow) {

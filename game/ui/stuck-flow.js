@@ -8,8 +8,8 @@
  *                      call, and is skipped after data replayMaxWaitSeconds (AS-0514)
  *     paused   () -> boolean   the world is paused (a menu or card is open): the clock waits
  *   flow.update(dt)   once per frame. Watches the care task on screen, else the clue round while it is still in its find step
- *                     (a plain round has no step). Level 1 (data: ~12 s): replays the prompt once, counts one hint and publishes
- *                     the glow target (SA.stuckNudge.setActive). Level 2 (~20 s): counts one hint and widens the glow.
+ *                     (a plain round has no step). Level 1 (data: ~8 s): counts one hint and publishes the glow target
+ *                     (SA.stuckNudge.setActive). Level 2 (~15 s): counts one hint, widens the glow and replays the prompt once (AS-0680).
  *                     A new round/task, or none, clears the glow. Nothing here ends a round, says text or penalises.
  */
 (function (root) {
@@ -52,7 +52,8 @@
       var level = tracker.update(dt, key);
       if (!level || !w) return 0;
       try { if (w.kind === 'care') o.care.nudge(); else o.game.nudge(); } catch (e) { /* a count never breaks play */ }
-      if (level === 1) { if (isBusy()) { pending = true; waited = 0; } else tryReplay(); }   // never talk over an animal's call
+      // AS-0680: level 1 (~8 s) is a silent pulse; the prompt replays with the stronger level 2 cue (~15 s). Never talk over an animal's call.
+      if (level === 2) { if (isBusy()) { pending = true; waited = 0; } else tryReplay(); }
       SA.stuckNudge.setActive({ kind: w.kind, level: level, animalIds: w.animalIds, part: w.part });
       track(w.kind, level);
       return level;

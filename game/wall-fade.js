@@ -1,20 +1,21 @@
-/* SA.wallFade (AS-0669): the station wall must never fill the chase view. Pure (no THREE, no DOM): how much of the view the wall boxes
- * cover (a coarse ray / box slab test), and the opacity the walls should have: see-through (FADED) while the avatar is outside and within
- * NEAR metres of the station and the wall would cover more than MAX_COVER of the view; fully opaque otherwise. Inside the room the walls
- * are the room (no fade). render/station.js eases the real wall material toward target(); test/station-wall-fade.test.js pins it.
+/* SA.wallFade (AS-0669, AS-0683): Pure (no THREE, no DOM): how much of the view the wall boxes cover (a coarse ray / box slab test), and the
+ * opacity the walls should have. AS-0683: seen from outside the walls are fully opaque (a translucent facade showed the inner boards through it);
+ * they are see-through (FADED) only when the avatar is outside within NEAR metres and the camera is actually blocked (its eye touches a wall or
+ * a wall lies between it and the avatar). Inside the room the walls are the room (no fade; the front wall has frontTarget). render/station.js
+ * eases the real wall material toward target(); test/station-wall-fade.test.js pins it.
  *   SA.wallFade.cover(eye, look, fovDeg, aspect, boxes, cols?, rows?) -> 0..1   share of the screen whose ray hits a box ({x0..z1})
  *   SA.wallFade.target(player, eye, look, fovDeg, aspect, layout) -> 1 (opaque) | FADED
  */
 (function (root) {
   'use strict';
   var SA = root.SA = root.SA || {};
-  var NEAR = 7, FADED = 0.25;
-  var MAX_COVER = 0.2;   // the budget is 25% of the view; the coarse sampling grid gets a 5% margin
+  var NEAR = 7, FADED = 0.25, BLOCK = 0.5;
+  var MAX_COVER = 0.2;   // the coverage budget the rig's wall clamp is tested against (test/helpers/wall-cover.js); no longer a fade trigger (AS-0683)
 
   function norm(v) { var l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
 
-  function hits(e, d, b) {
-    var lo = [b.x0, b.y0, b.z0], hi = [b.x1, b.y1, b.z1], t0 = 0, t1 = 1e9;
+  function hits(e, d, b, tmax) {
+    var lo = [b.x0, b.y0, b.z0], hi = [b.x1, b.y1, b.z1], t0 = 0, t1 = tmax || 1e9;
     for (var k = 0; k < 3; k++) {
       if (Math.abs(d[k]) < 1e-9) { if (e[k] < lo[k] || e[k] > hi[k]) return false; continue; }
       var a = (lo[k] - e[k]) / d[k], c = (hi[k] - e[k]) / d[k];
@@ -49,9 +50,21 @@
     return Math.sqrt(dx * dx + dz * dz);
   }
 
+  /** AS-0683: is the camera actually blocked by a wall? Its eye is within BLOCK metres of a wall box (touching or inside it), or a wall box lies on the
+   * segment from the eye to the avatar's chest. A wall seen from outside, however big, is NOT blocking: it stays opaque. */
+  function blocked(p, eye, L) {
+    var e = [eye.x, eye.y, eye.z], q = [p.x, (p.y != null ? p.y : L.floorY) + 1.0, p.z], d = [q[0] - e[0], q[1] - e[1], q[2] - e[2]];
+    for (var i = 0; i < L.walls.length; i++) {
+      var b = L.walls[i];
+      if (eye.x > b.x0 - BLOCK && eye.x < b.x1 + BLOCK && eye.y > b.y0 - BLOCK && eye.y < b.y1 + BLOCK && eye.z > b.z0 - BLOCK && eye.z < b.z1 + BLOCK) return true;
+      if (hits(e, d, b, 1)) return true;
+    }
+    return false;
+  }
+
   function target(p, eye, look, fovDeg, aspect, L) {
-    if (!p || !L || inside(p, L) || dist(p, L) > NEAR) return 1;
-    return cover(eye, look, fovDeg, aspect, L.walls) > MAX_COVER ? FADED : 1;
+    if (!p || !L || !eye || inside(p, L) || dist(p, L) > NEAR) return 1;
+    return blocked(p, eye, L) ? FADED : 1;
   }
 
   /** AS-0670: the avatar is inside and the camera sits outside the front wall (a player just inside the door is framed from out the door):

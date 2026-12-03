@@ -59,13 +59,26 @@
     }
 
     // The full chase view for this frame, after the station-wall pull-in (wallK) and the terrain / peak / ceiling safety lifts.
-    function view() {
-      var e = CC.pose(player, camYaw, camY, baseFov, null, wallK).eye;
+    // The safe eye height (world y) for a camera `pull` * the usual distance behind (pull < 1: AS-0682 pulled in over steep terrain).
+    function safeY(pull) {
+      var e = CC.pose(player, camYaw, camY, baseFov, null, wallK, undefined, pull).eye;
       var py = SA.map.cameraHeight(e.y, e.x, e.z, undefined, player.y);   // never under the terrain (player.y: a bridge deck is the floor, AS-0305)
       py = foliageLift(e, py);
       if (SA.station && SA.station.room && !player.climb) py = C.roomHeight(py, player, SA.station.room());   // below the station ceiling (AS-0519)
       if (SA.peaks && SA.peaks.cameraY) py = SA.peaks.cameraY(e.x, py, e.z, player.x, (player.y || 0) + 1, player.z, 0.4);   // never inside a peak (AS-0214)
-      return CC.pose(player, camYaw, camY, baseFov, null, wallK, py - camY);   // re-aimed from the safe height: the avatar stays framed
+      return py;
+    }
+    // AS-0682: outside the station walls the eye may never look down steeper than SA.chaseCam.MAX_ELEV. A terrain / peak / bush lift past
+    // that pulls the camera IN toward the avatar (pullK) instead of tilting over it; the height is capped as the last resort.
+    var pullK = 1;
+    function view() {
+      var py = safeY(pullK);
+      if (wallK > 0.999 && !player.climb) py = Math.min(py, camY + CC.maxHeight(pullK));
+      return CC.pose(player, camYaw, camY, baseFov, null, wallK, py - camY, pullK);   // re-aimed from the safe height: the avatar stays framed
+    }
+    function updatePull(dt) {
+      if (wallK <= 0.999 || player.climb) { pullK = 1; return; }
+      pullK = CC.pullFor(pullK, function (p) { return safeY(p) - camY; }, dt);
     }
     function apply() {
       var v = view();
@@ -274,6 +287,7 @@
           wallK = Math.min(C.easeFrontClose(wallK, keep, dt), wallKeep(true));
           if (wallK <= keep) frontClosing = false;
         } else wallK = keep < wallK ? keep : wallK + (keep - wallK) * (1 - Math.exp(-2 * Math.min(dt, 0.1)));
+        updatePull(dt);
         apply();
       },
       /** The avatar's { x, z, y, heading, climb } (climb: null | 'up' | 'canopy' | 'down'), whether it moved this frame, and the
@@ -289,7 +303,7 @@
       teleport: function (x, z) {
         if (!isFinite(x) || !isFinite(z)) return;
         player = SA.climb.step({ x: x, z: z, heading: player.heading }, {}, 0, obstacles());
-        camYaw = CC.yawFor(player.heading); camY = player.y || 0; wallK = 1;
+        camYaw = CC.yawFor(player.heading); camY = player.y || 0; wallK = 1; pullK = 1;
       },
       /** { tree, progress 0..1 } while the player pushes into a climbable trunk (the filling ring), else null. */
       autoClimb: function () { return autoTimer && autoTimer.tree && autoTimer.progress > 0 ? { tree: autoTimer.tree, progress: autoTimer.progress } : null; },

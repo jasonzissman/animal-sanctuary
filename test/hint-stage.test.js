@@ -4,7 +4,7 @@ import { loadGame } from './helpers/vm.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/clues.js', 'game/clues.js', 'game/data/clue-levels.js', 'game/clue-levels.js',
-  'game/save.js', 'game/scaffold.js', 'game/map.js', 'game/picking.js', 'game/hint-stage.js', 'game/round.js',
+  'game/save.js', 'game/scaffold.js', 'game/map.js', 'game/picking.js', 'game/hint-stage.js', 'game/data/stuck-nudge.js', 'game/round.js',
   'game/render/biome-glow.js', 'game/ui/prompt.js'];
 const load = () => { const SA = loadGame(FILES); SA.save.reset(); return SA; };
 
@@ -15,8 +15,8 @@ test('hintStage.next: beginner already sees the silhouette, so the delay brings 
   const { next, initial } = SA.hintStage;
   assert.equal(initial(1), 1);
   assert.equal(next(1, 0, 1), 0);
-  assert.equal(next(1, 19.9, 1), 0);
-  assert.equal(next(1, 20, 1), 2);
+  assert.equal(next(1, 8.9, 1), 0);
+  assert.equal(next(1, 9, 1), 2);
   assert.equal(next(1, 90, 1), 2);
   assert.equal(next(1, 90, 2), 0);                 // biome already shown: nothing more, never a penalty
   assert.equal(next(1, 25, 0), 2);                 // a beginner never needs the silhouette stage
@@ -26,11 +26,22 @@ test('hintStage.next: higher levels get the silhouette, then the biome one delay
   const SA = load();
   const { next, initial } = SA.hintStage;
   assert.equal(initial(2), 0);
-  assert.equal(next(2, 19, 0), 0);
-  assert.equal(next(2, 20, 0), 1);
-  assert.equal(next(2, 25, 1), 0);
-  assert.equal(next(3, 40, 1), 2);
+  assert.equal(next(2, 8.9, 0), 0);
+  assert.equal(next(2, 9, 0), 1);
+  assert.equal(next(2, 17, 1), 0);
+  assert.equal(next(3, 18, 1), 2);
   assert.equal(next(3, 100, 2), 0);
+});
+
+test('hintStage.DELAY_SECONDS: ordered with the 8 s / 15 s nudges and every stage lands before the 20 s median', () => {
+  const SA = load();
+  const { DELAY_SECONDS, MAX_STAGE } = SA.hintStage;
+  const nudge = SA.data.get('stuckNudge', 'default');
+  assert.ok(DELAY_SECONDS >= nudge.level1Seconds, 'the glow pulse comes first');
+  assert.ok(DELAY_SECONDS < nudge.level2Seconds, 'first hint stage before the stronger nudge');
+  assert.ok(DELAY_SECONDS * MAX_STAGE > nudge.level2Seconds, 'biome stage after the stronger nudge');
+  assert.ok(DELAY_SECONDS * MAX_STAGE < 20, 'the last stage arrives before the 20 s median round');
+  assert.equal(SA.prompt.AUTO_HINT_MS, DELAY_SECONDS * 1000);
 });
 
 test('hintStage.next: junk input is safe', () => {
@@ -83,7 +94,7 @@ test('controller beginner: after the delay the biome glows, hints=1 in round.com
   assert.equal(events.find((e) => e.t === 'round.complete').hints, 1);
 });
 
-test('controller level 2: silhouette at 20s then biome at 40s, 2 hints; stale or finished rounds do nothing', () => {
+test('controller level 2: silhouette at 9s then biome at 18s, 2 hints; stale or finished rounds do nothing', () => {
   const SA = load();
   const timers = [], glow = [];
   const game = SA.round.create({ level: 2, rng: SA.clues.makeRng(5), now: () => 0, track() {} });

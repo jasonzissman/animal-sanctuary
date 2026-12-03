@@ -14,7 +14,9 @@
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var DELAY_SECONDS = 20;     // matches SA.prompt.AUTO_HINT_MS
+  // The ONE source of truth for the hint delay (SA.prompt and SA.missionFlow read it). Ladder with the stuck nudges (data/stuck-nudge.js, 8 s / 15 s):
+  //   8 s glow pulse -> 9 s silhouette (beginner: biome) -> 15 s stronger glow + replay -> 18 s biome. Every stage lands before the 20 s median round.
+  var DELAY_SECONDS = 9;
   var MAX_STAGE = 2;
 
   function initial(level) { return typeof level === 'number' && level > 1 ? 0 : 1; }

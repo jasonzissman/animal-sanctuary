@@ -169,7 +169,7 @@ test('shared SA.scaffold.record drives the saved level through SA.round', () => 
 
 // ---- automatic hint ----
 
-test('controller: hint appears automatically after ~20s and is counted in round.complete.hints', () => {
+test('controller: hint appears automatically after SA.hintStage.DELAY_SECONDS and is counted in round.complete.hints', () => {
   const SA = load();
   const events = [];
   const game = SA.round.create({ level: 2, rng: SA.clues.makeRng(9), now: () => 0, track: (type, f) => events.push({ type, ...f }) });
@@ -178,7 +178,8 @@ test('controller: hint appears automatically after ~20s and is counted in round.
   const ctl = SA.prompt.createController({ game, view, audio: {}, later: (fn, ms) => timers.push([fn, ms]) });
   const r = ctl.begin();
   assert.equal(timers[0][1], SA.prompt.AUTO_HINT_MS);
-  assert.equal(SA.prompt.AUTO_HINT_MS, 20000);
+  assert.equal(SA.prompt.AUTO_HINT_MS, SA.hintStage.DELAY_SECONDS * 1000);
+  assert.ok(SA.prompt.AUTO_HINT_MS < 20000);
   assert.equal(r.hintShown, false);
   timers[0][0]();
   assert.equal(r.hintShown, true);

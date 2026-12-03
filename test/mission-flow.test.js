@@ -283,11 +283,12 @@ test('the round-like adapter: pointer and biome hints count once, the found anim
   assert.equal(shown.at(-1), 'hide');
 });
 
-test('auto hint after 20 s only on the find step', () => {
+test('auto hint after SA.hintStage.DELAY_SECONDS only on the find step', () => {
   const t = setup({ level: 2 });
   const m = t.flow.begin();
   const [fn, ms] = t.later.at(-1);
   assert.equal(ms, t.SA.missionFlow.AUTO_HINT_MS);
+  assert.equal(ms, t.SA.hintStage.DELAY_SECONDS * 1000);
   assert.equal(m.hintShown, false);
   fn();
   assert.equal(m.hintShown, true);

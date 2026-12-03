@@ -15846,7 +15846,9 @@
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var DELAY_SECONDS = 20;     // matches SA.prompt.AUTO_HINT_MS
+  // The ONE source of truth for the hint delay (SA.prompt and SA.missionFlow read it). Ladder with the stuck nudges (data/stuck-nudge.js, 8 s / 15 s):
+  //   8 s glow pulse -> 9 s silhouette (beginner: biome) -> 15 s stronger glow + replay -> 18 s biome. Every stage lands before the 20 s median round.
+  var DELAY_SECONDS = 9;
   var MAX_STAGE = 2;
 
   function initial(level) { return typeof level === 'number' && level > 1 ? 0 : 1; }
@@ -17765,7 +17767,7 @@
   'use strict';
   var SA = root.SA;
   var NEXT_MS = 2200;      // celebration time before the next clue
-  var AUTO_HINT_MS = 20000;  // stuck this long on a round: reveal the hint automatically
+  var AUTO_HINT_MS = SA.hintStage ? SA.hintStage.DELAY_SECONDS * 1000 : 0;  // one source of truth: SA.hintStage.DELAY_SECONDS (0 = no hint stages loaded)
 
   // The icon lives in the animal's data (validated `icon` field); '🐾' only covers an id that is not registered.
   function iconFor(animalId) {
@@ -30054,7 +30056,7 @@
   var SA = root.SA;
   var NEXT_MS = 2200;        // celebration time before the next mission
   var HELP_WAIT_MS = 1800;   // if the animal's name is never reported finished, the help task starts after this anyway
-  var AUTO_HINT_MS = 20000;  // stuck on the find step this long: reveal the next hint stage
+  var AUTO_HINT_MS = SA.hintStage ? SA.hintStage.DELAY_SECONDS * 1000 : 0;  // stuck on the find step this long: next hint stage (SA.hintStage is the one source of truth)
   var PHOTO_KEY = 'phrase:tomalefoto';
   var PROOF_KEY = 'phrase:estabien';
 

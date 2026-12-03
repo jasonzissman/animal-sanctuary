@@ -32,7 +32,7 @@
   var SA = root.SA;
   var NEXT_MS = 2200;        // celebration time before the next mission
   var HELP_WAIT_MS = 1800;   // if the animal's name is never reported finished, the help task starts after this anyway
-  var AUTO_HINT_MS = 20000;  // stuck on the find step this long: reveal the next hint stage
+  var AUTO_HINT_MS = SA.hintStage ? SA.hintStage.DELAY_SECONDS * 1000 : 0;  // stuck on the find step this long: next hint stage (SA.hintStage is the one source of truth)
   var PHOTO_KEY = 'phrase:tomalefoto';
   var PROOF_KEY = 'phrase:estabien';
 

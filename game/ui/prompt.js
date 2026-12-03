@@ -12,7 +12,7 @@
   'use strict';
   var SA = root.SA;
   var NEXT_MS = 2200;      // celebration time before the next clue
-  var AUTO_HINT_MS = 20000;  // stuck this long on a round: reveal the hint automatically
+  var AUTO_HINT_MS = SA.hintStage ? SA.hintStage.DELAY_SECONDS * 1000 : 0;  // one source of truth: SA.hintStage.DELAY_SECONDS (0 = no hint stages loaded)
 
   // The icon lives in the animal's data (validated `icon` field); '🐾' only covers an id that is not registered.
   function iconFor(animalId) {

@@ -70,10 +70,11 @@
         if (glow !== nudging) { el.style.filter = (glow ? 'drop-shadow(0 0 .5em #fff3a0) drop-shadow(0 0 .9em #ffd94a) ' : '') + SHADOW; nudging = glow; }
         el.style.left = spot.left + 'px'; el.style.top = spot.top + 'px';
         el.style.width = spot.size + 'px'; el.style.height = spot.size + 'px';
-        el.style.transform = 'rotate(' + (-res.angle) + 'rad) scale(' + (res.scale * pulse).toFixed(3) + ')';
+        var big = !o.faint && typeof o.big === 'function' && !!o.big();   // AS-0684: the first-play guide: a larger arrow with a 📋 / 🐾 badge
+        el.style.transform = 'rotate(' + (-res.angle) + 'rad) scale(' + (res.scale * pulse * (big ? 1.35 : 1)).toFixed(3) + ')';
         el.style.display = 'block';
         shown = true;
-        var icon = target && target.role === 'home' ? (SA.homeCue ? SA.homeCue.ICON : '🏠') : target && target.role === 'help' ? (SA.guide ? SA.guide.ICON : '🐾') : '';
+        var icon = target && target.role === 'home' ? (SA.homeCue ? SA.homeCue.ICON : '🏠') : target && target.role === 'help' ? (SA.guide ? SA.guide.ICON : '🐾') : big && target && target.role === 'board' && SA.boardCue ? SA.boardCue.ICON : '';
         var home = !!icon;
         if (home) {
           if (!badge) makeBadge();

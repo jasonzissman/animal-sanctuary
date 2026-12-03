@@ -16,6 +16,12 @@
  * AS-0675: with no open need in range but `input.board` true (SA.boardCue.active(): no mission running and one left to start), the guide
  * still speaks, once per window, BOARD_KEY "Elige una misión en la estación" (5 words, has a clip) and returns { active, board: true, target: null }:
  * the compass arrow already points at the Misiones board (SA.boardCue), so the next round is offered at once after a round, with no menu.
+ * AS-0684 (first-play goal): input.fresh (nothing finished yet, no mission started) keeps the board guide on past FIRST_S until a mission
+ * starts (busy / board false), prefers the board over far animals once the window is over, and sets out.fresh + out.path ({ x, z, role }:
+ * the animal or input.boardTarget) so the view draws pulsing ground arrows (SA.guide.path) and a bigger compass arrow. input.said = the
+ * vocab key the start card just spoke: the first board phrase is then not spoken twice.
+ * SA.guide.path(player, target, t) -> [{ x, z, yaw, alpha, scale }]: ground arrow markers every STEP m from the player toward the target,
+ * a light wave running along them; none within NEAR_STOP m of it (the board's own glow takes over there).
  * Telemetry: guide.point { kind: 'first' | 'next', animalId, dist } once per spoken re-point ('board' as animalId for the board phrase).
  */
 (function (root) {
@@ -27,6 +33,7 @@
   var KEEP_SLACK = 6;        // keep the animal pointed at unless another is this much nearer
   var SPEAK_GAP_S = 12;      // the phrase is spoken at most this often
   var BOARD_KEY = 'phrase:eligemision', BOARD_ES = 'Elige una misión en la estación';
+  var STEP = 3.2, MAX_MARKERS = 7, NEAR_STOP = 5;   // AS-0684 path markers
   var KEY = 'phrase:ayudaanimales', ICON = '🐾', FALLBACK_ES = '¡Ayuda a los animales!';
 
   function finite(v) { return typeof v === 'number' && isFinite(v); }
@@ -54,6 +61,19 @@
     return best ? { n: best, d: bestD } : null;
   }
 
+  function path(player, target, t) {
+    var out = [];
+    if (!player || !target || !finite(player.x) || !finite(player.z) || !finite(target.x) || !finite(target.z)) return out;
+    var dx = target.x - player.x, dz = target.z - player.z, d = Math.hypot(dx, dz);
+    if (d < NEAR_STOP) return out;
+    var yaw = Math.atan2(-dx, -dz), clk = finite(t) ? t : 0;
+    for (var k = 1; k <= MAX_MARKERS && k * STEP <= d - 2; k++) {
+      var wave = Math.max(0, Math.sin(clk * 5 - k * 0.8));
+      out.push({ x: player.x + dx / d * k * STEP, z: player.z + dz / d * k * STEP, yaw: yaw, alpha: 0.3 + 0.7 * wave, scale: 0.85 + 0.3 * wave });
+    }
+    return out;
+  }
+
   function create(o) {
     o = o || {};
     var clock = 0, until = FIRST_S, lastDone = null, kind = 'first', spokenAt = -Infinity, pointedId = null, boardSaid = false;
@@ -63,7 +83,7 @@
     return {
       update: function (dt, input) {
         clock += Math.max(0, finite(dt) ? dt : 0);
-        var out = { active: false, target: null, speak: false, key: KEY, es: phrase() };
+        var out = { active: false, target: null, speak: false, key: KEY, es: phrase(), fresh: false, path: null };
         var done = input && finite(input.done) ? input.done : 0;
         if (lastDone === null) lastDone = done;
         if (done !== lastDone) {                        // a round was just finished: point at the next task right away
@@ -71,14 +91,18 @@
           lastDone = done;
         }
         var p = input && input.player;
-        if (clock > until || !p || !finite(p.x) || !finite(p.z) || (input && input.busy)) return out;
-        var hit = nearest(p, input.needs, pointedId);
+        var fresh = !!(input && input.fresh), over = clock > until;
+        if ((over && !(fresh && input && input.board)) || !p || !finite(p.x) || !finite(p.z) || (input && input.busy)) return out;
+        var hit = over ? null : nearest(p, input.needs, pointedId);
         if (!hit) {
           if (!(input && input.board)) { if (boardSaid) boardSaid = false; return out; }
           out.active = true; out.board = true; out.key = BOARD_KEY; out.es = boardPhrase();
+          var bt = input.boardTarget;
+          if (fresh) { out.fresh = true; out.path = bt && finite(bt.x) && finite(bt.z) ? { x: bt.x, z: bt.z, role: 'board' } : null; }
           if (!boardSaid) {                                // once per window: the first minute, and again after each finished round
             boardSaid = true; pointedId = null;
-            if (clock - spokenAt >= SPEAK_GAP_S) { spokenAt = clock; out.speak = true; track('guide.point', { kind: kind, animalId: 'board', dist: 0 }); }
+            if (kind === 'first' && input.said === BOARD_KEY) spokenAt = clock;   // the start card just said it: not twice
+            else if (clock - spokenAt >= SPEAK_GAP_S) { spokenAt = clock; out.speak = true; track('guide.point', { kind: kind, animalId: 'board', dist: 0 }); }
           }
           return out;
         }
@@ -86,6 +110,7 @@
         var id = hit.n.instanceId || hit.n.animalId;
         out.active = true;
         out.target = { x: hit.n.x, z: hit.n.z, role: 'help', id: 'need:' + id, animalId: hit.n.animalId };
+        if (fresh) { out.fresh = true; out.path = { x: hit.n.x, z: hit.n.z, role: 'help' }; }
         if (id !== pointedId) {
           pointedId = id;
           if (clock - spokenAt >= SPEAK_GAP_S) {
@@ -99,5 +124,5 @@
     };
   }
 
-  SA.guide = { create: create, KEY: KEY, BOARD_KEY: BOARD_KEY, ICON: ICON, FIRST_S: FIRST_S, CHAIN_S: CHAIN_S, RANGE: RANGE, SPEAK_GAP_S: SPEAK_GAP_S };
+  SA.guide = { create: create, path: path, STEP: STEP, NEAR_STOP: NEAR_STOP, MAX_MARKERS: MAX_MARKERS, KEY: KEY, BOARD_KEY: BOARD_KEY, ICON: ICON, FIRST_S: FIRST_S, CHAIN_S: CHAIN_S, RANGE: RANGE, SPEAK_GAP_S: SPEAK_GAP_S };
 })(typeof window !== 'undefined' ? window : globalThis);

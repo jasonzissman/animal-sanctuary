@@ -184,8 +184,10 @@
     } catch (e) { report('idle.drive.start', e); }
     // First-minute guide (AS-0661): the arrow points at the nearest animal that needs help (and again after each finished task), with one short
     // spoken Spanish phrase (SA.guide). It yields to a running mission, an open card and the care task itself.
-    var guide = null, guideRes = null, guideSay = false, guideNeeds = [];
+    var guide = null, guideRes = null, guideSay = false, guideNeeds = [], startKey, pathView = null, pathClock = 0;
     try { if (SA.guide) guide = SA.guide.create(); } catch (e) { report('guide.start', e); }
+    // AS-0684: on a fresh save, pulsing ground arrows lead from the kid to the Misiones board (or the animal in need) until a mission starts.
+    try { if (SA.render && SA.render.createGuidePath && root.THREE) pathView = SA.render.createGuidePath(root.THREE, { scene: stage.scene }); } catch (e) { report('guidePath.start', e); }
     function updateGuide(dt) {
       var list = ctl && ctl.encounterNeeds ? ctl.encounterNeeds() : [], n = 0;
       for (var i = 0; i < list.length; i++) {
@@ -194,8 +196,12 @@
       }
       guideNeeds.length = n;
       var sv = SA.save.get(), busy = !!(SA.missions && SA.missions.active && SA.missions.active()) || SA.picking.isPaused() || !!(SA.station && SA.station.isOpen && SA.station.isOpen());
-      guideRes = guide.update(dt, { player: stage.rig.getPlayer(), needs: guideNeeds, busy: busy, board: !!(SA.boardCue && SA.boardCue.active()),
-        done: ((sv.rounds && sv.rounds.completed) || 0) + ((sv.missions && sv.missions.completions) || 0) });
+      var finished = ((sv.rounds && sv.rounds.completed) || 0) + ((sv.missions && sv.missions.completions) || 0);
+      var boardOn = !!(SA.boardCue && SA.boardCue.active());
+      if (startKey === undefined) startKey = greeting && greeting.isOpen() && greeting.keys ? greeting.keys()[0] || null : null;   // AS-0684: what the start card speaks
+      guideRes = guide.update(dt, { player: stage.rig.getPlayer(), needs: guideNeeds, busy: busy, board: boardOn, done: finished,
+        fresh: finished === 0, boardTarget: boardOn ? SA.boardCue.target() : null, said: startKey });
+      if (pathView) { try { pathView.update(guideRes.path ?SA.guide.path(stage.rig.getPlayer(), guideRes.path, pathClock += dt) : []); } catch (e) { pathView = null; report('guidePath.update', e); } }
       if (guideRes.speak) guideSay = true;
       if (guideSay && guideRes.active && !(SA.audio && SA.audio.speaking && SA.audio.speaking())) {      // wait for the greeting / a spoken line to end
         guideSay = false;
@@ -205,7 +211,7 @@
     }
     var compass = null;
     try { if (SA.compassView) compass = SA.compassView.create({ doc: root.document, runtime: rt, rig: stage.rig, camera: stage.camera, nudge: function () { return nudge; },
-      guide: function () { return guideRes && guideRes.target; } }); }
+      guide: function () { return guideRes && guideRes.target; }, big: function () { return !!(guideRes && guideRes.fresh); } }); }
     catch (e) { report('compass.start', e); }
     // Target ring (AS-0626): a soft ground ring at the step's target while the arrow is hidden because the target is near and on screen.
     var ringLogic = null, ringView = null, ringTarget = null;

@@ -31,6 +31,15 @@
     });
   }
 
+  // AS-0684: the START card is icon-led. With no mission running and one left to start it is just the big 📋 and ONE short phrase
+  // ("Elige una misión en la estación"), spoken once; any other state shows lines() as before.
+  function cardLines() {
+    var r = root.SA.scientistTalk && root.SA.scientistTalk.reminder ? root.SA.scientistTalk.reminder() : { lines: [] };
+    var board = r.state === 'choose' ? r.lines.filter(function (l) { return l.role === 'board'; })[0] : null;
+    if (!board) return lines();
+    return [{ es: board.es, en: board.en || '', key: board.key, icon: board.icon || '📋' }];
+  }
+
   function create(opts) {
     opts = opts || {};
     var moveDist = typeof opts.moveDist === 'number' ? opts.moveDist : 0.35;
@@ -79,5 +88,5 @@
     return { open: open, isOpen: function () { return opened; }, close: close, onKey: onKey, onTap: onTap, update: update };
   }
 
-  SA.greeting = { lines: lines, create: create };
+  SA.greeting = { lines: lines, cardLines: cardLines, create: create };
 })(typeof window !== 'undefined' ? window : globalThis);

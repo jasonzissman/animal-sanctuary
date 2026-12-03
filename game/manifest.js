@@ -321,6 +321,7 @@ globalThis.SA_MANIFEST = {
     'game/guide.js',
     'game/target-ring.js',
     'game/render/target-ring.js',
+    'game/render/guide-path.js',
     'game/ui/compass-view.js',
     'game/ui/race-count-view.js',
     'game/render/pop-puff.js',

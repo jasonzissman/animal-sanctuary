@@ -176,20 +176,30 @@ function view(opts = {}, storage) {
 
 const noIcons = (t) => !t.some((x) => ICON.test(x) && !['🔊', '✕', '🐾'].includes(x));   // AS-0639: the intro's 🐾 is the one picture
 
-test('it opens at once on every load with the scientist\'s lines on one card, no icons, and speaks them in order', () => {
+test('AS-0684: it opens at once on every load, icon-led: a big 📋 and ONE short phrase, spoken once', () => {
   const { SA, v, said, toggles } = view();
   assert.equal(v.isOpen(), true);
   assert.deepEqual(toggles, [true]);
   const t = texts(v.element);
-  ['¡Ayuda a los animales!', 'Elige una misión en la estación'].forEach((x) => assert.ok(t.includes(x), x));
+  assert.ok(t.includes('Elige una misión en la estación'));
+  assert.ok(!t.includes('¡Ayuda a los animales!'), 'only one phrase');
   assert.ok(!t.includes('Help the animals!'), 'English is off by default');
-  assert.ok(noIcons(t), 'no emoji next to the message');
-  assert.ok(t.includes('🐾'), 'the intro is paired with an icon (AS-0639)');
+  assert.ok(t.includes('📋'), 'led by the station icon');
+  assert.ok(noIcons(t.filter((x) => x !== '📋')), 'no other emoji next to the message');
   assert.equal(said.length, 1);
-  assert.equal(said[0].k, 'phrase:ayudaanimales');
+  assert.equal(said[0].k, 'phrase:eligemision');
   said[0].done();
-  assert.equal(said[1].k, 'phrase:eligemision');
+  assert.equal(said.length, 1, 'spoken once, nothing after it');
+  assert.deepEqual(Array.from(v.keys()), ['phrase:eligemision']);
   assert.equal(SA.missions.active(), null, 'no mission starts');
+});
+
+test('AS-0684: cardLines is the board phrase alone with a 📋 when a mission is left to pick, else the reminder lines', () => {
+  const SA = setup(fakeStorage(), { addEventListener() {} });
+  const c = SA.greeting.cardLines();
+  assert.deepEqual([c.length, c[0].key, c[0].icon, c[0].es.split(/\s+/).length <= 6], [1, 'phrase:eligemision', '📋', true]);
+  SA.missions.start('mama');
+  assert.deepEqual(plain(SA.greeting.cardLines()), plain(SA.greeting.lines()));
 });
 
 test('with a mission running the greeting shows the mission and step, like talking to her', () => {
@@ -214,23 +224,21 @@ test('the English toggle adds the English lines', () => {
   const st = fakeStorage({ santuario_save_v1: JSON.stringify({ version: 4, settings: { english: true } }) });
   const { v } = view({}, st);
   const t = texts(v.element);
-  assert.ok(t.includes('Help the animals!'));
   assert.ok(t.includes('Pick a mission at the station'));
 });
 
-test('🔊 replays from line 1 and cancels the older chain; ✕ closes and silences', () => {
+test('🔊 replays the phrase and cancels the older chain; ✕ closes and silences', () => {
   const { v, said, toggles } = view();
-  said[0].done();
-  assert.equal(said.length, 2);
+  assert.equal(said.length, 1);
   click(find(v.element, (n) => n.attrs['aria-label'] === 'Otra vez'));
-  assert.equal(said[2].k, 'phrase:ayudaanimales');
-  said[1].done();   // the cancelled chain does not speak on
-  assert.equal(said.length, 3);
+  assert.equal(said[1].k, 'phrase:eligemision');
+  said[0].done();   // the cancelled chain does not speak on
+  assert.equal(said.length, 2);
   click(find(v.element, (n) => n.attrs['aria-label'] === 'Cerrar'));
   assert.equal(v.isOpen(), false);
   assert.deepEqual(toggles, [true, false]);
-  said[2].done();
-  assert.equal(said.length, 3, 'closed: nothing more is spoken');
+  said[1].done();
+  assert.equal(said.length, 2, 'closed: nothing more is spoken');
 });
 
 test('Enter / E close it and are swallowed (no talking to her); walking keys close it and pass through', () => {

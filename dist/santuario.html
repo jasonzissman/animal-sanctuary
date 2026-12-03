@@ -26288,6 +26288,15 @@
     });
   }
 
+  // AS-0684: the START card is icon-led. With no mission running and one left to start it is just the big 📋 and ONE short phrase
+  // ("Elige una misión en la estación"), spoken once; any other state shows lines() as before.
+  function cardLines() {
+    var r = root.SA.scientistTalk && root.SA.scientistTalk.reminder ? root.SA.scientistTalk.reminder() : { lines: [] };
+    var board = r.state === 'choose' ? r.lines.filter(function (l) { return l.role === 'board'; })[0] : null;
+    if (!board) return lines();
+    return [{ es: board.es, en: board.en || '', key: board.key, icon: board.icon || '📋' }];
+  }
+
   function create(opts) {
     opts = opts || {};
     var moveDist = typeof opts.moveDist === 'number' ? opts.moveDist : 0.35;
@@ -26336,7 +26345,7 @@
     return { open: open, isOpen: function () { return opened; }, close: close, onKey: onKey, onTap: onTap, update: update };
   }
 
-  SA.greeting = { lines: lines, create: create };
+  SA.greeting = { lines: lines, cardLines: cardLines, create: create };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -36250,7 +36259,7 @@
       var en = english();
       current.forEach(function (l) {
         var row = el('div', 'display:flex;flex-direction:column;align-items:center;');
-        if (l.icon) row.appendChild(el('div', 'font-size:3.4rem;line-height:1.1;', l.icon));   // AS-0639: the intro line is paired with a big icon
+        if (l.icon) row.appendChild(el('div', 'font-size:' + (current.length === 1 ? '6rem' : '3.4rem') + ';line-height:1.1;', l.icon));   // AS-0639 / AS-0684: a big icon leads
         row.appendChild(el('div', 'font-size:1.7rem;line-height:1.2;overflow-wrap:anywhere;', l.es));
         if (en && l.en) row.appendChild(el('div', 'font-size:1rem;font-weight:400;line-height:1.15;', l.en));
         card.appendChild(row);
@@ -36270,7 +36279,7 @@
     function open(player) {
       var p = player || (o.player ? o.player() : null);
       if (!G.open(p)) return false;
-      current = SA.greeting.lines();
+      current = SA.greeting.cardLines();   // AS-0684: icon-led, one phrase when it is time to pick a mission
       render();
       shade.style.display = 'flex';
       if (o.onToggle) o.onToggle(true);
@@ -36292,7 +36301,7 @@
     }
 
     if (o.auto !== false) open();
-    return { element: shade, isOpen: G.isOpen, open: open, close: function () { closeWith('api'); },
+    return { element: shade, isOpen: G.isOpen, open: open, keys: function () { return current.map(function (l) { return l.key; }); }, close: function () { closeWith('api'); },
       update: function (p) { if (G.update(p)) hide(); } };
   }
 
@@ -37236,6 +37245,12 @@
  * AS-0675: with no open need in range but `input.board` true (SA.boardCue.active(): no mission running and one left to start), the guide
  * still speaks, once per window, BOARD_KEY "Elige una misión en la estación" (5 words, has a clip) and returns { active, board: true, target: null }:
  * the compass arrow already points at the Misiones board (SA.boardCue), so the next round is offered at once after a round, with no menu.
+ * AS-0684 (first-play goal): input.fresh (nothing finished yet, no mission started) keeps the board guide on past FIRST_S until a mission
+ * starts (busy / board false), prefers the board over far animals once the window is over, and sets out.fresh + out.path ({ x, z, role }:
+ * the animal or input.boardTarget) so the view draws pulsing ground arrows (SA.guide.path) and a bigger compass arrow. input.said = the
+ * vocab key the start card just spoke: the first board phrase is then not spoken twice.
+ * SA.guide.path(player, target, t) -> [{ x, z, yaw, alpha, scale }]: ground arrow markers every STEP m from the player toward the target,
+ * a light wave running along them; none within NEAR_STOP m of it (the board's own glow takes over there).
  * Telemetry: guide.point { kind: 'first' | 'next', animalId, dist } once per spoken re-point ('board' as animalId for the board phrase).
  */
 (function (root) {
@@ -37247,6 +37262,7 @@
   var KEEP_SLACK = 6;        // keep the animal pointed at unless another is this much nearer
   var SPEAK_GAP_S = 12;      // the phrase is spoken at most this often
   var BOARD_KEY = 'phrase:eligemision', BOARD_ES = 'Elige una misión en la estación';
+  var STEP = 3.2, MAX_MARKERS = 7, NEAR_STOP = 5;   // AS-0684 path markers
   var KEY = 'phrase:ayudaanimales', ICON = '🐾', FALLBACK_ES = '¡Ayuda a los animales!';
 
   function finite(v) { return typeof v === 'number' && isFinite(v); }
@@ -37274,6 +37290,19 @@
     return best ? { n: best, d: bestD } : null;
   }
 
+  function path(player, target, t) {
+    var out = [];
+    if (!player || !target || !finite(player.x) || !finite(player.z) || !finite(target.x) || !finite(target.z)) return out;
+    var dx = target.x - player.x, dz = target.z - player.z, d = Math.hypot(dx, dz);
+    if (d < NEAR_STOP) return out;
+    var yaw = Math.atan2(-dx, -dz), clk = finite(t) ? t : 0;
+    for (var k = 1; k <= MAX_MARKERS && k * STEP <= d - 2; k++) {
+      var wave = Math.max(0, Math.sin(clk * 5 - k * 0.8));
+      out.push({ x: player.x + dx / d * k * STEP, z: player.z + dz / d * k * STEP, yaw: yaw, alpha: 0.3 + 0.7 * wave, scale: 0.85 + 0.3 * wave });
+    }
+    return out;
+  }
+
   function create(o) {
     o = o || {};
     var clock = 0, until = FIRST_S, lastDone = null, kind = 'first', spokenAt = -Infinity, pointedId = null, boardSaid = false;
@@ -37283,7 +37312,7 @@
     return {
       update: function (dt, input) {
         clock += Math.max(0, finite(dt) ? dt : 0);
-        var out = { active: false, target: null, speak: false, key: KEY, es: phrase() };
+        var out = { active: false, target: null, speak: false, key: KEY, es: phrase(), fresh: false, path: null };
         var done = input && finite(input.done) ? input.done : 0;
         if (lastDone === null) lastDone = done;
         if (done !== lastDone) {                        // a round was just finished: point at the next task right away
@@ -37291,14 +37320,18 @@
           lastDone = done;
         }
         var p = input && input.player;
-        if (clock > until || !p || !finite(p.x) || !finite(p.z) || (input && input.busy)) return out;
-        var hit = nearest(p, input.needs, pointedId);
+        var fresh = !!(input && input.fresh), over = clock > until;
+        if ((over && !(fresh && input && input.board)) || !p || !finite(p.x) || !finite(p.z) || (input && input.busy)) return out;
+        var hit = over ? null : nearest(p, input.needs, pointedId);
         if (!hit) {
           if (!(input && input.board)) { if (boardSaid) boardSaid = false; return out; }
           out.active = true; out.board = true; out.key = BOARD_KEY; out.es = boardPhrase();
+          var bt = input.boardTarget;
+          if (fresh) { out.fresh = true; out.path = bt && finite(bt.x) && finite(bt.z) ? { x: bt.x, z: bt.z, role: 'board' } : null; }
           if (!boardSaid) {                                // once per window: the first minute, and again after each finished round
             boardSaid = true; pointedId = null;
-            if (clock - spokenAt >= SPEAK_GAP_S) { spokenAt = clock; out.speak = true; track('guide.point', { kind: kind, animalId: 'board', dist: 0 }); }
+            if (kind === 'first' && input.said === BOARD_KEY) spokenAt = clock;   // the start card just said it: not twice
+            else if (clock - spokenAt >= SPEAK_GAP_S) { spokenAt = clock; out.speak = true; track('guide.point', { kind: kind, animalId: 'board', dist: 0 }); }
           }
           return out;
         }
@@ -37306,6 +37339,7 @@
         var id = hit.n.instanceId || hit.n.animalId;
         out.active = true;
         out.target = { x: hit.n.x, z: hit.n.z, role: 'help', id: 'need:' + id, animalId: hit.n.animalId };
+        if (fresh) { out.fresh = true; out.path = { x: hit.n.x, z: hit.n.z, role: 'help' }; }
         if (id !== pointedId) {
           pointedId = id;
           if (clock - spokenAt >= SPEAK_GAP_S) {
@@ -37319,7 +37353,7 @@
     };
   }
 
-  SA.guide = { create: create, KEY: KEY, BOARD_KEY: BOARD_KEY, ICON: ICON, FIRST_S: FIRST_S, CHAIN_S: CHAIN_S, RANGE: RANGE, SPEAK_GAP_S: SPEAK_GAP_S };
+  SA.guide = { create: create, path: path, STEP: STEP, NEAR_STOP: NEAR_STOP, MAX_MARKERS: MAX_MARKERS, KEY: KEY, BOARD_KEY: BOARD_KEY, ICON: ICON, FIRST_S: FIRST_S, CHAIN_S: CHAIN_S, RANGE: RANGE, SPEAK_GAP_S: SPEAK_GAP_S };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -37407,6 +37441,56 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
+/* SA.render.createGuidePath(THREE, { scene }) -> { mesh, update(markers) }   (AS-0684)
+ * A pool of flat warm-yellow arrow markers lying on the ground, pointing along the way to the station board (or the animal the first-play
+ * guide chose). `markers` is SA.guide.path()'s [{ x, z, yaw, alpha, scale }] (empty hides them all). Made once, never raycast, no text.
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA;
+  SA.render = SA.render || {};
+  var POOL = 8, LIFT = 0.14;
+
+  SA.render.createGuidePath = function (THREE, opts) {
+    var group = new THREE.Group();
+    var shape = new THREE.Shape();
+    shape.moveTo(0, 1.0); shape.lineTo(-0.8, -0.6); shape.lineTo(0, -0.2); shape.lineTo(0.8, -0.6); shape.lineTo(0, 1.0);   // a chevron, tip +y
+    var geo = new THREE.ShapeGeometry(shape);
+    var slots = [];
+    for (var i = 0; i < POOL; i++) {
+      var mat = new THREE.MeshBasicMaterial({ color: 0xffd94a, side: THREE.DoubleSide, transparent: true, opacity: 0, depthWrite: false, fog: false });
+      var mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.x = -Math.PI / 2;      // lies flat, its tip toward -z of the holder
+      mesh.raycast = function () {};
+      var holder = new THREE.Group();
+      holder.add(mesh);
+      holder.visible = false;
+      group.add(holder);
+      slots.push({ holder: holder, mat: mat });
+    }
+    group.visible = false;
+    opts.scene.add(group);
+    return {
+      mesh: group,
+      update: function (markers) {
+        var n = markers ? Math.min(markers.length, POOL) : 0;
+        group.visible = n > 0;
+        for (var i = 0; i < POOL; i++) {
+          var s = slots[i];
+          if (i >= n) { s.holder.visible = false; continue; }
+          var m = markers[i], y = SA.map && SA.map.groundHeight ? SA.map.groundHeight(m.x, m.z) : 0;
+          s.holder.position.set(m.x, y + LIFT, m.z);
+          s.holder.rotation.y = m.yaw;
+          s.holder.scale.set(m.scale * 1.1, 1, m.scale * 1.1);
+          s.mat.opacity = Math.max(0, Math.min(1, m.alpha));
+          s.holder.visible = true;
+        }
+      },
+    };
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
 /* SA.compassView.create({ doc, runtime?, rig, camera, track? }) -> { update(dt) }: the mission compass arrow (AS-0228).
  * One big soft arrow near the top centre that points toward the current mission step's world target (SA.missionRuntime.target()),
  * turning with the camera every frame (pure maths: SA.compass). It pulses and shrinks a little when the target is close, hides when
@@ -37479,10 +37563,11 @@
         if (glow !== nudging) { el.style.filter = (glow ? 'drop-shadow(0 0 .5em #fff3a0) drop-shadow(0 0 .9em #ffd94a) ' : '') + SHADOW; nudging = glow; }
         el.style.left = spot.left + 'px'; el.style.top = spot.top + 'px';
         el.style.width = spot.size + 'px'; el.style.height = spot.size + 'px';
-        el.style.transform = 'rotate(' + (-res.angle) + 'rad) scale(' + (res.scale * pulse).toFixed(3) + ')';
+        var big = !o.faint && typeof o.big === 'function' && !!o.big();   // AS-0684: the first-play guide: a larger arrow with a 📋 / 🐾 badge
+        el.style.transform = 'rotate(' + (-res.angle) + 'rad) scale(' + (res.scale * pulse * (big ? 1.35 : 1)).toFixed(3) + ')';
         el.style.display = 'block';
         shown = true;
-        var icon = target && target.role === 'home' ? (SA.homeCue ? SA.homeCue.ICON : '🏠') : target && target.role === 'help' ? (SA.guide ? SA.guide.ICON : '🐾') : '';
+        var icon = target && target.role === 'home' ? (SA.homeCue ? SA.homeCue.ICON : '🏠') : target && target.role === 'help' ? (SA.guide ? SA.guide.ICON : '🐾') : big && target && target.role === 'board' && SA.boardCue ? SA.boardCue.ICON : '';
         var home = !!icon;
         if (home) {
           if (!badge) makeBadge();
@@ -43591,8 +43676,10 @@
     } catch (e) { report('idle.drive.start', e); }
     // First-minute guide (AS-0661): the arrow points at the nearest animal that needs help (and again after each finished task), with one short
     // spoken Spanish phrase (SA.guide). It yields to a running mission, an open card and the care task itself.
-    var guide = null, guideRes = null, guideSay = false, guideNeeds = [];
+    var guide = null, guideRes = null, guideSay = false, guideNeeds = [], startKey, pathView = null, pathClock = 0;
     try { if (SA.guide) guide = SA.guide.create(); } catch (e) { report('guide.start', e); }
+    // AS-0684: on a fresh save, pulsing ground arrows lead from the kid to the Misiones board (or the animal in need) until a mission starts.
+    try { if (SA.render && SA.render.createGuidePath && root.THREE) pathView = SA.render.createGuidePath(root.THREE, { scene: stage.scene }); } catch (e) { report('guidePath.start', e); }
     function updateGuide(dt) {
       var list = ctl && ctl.encounterNeeds ? ctl.encounterNeeds() : [], n = 0;
       for (var i = 0; i < list.length; i++) {
@@ -43601,8 +43688,12 @@
       }
       guideNeeds.length = n;
       var sv = SA.save.get(), busy = !!(SA.missions && SA.missions.active && SA.missions.active()) || SA.picking.isPaused() || !!(SA.station && SA.station.isOpen && SA.station.isOpen());
-      guideRes = guide.update(dt, { player: stage.rig.getPlayer(), needs: guideNeeds, busy: busy, board: !!(SA.boardCue && SA.boardCue.active()),
-        done: ((sv.rounds && sv.rounds.completed) || 0) + ((sv.missions && sv.missions.completions) || 0) });
+      var finished = ((sv.rounds && sv.rounds.completed) || 0) + ((sv.missions && sv.missions.completions) || 0);
+      var boardOn = !!(SA.boardCue && SA.boardCue.active());
+      if (startKey === undefined) startKey = greeting && greeting.isOpen() && greeting.keys ? greeting.keys()[0] || null : null;   // AS-0684: what the start card speaks
+      guideRes = guide.update(dt, { player: stage.rig.getPlayer(), needs: guideNeeds, busy: busy, board: boardOn, done: finished,
+        fresh: finished === 0, boardTarget: boardOn ? SA.boardCue.target() : null, said: startKey });
+      if (pathView) { try { pathView.update(guideRes.path ?SA.guide.path(stage.rig.getPlayer(), guideRes.path, pathClock += dt) : []); } catch (e) { pathView = null; report('guidePath.update', e); } }
       if (guideRes.speak) guideSay = true;
       if (guideSay && guideRes.active && !(SA.audio && SA.audio.speaking && SA.audio.speaking())) {      // wait for the greeting / a spoken line to end
         guideSay = false;
@@ -43612,7 +43703,7 @@
     }
     var compass = null;
     try { if (SA.compassView) compass = SA.compassView.create({ doc: root.document, runtime: rt, rig: stage.rig, camera: stage.camera, nudge: function () { return nudge; },
-      guide: function () { return guideRes && guideRes.target; } }); }
+      guide: function () { return guideRes && guideRes.target; }, big: function () { return !!(guideRes && guideRes.fresh); } }); }
     catch (e) { report('compass.start', e); }
     // Target ring (AS-0626): a soft ground ring at the step's target while the arrow is hidden because the target is near and on screen.
     var ringLogic = null, ringView = null, ringTarget = null;

@@ -5,6 +5,11 @@ current; when your change sets or changes something future tickets must follow, 
 
 ## Standing preferences (repeated or explicit)
 
+- **First play points at the station board (AS-0684).** The start card is icon-led: a big 📋 and ONE short phrase ("Elige una misión en la estación", spoken once;
+  `SA.greeting.cardLines()`; a running mission still shows its lines). On a fresh save (nothing finished yet) `SA.guide` (`input.fresh`) keeps guiding past the first
+  minute until a mission starts: bigger compass arrow with a 📋 badge, plus pulsing ground arrows from the kid toward the board (`SA.guide.path`,
+  `game/render/guide-path.js`). The guide does not repeat the phrase the start card already spoke (`input.said`).
+
 - **Art pillar: living things are friendly, smooth, rounded cartoon shapes (AS-0523 / AS-0533 / AS-0593).** Still procedural from `THREE` in `game/vendor`: no downloaded models or textures. The player, the scientist and every animal
   are built from spheres, capsules, lathe/revolved profiles, tapered and curved tubes and soft leaf shapes, with smooth shading: never visible
   box assemblies or stacked cubes. Inanimate things (trees, bridges, rocks, mountains, buildings) keep the current low-poly look. Animal parts

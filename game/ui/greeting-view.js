@@ -62,7 +62,7 @@
       var en = english();
       current.forEach(function (l) {
         var row = el('div', 'display:flex;flex-direction:column;align-items:center;');
-        if (l.icon) row.appendChild(el('div', 'font-size:3.4rem;line-height:1.1;', l.icon));   // AS-0639: the intro line is paired with a big icon
+        if (l.icon) row.appendChild(el('div', 'font-size:' + (current.length === 1 ? '6rem' : '3.4rem') + ';line-height:1.1;', l.icon));   // AS-0639 / AS-0684: a big icon leads
         row.appendChild(el('div', 'font-size:1.7rem;line-height:1.2;overflow-wrap:anywhere;', l.es));
         if (en && l.en) row.appendChild(el('div', 'font-size:1rem;font-weight:400;line-height:1.15;', l.en));
         card.appendChild(row);
@@ -82,7 +82,7 @@
     function open(player) {
       var p = player || (o.player ? o.player() : null);
       if (!G.open(p)) return false;
-      current = SA.greeting.lines();
+      current = SA.greeting.cardLines();   // AS-0684: icon-led, one phrase when it is time to pick a mission
       render();
       shade.style.display = 'flex';
       if (o.onToggle) o.onToggle(true);
@@ -104,7 +104,7 @@
     }
 
     if (o.auto !== false) open();
-    return { element: shade, isOpen: G.isOpen, open: open, close: function () { closeWith('api'); },
+    return { element: shade, isOpen: G.isOpen, open: open, keys: function () { return current.map(function (l) { return l.key; }); }, close: function () { closeWith('api'); },
       update: function (p) { if (G.update(p)) hide(); } };
   }
 

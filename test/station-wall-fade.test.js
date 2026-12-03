@@ -2,6 +2,7 @@
 // along the facade, ~65% turned 40 degrees into it, ~90% facing it from the door). SA.wallFade.target() makes the walls see-through (0.25)
 // within ~7 m whenever they would cover > 25% of the view, and opaque (1) when further away. Pinned across headings 0..2pi with the shared
 // wallCover helper (test/helpers/wall-cover.js, the AS-0665 ray test) as an independent oracle.
+// AS-0683: from outside the walls are always opaque (a translucent facade showed the boards through it); they fade only when the camera is blocked.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
@@ -28,29 +29,33 @@ function spots() {   // beside the facade, the sides and back, and in / at the d
   return out;
 }
 
-test('within ~7 m of the station the wall covers <= 25% of the view or is see-through, at every heading', () => {
-  let faded = 0, opaque = 0;
+test('seen from outside the walls stay opaque at every spot and heading the rig can frame (AS-0683)', () => {
+  let n = 0;
   for (const size of SIZES) for (const s of spots()) for (let i = 0; i < 16; i++) {
     const p = { x: s.x, z: s.z, heading: i / 16 * Math.PI * 2 }, pose = viewAt(p);
-    if (WF.inside(p, L) || WF.dist(p, L) > WF.NEAR) continue;
-    const want = WF.target(p, pose.eye, pose.look, FOV, size[0] / size[1], L), cover = wallCover(pose, size[0], size[1], L.walls, FOV);
-    if (want < 1) { faded++; assert.ok(want <= 0.3, 'the faded wall is see-through'); assert.ok(cover > 0.15, `fades only when it matters (${cover.toFixed(2)})`); }
-    else { opaque++; assert.ok(cover <= 0.25, `opaque wall covers ${(cover * 100).toFixed(0)}% at ${p.x.toFixed(1)}, ${p.z.toFixed(1)} heading ${p.heading.toFixed(2)} ${size}`); }
+    if (WF.inside(p, L)) continue;
+    n++;
+    assert.equal(WF.target(p, pose.eye, pose.look, FOV, size[0] / size[1], L), 1, `opaque at ${p.x.toFixed(1)}, ${p.z.toFixed(1)} heading ${p.heading.toFixed(2)}`);
   }
-  assert.ok(faded > 50 && opaque > 50, `both cases are exercised (${faded} faded, ${opaque} opaque)`);
+  assert.ok(n > 500, 'many views are exercised');
 });
 
-test('the facade at the door: facing it squarely and turned 40 degrees into it both fade', () => {
-  const p0 = { x: L.cx, z: L.cz - L.halfD - 1.5 };
-  for (const heading of [0, 0.7, -0.7, 1.3 + 0.7]) {
-    const p = { ...p0, heading }, pose = viewAt(p);
-    const cover = wallCover(pose, 1280, 800, L.walls, FOV);
-    const want = WF.target(p, pose.eye, pose.look, FOV, 1280 / 800, L);
-    assert.ok(cover <= 0.25 || want < 1, `heading ${heading}: ${(cover * 100).toFixed(0)}% and opacity ${want}`);
+test('at the start position, and walking forward, the walls are opaque (opacity 1)', () => {
+  const sp = S.spawn();
+  for (const dz of [0, 0.5, 1, 1.5]) for (const heading of [sp.heading, 0, Math.PI / 2]) {
+    const p = { x: sp.x, z: sp.z + dz, heading }, pose = viewAt(p);
+    assert.equal(WF.target(p, pose.eye, pose.look, FOV, 1.6, L), 1, `dz ${dz} heading ${heading}`);
   }
-  const facing = { ...p0, heading: 0 }, pose = viewAt(facing);
-  assert.ok(wallCover(pose, 1280, 800, L.walls, FOV) > 0.5, 'the bug case: the wall would fill the view');
-  assert.equal(WF.target(facing, pose.eye, pose.look, FOV, 1.6, L), WF.FADED);
+});
+
+test('outside, a wall fades only when the camera is blocked by it (touching it or between it and the avatar)', () => {
+  const p = { x: L.cx - 4, z: L.cz - L.halfD - 1.5, heading: 0 };
+  const touching = { x: p.x, y: 2, z: L.cz - L.halfD - 0.1 };          // the eye pressed against the facade
+  assert.equal(WF.target(p, touching, { x: p.x, y: 2, z: p.z - 1 }, FOV, 1.6, L), WF.FADED);
+  const behind = { x: p.x, y: 2, z: L.cz + L.halfD + 1 };              // the wall (and the room) between the eye and the avatar
+  assert.equal(WF.target(p, behind, { x: p.x, y: 2, z: p.z - 1 }, FOV, 1.6, L), WF.FADED);
+  const clear = { x: p.x, y: 2, z: p.z - 3 };                          // out in the open in front of the facade
+  assert.equal(WF.target(p, clear, { x: p.x, y: 2, z: p.z + 1 }, FOV, 1.6, L), 1);
 });
 
 test('the wall is fully opaque again when the avatar is farther than ~7 m, and inside the room', () => {

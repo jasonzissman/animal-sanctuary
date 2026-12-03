@@ -15,7 +15,7 @@
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var FALLBACK = { level1Seconds: 12, level2Seconds: 20, replayMaxWaitSeconds: 4 };
+  var FALLBACK = { level1Seconds: 8, level2Seconds: 15, replayMaxWaitSeconds: 4 };   // AS-0680: escalate sooner (was 12 / 20)
   var current = null;
 
   function thresholds() {

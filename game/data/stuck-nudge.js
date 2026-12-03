@@ -1,7 +1,7 @@
 /* Stuck-nudge timing (AS-0513): registers kind "stuckNudge" (SA.data). One entry, id "default".
- * game/stuck-nudge.js reads it: a clue round or care task with no correct answer after `level1Seconds` gets a gentle level 1 nudge
- * (the prompt audio replays once and the target's glow pulses); after `level2Seconds` a level 2 nudge (wider glow, one wrong
- * candidate dims). Neither level ever ends a round or costs anything.
+ * game/stuck-nudge.js reads it: a clue round or care task with no correct answer after `level1Seconds` (8, AS-0680) gets a gentle level 1
+ * nudge (the target's glow pulses); after `level2Seconds` (15) a level 2 nudge (stronger glow and ground ring, one wrong candidate
+ * dims, and the prompt audio replays once). Each level counts one hint (round.complete `hints`). Neither level ever ends a round or costs anything.
  *   id, level1Seconds, level2Seconds   seconds since the round/task began; 0 < level1Seconds < level2Seconds
  *   replayMaxWaitSeconds   (AS-0514) optional, default 4: the level 1 prompt replay waits for a voice that is already playing (an animal's
  *                          own call) to finish instead of cutting it off; after this many seconds it is skipped (the glow still shows)
@@ -17,5 +17,5 @@
     if (n.replayMaxWaitSeconds !== undefined && (typeof n.replayMaxWaitSeconds !== 'number' || !isFinite(n.replayMaxWaitSeconds) || n.replayMaxWaitSeconds < 0)) fail('replayMaxWaitSeconds', 'must be a number >= 0');
   });
 
-  SA.data.register('stuckNudge', [{ id: 'default', level1Seconds: 12, level2Seconds: 20, replayMaxWaitSeconds: 4 }]);
+  SA.data.register('stuckNudge', [{ id: 'default', level1Seconds: 8, level2Seconds: 15, replayMaxWaitSeconds: 4 }]);
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -7,14 +7,14 @@ const DATA = ['game/sa.js', 'game/data-registry.js', 'game/data/stuck-nudge.js',
 test('AS-0513: levelFor is 0 before the first threshold, 1 after it and 2 after the second, read from data', () => {
   const SA = loadGame(DATA);
   const th = SA.stuckNudge.thresholds();
-  assert.equal(th.level1Seconds, 12);
-  assert.equal(th.level2Seconds, 20);
+  assert.equal(th.level1Seconds, 8, 'AS-0680: highlight by about 8 s');
+  assert.equal(th.level2Seconds, 15, 'AS-0680: stronger cue + replay by about 15 s');
   const L = SA.stuckNudge.levelFor;
   assert.equal(L(0), 0);
-  assert.equal(L(11.9), 0);
-  assert.equal(L(12), 1);
-  assert.equal(L(19.9), 1);
-  assert.equal(L(20), 2);
+  assert.equal(L(7.9), 0);
+  assert.equal(L(8), 1);
+  assert.equal(L(14.9), 1);
+  assert.equal(L(15), 2);
   assert.equal(L(500), 2);
   assert.equal(L(NaN), 0);
   assert.equal(L(5, { level1Seconds: 5, level2Seconds: 9 }), 1, 'explicit thresholds win');
@@ -27,7 +27,8 @@ test('AS-0513: the stuckNudge data validates (0 < level1 < level2)', () => {
   SA.data.register('stuckNudge', [{ id: 'fast', level1Seconds: 3, level2Seconds: 6 }]);
   assert.equal(SA.data.get('stuckNudge', 'fast').level2Seconds, 6);
   const bare = loadGame(['game/sa.js', 'game/stuck-nudge.js']);   // no data kind loaded: documented fallback
-  assert.equal(bare.stuckNudge.thresholds().level1Seconds, 12);
+  assert.equal(bare.stuckNudge.thresholds().level1Seconds, 8);
+  assert.equal(bare.stuckNudge.thresholds().level2Seconds, 15);
 });
 
 test('AS-0513: the tracker returns each level once, restarts on a new key and resets on none', () => {
@@ -35,11 +36,11 @@ test('AS-0513: the tracker returns each level once, restarts on a new key and re
   const t = SA.stuckNudge.create();
   const seen = [];
   for (let i = 0; i < 50; i++) { const l = t.update(0.5, 'r1'); if (l) seen.push([l, (i + 1) / 2]); }   // 0.5 is exact in binary floating point
-  assert.deepEqual(seen, [[1, 12], [2, 20]]);
+  assert.deepEqual(seen, [[1, 8], [2, 15]]);
   assert.equal(t.level(), 2);
   assert.equal(t.update(0.1, 'r2'), 0, 'a new round starts over');
   assert.equal(t.level(), 0);
-  for (let i = 0; i < 100; i++) t.update(0.1, 'r2');
+  for (let i = 0; i < 50; i++) t.update(0.1, 'r2');
   assert.equal(t.level(), 0);
   t.update(0.1, null);
   assert.equal(t.level(), 0);
@@ -69,15 +70,15 @@ function flowSetup(over = {}) {
   return { SA, log, state, flow, run };
 }
 
-test('AS-0513: a clue round gets one replay + one glow at level 1, a wider glow at level 2, and counts a hint each', () => {
+test('AS-0680: a clue round gets a silent glow by ~8 s, a stronger glow + one audio replay by ~15 s, and counts a hint each', () => {
   const { SA, log, run } = flowSetup();
-  assert.deepEqual(run(11), []);
+  assert.deepEqual(run(7), []);
   assert.equal(SA.stuckNudge.active(), null, 'nothing before the threshold');
   assert.deepEqual(run(2), [1]);
-  assert.equal(log.replay, 1);
+  assert.equal(log.replay, 0, 'level 1 is a silent pulse');
   assert.deepEqual({ ...SA.stuckNudge.active(), animalIds: [...SA.stuckNudge.active().animalIds] }, { kind: 'clue', level: 1, animalIds: ['a', 'b'], part: null });
-  assert.deepEqual(run(10), [2]);
-  assert.equal(log.replay, 1, 'level 2 does not replay again');
+  assert.deepEqual(run(7), [2]);
+  assert.equal(log.replay, 1, 'level 2 replays the prompt once');
   assert.equal(SA.stuckNudge.active().level, 2);
   assert.equal(log.gameNudges, 2);
   assert.equal(log.careNudges, 0);
@@ -90,8 +91,8 @@ test('AS-0513: a care task nudges its part, counts on the task, and the glow cle
   const { SA, log, state, run } = flowSetup();
   state.round = null;
   state.careTask = { id: 't1', animalId: 'tortuga', part: 'patas', done: false };
-  assert.deepEqual(run(13), [1]);
-  assert.equal(log.replay, 1);
+  assert.deepEqual(run(9), [1]);
+  assert.equal(log.replay, 0);
   assert.equal(log.careNudges, 1);
   assert.equal(log.gameNudges, 0);
   assert.equal(SA.stuckNudge.active().part, 'patas');
@@ -111,26 +112,26 @@ test('AS-0513: no nudge in the help or photo steps, while paused, or with nothin
   state.paused = true;
   assert.deepEqual(run(40), [], 'the clock waits while paused');
   state.paused = false;
-  assert.deepEqual(run(13), [1]);
+  assert.deepEqual(run(9), [1]);
   state.round = null;
   assert.deepEqual(run(40), []);
   assert.equal(SA.stuckNudge.active(), null);
-  assert.equal(log.replay, 1);
+  assert.equal(log.replay, 0);
 });
 
 test('AS-0513: a plain round (no step) is nudged too, and a throwing replay never breaks play', () => {
   const { log, state, run } = flowSetup({ replay: () => { throw new Error('audio'); } });
   delete state.round.step;
-  assert.deepEqual(run(21), [1, 2]);
+  assert.deepEqual(run(16), [1, 2]);
   assert.equal(log.gameNudges, 2);
 });
 
-test('AS-0514: the level 1 replay waits for a voice that is playing (an animal\'s own call), then plays once', () => {
+test('AS-0514: the level 2 replay waits for a voice that is playing (an animal\'s own call), then plays once', () => {
   const state = { busy: true };
   const { log, run } = flowSetup({ busy: () => state.busy });
-  assert.deepEqual(run(12.5), [1]);
+  assert.deepEqual(run(15.5), [1, 2]);
   assert.equal(log.replay, 0, 'not talking over the call');
-  assert.equal(log.gameNudges, 1, 'the glow and the hint still happen');
+  assert.equal(log.gameNudges, 2, 'the glow and the hint still happen');
   run(1);
   assert.equal(log.replay, 0);
   state.busy = false;
@@ -143,12 +144,12 @@ test('AS-0514: the level 1 replay waits for a voice that is playing (an animal\'
 test('AS-0514: a voice that never ends skips the replay after replayMaxWaitSeconds; a new round drops a waiting replay', () => {
   const a = flowSetup({ busy: () => true });
   assert.equal(a.SA.stuckNudge.thresholds().replayMaxWaitSeconds, 4);
-  a.run(12.5);
+  a.run(15.5);
   a.run(5);
   assert.equal(a.log.replay, 0, 'skipped, never punishing: the glow stays');
-  assert.equal(a.SA.stuckNudge.active().level, 1);
+  assert.equal(a.SA.stuckNudge.active().level, 2);
   const b = flowSetup({ busy: () => true });
-  b.run(12.5);
+  b.run(15.5);
   b.state.round = { ...b.state.round, id: 'r9' };
   b.run(10);
   assert.equal(b.log.replay, 0);

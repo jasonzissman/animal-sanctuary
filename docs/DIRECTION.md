@@ -121,6 +121,13 @@ current; when your change sets or changes something future tickets must follow, 
   wall pull-in, `SA.chaseCam.axisDip` caps the view axis at `MAX_DIP` (18 deg; the vertical half-fov is 22.5) when the eye is lifted by terrain, a drop, water edge or peak,
   relaxing only as far as needed to keep the feet on screen (a very high mountain lift). Only a station wall pull-in (k < 1, inside the room) is exempt, because the avatar must
   stay framed there. Never pull the camera in (raise it) for anything soft (foliage, trees, props, animals). Pinned by `test/camera-pitch-clamp.test.js` and `test/camera-rig-foliage.test.js`.
+  AS-0682 (**standing preference, repeated: AS-0659, AS-0531, AS-0393, AS-0399: the chase camera stays behind and slightly above the avatar, NEVER top-down.**
+  Playtest 95f615f: a terrain / peak lift held the eye so high that the view was almost straight down, a huge treetop animal filled the upper right and the avatar was a small
+  figure at the bottom centre.) Two documented limits outside the station's wall pull-in: the eye never looks down on the avatar's feet steeper than `SA.chaseCam.MAX_ELEV`
+  (35 deg) and the view axis never dips past `HARD_DIP` (30 deg; the AS-0677 `axisDip` relaxation can no longer exceed it). When terrain, a peak or a bush lifts the eye past
+  `MAX_ELEV`, the rig pulls the camera IN toward the avatar (`SA.chaseCam.pullFor`, eased back out; min 30% of the usual distance, height scaled with it) rather than tilting over,
+  so the avatar stays large; the last resort caps the height. Animals still never move the camera: a big animal beside the avatar is handled by this cap, not by animal-aware framing.
+  Pinned by `test/camera-pull.test.js` (treetop / large-animal / peak / cliff scenarios, plus the real rig).
   AS-0663 (headless 1280x800 walks west into the bosque and east into the selva): the eye (3.2 m up) was inside oak, birch and jungle-tree crowns
   (undersides 2.1-3.1 m). Fixed in the SCENE: those crowns (and the palm fronds) are now flat slabs whose underside is >= 4.2 m at size 1
   (>= 3.3 m at the smallest planned size 0.8, above the eye), perch heights follow (oak 5.5, birch 5.6). `test/camera-canopy.test.js` pins it;

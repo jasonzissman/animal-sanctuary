@@ -263,7 +263,7 @@ test('hotbar view: one big icon button per item, count badge, highlighted equipp
   // AS-0461: las pinzas show the drawn tweezers (inline SVG), not an emoji
   assert.ok(ch()[1].innerHTML.startsWith('<svg') && ch()[1].innerHTML.includes('M12 2 L8.6 13'), 'the pinzas slot is the drawn tweezers icon');
   assert.deepEqual(ch().map((b) => (b.textContent || '').replace(/\d+$/, '')), ['📷', '', '', '🪮', '🍓', '🌳', '🌼', '💧', '🌉']);
-  assert.deepEqual(ch().slice(5).map((b) => b.children[0].textContent), ['2', '1', '3', '3'], 'star cost shown as a small number');
+  assert.deepEqual(ch().slice(5).map((b) => b.children[0].textContent), ['⭐2', '⭐1', '⭐3', '⭐3'], 'AS-0686: star cost shown as a ⭐ badge');
   // AS-0486: the empty strawberry slot stays, dimmed, with "0"
   assert.equal(ch()[4].children[0].textContent, '0');
   assert.equal(ch()[4].style.opacity, '0.45');
@@ -525,4 +525,51 @@ test('AS-0549: a hands task with a tool in hand highlights the ✋ slot; tapping
   assert.equal(bar.children[0].attrs['aria-pressed'], 'true');
   assert.equal(bar.children[0].attrs['data-sa-highlight'], undefined);
   view.needHelp.setFocus(null);
+});
+
+// AS-0686: tapping a habitat slot without enough stars gives a gentle cue (wobble, star counter pulse, ⭐ cost bubble).
+test('AS-0686: lockedCue gives "⭐ cost" only for an unaffordable habitat slot', () => {
+  const { SA } = setup();
+  assert.deepEqual(plain(SA.hotbar.lockedCue('arbol')), { cost: 2, need: 2, text: '⭐ 2' });
+  assert.deepEqual(plain(SA.hotbar.lockedCue('arbol', 1)), { cost: 2, need: 1, text: '⭐ 2' });
+  assert.equal(SA.hotbar.lockedCue('arbol', 2), null, 'enough stars: nothing to show');
+  assert.equal(SA.hotbar.lockedCue('puente', NaN).text, '⭐ 3', 'a bad star count counts as none');
+  assert.equal(SA.hotbar.lockedCue('camara'), null, 'tools have no cost');
+  assert.equal(SA.hotbar.lockedCue('mano'), null);
+  assert.equal(SA.hotbar.lockedCue('nope'), null);
+  SA.save.update({ stars: 3 });
+  assert.equal(SA.hotbar.lockedCue('charca'), null, 'reads the save stars by default');
+});
+
+test('AS-0686: tapping a locked slot wobbles it, pulses the star counter and shows a ⭐ bubble that goes away; affordable taps show none', () => {
+  const timers = [];
+  const view = loadGame([...FILES, 'game/icons.js', 'game/ui/hotbar-view.js'], { localStorage: fakeStorage(),
+    setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout() {} });
+  view.save.load();
+  const counter = { animated: 0, animate() { this.animated++; } };
+  const wobbled = [], made = [];
+  const doc = { body: { appendChild() {} }, querySelector: (sel) => (sel === '[data-sa-stars]' ? counter : null),
+    createElement() {
+      const el = { style: {}, attrs: {}, on: {}, children: [], setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(t, f) { this.on[t] = f; },
+        appendChild(c) { this.children.push(c); }, removeChild(c) { this.children = this.children.filter((x) => x !== c); },
+        animate() { wobbled.push(this); }, getBoundingClientRect: () => ({ left: 100, top: 500, width: 72, height: 72 }) };
+      made.push(el);
+      return el;
+    } };
+  const v = view.hotbarView.create(doc);
+  const bar = v.element;
+  const tap = (i) => bar.children[i].on.pointerdown({ preventDefault() {}, stopPropagation() {} });
+  tap(6);   // 🌳 costs 2, the child has 0
+  assert.equal(view.inventory.equipped(), 'arbol', 'never punishing: it still arms');
+  assert.equal(counter.animated, 1, 'the star counter pulses');
+  const bubble = made[made.length - 1];
+  assert.equal(bubble.textContent, '⭐ 2');
+  assert.equal(bubble.style.display, 'block');
+  assert.ok(wobbled.includes(bar.children[6]), 'the tapped slot wobbles');
+  timers.forEach((fn) => fn());
+  assert.equal(bubble.style.display, 'none', 'the bubble goes away by itself');
+  view.save.update({ stars: 2 }); v.update();
+  tap(7);   // 🌼 costs 1: affordable now
+  assert.equal(counter.animated, 1, 'an affordable slot does not pulse the counter');
+  assert.equal(bubble.style.display, 'none');
 });

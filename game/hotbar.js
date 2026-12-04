@@ -13,6 +13,7 @@
  *   (SA.missionItems.needed(): the current step's item first), so a leftover pluma never shows.
  *   `affordable` (AS-0451) is false for a habitat slot whose star cost exceeds the save's stars (the bar dims it); true for all others.
  * - affordable(cost, stars) -> bool: pure; no cost (null) is always true. The signature includes it, so earning/spending stars re-renders.
+ * - lockedCue(id, stars?) -> { cost, need, text: '⭐ 2' } | null (AS-0686): what to show when a habitat slot is tapped without enough stars.
  * - armedProp() -> prop id | null: the habitat item in hand (SA.sandbox places it on a ground tap, removes a tapped placed prop of the same id).
  * - slotItem(n) -> item id or null (empty or out-of-range slot)
  * - pressKey(key) -> result: '1'-'9' equips that slot (pressing the equipped slot's key keeps it in hand), '0' empties hands.
@@ -42,6 +43,18 @@
     return typeof stars === 'number' && stars === stars && stars >= cost;
   }
   function starCount() { try { return SA.save.get().stars; } catch (e) { return 0; } }   // save.js may not be loaded (tests)
+
+  // AS-0686: the feedback for tapping a habitat slot the child cannot afford yet. Pure: { cost, need, text: '⭐ 2' } (icon + number, no words)
+  // or null when the slot is free or affordable (nothing to show). `stars` defaults to the save's stars. The view wobbles the slot, pulses the
+  // star counter and shows `text` in a bubble; never punishing, and the slot still arms.
+  function lockedCue(id, stars) {
+    var def = null;
+    try { def = SA.data.get('items', id); } catch (e) { def = null; }
+    var cost = def ? costOf(def) : null;
+    var have = typeof stars === 'number' ? stars : starCount();
+    if (typeof cost !== 'number' || affordable(cost, have)) return null;
+    return { cost: cost, need: cost - (have === have ? have : 0), text: '⭐ ' + cost };
+  }
 
   function slots() {
     var eq = SA.inventory.equipped();
@@ -136,6 +149,6 @@
     return slots().map(function (s) { return s.id + ':' + s.count + (typeof s.progress === 'number' ? '/' + s.progress : '') + (s.equipped ? '*' : '') + (s.affordable ? '' : '$'); }).join('|');
   }
 
-  SA.hotbar = { MAX_SLOTS: MAX_SLOTS, slots: slots, affordable: affordable, armedProp: armedProp, slotItem: slotItem, pressKey: pressKey, tapSlot: tapSlot, nameChip: nameChip, signature: signature,
+  SA.hotbar = { MAX_SLOTS: MAX_SLOTS, slots: slots, affordable: affordable, lockedCue: lockedCue, armedProp: armedProp, slotItem: slotItem, pressKey: pressKey, tapSlot: tapSlot, nameChip: nameChip, signature: signature,
     CHIP_MS: CHIP_MS, chipVisible: chipVisible };
 })(typeof window !== 'undefined' ? window : globalThis);

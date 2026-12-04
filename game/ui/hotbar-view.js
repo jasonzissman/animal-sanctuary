@@ -2,6 +2,8 @@
  * One big (72px) button per SA.hotbar slot: the item icon, a count badge for stacks (> 1) and a bright ring on the
  * equipped slot. Tapping a slot calls SA.hotbar.tapSlot (tap the equipped one again to go back to ✋ la mano:
  * AS-0549 it is always the first slot and selected whenever nothing else is held).
+ * AS-0686: habitat slots carry a "⭐N" cost badge; tapping one without enough stars (SA.hotbar.lockedCue) still arms it but wobbles the slot,
+ * pulses the prompt's star counter ([data-sa-stars]) and floats a "⭐ N" bubble over the slot for ~1.6 s.
  * update() is cheap (compares SA.hotbar.signature()) and rebuilds only when the inventory changed; call it every frame.
  * A chip in the HUD's transient strip flashes the equipped item's icon and Spanish name ("el cepillo") for ~1.5 s after an
  * equip (SA.hotbar.chipVisible), never on load with the restored item and never while a [data-sa-message] element (toast, part
@@ -116,6 +118,38 @@
       try { return typeof root.matchMedia === 'function' && !!root.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
     }
 
+    // AS-0686: tapping a habitat slot with too few stars. Wobble the slot, pulse the star counter ([data-sa-stars], the prompt's) and float a
+    // "⭐ 2" bubble over the slot for ~1.6 s. Gentle (a short shake, no sound, no loss); reduced motion keeps only the bubble. No-op without animate().
+    var cueEl = null, cueTimer = null;
+    function showLocked(btn, cue) {
+      if (!btn || !cue) return;
+      var calm = reduced();
+      if (!calm && typeof btn.animate === 'function') {
+        try { btn.animate([{ transform: 'translateY(-6px) rotate(0)' }, { transform: 'translateY(-6px) rotate(-12deg)' }, { transform: 'translateY(-6px) rotate(10deg)' },
+          { transform: 'translateY(-6px) rotate(-6deg)' }, { transform: 'translateY(-6px) rotate(0)' }], { duration: 450, easing: 'ease-in-out' }); } catch (e) { /* static */ }
+      }
+      var counter = doc.querySelector ? doc.querySelector('[data-sa-stars]') : null;
+      if (counter && !calm && typeof counter.animate === 'function') {
+        try { counter.animate([{ transform: 'scale(1)', background: '#fff8d6' }, { transform: 'scale(1.35)', background: '#ffd84d' }, { transform: 'scale(1)', background: '#fff8d6' }],
+          { duration: 700, iterations: 2, easing: 'ease-in-out' }); } catch (e) { /* static */ }
+      }
+      if (!cueEl) {
+        cueEl = doc.createElement('div');
+        cueEl.style.cssText = 'position:fixed;z-index:5;box-sizing:border-box;padding:.1em .5em;border-radius:1em;background:#fff;border:.08em solid #ff9f1c;' +
+          'color:#24543a;font:700 2rem system-ui,sans-serif;white-space:nowrap;box-shadow:0 .1em .4em rgba(0,0,0,.3);pointer-events:none;transform:translateX(-50%);';
+        cueEl.setAttribute('aria-live', 'polite');
+        doc.body.appendChild(cueEl);
+      }
+      var r = typeof btn.getBoundingClientRect === 'function' ? btn.getBoundingClientRect() : null;
+      cueEl.textContent = cue.text;
+      cueEl.style.fontSize = Math.max(18, Math.round(slot * 0.45)) + 'px';
+      if (r) { cueEl.style.left = Math.round(r.left + r.width / 2) + 'px'; cueEl.style.top = Math.max(4, Math.round(r.top - slot * 0.75)) + 'px'; }
+      cueEl.style.display = 'block';
+      if (typeof root.setTimeout !== 'function') return;
+      if (cueTimer) root.clearTimeout(cueTimer);
+      cueTimer = root.setTimeout(function () { cueEl.style.display = 'none'; cueTimer = null; }, 1600);
+    }
+
     function build() {
       buttons.forEach(function (old) { bar.removeChild(old); });
       buttons = [];
@@ -141,7 +175,8 @@
         // AS-0451: a habitat item the player cannot afford yet is dimmed (icon only; a tap still arms it and the ghost reaction explains).
         if (s.affordable === false) { b.style.opacity = '0.45'; b.setAttribute('data-sa-unaffordable', '1'); }
         // AS-0488: the mission slot shows how many of the step's items are gathered (s.progress), digits only.
-        var tag = typeof s.cost === 'number' ? String(s.cost) : typeof s.progress === 'number' ? String(s.progress) : (s.count > 1 || empty ? String(s.count) : '');
+        // AS-0686: a habitat slot's badge is "⭐ cost" (a star plus the number), so a child sees stars are what it takes.
+        var tag = typeof s.cost === 'number' ? '⭐' + s.cost : typeof s.progress === 'number' ? String(s.progress) : (s.count > 1 || empty ? String(s.count) : '');
         if (tag) {
           var badge = doc.createElement('span');
           badge.style.cssText = BADGE;
@@ -149,7 +184,13 @@
           badge.textContent = tag;
           b.appendChild(badge);
         }
-        b.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); SA.hotbar.tapSlot(s.slot); update(); });
+        var index = buttons.length;
+        b.addEventListener('pointerdown', function (e) {
+          e.preventDefault(); e.stopPropagation();
+          var cue = SA.hotbar.lockedCue ? SA.hotbar.lockedCue(s.id) : null;   // AS-0686: no stars yet: wobble, pulse the counter, show ⭐ cost
+          SA.hotbar.tapSlot(s.slot); update();
+          if (cue) showLocked(buttons[index], cue);
+        });
         b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
         bar.appendChild(b);
         buttons.push(b);

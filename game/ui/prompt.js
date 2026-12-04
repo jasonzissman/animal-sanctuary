@@ -198,6 +198,7 @@
     var starsEl = el('div', 'position:fixed;box-sizing:border-box;z-index:4;display:flex;align-items:center;justify-content:center;' +
       'white-space:nowrap;background:#fff8d6;border:.1em solid #24543a;border-radius:1em;font:700 2rem system-ui,sans-serif;' +
       'color:#24543a;', '⭐ 0');
+    starsEl.setAttribute('data-sa-stars', '1');   // AS-0686: the hotbar pulses it when a locked slot is tapped
     var toastEl = el('div', 'position:fixed;box-sizing:border-box;z-index:5;display:none;align-items:center;justify-content:center;' +
       'white-space:nowrap;overflow:hidden;padding:0 .4em;background:#fff;color:#24543a;border-radius:1em;' +
       'font:700 2.2rem system-ui,sans-serif;box-shadow:0 .15em .6em rgba(0,0,0,.3);pointer-events:none;');

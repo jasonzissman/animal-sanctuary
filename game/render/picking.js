@@ -282,7 +282,7 @@
         setGlow(hit.mesh, 2);
       }
       if (opts.reachCue) opts.reachCue.show();
-      SA.reach.notifyFar({ animalId: hit.animalId, part: hit.part });
+      SA.reach.notifyFar({ animalId: hit.animalId, instanceId: hit.instanceId, part: hit.part });   // AS-0685: instanceId lets SA.render.createFarCue glow this one
     }
 
     // ---- Forgiving aim: project the in-reach parts to the screen, keep the nearest one highlighted (SA.aim). ----

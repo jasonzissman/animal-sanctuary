@@ -11,7 +11,7 @@
   var SECONDS = 1.8;
 
   SA.render.createReachCue = function (THREE, opts) {
-    var el = null, left = 0, cur = null;
+    var el = null, left = 0, cur = null, hooked = false;
 
     function build() {
       el = root.document.createElement('div');
@@ -36,7 +36,16 @@
       // show(cue?): the "¡Acércate!" nudge, or another short { icon, es } cue (AS-0171: "¡Shh! Está durmiendo", spoken by its sender).
       show: function (custom) {
         var cue = custom || SA.reach.cue();
+        // AS-0712: during a care task the nudge never shows beside the care card (the slot decides); the spoken cue still plays.
+        var sl = SA.careHudSlot && SA.careHudSlot.shared;
+        if (sl && !sl.offer('reach', cue.es, SECONDS * 1000)) { if (!custom && SA.reach.speakCue) SA.reach.speakCue(); return; }
         if (!el) build();
+        if (sl && !hooked) {
+          hooked = true;
+          sl.onChange(function () {      // a task began while the cue was up: it steps aside
+            if (el && left > 0 && sl.active() && !sl.shows('reach')) { left = 0; el.style.display = 'none'; refresh(); }
+          });
+        }
         cur = cue;
         el.textContent = '';
         var icon = root.document.createElement('span'), es = root.document.createElement('span');

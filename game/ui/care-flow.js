@@ -25,8 +25,8 @@
  *   (desenredar: "Quita la hoja de las alas"; each tug pulls a leaf bit off; the last one calls fx.fly(animalId), gives nothing
  *   (the leaf just falls and fades; an action's optional `gives` item still goes to the inventory) and speaks the action's `say` ("¡Ya puede volar!"))
  *   SA.careFlow.logRescue(task, deps?) the rescue-log entry for a finished task (AS-0276); prompt.js calls it from onDone (not for encounters)
- *   (AS-0542: a multi-tap task (rubs > 1) keeps SA.needHelp.progress: each right tap fills the card's progress bar (AS-0694), sparkles, calls view.cheer(text) (optional)
- *   and speaks "¡Bien! ¡Otra vez!" / "¡Casi!" instead of the instruction; a miss changes nothing. fx.scrub's result = bits removed;
+ *   (AS-0542: a multi-tap task (rubs > 1) keeps SA.needHelp.progress: each right tap fills the card's progress bar (AS-0694), sparkles, posts the cheer as an
+ *   instruction in SA.careHudSlot (AS-0712; it shows as the card's line) and speaks "¡Bien! ¡Otra vez!" / "¡Casi!" instead of the instruction; a miss changes nothing. fx.scrub's result = bits removed;
  *   with none, fx.sparkle() (optional) bursts on the part)
  *   flow.cancel()               a story mission started (SA.focus): the task on screen is put away quietly (no star, no miss)
  *   flow.replay()                   speaks the prompt again (a feed ask word by word, pulsing each food: view.pulseFood(id))
@@ -62,8 +62,10 @@
     // AS-0711: during a task the merged card (SA.careCard) IS the one message: an instruction replaces its line for ~1.8 s.
     function card() { return o.card || (SA.careCard && SA.careCard.shared) || null; }
     function instruct(text) {
-      var c = card();
-      if (c && c.active()) { c.instruct(text); return; }
+      var c = card(), sl = slot();
+      // AS-0712: the line is an 'instruction' in the one care-message slot too (the cheer, a hint, a nudge), so no toast / chip / pickup / cue shows
+      // beside the card while it is up; the card itself shows the words (its line stays up as long as the slot's instruction, SA.careCard.LINE_MS).
+      if (c && c.active()) { if (sl) sl.post({ kind: 'instruction', channel: 'card', text: String(text), ttl: (SA.careCard && SA.careCard.LINE_MS) || 1800 }); c.instruct(text); return; }
       if (typeof view.instruct === 'function') view.instruct(text); else view.toast(text);
     }
     // The part word shown in the card ("🐾 las patas"): the label SA.picking gives a tapped part, else the part's own Spanish label.
@@ -271,7 +273,8 @@
         if (sl) sl.release('instruction');
         var pr = SA.needHelp && SA.needHelp.progress ? SA.needHelp.progress.tap(res) : null;
         if (pr && card()) { card().setProgress(pr.filled); stepPop(pr.filled); }      // AS-0711/AS-0694: the bar in the card fills, each step a higher pop
-        if (pr && pr.cheer) { vcall('cheer', pr.cheer.es); if (card()) card().instruct(pr.cheer.es); say(pr.cheer.key); }
+        // AS-0712: the cheer is an instruction in the slot (instruct()), no longer a text swap in the old pill (view.cheer).
+        if (pr && pr.cheer) { instruct(pr.cheer.es); say(pr.cheer.key); }
       } else if (res.status === 'wrong') {
         if (!(res.reason === 'tool' && !res.item && res.part === cur.part && toolHint(cur))) {
           wrongPairing(cur.animalId, res.item, res.itemLabel, res.part);

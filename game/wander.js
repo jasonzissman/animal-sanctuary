@@ -13,7 +13,9 @@
  * The animal stays inside its biome (SA.map.biomeAt, a margin from the border and the map edge), within `radius` of
  * home, off the water (river, pond and the forest streams of SA.forestStreams), off the fallen logs (SA.fallenLogs), its centre plus bodyRadius clear of every solid
  * scenery footprint (SA.solids, AS-0720: trunks, rocks, walls, towers, bridge posts) and clear of `avoid` points (each keeps clear by its optional radius r, default 1.3; an animal that
- * already stands inside one may still walk out of it). Movement trait only changes the style/speed (never an animal id).
+ * already stands inside one may still walk out of it). With opts.footprint (SA.footprint.of(animal), AS-0721) the whole body capsule along the
+ * heading (tail tip to head / neck tip) stays clear of SA.solids on every step, every turn (a turn that would swing the head into a trunk is
+ * held, then the animal picks a new target), every slide and push, and the random start heading is moved to a clear one. Movement trait only changes the style/speed (never an animal id).
  * `others` (optional function -> [[x,z,r?],...], the other animals' current positions and body radii) and `minSeparation`
  * (default 2) make target selection softly avoid other animals; if every candidate is too close it takes the one with most
  * clearance. An entry with a body radius r (and opts.bodyRadius for this animal, see SA.spacing) is a hard rule: EVERY step
@@ -67,10 +69,10 @@
     var avoid = opts.avoid || [];
     var others = typeof opts.others === 'function' ? opts.others : null;   // -> [[x, z, r?], ...]
     var minSep = opts.minSeparation === undefined ? MIN_SEPARATION : opts.minSeparation;
-    var myR = opts.bodyRadius || 0, GAP = SA.spacing ? SA.spacing.GAP : 1.5;
+    var myR = opts.bodyRadius || 0, fp = opts.footprint || null, GAP = SA.spacing ? SA.spacing.GAP : 1.5;
     var B = M.BOUNDS, biome = opts.biome;
     var s = { x: home.x, z: home.z, heading: rand() * Math.PI * 2 - Math.PI, mode: 'pause', timer: 0.5 + rand() * 2 };
-    var target = null, held = 0, phase = 0, t = 0, lift = 0, stall = 0, near = [];
+    var target = null, held = 0, phase = 0, t = 0, lift = 0, stall = 0, near = [], settled = false;
 
     function clearOfAvoid(x, z) {
       for (var i = 0; i < avoid.length; i++) if (Math.hypot(avoid[i][0] - x, avoid[i][1] - z) < (avoid[i][2] || AVOID_RADIUS)) return false;
@@ -93,13 +95,30 @@
     // Bridge posts are ignored while the centre is on a deck (animals cross along the middle). An animal already inside one may walk out.
     var skipX = 0, skipZ = 0;
     function bridgeSkip(e) { return e.kind === 'bridge' && SA.surfaces && SA.surfaces.walkable(skipX, skipZ, 0.9); }
-    function solidDepth(x, z) {
+    // AS-0721: with opts.footprint (SA.footprint.of(animal): a capsule from the tail tip to the head or neck tip) the WHOLE body facing
+    // heading h stays clear too, not just the round bodyRadius at the centre.
+    function solidDepth(x, z, h) {
       if (!SA.solids) return 0;
       skipX = x; skipZ = z;
-      return SA.solids.depth(x, z, myR, bridgeSkip);
+      var d = SA.solids.depth(x, z, myR, bridgeSkip);
+      return fp && SA.footprint ? Math.max(d, SA.footprint.depth(fp, x, z, h === undefined ? s.heading : h, bridgeSkip)) : d;
     }
 
-    function allowed(x, z) { return inBounds(x, z) && clearOfAvoid(x, z) && solidDepth(x, z) === 0; }
+    function allowed(x, z, h) { return inBounds(x, z) && clearOfAvoid(x, z) && solidDepth(x, z, h) === 0; }
+
+    // A turn (or an idle pose) is fine when the footprint at heading h is clear, or no deeper than where the animal stands now.
+    function poseOk(h) { var d = solidDepth(s.x, s.z, h); return d === 0 || d < solidDepth(s.x, s.z, s.heading) - 1e-9; }
+
+    // The random start heading may point the head into a trunk: take the nearest clear heading (stay put when none is).
+    function settleHeading() {
+      if (!fp || poseOk(s.heading)) return;
+      for (var k = 1; k <= 12; k++) {
+        for (var sgn = -1; sgn <= 1; sgn += 2) {
+          var h = s.heading + sgn * k * Math.PI / 12;
+          if (solidDepth(s.x, s.z, h) === 0) { s.heading = h; return; }
+        }
+      }
+    }
 
     function pause(short) {
       s.mode = 'pause';
@@ -137,7 +156,7 @@
       for (var i = 0; i < 12; i++) {
         var a = rand() * Math.PI * 2, d = 1 + rand() * (radius - 1);
         var x = home.x + Math.cos(a) * d, z = home.z + Math.sin(a) * d;
-        if (!allowed(x, z)) continue;
+        if (!allowed(x, z, Math.atan2(x - s.x, z - s.z))) continue;   // it arrives facing along its path
         var clear = slack(x, z, near);
         if (clear >= 0) { best = { x: x, z: z }; break; }
         if (clear > bestClear) { bestClear = clear; best = { x: x, z: z }; }
@@ -154,25 +173,26 @@
       var step = Math.min(v * dt, MAX_SPEED * dt, dist);
       var nx = s.x + (dx / dist) * step, nz = s.z + (dz / dist) * step;
       // An animal a new prop landed on may walk out of it (only the avoid zone is waived, never water or edges).
+      var hd = s.heading;   // the heading this step is checked at (a slide turns it)
       var envOk = function (x, z) {
-        if (allowed(x, z)) return true;
+        if (allowed(x, z, hd)) return true;
         if (!inBounds(x, z)) return false;
-        var d = solidDepth(x, z);   // walking out of a prop or a solid is fine
-        return (clearOfAvoid(x, z) || !clearOfAvoid(s.x, s.z)) && (d === 0 || d < solidDepth(s.x, s.z) - 1e-9);
+        var d = solidDepth(x, z, hd);   // walking out of a prop or a solid is fine
+        return (clearOfAvoid(x, z) || !clearOfAvoid(s.x, s.z)) && (d === 0 || d < solidDepth(s.x, s.z, s.heading) - 1e-9);
       };
       var okAt = function (x, z) { return envOk(x, z) && gapOk(x, z); };
       if (!okAt(nx, nz)) {
         if (!envOk(nx, nz)) return pause();   // water, edge or prop (not another animal)
         // Another animal is in the way: slide along its gap, else pause briefly and choose a new target.
-        var base = Math.atan2(dx, dz), found = false;
+        var base = Math.atan2(dx, dz), found = false, cap = style.turn * dt, slideH = s.heading;
         stall += dt;
         for (var i = 0; i < SLIDES.length && !found; i++) {
           var cx = s.x + Math.sin(base + SLIDES[i]) * step, cz = s.z + Math.cos(base + SLIDES[i]) * step;
-          if (okAt(cx, cz)) { nx = cx; nz = cz; found = true; }
+          hd = s.heading + Math.max(-cap, Math.min(cap, angleDiff(s.heading, Math.atan2(cx - s.x, cz - s.z))));   // checked at the heading it will have
+          if (okAt(cx, cz)) { nx = cx; nz = cz; slideH = hd; found = true; }
         }
         if (!found || stall > 1.2) return pause(true);
-        var cap = style.turn * dt;
-        s.heading += Math.max(-cap, Math.min(cap, angleDiff(s.heading, Math.atan2(nx - s.x, nz - s.z))));
+        s.heading = slideH;
       }
       s.x = nx; s.z = nz;
     }
@@ -195,7 +215,7 @@
       var cur = overlap(s.x, s.z), bestMove = null, bestOverlap = cur - 1e-9;
       for (var k = 0; k < turns.length; k++) {
         var nx = s.x + Math.sin(ang + turns[k]) * step, nz = s.z + Math.cos(ang + turns[k]) * step, o = overlap(nx, nz);
-        if (inBounds(nx, nz) && o < bestOverlap) { bestOverlap = o; bestMove = { x: nx, z: nz }; }
+        if (inBounds(nx, nz) && o < bestOverlap && solidDepth(nx, nz, s.heading) <= solidDepth(s.x, s.z, s.heading) + 1e-9) { bestOverlap = o; bestMove = { x: nx, z: nz }; }
       }
       if (!bestMove) return false;
       s.x = bestMove.x; s.z = bestMove.z;
@@ -212,6 +232,7 @@
     function update(dt) {
       dt = Math.max(0, Math.min(dt, MAX_DT));
       t += dt;
+      if (!settled) { settled = true; settleHeading(); }
       var moving = false, isHeld = held === Infinity || held > 0, pushed = false;
       if (!isHeld) { near = others ? others() : []; pushed = pushApart(dt); }
       if (isHeld) {
@@ -221,9 +242,14 @@
         if (s.timer <= 0) pickTarget();
       } else if (s.mode === 'turn') {
         var want = Math.atan2(target.x - s.x, target.z - s.z), diff = angleDiff(s.heading, want);
-        var maxTurn = style.turn * dt;
-        s.heading += Math.abs(diff) <= maxTurn ? diff : (diff > 0 ? maxTurn : -maxTurn);
-        if (Math.abs(diff) <= maxTurn) s.mode = 'walk';
+        var maxTurn = style.turn * dt, nh = s.heading + (Math.abs(diff) <= maxTurn ? diff : (diff > 0 ? maxTurn : -maxTurn));
+        if (fp && !poseOk(nh)) {   // AS-0721: turning would swing the head, neck or tail into a trunk: hold the pose, then pick another target
+          stall += dt;
+          if (stall > 0.6) pause(true);
+        } else {
+          s.heading = nh;
+          if (Math.abs(diff) <= maxTurn) s.mode = 'walk';
+        }
       } else {
         walk(dt);
         moving = s.mode === 'walk';

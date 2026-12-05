@@ -11,7 +11,8 @@
  *   w.state()         current { x, z, heading, lift, moving, mode, held }
  *
  * The animal stays inside its biome (SA.map.biomeAt, a margin from the border and the map edge), within `radius` of
- * home, off the water (river, pond and the forest streams of SA.forestStreams), off the fallen logs (SA.fallenLogs) and clear of `avoid` points (each keeps clear by its optional radius r, default 1.3; an animal that
+ * home, off the water (river, pond and the forest streams of SA.forestStreams), off the fallen logs (SA.fallenLogs), its centre plus bodyRadius clear of every solid
+ * scenery footprint (SA.solids, AS-0720: trunks, rocks, walls, towers, bridge posts) and clear of `avoid` points (each keeps clear by its optional radius r, default 1.3; an animal that
  * already stands inside one may still walk out of it). Movement trait only changes the style/speed (never an animal id).
  * `others` (optional function -> [[x,z,r?],...], the other animals' current positions and body radii) and `minSeparation`
  * (default 2) make target selection softly avoid other animals; if every candidate is too close it takes the one with most
@@ -88,7 +89,17 @@
       return M.groundHeight(x, z) >= M.WATER_LEVEL + 0.45;
     }
 
-    function allowed(x, z) { return inBounds(x, z) && clearOfAvoid(x, z); }
+    // Solid scenery (SA.solids, AS-0720): the body circle (centre + bodyRadius) stays out of every trunk, rock, log, wall, tower and bridge post.
+    // Bridge posts are ignored while the centre is on a deck (animals cross along the middle). An animal already inside one may walk out.
+    var skipX = 0, skipZ = 0;
+    function bridgeSkip(e) { return e.kind === 'bridge' && SA.surfaces && SA.surfaces.walkable(skipX, skipZ, 0.9); }
+    function solidDepth(x, z) {
+      if (!SA.solids) return 0;
+      skipX = x; skipZ = z;
+      return SA.solids.depth(x, z, myR, bridgeSkip);
+    }
+
+    function allowed(x, z) { return inBounds(x, z) && clearOfAvoid(x, z) && solidDepth(x, z) === 0; }
 
     function pause(short) {
       s.mode = 'pause';
@@ -143,7 +154,12 @@
       var step = Math.min(v * dt, MAX_SPEED * dt, dist);
       var nx = s.x + (dx / dist) * step, nz = s.z + (dz / dist) * step;
       // An animal a new prop landed on may walk out of it (only the avoid zone is waived, never water or edges).
-      var envOk = function (x, z) { return allowed(x, z) || (inBounds(x, z) && !clearOfAvoid(s.x, s.z)); };
+      var envOk = function (x, z) {
+        if (allowed(x, z)) return true;
+        if (!inBounds(x, z)) return false;
+        var d = solidDepth(x, z);   // walking out of a prop or a solid is fine
+        return (clearOfAvoid(x, z) || !clearOfAvoid(s.x, s.z)) && (d === 0 || d < solidDepth(s.x, s.z) - 1e-9);
+      };
       var okAt = function (x, z) { return envOk(x, z) && gapOk(x, z); };
       if (!okAt(nx, nz)) {
         if (!envOk(nx, nz)) return pause();   // water, edge or prop (not another animal)

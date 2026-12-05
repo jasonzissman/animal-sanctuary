@@ -1,0 +1,159 @@
+/* SA.solids: ONE list of every scenery item with a ground footprint, in a spatial grid (AS-0720, slice 1/4 of AS-0704). Pure: no THREE, no DOM;
+ * loads in node:vm. Animals (game/wander.js) keep their centre plus body radius clear of it so they never stand inside a trunk, a rock or a wall.
+ * Sizes come from data and the plan modules (decor rows x SA.decorPlan, SA.junglePlan, SA.desertPlan, SA.mountainPlan, SA.fallenLogs, SA.station,
+ * SA.lookouts, SA.surfaces, SA.grottoPlan, SA.forestStreams), never from an animal id. A module that is not loaded is simply skipped.
+ *
+ *   An entry is a plain object { kind, shape: 'circle', x, z, r }  or  { kind, shape: 'box', x0, x1, z0, z1 }  (+ id for the grid; do not mutate).
+ *   kinds: 'tree' (decor trees), 'giant' (selva giants), 'rock' (decor rocks, cacti, stream stones), 'boulder' (montaña field + cliffs), 'log',
+ *          'desert' (arch pillars, palms), 'grotto', 'station' (walls, crates, bed, boards: boxes), 'lookout' (tower base box), 'bridge' (rail posts).
+ *   SA.solids.list()                 -> every entry (built once, lazily)
+ *   SA.solids.query(x, z, r)         -> the SHARED array of entries a circle (x, z, r) really overlaps (grid lookup; reused buffer: read it at once,
+ *                                       do not keep it; allocates nothing after the first calls)
+ *   SA.solids.blocked(x, z, r, skip?) -> true when any entry overlaps; skip(entry) -> true ignores that entry
+ *   SA.solids.depth(x, z, r, skip?)  -> deepest overlap (0 = clear): a body already inside may walk out when this shrinks
+ *   SA.solids.build(src?)            -> rebuild from the plans (src is for tests: { entries: [...] } replaces the world); returns the list
+ *   SA.solids.overlaps(entry, x, z, r)  the exact test; SA.solids.CELL the grid cell size
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA = root.SA || {};
+
+  var CELL = 4, OFF = 4096, STRIDE = 16384;
+  var TREE_TRUNK = 0.4, ROCK_FRAC = 0.8, CACTUS_FRAC = 0.6, GIANT_ROOT = 1.55;   // trunk base per unit of data radius / the giant's buttress flare (game/render/jungle-giants.js)
+  var MIN_R = 0.12;
+
+  var entries = [], grid = null, stamps = null, stamp = 0, out = [], built = false;
+
+  function num(v) { return typeof v === 'number' && isFinite(v); }
+  function circle(kind, x, z, r) { if (num(x) && num(z) && num(r) && r > 0) entries.push({ kind: kind, shape: 'circle', x: x, z: z, r: r }); }
+  function box(kind, x0, x1, z0, z1) { if (num(x0) && num(x1) && num(z0) && num(z1) && x1 > x0 && z1 > z0) entries.push({ kind: kind, shape: 'box', x0: x0, x1: x1, z0: z0, z1: z1 }); }
+  function circles(kind, list) { (list || []).forEach(function (s) { circle(kind, s[0], s[1], s[2]); }); }
+  function safe(fn) { try { fn(); } catch (e) { if (root.SAT && root.SAT.error) root.SAT.error('solids.build', e); } }
+
+  /** Exact overlap of the circle (x, z, r) with an entry. */
+  function overlaps(e, x, z, r) { return penetration(e, x, z, r) > 0; }
+
+  function penetration(e, x, z, r) {
+    if (e.shape === 'circle') return e.r + r - Math.sqrt((e.x - x) * (e.x - x) + (e.z - z) * (e.z - z));
+    var cx = x < e.x0 ? e.x0 : x > e.x1 ? e.x1 : x, cz = z < e.z0 ? e.z0 : z > e.z1 ? e.z1 : z;
+    var d = Math.sqrt((cx - x) * (cx - x) + (cz - z) * (cz - z));
+    if (d === 0) return r + Math.min(x - e.x0, e.x1 - x, z - e.z0, e.z1 - z);   // the centre is inside the box
+    return r - d;
+  }
+
+  function decorEntries() {
+    if (!SA.decorPlan || !SA.data) return;
+    SA.decorPlan.plan({ seed: 42 }).forEach(function (d) {
+      var row = null;
+      try { row = SA.data.get('decor', d.decor); } catch (e) { row = null; }
+      if (!row || !row.solid) return;
+      var s = num(d.size) && d.size > 0 ? d.size : 1;
+      if (row.kind) circle('tree', d.x, d.z, Math.max(MIN_R, TREE_TRUNK * row.radius * s));
+      else if (typeof row.height === 'number') circle('rock', d.x, d.z, row.radius * s * ROCK_FRAC);
+      else if (row.prick) circle('rock', d.x, d.z, row.radius * s * CACTUS_FRAC);
+      // a peak (no height, big radius) is terrain: SA.animalPlan.onPeak already keeps wanderers off it
+    });
+  }
+
+  function gatherWorld() {
+    safe(decorEntries);
+    safe(function () {
+      if (!SA.junglePlan) return;
+      var L = SA.junglePlan.get();
+      L.giants.forEach(function (g) { circle('giant', g.x, g.z, Math.max(g.solidR || 0, (g.trunkR || 0) * GIANT_ROOT)); });
+      if (L.waterfall) circles('boulder', L.waterfall.cliffSolids);
+    });
+    safe(function () { if (SA.grottoPlan) circles('grotto', SA.grottoPlan.solids()); });
+    safe(function () {
+      if (!SA.mountainPlan) return;
+      var L = SA.mountainPlan.get();
+      L.boulders.forEach(function (b) { circle('boulder', b.x, b.z, b.r); });
+      if (L.waterfall) circles('boulder', L.waterfall.cliffSolids);
+    });
+    safe(function () { if (SA.fallenLogs) circles('log', SA.fallenLogs.solids()); });
+    safe(function () { if (SA.forestStreams && SA.forestStreams.stoneSolids) circles('rock', SA.forestStreams.stoneSolids()); });
+    safe(function () {
+      if (!SA.desertPlan) return;
+      var L = SA.desertPlan.get();
+      if (L.arch) L.arch.pillars.forEach(function (p) { circle('desert', p.x, p.z, L.arch.pillarR); });
+      if (L.oasis) L.oasis.palms.forEach(function (p) { circle('desert', p.x, p.z, 0.35); });   // the pool is water: SA.desertPlan.near keeps wanderers out
+    });
+    safe(function () { if (SA.station && SA.station.collisionBoxes) SA.station.collisionBoxes().forEach(function (b) { box('station', b.x0, b.x1, b.z0, b.z1); }); });
+    safe(function () {
+      if (!SA.lookouts) return;
+      SA.lookouts.towers().forEach(function (t) { box('lookout', t.x - t.base / 2, t.x + t.base / 2, t.z - t.base / 2, t.z + t.base / 2); });
+    });
+    safe(function () { if (SA.surfaces) circles('bridge', SA.surfaces.solids()); });
+  }
+
+  function cellKey(ix, iz) { return (ix + OFF) * STRIDE + (iz + OFF); }
+
+  function index() {
+    grid = new Map();
+    stamps = new Int32Array(entries.length);
+    entries.forEach(function (e, i) {
+      e.id = i;
+      var x0, x1, z0, z1;
+      if (e.shape === 'circle') { x0 = e.x - e.r; x1 = e.x + e.r; z0 = e.z - e.r; z1 = e.z + e.r; } else { x0 = e.x0; x1 = e.x1; z0 = e.z0; z1 = e.z1; }
+      for (var ix = Math.floor(x0 / CELL); ix <= Math.floor(x1 / CELL); ix++) {
+        for (var iz = Math.floor(z0 / CELL); iz <= Math.floor(z1 / CELL); iz++) {
+          var k = cellKey(ix, iz), cell = grid.get(k);
+          if (!cell) grid.set(k, (cell = []));
+          cell.push(e);
+        }
+      }
+    });
+    stamp = 0;
+  }
+
+  function build(src) {
+    entries = [];
+    if (src && src.entries) src.entries.forEach(function (e) { entries.push(e.shape === 'box' ? { kind: e.kind, shape: 'box', x0: e.x0, x1: e.x1, z0: e.z0, z1: e.z1 } : { kind: e.kind, shape: 'circle', x: e.x, z: e.z, r: e.r }); });
+    else gatherWorld();
+    index();
+    built = true;
+    return entries;
+  }
+
+  function ensure() { if (!built) build(); }
+  function list() { ensure(); return entries; }
+
+  function query(x, z, r) {
+    ensure();
+    out.length = 0;
+    if (!entries.length) return out;
+    if (++stamp > 2147483000) { stamps.fill(0); stamp = 1; }
+    var ix0 = Math.floor((x - r) / CELL), ix1 = Math.floor((x + r) / CELL), iz0 = Math.floor((z - r) / CELL), iz1 = Math.floor((z + r) / CELL);
+    for (var ix = ix0; ix <= ix1; ix++) {
+      for (var iz = iz0; iz <= iz1; iz++) {
+        var cell = grid.get(cellKey(ix, iz));
+        if (!cell) continue;
+        for (var i = 0; i < cell.length; i++) {
+          var e = cell[i];
+          if (stamps[e.id] === stamp) continue;
+          stamps[e.id] = stamp;
+          if (penetration(e, x, z, r) > 0) out.push(e);
+        }
+      }
+    }
+    return out;
+  }
+
+  function blocked(x, z, r, skip) {
+    var hits = query(x, z, r || 0);
+    for (var i = 0; i < hits.length; i++) if (!skip || !skip(hits[i])) return true;
+    return false;
+  }
+
+  function depth(x, z, r, skip) {
+    var hits = query(x, z, r || 0), worst = 0;
+    for (var i = 0; i < hits.length; i++) {
+      if (skip && skip(hits[i])) continue;
+      var p = penetration(hits[i], x, z, r || 0);
+      if (p > worst) worst = p;
+    }
+    return worst;
+  }
+
+  SA.solids = { CELL: CELL, build: build, list: list, query: query, blocked: blocked, depth: depth, overlaps: overlaps };
+})(typeof window !== 'undefined' ? window : globalThis);

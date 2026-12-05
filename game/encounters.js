@@ -34,6 +34,9 @@
   var MIN = 3;                  // AS-0697: a floor: always at least this many open needs while small tasks are allowed (if enough animals are eligible)
   var SHORT_COOLDOWN_MS = 5000; // AS-0697: below the floor the refill is quick; COOLDOWN_MS applies only above it
 
+  /** AS-0736: MAX and MIN are tuned on the baseline 224 x 72 map; on a bigger map the cap and the floor grow with its area (unchanged today). */
+  function limit(n) { return SA.map && SA.map.scaleCount ? SA.map.scaleCount(n) : n; }
+
   function create(opts) {
     opts = opts || {};
     var rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
@@ -146,10 +149,10 @@
       Object.keys(needs).forEach(function (key) { if (!inPlay[key] || skipped(inPlay[key])) drop(key); });
       if (!allows()) return;
       var eligible = list.filter(function (c) { return !skipped(c); }).length;
-      var target = Math.min(MAX, Math.max(Math.round(list.length / PER_ANIMALS), Math.min(MIN, eligible)));
+      var floor = limit(MIN), target = Math.min(limit(MAX), Math.max(Math.round(list.length / PER_ANIMALS), Math.min(floor, eligible)));
       while (order.length < target) {
         // below the floor the refill delay is short; only needs above the floor wait the long cooldown
-        if (clock() < fixedAt + (order.length < MIN ? SHORT_COOLDOWN_MS : COOLDOWN_MS)) break;
+        if (clock() < fixedAt + (order.length < floor ? SHORT_COOLDOWN_MS : COOLDOWN_MS)) break;
         var free = list.filter(function (c) { return !skipped(c) && !needs[c.key]; });
         // Spread over the whole map (AS-0283): prefer the biomes with the fewest needs so every biome gets one before any gets two.
         var far = farPool(free);

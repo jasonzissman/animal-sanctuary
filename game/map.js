@@ -21,6 +21,26 @@
   var POND = { x: 31, z: 14, radius: 5 };                                // inside the selva strip
   var FORD = { z: 27, halfLen: 2.5, level: 0.15 };   // river crossing (dry ground at this height across the river)
 
+  // AS-0736: placement counts are densities x area, so growing BOUNDS grows the population at the same density. BASE is the 224 x 72 map the
+  // counts in the placement modules were tuned on (four 56 x 72 strips): at that size scaleCount() returns its argument unchanged.
+  var BASE = { width: 224, depth: 72, stripWidth: 56 };
+  var BASE_AREA = BASE.width * BASE.depth, BASE_STRIP_AREA = BASE.stripWidth * BASE.depth;
+
+  /** Area (m^2) of the whole map, or of one biome strip (its x range clipped to BOUNDS) when `biomeId` is given; 0 for an unknown biome. */
+  function area(biomeId) {
+    var depth = BOUNDS.maxZ - BOUNDS.minZ;
+    if (biomeId === undefined) return (BOUNDS.maxX - BOUNDS.minX) * depth;
+    var r = biomeRange(biomeId);
+    return r ? Math.max(0, Math.min(r.hi, BOUNDS.maxX) - Math.max(r.lo, BOUNDS.minX)) * depth : 0;
+  }
+  /** How many times the baseline the map (or one biome strip) is now: 1 today. */
+  function areaScale(biomeId) { return biomeId === undefined ? area() / BASE_AREA : area(biomeId) / BASE_STRIP_AREA; }
+  /** A count tuned on the baseline area (the whole map, or one strip) turned into the count for the current area: round(base x areaScale), at least 1 for a base >= 1. */
+  function scaleCount(base, biomeId) {
+    var n = Math.round(base * areaScale(biomeId) + 1e-9);
+    return base >= 1 ? Math.max(1, n) : n;
+  }
+
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
   function smooth(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
 
@@ -185,6 +205,7 @@
 
   SA.map = {
     BOUNDS: BOUNDS, STRIPS: STRIPS, biomeRange: biomeRange, WATER_LEVEL: WATER_LEVEL, RIVER: RIVER, POND: POND, FORD: FORD, MOUNTAIN_EDGE: MOUNTAIN_EDGE, DUNE_EDGE: DUNE_EDGE, MAX_WALK_SLOPE: MAX_WALK_SLOPE, duneHeight: duneHeight, mountainHeight: mountainHeight, DOME: DOME,
+    BASE: BASE, area: area, areaScale: areaScale, scaleCount: scaleCount,
     clamp: clamp, biomeAt: biomeAt, riverX: riverX, baseHeight: baseHeight, groundHeight: groundHeight, followHeight: followHeight, cameraHeight: cameraHeight, cameraFloor: cameraFloor, isWater: isWater, nearWater: nearWater, rng: rng,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

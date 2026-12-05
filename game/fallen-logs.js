@@ -64,8 +64,8 @@
         if (c && clearOfOthers(out, c)) { out.push(c); got++; }
       }
     });
-    var M = SA.map, range = M.biomeRange('bosque'), off = 0;
-    for (var t2 = 0; t2 < TRIES * 4 && off < OFF_PATH; t2++) {
+    var M = SA.map, range = M.biomeRange('bosque'), off = 0, wantOff = M.scaleCount(OFF_PATH, 'bosque');   // AS-0736: OFF_PATH is for a baseline bosque strip (PER_PATH follows the number of paths)
+    for (var t2 = 0; t2 < M.scaleCount(TRIES * 4, 'bosque') && off < wantOff; t2++) {
       var x = range.lo + 4 + rand() * (range.hi - range.lo - 8), z = M.BOUNDS.minZ + 4 + rand() * (M.BOUNDS.maxZ - M.BOUNDS.minZ - 8);
       if (FP && FP.distance(x, z) < 4) continue;
       var c2 = make(x, z, rand() * Math.PI, false, rand, 3.6);

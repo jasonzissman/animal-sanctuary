@@ -24,7 +24,7 @@
   // legs, so rules with `crown` skip any spot within CAM_CLEAR m of the station where a crown of ANY planned size (TREE_MIN..TREE_MAX) would cover the eye.
   var CROWN = [4.1, 5.6], TREE_MIN = 0.8, TREE_MAX = 1.4, CAM_CLEAR = 9, EYE_FALLBACK = 3.2;
 
-  // Counts are roughly double the old 160 x 50 map's, matching the ~2x area (AS-0247). size: 'tree' 0.8..1.4, 'rock' 0.8..1.8, null = fixed.
+  // Counts are per baseline strip (56 x 72 m, SA.map.BASE) and scale with the strip's real area through SA.map.scaleCount (AS-0736). size: 'tree' 0.8..1.4, 'rock' 0.8..1.8, null = fixed.
   var RULES = [
     // AS-0296: each biome has 2-3 tree kinds (pino/roble/abedul, jungle/palmera/ceiba, acacia/yuca + cactus, pinonieve/abeto); totals match the old counts.
     { decor: 'pino', biome: 'bosque', count: 22, gap: 3, size: 'tree' },
@@ -88,7 +88,8 @@
       if (!range) return;
       var x0 = Math.max(range.lo + 1.5, B.minX + 1), x1 = Math.min(range.hi - (rule.hiInset || 1.5), B.maxX - 1);
       var z0 = B.minZ + EDGE, z1 = B.maxZ - EDGE, cx = range.centerX;
-      for (var i = 0; i < rule.count; i++) {
+      var wanted = M.scaleCount(rule.count, rule.biome);   // AS-0736: rule.count is the count on a baseline 56 x 72 strip; the wanted number follows the strip's area
+      for (var i = 0; i < wanted; i++) {
         var q = i % 4, east = q & 1, south = q >> 1;
         var xa = east ? Math.max(cx, x0) : x0, xb = east ? x1 : Math.min(cx, x1), za = south ? 0 : z0, zb = south ? z1 : 0;
         for (var t = 0; t < 40; t++) {

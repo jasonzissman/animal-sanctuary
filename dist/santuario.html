@@ -18492,6 +18492,15 @@
     return low.top >= 12 ? low : null;
   }
 
+  // AS-0706: on a small portrait phone (under PHONE_W wide) the 255 px toast / pill that has to move off the animal has no free spot
+  // beside the joystick, so it takes a narrower variant (COMPACT_W px, kept centred on its old spot). SA.textFit shrinks the font or
+  // wraps to two lines inside the rect, so the (short) text still fits. Desktop, tablets and landscape phones are not touched.
+  var PHONE_W = 420, COMPACT_W = 168;
+  function compactVariant(r, size) {
+    if (!(size.width < PHONE_W && size.height > size.width) || r.width <= COMPACT_W) return r;
+    return { left: Math.round(r.left + (r.width - COMPACT_W) / 2), top: r.top, width: COMPACT_W, height: r.height };
+  }
+
   function apply(layout, size, visibleIds) {
     if (!current || !SA.hud) return layout;
     var explicit = Array.isArray(visibleIds), out = {};
@@ -18520,6 +18529,7 @@
         if (SA.hud.overlaps(r, current) && low && clear(low, tiers[1])) { r = low; out[id] = r; }
         return;      // the card is the ONLY care message on screen (the slot hides the toast and part pill), so nothing else steers around it
       } else if (SA.hud.overlaps(r, current)) {      // else already clear: stays put
+        r = compactVariant(r, size);      // AS-0706: a narrower box on a small portrait phone, so it fits beside the controls
         var pick = null;
         for (var i = 0; i < tiers.length && !pick; i++) {
           var cand = SA.hud.nudge(r, tiers[i], size.width, size.height);

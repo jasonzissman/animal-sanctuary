@@ -9435,7 +9435,7 @@
   var SECONDS = 1.8;
 
   SA.render.createReachCue = function (THREE, opts) {
-    var el = null, left = 0, cur = null;
+    var el = null, left = 0, cur = null, hooked = false;
 
     function build() {
       el = root.document.createElement('div');
@@ -9460,7 +9460,16 @@
       // show(cue?): the "¡Acércate!" nudge, or another short { icon, es } cue (AS-0171: "¡Shh! Está durmiendo", spoken by its sender).
       show: function (custom) {
         var cue = custom || SA.reach.cue();
+        // AS-0712: during a care task the nudge never shows beside the care card (the slot decides); the spoken cue still plays.
+        var sl = SA.careHudSlot && SA.careHudSlot.shared;
+        if (sl && !sl.offer('reach', cue.es, SECONDS * 1000)) { if (!custom && SA.reach.speakCue) SA.reach.speakCue(); return; }
         if (!el) build();
+        if (sl && !hooked) {
+          hooked = true;
+          sl.onChange(function () {      // a task began while the cue was up: it steps aside
+            if (el && left > 0 && sl.active() && !sl.shows('reach')) { left = 0; el.style.display = 'none'; refresh(); }
+          });
+        }
         cur = cue;
         el.textContent = '';
         var icon = root.document.createElement('span'), es = root.document.createElement('span');
@@ -18563,8 +18572,10 @@
  *   slot.begin() / slot.end()       a care task starts / ends (end clears every message). Outside a task the slot is OFF: shows() is true for
  *                                   every channel and post() does nothing, so nothing changes outside a care task.
  *   slot.active()                   a care task is on
- *   slot.post({ kind, channel, text?, ttl? }) -> message | null    channel = which HUD piece renders it: 'card' | 'chip' | 'toast'.
- *                                   ttl in ms (default: title none, instruction/toast 1400); null when the slot is off
+ *   slot.post({ kind, channel, text?, ttl? }) -> message | null    channel = which HUD piece renders it: 'card' | 'chip' | 'toast' | 'pickups'
+ *                                   | 'reach' | 'hotbar'. ttl in ms (default: title none, instruction/toast 1400); null when the slot is off
+ *   slot.offer(channel, text?, ttl?) -> bool    AS-0712: may this extra HUD piece (pickups toast, reach cue, hotbar chip) show NOW? true when the slot
+ *                                   is off; during a task only when nothing else is up (then it is posted as a toast), so it never shows beside the card
  *   slot.release(kind, channel?)    drop the messages of that kind (and channel) now (the task title when the task is done)
  *   slot.top() -> message | null    the ONE visible message         slot.shows(channel) -> bool   may this HUD piece be on screen now?
  *   slot.onChange(fn)               fn() after the visible message changed (a renderer shows / hides its element)
@@ -18574,7 +18585,7 @@
   var SA = root.SA = root.SA || {};
 
   var PRIORITY = { instruction: 3, title: 2, toast: 1 };
-  var CHANNELS = ['card', 'chip', 'toast'];
+  var CHANNELS = ['card', 'chip', 'toast', 'pickups', 'reach', 'hotbar'];
   var DEFAULT_TTL = { instruction: 1400, title: 0, toast: 1400 };   // 0 = until released / the task ends
 
   function create(o) {
@@ -18622,13 +18633,23 @@
       if (list.length !== n) notify();
     }
 
+    // AS-0712: a HUD piece that is NOT part of the care card (the pickups toast, the "¡Acércate!" cue, the hotbar item chip) asks before it shows:
+    // true outside a care task (nothing changes), and during one only when the slot is free (no title / instruction / toast up), in which case the
+    // text is posted as a toast so a newer message replaces it. During a task the title is always up, so these never show beside the card.
+    function offer(channel, text, ttl) {
+      if (!on) return true;
+      if (best()) return false;
+      var m = post({ kind: 'toast', channel: channel, text: text, ttl: ttl });
+      return !!m && best() === m;
+    }
+
     function begin() { on = true; list = []; notify(); }
     function end() { on = false; list = []; notify(); }
     function top() { return on ? best() : null; }
     function shows(channel) { if (!on) return true; var b = best(); return !!b && b.channel === channel; }
 
     return {
-      begin: begin, end: end, active: function () { return on; }, post: post, release: release, top: top, shows: shows,
+      begin: begin, end: end, active: function () { return on; }, post: post, offer: offer, release: release, top: top, shows: shows,
       isTop: function (m) { return !!m && on && best() === m; },
       tick: notify,                                  // re-evaluate after the clock moved (the timer does this itself in the game)
       onChange: function (fn) { if (typeof fn === 'function') listeners.push(fn); },
@@ -20929,7 +20950,7 @@
     group.name = 'pickups';
     var protos = {}, sparkMat = new THREE.MeshBasicMaterial({ color: 0xfff3a0 }), sparkGeo = new THREE.OctahedronGeometry(0.09, 0);
     var nodes = {};
-    var t = 0, toast = null, toastLeft = 0;
+    var t = 0, toast = null, toastLeft = 0, hooked = false;
 
     function modelFor(item) {
       if (!protos[item]) protos[item] = SA.render.buildItemModel(THREE, item);
@@ -20950,6 +20971,15 @@
     function showToast(item) {
       var doc = root.document, def = SA.data.get('items', item), v = SA.vocab && SA.vocab.get ? SA.vocab.get('found:' + item) : null;
       if (!doc || !def) return;
+      // AS-0712: during a care task the find never shows beside the care card (it is still collected and spoken): the slot decides.
+      var sl = SA.careHudSlot && SA.careHudSlot.shared, label = def.icon + ' ' + (v ? v.es : def.name.es);
+      if (sl && !sl.offer('pickups', label, TOAST_SECONDS * 1000)) return;
+      if (sl && !hooked) {
+        hooked = true;
+        sl.onChange(function () {      // a task began while the toast was up: it steps aside
+          if (toast && toast.style.display !== 'none' && sl.active() && !sl.shows('pickups')) { toast.style.display = 'none'; toastLeft = 0; if (SA.hudPlace) SA.hudPlace.refresh(); }
+        });
+      }
       if (!toast) {
         toast = doc.createElement('div');
         toast.setAttribute('aria-live', 'polite');
@@ -31252,8 +31282,8 @@
  *   (desenredar: "Quita la hoja de las alas"; each tug pulls a leaf bit off; the last one calls fx.fly(animalId), gives nothing
  *   (the leaf just falls and fades; an action's optional `gives` item still goes to the inventory) and speaks the action's `say` ("¡Ya puede volar!"))
  *   SA.careFlow.logRescue(task, deps?) the rescue-log entry for a finished task (AS-0276); prompt.js calls it from onDone (not for encounters)
- *   (AS-0542: a multi-tap task (rubs > 1) keeps SA.needHelp.progress: each right tap fills the card's progress bar (AS-0694), sparkles, calls view.cheer(text) (optional)
- *   and speaks "¡Bien! ¡Otra vez!" / "¡Casi!" instead of the instruction; a miss changes nothing. fx.scrub's result = bits removed;
+ *   (AS-0542: a multi-tap task (rubs > 1) keeps SA.needHelp.progress: each right tap fills the card's progress bar (AS-0694), sparkles, posts the cheer as an
+ *   instruction in SA.careHudSlot (AS-0712; it shows as the card's line) and speaks "¡Bien! ¡Otra vez!" / "¡Casi!" instead of the instruction; a miss changes nothing. fx.scrub's result = bits removed;
  *   with none, fx.sparkle() (optional) bursts on the part)
  *   flow.cancel()               a story mission started (SA.focus): the task on screen is put away quietly (no star, no miss)
  *   flow.replay()                   speaks the prompt again (a feed ask word by word, pulsing each food: view.pulseFood(id))
@@ -31289,8 +31319,10 @@
     // AS-0711: during a task the merged card (SA.careCard) IS the one message: an instruction replaces its line for ~1.8 s.
     function card() { return o.card || (SA.careCard && SA.careCard.shared) || null; }
     function instruct(text) {
-      var c = card();
-      if (c && c.active()) { c.instruct(text); return; }
+      var c = card(), sl = slot();
+      // AS-0712: the line is an 'instruction' in the one care-message slot too (the cheer, a hint, a nudge), so no toast / chip / pickup / cue shows
+      // beside the card while it is up; the card itself shows the words (its line stays up as long as the slot's instruction, SA.careCard.LINE_MS).
+      if (c && c.active()) { if (sl) sl.post({ kind: 'instruction', channel: 'card', text: String(text), ttl: (SA.careCard && SA.careCard.LINE_MS) || 1800 }); c.instruct(text); return; }
       if (typeof view.instruct === 'function') view.instruct(text); else view.toast(text);
     }
     // The part word shown in the card ("🐾 las patas"): the label SA.picking gives a tapped part, else the part's own Spanish label.
@@ -31498,7 +31530,8 @@
         if (sl) sl.release('instruction');
         var pr = SA.needHelp && SA.needHelp.progress ? SA.needHelp.progress.tap(res) : null;
         if (pr && card()) { card().setProgress(pr.filled); stepPop(pr.filled); }      // AS-0711/AS-0694: the bar in the card fills, each step a higher pop
-        if (pr && pr.cheer) { vcall('cheer', pr.cheer.es); if (card()) card().instruct(pr.cheer.es); say(pr.cheer.key); }
+        // AS-0712: the cheer is an instruction in the slot (instruct()), no longer a text swap in the old pill (view.cheer).
+        if (pr && pr.cheer) { instruct(pr.cheer.es); say(pr.cheer.key); }
       } else if (res.status === 'wrong') {
         if (!(res.reason === 'tool' && !res.item && res.part === cur.part && toolHint(cur))) {
           wrongPairing(cur.animalId, res.item, res.itemLabel, res.part);
@@ -32315,7 +32348,9 @@
     }
     function refreshChip() {
       var since = equippedAt === null ? null : now() - equippedAt;
-      var on = !hidden && !!chipId && SA.hotbar.chipVisible({ sinceEquip: since, messageShown: messageShown() });
+      // AS-0712: during a care task the item chip (e.g. the auto-equip of las pinzas) never shows beside the care card: only the slot's own 'hotbar' toast may.
+      var slot = SA.careHudSlot && SA.careHudSlot.shared, asked = !slot || slot.shows('hotbar');
+      var on = !hidden && !!chipId && asked && SA.hotbar.chipVisible({ sinceEquip: since, messageShown: messageShown() });
       if (on) {
         var left = SA.hotbar.CHIP_MS - since;
         chip.style.opacity = left < 300 ? String(Math.max(0.05, left / 300)) : '1';   // fade out at the end
@@ -32336,6 +32371,7 @@
       chipText = c.icon + ' ' + c.text;
       if (SA.icons) SA.icons.set(chip, c.icon + ' ' + c.text); else chip.textContent = c.icon + ' ' + c.text;   // AS-0461: the pinzas icon is drawn
       equippedAt = now();
+      if (SA.careHudSlot) SA.careHudSlot.shared.offer('hotbar', chipText, SA.hotbar.CHIP_MS);   // AS-0712: inside a care task the slot says whether the chip may show
       if (SA.audio && SA.audio.say) SA.audio.say(c.key);
     }
 

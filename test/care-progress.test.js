@@ -6,7 +6,7 @@ import { loadGame } from './helpers/vm.js';
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/foods.js', 'game/data/clues.js', 'game/clues.js', 'game/save.js', 'game/audio.js', 'game/picking.js',
   'game/data/items.js', 'game/inventory.js', 'game/data/actions.js', 'game/data/care.js', 'game/care.js', 'game/icons.js',
-  'game/data/needs.js', 'game/care-card.js', 'game/need-help.js', 'game/ui/care-flow.js'];
+  'game/data/needs.js', 'game/care-card.js', 'game/care-hud-slot.js', 'game/need-help.js', 'game/ui/care-flow.js'];
 
 function setup(kind, animalId, useCard) {
   const SA = loadGame(FILES);
@@ -38,7 +38,9 @@ test('desenredar (3 tugs): one dot per tug; each good tug fills the next dot and
   assert.equal(tug().status, 'scrub');
   assert.deepEqual([...P.dots(P.state())], [true, false, false]);
   assert.equal(P.state().cheer.es, '¡Bien! ¡Otra vez!');
-  assert.deepEqual(t.calls.filter((c) => c[0] === 'cheer').map((c) => c[1]), ['¡Bien! ¡Otra vez!']);
+  assert.equal(t.calls.filter((c) => c[0] === 'cheer').length, 0, 'view.cheer (the old pill text swap) is no longer called');
+  assert.deepEqual([t.SA.careHudSlot.shared.top().kind, t.SA.careHudSlot.shared.top().text], ['instruction', '¡Bien! ¡Otra vez!'], 'AS-0712: the cheer is the slot\'s instruction');
+  assert.equal(t.SA.careCard.shared.state().text, '¡Bien! ¡Otra vez!', 'and the card shows it as its line');
   assert.ok(t.calls.some((c) => c[0] === 'say' && c[1] === 'phrase:bienotra'));
 
   assert.equal(tug().status, 'scrub');
@@ -51,7 +53,7 @@ test('desenredar (3 tugs): one dot per tug; each good tug fills the next dot and
   assert.equal(tug().status, 'done');
   assert.deepEqual([...P.dots(P.state())], [true, true, true]);
   assert.ok(t.calls.some((c) => c[0] === 'celebrate') && t.calls.some((c) => c[0] === 'confetti'), 'the last tap triggers the usual celebration');
-  assert.equal(t.calls.filter((c) => c[0] === 'cheer').length, 2, 'no extra cheer on the last tap');
+  assert.equal(t.calls.filter((c) => c[0] === 'toast' && /Bien|Casi/.test(c[1])).length, 0, 'the cheers never become toasts beside the card');
   t.timers.forEach(([fn]) => fn());
   assert.equal(P.state(), null, 'dots go away when the task is put away');
 });
@@ -61,11 +63,11 @@ test('a miss (wrong part or wrong tool) changes no dot and shows no cheer or "wr
   const P = t.SA.needHelp.progress;
   t.flow.onPick({ animalId: BIRD, part: 'alas' });
   const before = JSON.stringify(P.state());
-  const cheers = t.calls.filter((c) => c[0] === 'cheer').length;
+  const cheers = t.calls.filter((c) => c[0] === 'toast' && /Bien|Casi/.test(c[1])).length;
   assert.equal(t.flow.onPick({ animalId: BIRD, part: 'cabeza' }).status, 'wrong');
   assert.equal(t.flow.onPick({ animalId: BIRD, part: 'alas', item: 'cepillo' }).status, 'wrong');
   assert.equal(JSON.stringify(P.state()), before);
-  assert.equal(t.calls.filter((c) => c[0] === 'cheer').length, cheers);
+  assert.equal(t.calls.filter((c) => c[0] === 'toast' && /Bien|Casi/.test(c[1])).length, cheers);
   assert.equal(P.tap({ status: 'wrong', reason: 'part' }), null);
   assert.equal(P.tap(null), null);
   assert.equal(t.care.current().remaining, 2, 'the task itself did not move');

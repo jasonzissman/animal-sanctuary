@@ -80,7 +80,9 @@
     }
     function refreshChip() {
       var since = equippedAt === null ? null : now() - equippedAt;
-      var on = !hidden && !!chipId && SA.hotbar.chipVisible({ sinceEquip: since, messageShown: messageShown() });
+      // AS-0712: during a care task the item chip (e.g. the auto-equip of las pinzas) never shows beside the care card: only the slot's own 'hotbar' toast may.
+      var slot = SA.careHudSlot && SA.careHudSlot.shared, asked = !slot || slot.shows('hotbar');
+      var on = !hidden && !!chipId && asked && SA.hotbar.chipVisible({ sinceEquip: since, messageShown: messageShown() });
       if (on) {
         var left = SA.hotbar.CHIP_MS - since;
         chip.style.opacity = left < 300 ? String(Math.max(0.05, left / 300)) : '1';   // fade out at the end
@@ -101,6 +103,7 @@
       chipText = c.icon + ' ' + c.text;
       if (SA.icons) SA.icons.set(chip, c.icon + ' ' + c.text); else chip.textContent = c.icon + ' ' + c.text;   // AS-0461: the pinzas icon is drawn
       equippedAt = now();
+      if (SA.careHudSlot) SA.careHudSlot.shared.offer('hotbar', chipText, SA.hotbar.CHIP_MS);   // AS-0712: inside a care task the slot says whether the chip may show
       if (SA.audio && SA.audio.say) SA.audio.say(c.key);
     }
 

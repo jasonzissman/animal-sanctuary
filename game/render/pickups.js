@@ -19,7 +19,7 @@
     group.name = 'pickups';
     var protos = {}, sparkMat = new THREE.MeshBasicMaterial({ color: 0xfff3a0 }), sparkGeo = new THREE.OctahedronGeometry(0.09, 0);
     var nodes = {};
-    var t = 0, toast = null, toastLeft = 0;
+    var t = 0, toast = null, toastLeft = 0, hooked = false;
 
     function modelFor(item) {
       if (!protos[item]) protos[item] = SA.render.buildItemModel(THREE, item);
@@ -40,6 +40,15 @@
     function showToast(item) {
       var doc = root.document, def = SA.data.get('items', item), v = SA.vocab && SA.vocab.get ? SA.vocab.get('found:' + item) : null;
       if (!doc || !def) return;
+      // AS-0712: during a care task the find never shows beside the care card (it is still collected and spoken): the slot decides.
+      var sl = SA.careHudSlot && SA.careHudSlot.shared, label = def.icon + ' ' + (v ? v.es : def.name.es);
+      if (sl && !sl.offer('pickups', label, TOAST_SECONDS * 1000)) return;
+      if (sl && !hooked) {
+        hooked = true;
+        sl.onChange(function () {      // a task began while the toast was up: it steps aside
+          if (toast && toast.style.display !== 'none' && sl.active() && !sl.shows('pickups')) { toast.style.display = 'none'; toastLeft = 0; if (SA.hudPlace) SA.hudPlace.refresh(); }
+        });
+      }
       if (!toast) {
         toast = doc.createElement('div');
         toast.setAttribute('aria-live', 'polite');

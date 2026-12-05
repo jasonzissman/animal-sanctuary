@@ -380,6 +380,11 @@ current; when your change sets or changes something future tickets must follow, 
   A newer message of the same priority replaces the older; a lower one waits and is dropped when its ttl passes. Renderers show only while `slot.shows(channel)`:
   the card (`ui/prompt.js` pill + `render/need-help-bubble.js`), the part pill (`render/picking.js`) and the toast (`view.toast` = lowest, `view.instruct` = instruction).
   Outside a care task the slot is off and nothing changes. Test: `test/care-hud-slot.test.js`.
+  AS-0712: every other HUD piece asks the slot too: `slot.offer(channel, text, ttl)` (channels `pickups`, `reach`, `hotbar`) is true outside a task and, during one, only when
+  nothing else is up (so never beside the card): the pickups toast (`render/pickups.js`), the "¡Acércate!" / sleeping cue (`render/reach-cue.js`) and the hotbar item chip
+  (`ui/hotbar-view.js`, e.g. the auto-equip of las pinzas) stay hidden (a pickup is still collected and spoken); one already up when a task begins steps aside. The encounter's
+  how-to-help line is a care-flow instruction. The progress cheer ("¡Bien! ¡Otra vez!") is an `instruction` in the slot shown as the card's line (`care-flow.instruct`);
+  `view.cheer` (the old pill text swap) is no longer called. New HUD pieces that can appear mid-task must call `offer`. Test: `test/care-hud-extras.test.js`.
 - **One merged care card (AS-0711, slice 2 of AS-0696).** During a care task everything readable is ONE fully opaque card (`SA.careCard` model `game/care-card.js`,
   drawn by `game/ui/care-card-view.js`): tool icon + short line + 🔊 on row 1; the part word ("🐾 las patas") and, for multi-tap tasks, ONE wide horizontal progress bar
   (AS-0694: a rounded track >= 60% of the card, the task's `goalIcon` (game/data/care.js; a feed task's food) at its full end; each right tap fills 1/rubs with a ~260 ms eased fill,

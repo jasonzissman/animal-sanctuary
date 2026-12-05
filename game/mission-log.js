@@ -69,12 +69,13 @@
 
   // One candidate z: the river there must hold the rock in deep water; the log's whole path and the approach on the west bank are dry,
   // low and clear of everything; the span over the water lies away from the ford and the bridges.
-  function fits(z, solids, surf) {
+  function fits(z, solids, surf, spec) {
     var M = SA.map, cx = M.riverX(z), x;
     if (Math.abs(z - M.FORD.z) < 12 || z < M.BOUNDS.minZ + 8 || z > M.BOUNDS.maxZ - 8) return false;
     if (!M.isWater(cx, z) || M.groundHeight(cx, z) > M.WATER_LEVEL - 0.15 || !M.isWater(cx - EAST, z)) return false;
     for (x = cx - WEST - HALF - 1.2; x <= cx - WEST + HALF; x += 1.2) if (!dry(x, z, 0.2, 0.8) || !clearOf(x, z, 1, solids)) return false;
     if (!dry(cx - WEST + HALF, z, 0.15, 0.9)) return false;
+    if (spec && SA.clearSpot && !SA.clearSpot.allClear([{ animal: spec.animal, x: cx, z: z, rotY: Math.PI / 2 }])) return false;   // AS-0727: the pup on its rock starts clear of scenery
     var zs = [-1, 0, 1];
     for (var i = 0; i < zs.length; i++) {
       for (x = cx - WEST - HALF; x <= cx + ROCK_R; x += 1.5) {
@@ -91,9 +92,9 @@
     var rand = M.rng(((typeof seed === 'number' ? seed : 1) >>> 0) + 6007), z = null, t;
     for (t = 0; t < TRIES && z === null; t++) {
       var c = M.BOUNDS.minZ + 8 + rand() * (M.BOUNDS.maxZ - M.BOUNDS.minZ - 16);
-      if (fits(c, solids, surf)) z = c;
+      if (fits(c, solids, surf, spec)) z = c;
     }
-    for (var s = M.BOUNDS.minZ + 8; z === null && s <= M.BOUNDS.maxZ - 8; s += 1) if (fits(s, solids, surf)) z = s;   // luck ran out: a deterministic scan
+    for (var s = M.BOUNDS.minZ + 8; z === null && s <= M.BOUNDS.maxZ - 8; s += 1) if (fits(s, solids, surf, spec)) z = s;   // luck ran out: a deterministic scan
     if (z === null) return null;
     var cx = M.riverX(z), bx = cx - WEST - HALF - BANK_OFF;
     return {

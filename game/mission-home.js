@@ -96,19 +96,26 @@
       var x = range.lo + EDGE + rand() * (range.hi - range.lo - 2 * EDGE), z = M.BOUNDS.minZ + EDGE + rand() * (M.BOUNDS.maxZ - M.BOUNDS.minZ - 2 * EDGE);
       var d = Math.hypot(x - S.x, z - S.z), left = TRIES - t, free = left <= FREE_TRIES, use = free ? [] : solids;
       var gap = left > RELAX_TRIES ? SOLID_GAP : SOLID_GAP * Math.max(0, left - FREE_TRIES) / (RELAX_TRIES - FREE_TRIES);   // full gap, then shrinking to 0
-      if (d < MIN_FROM_START || (t < NEAR_TRIES && d > MAX_FROM_START) || !spotOk(x, z, biome, use, gap) || !ringFits(spec, seed, x, z, use)) continue;
+      if (d < MIN_FROM_START || (t < NEAR_TRIES && d > MAX_FROM_START) || !spotOk(x, z, biome, use, gap)) continue;
       var spot = { x: x, y: M.groundHeight(x, z), z: z, r: SPOT_R, face: Math.atan2(S.x - x, S.z - z) };
-      var f = spec.family, family = [];
-      var add = function (role, animal, slot, inside) {
-        var w = toWorld(spot, slot[0], slot[1]), n = toWorld(spot, inside[0], inside[1]);
-        family.push({ role: role, animal: animal, x: w.x, y: M.groundHeight(w.x, w.z), z: w.z, rotY: Math.atan2(spot.x - w.x, spot.z - w.z), scale: SCALE[role],
-          inside: { x: n.x, y: spot.y, z: n.z, rotY: spot.face } });
-      };
-      add('adult', f.adult, SLOTS.adult, INSIDE.adult);
-      for (var b = 0; b < f.babies; b++) add('baby', f.baby, SLOTS.baby[b], INSIDE.baby[b]);
+      var family = familyAt(spot, spec.family);
+      if (SA.clearSpot && !SA.clearSpot.allClear(family) || !ringFits(spec, seed, x, z, use)) continue;   // AS-0727: nobody starts inside a trunk, rock or log
       return { spot: spot, family: family };
     }
     return null;
+  }
+
+  // The family around a spot (the adult beside it, the kits around her), each facing the spot, plus where each settles once the home is built.
+  function familyAt(spot, f) {
+    var family = [];
+    function add(role, animal, slot, inside) {
+      var w = toWorld(spot, slot[0], slot[1]), n = toWorld(spot, inside[0], inside[1]);
+      family.push({ role: role, animal: animal, x: w.x, y: SA.map.groundHeight(w.x, w.z), z: w.z, rotY: Math.atan2(spot.x - w.x, spot.z - w.z), scale: SCALE[role],
+        inside: { x: n.x, y: spot.y, z: n.z, rotY: spot.face } });
+    }
+    add('adult', f.adult, SLOTS.adult, INSIDE.adult);
+    for (var b = 0; b < f.babies; b++) add('baby', f.baby, SLOTS.baby[b], INSIDE.baby[b]);
+    return family;
   }
 
   function create(opts) {

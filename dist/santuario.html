@@ -4298,7 +4298,7 @@
   'use strict';
   var SA = root.SA;
 
-  var BOUNDS = { minX: -112, maxX: 112, minZ: -36, maxZ: 36 };   // 224 x 72, about 2x the area of the original 160 x 50 map (AS-0247)
+  var BOUNDS = { minX: -160, maxX: 160, minZ: -50, maxZ: 50 };   // 320 x 100 (AS-0739), about 2x the area of the 224 x 72 map, which was 2x the original 160 x 50 (AS-0247)
   // AS-0737: nothing below hard-codes a world extent. Biome strips by x, west to east: equal widths that tile BOUNDS in x (`lo`/`hi` = world x
   // range; 56 each today). Every terrain feature (river, pond, ford, peaks, trail, forest paths...) is an offset from a strip edge or a fraction of
   // the depth, scaled by scaleX()/scaleZ() (1 at the 224 x 72 baseline, so today's world is unchanged), so growing BOUNDS regrows the whole world.
@@ -4416,7 +4416,7 @@
   }
 
   // Seeded dune phases (AS-0307): fixed for every load, so the dunes are the same each time and tests can pin them.
-  var DUNE_SEED = 307, DUNE_RAMP = 14;
+  var DUNE_SEED = 307, DUNE_RAMP = 14 * scaleX() * (scaleX() > 1 ? 1.5 : 1);   // AS-0739: the ramp-in grows with the strip width (14 m at the 224 x 72 baseline) and is gentler on the 80 m desierto
   var DUNE_PHASE = (function () { var r = rng(DUNE_SEED), p = []; for (var i = 0; i < 6; i++) p.push(r() * 6.2832); return p; })();
   /** The steepest the ground may rise per metre run (rise/run) anywhere a player walks; the dunes are tuned (and tested) well below it. */
   var MAX_WALK_SLOPE = 0.7;
@@ -4432,7 +4432,7 @@
     var mid = 0.5 + 0.5 * Math.sin(x * 0.1 - z * 0.07 + P[2] + Math.sin(x * 0.05 + P[3]) * 1.5);        // a second, slower set
     var env = 0.55 + 0.45 * Math.sin(z * 0.07 + x * 0.03 + P[4]);                                          // some dunes tall, some low
     var ripple = 0.07 * Math.sin(x * 1.9 + Math.sin(z * 0.6 + P[5]) * 1.4 + z * 0.4);                      // wind ripples
-    return ramp * (0.9 + env * 2.6 * big + 0.9 * mid + ripple);
+    return ramp * (0.93 + env * 2.6 * big + 0.9 * mid + ripple);   // AS-0739: the desierto is 80 m wide now, so the whole noise range is walked; the floor and crest are tuned to stay dry and walkable
   }
 
   function riverX(z) { return RIVER.centerX + RIVER.wiggle * Math.sin(z * RIVER.freq); }
@@ -4506,7 +4506,7 @@
   }
 
   SA.map = {
-    BOUNDS: BOUNDS, STRIPS: STRIPS, biomeRange: biomeRange, WATER_LEVEL: WATER_LEVEL, RIVER: RIVER, POND: POND, FORD: FORD, MOUNTAIN_EDGE: MOUNTAIN_EDGE, DUNE_EDGE: DUNE_EDGE, MAX_WALK_SLOPE: MAX_WALK_SLOPE, duneHeight: duneHeight, mountainHeight: mountainHeight,
+    BOUNDS: BOUNDS, STRIPS: STRIPS, biomeRange: biomeRange, WATER_LEVEL: WATER_LEVEL, RIVER: RIVER, POND: POND, FORD: FORD, MOUNTAIN_EDGE: MOUNTAIN_EDGE, DUNE_EDGE: DUNE_EDGE, DUNE_RAMP: DUNE_RAMP, MAX_WALK_SLOPE: MAX_WALK_SLOPE, duneHeight: duneHeight, mountainHeight: mountainHeight,
     scaleX: scaleX, scaleZ: scaleZ, stripX: stripX,
     BASE: BASE, area: area, areaScale: areaScale, scaleCount: scaleCount,
     clamp: clamp, biomeAt: biomeAt, riverX: riverX, baseHeight: baseHeight, groundHeight: groundHeight, followHeight: followHeight, cameraHeight: cameraHeight, cameraFloor: cameraFloor, isWater: isWater, nearWater: nearWater, rng: rng,
@@ -6637,14 +6637,14 @@
   var WIDTH = 2.6;      // metres, the walkable dirt strip
   var FADE = 0.7;       // soft colour edge beyond the strip
   var CELL = 2;         // route grid size
-  var TRIES = 30;       // start/goal pairs tried per path until a route exists
+  var TRIES = 30;     // start/goal pairs tried per path until a route exists
   // Where each path starts and ends (x, z ranges): a western walk, a north-east walk and a southern one over the river ford.
   // The low ground (pools and the river) splits the forest into dry regions; each pair lies inside one region (a pair with no route is retried).
   // AS-0737: baseline (224 x 72) metres, x measured east from the bosque's west edge; rect() scales them to the strip and depth (1x today).
   var ENDS = [
-    { a: [2, 10, 0, 6], b: [14, 24, -26, -18] },
+    { a: [2, 10, 0, 6], b: [14, 24, -26, -18], alt: { a: [2, 10, 0, 6], b: [2, 12, 12, 20] } },
     { a: [36, 42, -33, -28], b: [42, 48, -14, -12] },
-    { a: [12, 22, 22, 32], b: [42, 52, 26, 32] },
+    { a: [12, 22, 22, 32], b: [42, 52, 26, 32], alt: { a: [12, 22, 22, 32], b: [7, 21, 32, 35] } },
   ];
   function rect(r) {
     var M = SA.map, sz = M.scaleZ();
@@ -6727,12 +6727,13 @@
   function layout(seed) {
     var rand = SA.map.rng(seed === undefined ? SEED : seed), g = makeGrid(rand), out = [];
     ENDS.forEach(function (e, idx) {
-      for (var t = 0; t < TRIES; t++) {
-        var a = pickCell(g, rect(e.a), rand), b = pickCell(g, rect(e.b), rand);
+      var sets = e.alt ? [e, e.alt] : [e];   // AS-0739: the `alt` pair is only tried when no route exists between the main pair (water splits the bigger map differently)
+      for (var si = 0, done = false; si < sets.length && !done; si++) for (var t = 0; t < TRIES && !done; t++) {
+        var a = pickCell(g, rect(sets[si].a), rand), b = pickCell(g, rect(sets[si].b), rand);
         var cells = a >= 0 && b >= 0 ? route(g, a, b) : null;
         if (!cells || cells.length < 8) continue;
         var pts = smooth(cells.map(function (c) { return [g.x0 + Math.floor(c / g.nz) * CELL, g.z0 + (c % g.nz) * CELL]; }), 2);
-        if (pts.every(function (q) { return clear(q[0], q[1]); })) { out.push({ id: 'sendero' + (idx + 1), width: WIDTH, points: pts }); break; }
+        if (pts.every(function (q) { return clear(q[0], q[1]); })) { out.push({ id: 'sendero' + (idx + 1), width: WIDTH, points: pts }); done = true; }
       }
     });
     return out;
@@ -6807,7 +6808,7 @@
 
   var SEED = 5;
   var STREAMS = 2;         // streams on a baseline bosque strip (56 x 72 m); SA.map.scaleCount grows it with the strip's area (AS-0736)
-  var TRIES = 60;          // candidate crossings tried per stream
+  var TRIES = 60;       // candidate crossings tried per stream
   var STEP = 1;            // metres between points
   var HALF_MIN = 0.45, HALF_MAX = 0.95, GROW = 8;   // half width: thin at the source, full after GROW metres
   var MEANDER = 1.3;       // sideways wobble (metres)
@@ -6890,7 +6891,8 @@
   function layout(seed) {
     var rand = SA.map.rng(seed === undefined ? SEED : seed), list = SA.forestPaths ? SA.forestPaths.paths() : [], out = [], used = {};
     for (var s = 0; s < SA.map.scaleCount(STREAMS, 'bosque') && list.length; s++) {   // AS-0736: STREAMS is for a baseline bosque strip
-      for (var t = 0; t < TRIES; t++) {
+      var tries = Math.ceil(TRIES * SA.map.areaScale('bosque'));   // AS-0739: a bigger forest has more water to dodge, so it gets proportionally more candidate crossings
+      for (var t = 0; t < tries; t++) {
         var pi = Math.floor(rand() * list.length), p = list[pi], pp = p.points;
         if (pp.length < 12 || (used[pi] && t < TRIES / 2)) continue;     // the second stream prefers a different path
         var k = 4 + Math.floor(rand() * (pp.length - 8)), a = pp[k - 3], b = pp[k + 3], tl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;

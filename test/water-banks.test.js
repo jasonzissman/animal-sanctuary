@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { loadGame } from './helpers/vm.js';
+import { loadGame, gameSource } from './helpers/vm.js';
 
 // Water banks (AS-0298): seeded, tested layout of the shore, pebbles and reeds; the moving surface and foam are wired without per-frame allocation.
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/map.js', 'game/peaks.js', 'game/save.js',
@@ -84,7 +84,7 @@ test('with the real three.js: water has a moving wave, foam and instanced pebble
   const ctx = vm.createContext({ console });
   ctx.window = ctx; ctx.self = ctx;
   for (const f of ['game/vendor/three.min.js', ...FILES, 'game/terrain-color.js', 'game/render/world.js', 'game/render/plant-shapes.js', 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/water-banks.js']) {
-    vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
+    vm.runInContext(gameSource(f), ctx, { filename: f });
   }
   const { THREE } = ctx, world = ctx.SA.render.buildWorld(THREE), scene = new THREE.Scene();
   assert.equal(world.children.length, 4, 'ground, river, pond, shallow patches (AS-0512)');

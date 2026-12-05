@@ -74,8 +74,8 @@ test('wandering animals never pick a target (or step) inside stream water', () =
     const mid = s.points[Math.floor(s.points.length / 2)];
     // Home: a dry spot about 2.5 m from the water, so the 6 m wander circle covers the stream.
     let home = null;
-    for (let a = 0; a < 6.28 && !home; a += 0.3) {
-      const x = mid[0] + Math.cos(a) * 2.5, z = mid[1] + Math.sin(a) * 2.5;
+    for (const r of [2.5, 3, 3.5, 4]) for (let a = 0; a < 6.28 && !home; a += 0.3) {   // widen the ring when low ground flanks the stream (AS-0739 map)
+      const x = mid[0] + Math.cos(a) * r, z = mid[1] + Math.sin(a) * r;
       if (!FS.inWater(x, z, 0.5) && !M.isWater(x, z) && M.biomeAt(x) === 'bosque' && M.groundHeight(x, z) > M.WATER_LEVEL + 0.5) home = { x, z };
     }
     assert.ok(home, `${s.id}: no dry home beside the stream`);

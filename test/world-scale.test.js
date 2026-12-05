@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped as loadGame } from './helpers/vm.js';   // map.js is passed as a patched temp copy or the real file (no baseline swap)
 
 const CORE = ['game/sa.js', 'game/data-registry.js', 'game/mountain-trail.js'];
 const FEATURES = ['game/peaks.js', 'game/forest-paths.js', 'game/forest-streams.js'];
@@ -14,7 +14,7 @@ const FEATURES = ['game/peaks.js', 'game/forest-paths.js', 'game/forest-streams.
 function world(b) {
   let mapFile = 'game/map.js';
   if (b) {
-    const src = fs.readFileSync(mapFile, 'utf8'), from = 'var BOUNDS = { minX: -112, maxX: 112, minZ: -36, maxZ: 36 };';
+    const src = fs.readFileSync(mapFile, 'utf8'), from = 'var BOUNDS = { minX: -160, maxX: 160, minZ: -50, maxZ: 50 };';
     assert.ok(src.includes(from), 'map.js BOUNDS line is where the test expects it');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-world-'));
     mapFile = path.join(dir, 'map.js');
@@ -25,9 +25,15 @@ function world(b) {
 // Arrays and objects built inside the vm context have another realm's prototypes, so compare them as JSON.
 const same = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 const BIG = { minX: -160, maxX: 160, minZ: -50, maxZ: 50 };
+const BASE = { minX: -112, maxX: 112, minZ: -36, maxZ: 36 };   // the 224 x 72 map before AS-0739
 
-test('today (224 x 72): every derived feature sits exactly where the literals used to put it', () => {
-  const SA = world(null), M = SA.map;
+test('the shipped map is 320 x 100', () => {
+  const SA = world(null);
+  same(SA.map.BOUNDS, BIG);
+});
+
+test('baseline (224 x 72): every derived feature sits exactly where the literals used to put it', () => {
+  const SA = world(BASE), M = SA.map;
   same(M.STRIPS.map((s) => [s.id, s.lo, s.hi]), [['montana', -112, -56], ['bosque', -56, 0], ['selva', 0, 56], ['desierto', 56, 112]]);
   assert.equal(M.scaleX(), 1); assert.equal(M.scaleZ(), 1);
   same([M.RIVER.centerX, M.POND.x, M.POND.z, M.FORD.z, M.MOUNTAIN_EDGE, M.DUNE_EDGE], [-28, 31, 14, 27, -54, 54]);

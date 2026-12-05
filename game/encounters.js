@@ -8,8 +8,10 @@
  *                                        species, `instanceId` e.g. 'conejo#2'). A need belongs to ONE instance (its key = instanceId ||
  *                                        id), so the other animals of the species are unaffected. Drops needs on instances that left
  *                                        play or are now excluded (excludeIds: instance keys or species ids, the active mission's
- *                                        animals), then tops up toward ~1 in 4 animals (never above MAX), one animal at a time, only
- *                                        once the cooldown after the last fix has passed. Does nothing while paused.
+ *                                        animals), then tops up toward ~1 in 4 animals but at least MIN (3) when that many are eligible
+ *                                        (never above MAX), one animal at a time. Below MIN the refill waits SHORT_COOLDOWN_MS (5 s)
+ *                                        after the last fix, above it COOLDOWN_MS (15 s). After a fix the replacement goes to the farthest
+ *                                        third of the free animals from `near`, in another biome when possible (AS-0697). Does nothing while paused.
  *                                        `near` { x, z } (the player) lets keyFor pick the nearest needy instance of a species.
  *   enc.tasks()                          -> [{ kind: 'encounter', id, animalId (species), instanceId (key), need }] for SA.nearbyTask.update
  *   enc.need(key)                        -> the need { id, care, icon, hint } or null      (key: an instance key or a species id)
@@ -29,6 +31,8 @@
   var PER_ANIMALS = 4;          // about one needy animal in four
   var CALL_GAP_MS = 20000;      // an animal calls out at most once per this long
   var COOLDOWN_MS = 15000;      // after a need is fixed, wait this long before a new one appears (a bigger map needs refilling faster)
+  var MIN = 3;                  // AS-0697: a floor: always at least this many open needs while small tasks are allowed (if enough animals are eligible)
+  var SHORT_COOLDOWN_MS = 5000; // AS-0697: below the floor the refill is quick; COOLDOWN_MS applies only above it
 
   function create(opts) {
     opts = opts || {};
@@ -39,7 +43,7 @@
     var lastCall = {};          // instance key -> ms of the last shouldCall true
     var places = {};            // instance key -> { x, z } from the last sync
     var nearPlayer = null;      // { x, z } from the last sync
-    var nextAddAt = 0, lastFixed = null, serial = 0;
+    var fixedAt = -Infinity, lastFixed = null, lastBiome = null, serial = 0;
 
     function allows() {
       try {
@@ -69,6 +73,21 @@
       var ws = SA.sleep && SA.sleep.weight ? list.map(function (c) { return SA.sleep.weight(c.animal); }) : null;
       if (!ws || !ws.some(function (w) { return w !== 1; })) return pick(list);
       return list[SA.sleep.pickAt(ws, rng()).at];
+    }
+
+    // AS-0697: after a fix, the replacement goes to the farthest third (from the player) of the free animals, in another biome when
+    // possible, so fixing one animal sends the player across the map. Without positions or a fix to follow, the pool is unchanged.
+    function farPool(free) {
+      if (lastFixed === null || !nearPlayer || free.length < 2) return free;
+      var d = {};
+      for (var i = 0; i < free.length; i++) {
+        var p = places[free[i].key];
+        if (!p) return free;
+        d[free[i].key] = Math.hypot(p.x - nearPlayer.x, p.z - nearPlayer.z);
+      }
+      var far = free.slice().sort(function (a, b) { return d[b.key] - d[a.key]; }).slice(0, Math.ceil(free.length / 3));
+      var other = far.filter(function (c) { return c.animal.biome !== lastBiome; });
+      return other.length ? other : far;
     }
 
     function drop(id) { delete needs[id]; delete lastCall[id]; order = order.filter(function (x) { return x !== id; }); }
@@ -125,12 +144,16 @@
       var inPlay = {};
       list.forEach(function (c) { inPlay[c.key] = c; });
       Object.keys(needs).forEach(function (key) { if (!inPlay[key] || skipped(inPlay[key])) drop(key); });
-      if (!allows() || clock() < nextAddAt) return;
-      var target = Math.min(MAX, Math.round(list.length / PER_ANIMALS));
+      if (!allows()) return;
+      var eligible = list.filter(function (c) { return !skipped(c); }).length;
+      var target = Math.min(MAX, Math.max(Math.round(list.length / PER_ANIMALS), Math.min(MIN, eligible)));
       while (order.length < target) {
+        // below the floor the refill delay is short; only needs above the floor wait the long cooldown
+        if (clock() < fixedAt + (order.length < MIN ? SHORT_COOLDOWN_MS : COOLDOWN_MS)) break;
         var free = list.filter(function (c) { return !skipped(c) && !needs[c.key]; });
         // Spread over the whole map (AS-0283): prefer the biomes with the fewest needs so every biome gets one before any gets two.
-        if (!addOne(leastServed(free)) && !addOne(free)) break;
+        var far = farPool(free);
+        if (!addOne(leastServed(far)) && !addOne(far) && !addOne(free)) break;
       }
     }
 
@@ -173,16 +196,17 @@
     function resolve(key) {
       var k = keyFor(key);
       if (!k) return false;
+      lastBiome = needs[k].biome;
       drop(k);
       lastFixed = k;
-      nextAddAt = clock() + COOLDOWN_MS;
+      fixedAt = clock();
       return true;
     }
 
-    function reset() { needs = {}; order = []; lastCall = {}; places = {}; nearPlayer = null; nextAddAt = 0; lastFixed = null; }
+    function reset() { needs = {}; order = []; lastCall = {}; places = {}; nearPlayer = null; fixedAt = -Infinity; lastFixed = null; lastBiome = null; }
 
     return { sync: sync, tasks: tasks, keyFor: keyFor, need: need, hint: hint, shouldCall: shouldCall, resolve: resolve, reset: reset };
   }
 
-  SA.encounters = { MAX: MAX, PER_ANIMALS: PER_ANIMALS, CALL_GAP_MS: CALL_GAP_MS, COOLDOWN_MS: COOLDOWN_MS, create: create };
+  SA.encounters = { MAX: MAX, PER_ANIMALS: PER_ANIMALS, CALL_GAP_MS: CALL_GAP_MS, COOLDOWN_MS: COOLDOWN_MS, MIN: MIN, SHORT_COOLDOWN_MS: SHORT_COOLDOWN_MS, create: create };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1110,8 +1110,10 @@ current; when your change sets or changes something future tickets must follow, 
 - **Encounters vs missions.** Routine help happens as you roam: about 1 in 4 animals has a small need (floating icon,
   species call, spoken hint), and fixing it takes 1-2 steps and counts for badges (AS-0179). No clue rounds start by
   themselves. **Core (AS-0244, slice 1/3):** `SA.encounters.create({ rng, now })` in `game/encounters.js` is the pure scheduler:
-  `sync({ animals, excludeIds })` keeps ~1 in 4 animals needy (cap `MAX` 4, never on the mission's animals, `COOLDOWN_MS` after a fix,
-  new need on a different animal), `tasks()` feeds `SA.nearbyTask`, `hint(id)` gives icon + vocab keys, `shouldCall(id, ms)` is true once
+  `sync({ animals, excludeIds, near })` keeps ~1 in 4 animals needy (cap `MAX` 8, never on the mission's animals, `COOLDOWN_MS` after a fix,
+  new need on a different animal). **AS-0697:** a floor of `MIN` = 3 open needs whenever small tasks are allowed (if that many animals are
+  eligible); below the floor the refill waits only `SHORT_COOLDOWN_MS` (5 s); and the replacement need goes to the farthest third of the free
+  animals from the player (`near`), in another biome than the one just fixed when possible, so each fix sends the player across the map, `tasks()` feeds `SA.nearbyTask`, `hint(id)` gives icon + vocab keys, `shouldCall(id, ms)` is true once
   per `CALL_GAP_MS` (20 s) per animal, `resolve(id)` clears it; paused while `SA.focus.allowsSmall()` is false. Needs are data in
   `game/data/needs.js` (care task, icon, gendered hint key, `word` = the `need` the rescue log records: hungry/thorn/tangled/scared).
   **Wired (AS-0245, slice 2/3):** `SA.encounterFlow` (`game/ui/encounter-flow.js`, pure glue built in `SA.prompt.start`) feeds the scheduler's

@@ -257,6 +257,10 @@ current; when your change sets or changes something future tickets must follow, 
   `SA.station.open('scientist')`, which opens the existing mission list (`ui/missions-board-view.js`, rows from `SA.missionsBoard.cards`), plays a pop and
   says `phrase:eligemision`, and tracks `mission.list.open { from: 'scientist' }`. She never starts a mission herself (the list does). The station board
   still works for now; later slices remove it and the startup greeting (`SA.scientistTalk.reminder()` still feeds the greeting until then).
+  **The mission modal is one simple list (AS-0714, slice 2/4):** one card per mission (number, state glyph, icon, short title). The ONLY close control
+  is the station card's corner ✕ (plus Escape and a tap outside); no scientist emoji, no 🔊 button, no intro/talk card. Tapping or focusing a card speaks
+  its title (vocab key); the next card's button is `¡Vamos!` (`SA.missionsBoard.VAMOS`) and starts the mission in one tap; done = `Otra vez ↻` (a
+  "✋ No / ✔️ Sí" question if another mission runs), active = `Continuar` / `↩️ Abandonar`, locked = 🔒. `SA.missionsDialogue` now only feeds the celebration.
 - **Climb anything too steep to walk (AS-0163 to AS-0165).** Trees, mountain peaks and the station all climb the same way:
   face it -> outline -> E/Enter, or push forward 0.6 s. Tops are flat enough to stand and turn (peaks: a 2-3 unit summit);
   walk or jump off the edge to drop down safely. Climb targets are data; anything new that is too steep joins them.

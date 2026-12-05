@@ -29,7 +29,7 @@ test('cards map status to done / next / active / locked with glyphs, icons and s
   assert.deepEqual(cards.map((c) => c.state), ['done', 'next', 'locked', 'locked']);
   assert.deepEqual(cards.map((c) => c.glyph), ['✓', '⭐', '🔒', '🔒']);
   assert.deepEqual(cards.map((c) => c.action), ['restart', 'start', null, null]);
-  assert.deepEqual(cards.map((c) => c.label), ['Otra vez ↻', 'Empezar', '', '']);
+  assert.deepEqual(cards.map((c) => c.label), ['Otra vez ↻', '¡Vamos!', '', '']);
   assert.deepEqual(cards.map((c) => c.n), [1, 2, 3, 4]);
   assert.equal(cards[0].icon, '🐷');
   assert.equal(cards[0].es, 'Misión 1 nombre');
@@ -101,7 +101,7 @@ function board(count) {
 const go = (row) => find({ children: row.children, listeners: {}, textContent: '' }, (n) => n.listeners.click).listeners.click({ stopPropagation() {} });
 
 // a row's children: 0 number, 1 glyph, 2 icon, 3 text, then its button(s)
-test('AS-0445: the board is ONE list in order: ✓ + Otra vez ↻, Empezar on the next row, 🔒 with no title on locked rows', () => {
+test('AS-0445: the board is ONE list in order: ✓ + Otra vez ↻, ¡Vamos! on the next row, 🔒 with no title on locked rows', () => {
   const { SA, menu, cards } = board(4);
   SA.missions.start('m1'); SA.missions.complete(); SA.missionsDialogue.markSeen();   // (the celebration has its own test)
   SA.station.open('use');
@@ -113,7 +113,7 @@ test('AS-0445: the board is ONE list in order: ✓ + Otra vez ↻, Empezar on th
   assert.equal(cards()[0].children[3].textContent, 'Misión 1 nombre');
   assert.match(cards()[0].children[1].style.cssText, /color:#2f9e44/, 'a green ✓');
   assert.ok(texts(cards()[0]).includes('Otra vez ↻'));
-  assert.ok(texts(cards()[1]).includes('⭐ Empezar'));
+  assert.ok(texts(cards()[1]).includes('⭐ ¡Vamos!'));
   assert.match(cards()[1].style.cssText, /box-shadow/, 'the next row glows');
   for (const i of [2, 3]) {
     assert.equal(cards()[i].children[3].textContent, '', 'locked: no title text');
@@ -138,86 +138,67 @@ test('it re-renders each time the station opens', () => {
 const clickText = (root, re) => find(root, (n) => re.test(n.textContent) && n.listeners.click && n.children.length === 0).listeners.click({ stopPropagation() {} });
 const shown = (n) => !/display:none/.test(n.style.cssText);
 
-test('tapping the next card shows ONE start card; one press of ¡Vamos! starts it and closes the menu', () => {
-  const { SA, said, menu, view, cards } = board(3);
-  SA.station.open('use');   // the scientist's panels are siblings of the grid inside the menu body
-  const body = menu.element.children[0].children[1];
-  const panel = body.children[1];
-  go(cards()[0]);
-  assert.equal(SA.missions.active(), null, 'does not start straight away');
+// AS-0714: one simple modal: one list, ONE close control, no scientist emoji, no separate speaker button, no intro card
+test('AS-0714: the modal has exactly one close control (the corner ✕), no scientist emoji and no 🔊 / second ✕ button', () => {
+  const { SA, menu } = board(4);
+  SA.missions.start('m1'); SA.missions.complete(); SA.missionsDialogue.markSeen();
+  SA.station.open('use');
+  const all = [];
+  const walk = (n) => { all.push(n); n.children.forEach(walk); };
+  walk(menu.element);
+  const closers = all.filter((n) => n.listeners.click && /^[✕✖✖️×]/.test(n.textContent));
+  assert.equal(closers.length, 1, 'one ✕ button on the whole modal');
+  assert.equal(closers[0].attrs['aria-label'], 'Cerrar');
+  const t = all.map((n) => n.textContent).join('|');
+  assert.ok(!/🧑‍🔬|🔊|✖/.test(t), 'no scientist emoji, speaker or second cross');
+  assert.ok(!all.some((n) => /^Otra vez$/.test(n.textContent)), 'no separate "Otra vez" speaker button (only the done card\'s Otra vez ↻)');
+  assert.equal(all.some((n) => n.textContent === 'Otra vez ↻'), true, 'the done card keeps Otra vez ↻');
+});
+
+test('AS-0714: Escape and a tap outside the card close the modal; a tap inside does not', () => {
+  const { SA, menu, keys } = board(3);
+  const esc = keys.filter((k) => !k.cap).map((k) => k.f);
+  SA.station.open('use');
   assert.equal(menu.isOpen(), true);
-  assert.equal(shown(panel), true);
-  assert.equal(shown(view.element), false, 'the talk replaces the grid: nothing overlaps');
-  assert.deepEqual(said, ['phrase:vamos']);
-  assert.ok(texts(panel).includes('🐷') && texts(panel).includes('Hola 1.'), 'picture card + phrase');
-  clickText(panel, /Otra vez/);
-  assert.deepEqual(said, ['phrase:vamos', 'phrase:vamos'], 'Replay says the line again');
-  assert.ok(texts(panel).includes('Misión 1 nombre'), 'the title is on the card');
-  assert.equal(texts(panel).some((t) => /Siguiente|Empezar/.test(t)), false, 'no next step');
-  assert.equal(SA.missions.active(), null);
-  clickText(panel, /¡Vamos!/);
+  menu.element.listeners.click({ target: menu.element.children[0] });
+  assert.equal(menu.isOpen(), true, 'a tap on the card itself stays open');
+  menu.element.listeners.click({ target: menu.element });
+  assert.equal(menu.isOpen(), false, 'tap outside closes');
+  SA.station.open('use');
+  esc.forEach((f) => f({ key: 'Escape' }));
+  assert.equal(menu.isOpen(), false, 'Escape closes');
+});
+
+test('AS-0714: tapping or focusing a card speaks its title (vocab key), once per gesture', () => {
+  const { SA, said, cards } = board(3);
+  SA.missions.start('m1'); SA.missions.complete(); SA.missionsDialogue.markSeen();
+  SA.station.open('use');
+  assert.equal(cards()[0].attrs.tabindex, '0', 'reachable by keyboard focus');
+  assert.equal(cards()[2].attrs.tabindex, '0', 'locked cards too (they say their number)');
+  cards()[0].listeners.focus();
+  cards()[0].listeners.click();   // a mouse click focuses then clicks: not spoken twice
+  assert.equal(said.length, 1);
+  assert.equal(said[0], 'Misión 1 nombre');
+  cards()[2].listeners.focus();
+  assert.deepEqual(said, ['Misión 1 nombre', 'phrase:mision-numero-3']);
+});
+
+test('AS-0714: ¡Vamos! on the next card starts the mission in ONE tap and closes the modal (no intro card)', () => {
+  const { SA, said, menu, view, cards } = board(3);
+  SA.station.open('use');
+  go(cards()[0]);
   assert.equal(SA.missions.active().id, 'm1');
   assert.equal(menu.isOpen(), false);
+  assert.deepEqual(said, ['phrase:vamos']);
+  assert.equal(shown(view.element), true, 'the list was never replaced by a second panel');
 });
 
-test('Enter and E press ¡Vamos! while the card shows; ✕ goes back to the board; keys do nothing otherwise', () => {
-  const { SA, keys, cards } = board(3);
-  const kd = keys.find((k) => k.cap);
-  assert.ok(kd, 'a capture-phase keydown listener');
-  const press = (key) => { let stopped = false; kd.f({ key, preventDefault() {}, stopPropagation() { stopped = true; } }); return stopped; };
+test('opening the station again always shows the list', () => {
+  const { SA, view } = board(3);
   SA.station.open('use');
-  assert.equal(press('Enter'), false, 'no card showing: the key is left alone');
-  assert.equal(SA.missions.active(), null);
-  go(cards()[0]);
-  assert.equal(press('x'), false, 'other keys are ignored');
-  assert.equal(SA.missions.active(), null);
-  assert.equal(press('e'), true, 'E starts it and is swallowed');
-  assert.equal(SA.missions.active().id, 'm1');
-  SA.missions.abandon();
-  SA.station.open('use');
-  go(cards()[0]);
-  assert.equal(press('Enter'), true);
-  assert.equal(SA.missions.active().id, 'm1');
-});
-
-test('after ¡Vamos! or closing the station, E / Enter in the world are left alone and start nothing', () => {
-  const { SA, keys, cards } = board(3);
-  const kd = keys.find((k) => k.cap);
-  const press = (key) => { let stopped = false; kd.f({ key, preventDefault() { stopped = true; }, stopPropagation() { stopped = true; } }); return stopped; };
-  SA.station.open('use');
-  go(cards()[0]);
-  assert.equal(press('e'), true, 'the card is showing: E starts it');
-  assert.equal(SA.missions.active().id, 'm1');
-  assert.equal(press('e'), false, 'the next E (use key in the world) is not swallowed');
-  assert.equal(press('Enter'), false);
-  SA.missions.abandon();
-  SA.station.open('use');
-  go(cards()[0]);
-  SA.station.close();   // Esc / ✕ with the start card still showing
-  assert.equal(press('Enter'), false, 'a closed station never starts a mission');
-  assert.equal(press('e'), false);
-  assert.equal(SA.missions.active(), null);
-});
-
-test('✕ on the start card goes back to the board without starting', () => {
-  const { SA, menu, view, cards } = board(3);
-  SA.station.open('use');
-  const panel = menu.element.children[0].children[1].children[1];
-  go(cards()[0]);
-  clickText(panel, /✕/);
-  assert.equal(SA.missions.active(), null);
-  assert.equal(shown(view.element), true);
-  assert.equal(shown(panel), false);
-});
-
-test('opening the station again drops a half-heard intro and shows the board', () => {
-  const { SA, view, menu } = board(3);
-  SA.station.open('use');
-  go(view.element.children[0]);
   SA.station.close();
   SA.station.open('use');
   assert.equal(shown(view.element), true);
-  assert.equal(shown(menu.element.children[0].children[1].children[1]), false);
 });
 
 test('after finishing a mission the next visit celebrates once and points at the new card', () => {
@@ -240,15 +221,15 @@ test('after finishing a mission the next visit celebrates once and points at the
   assert.ok(view);
 });
 
-test('pointAndStartFirst opens the board, points at mission 1 and runs its intro', () => {
-  const { SA, said, menu } = board(3);
+test('pointAndStartFirst opens the list and points at mission 1; its ¡Vamos! starts it', () => {
+  const { SA, menu, cards } = board(3);
   assert.equal(menu.isOpen(), false);
   const r = SA.missionsBoard.pointAndStartFirst();
   assert.deepEqual(plain(r), { ok: true, id: 'm1' });
   assert.equal(menu.isOpen(), true);
-  assert.deepEqual(said, ['phrase:vamos']);
-  const panel = menu.element.children[0].children[1].children[1];
-  clickText(panel, /¡Vamos!/);
+  assert.equal(SA.missions.active(), null, 'it only points');
+  assert.match(cards()[0].children[1].textContent, /👇/);
+  go(cards()[0]);
   assert.equal(SA.missions.active().id, 'm1');
   assert.deepEqual(plain(SA.missionsBoard.pointAndStartFirst()), { ok: false, reason: 'busy' });
 });
@@ -340,7 +321,7 @@ test('AS-0445: Otra vez ↻ restarts a done mission at once when nothing else ru
   assert.deepEqual(said, ['Misión 1 nombre']);
 });
 
-test('AS-0445: Otra vez ↻ asks first when another mission runs; ✕ keeps it, ✔️ Sí switches', () => {
+test('AS-0445: Otra vez ↻ asks first when another mission runs; ✋ No keeps it, ✔️ Sí switches', () => {
   const { SA, said, menu, view, cards } = board(3);
   SA.missions.start('m1'); SA.missions.complete(); SA.missionsDialogue.markSeen();
   SA.missions.start('m2');
@@ -353,7 +334,7 @@ test('AS-0445: Otra vez ↻ asks first when another mission runs; ✕ keeps it, 
   assert.ok(texts(view.confirm).includes('¿Cambiar de misión?'));
   assert.ok(texts(view.confirm).includes('🔄 🐷'), 'with icons');
   assert.deepEqual(said, ['phrase:cambiar-mision']);
-  clickText(view.confirm, /✕/);
+  clickText(view.confirm, /No/);
   assert.equal(SA.missions.active().id, 'm2', 'No: the running mission stays');
   assert.equal(shown(view.element), true);
   assert.equal(shown(view.confirm), false);
@@ -381,7 +362,7 @@ test('AS-0445: a pending question is dropped when the station reopens or nothing
   assert.equal(shown(view.confirm), false, 'no mission runs: nothing to ask');
 });
 
-test('AS-0445: a busy Empezar only says the name and starts nothing', () => {
+test('AS-0445: a busy ¡Vamos! only says the name and starts nothing', () => {
   const { SA, said, cards } = board(3);
   SA.missions.start('m1'); SA.missions.complete(); SA.missionsDialogue.markSeen();
   SA.missions.start('m1');   // replay running; m2 is next but busy

@@ -29672,7 +29672,9 @@
  *   (react(animalId, reaction) plays an animal reaction; inventory defaults to SA.inventory)
  *   flow.offer(animalId, force?, kind?, quiet?) -> boolean   (quiet: do not speak the prompt; an encounter speaks its own call first) maybe starts a task (force = no random chance, kind = only that task kind; shows "Lava las patas" with the tool's icon, speaks it, makes
  *                                     the part rub-able); false when no task was started
- *   flow.active()                     a task is in progress     flow.current() the task | null     flow.nudge() counts one stuck-nudge hint (SA.stuckFlow, AS-0513)
+ *                                     AS-0700: offer() puts the task's tool in hand when the child owns it (las pinzas for a thorn; not over a placed prop), and an
+ *                                     empty-hand tap on the task's part equips it and counts that tap, so the hotbar selection always matches what the care logic uses.
+ *   flow.active()                   a task is in progress     flow.current() the task | null     flow.nudge() counts one stuck-nudge hint (SA.stuckFlow, AS-0513)
  *   flow.peek(animalId, kind?)        AS-0477: the upcoming task { text, kind, ... } without starting it (SA.care.peek); the task that then starts is that one.
  *                                     mission-flow's Replay in the gap between two help tasks speaks its text
  *   flow.onPick({ animalId, part, item? })  routes a Space/click/tap/rub with the equipped item: the right tool on the right
@@ -29725,6 +29727,19 @@
       return it ? it.icon : '✋';
     }
 
+    // AS-0700: a task that needs a tool (las pinzas on a thorn, el cepillo, la botella) picks it up for the child: the hotbar selection is what
+    // SA.picking sends as `item`, so with ✋ selected the paw taps were empty-hand taps and nothing counted. Returns true when the tool is now in hand.
+    // Only a tool the child owns; a habitat item being placed is left alone (the empty-hand fallback in onPick then covers the first tap).
+    function equipNeeded(task) {
+      var need = SA.toolHint && SA.toolHint.neededItem ? SA.toolHint.neededItem(task) : null, inv = o.inventory || SA.inventory;
+      if (!need || !inv || !inv.equip || !inv.equipped || !inv.count || inv.count(need) < 1) return false;
+      if (inv.equipped() === need) return true;
+      try {
+        if (SA.hotbar && SA.hotbar.armedProp && SA.hotbar.armedProp()) return false;
+        return !!inv.equip(need);
+      } catch (e) { return false; }      // the inventory never breaks play
+    }
+
     function offer(animalId, force, kind, quiet) {
       // A story mission is running: no random care offer. A forced offer (the mission's own 'help' step) always works (AS-0222).
       if (!force && SA.focus && !SA.focus.allowsSmall()) return false;
@@ -29733,6 +29748,7 @@
       if (SA.picking && SA.picking.setActiveTask) SA.picking.setActiveTask(task);   // its animal's parts become aimable (AS-0128)
       if (SA.needHelp && SA.needHelp.progress) SA.needHelp.progress.start(task);    // AS-0542: dots for a multi-tap task
       if (fx) fx.show(task);
+      equipNeeded(task);                // AS-0700: las pinzas / el cepillo / la botella are already in hand when the task appears
       if (task.kind === 'alimentar') {
         view.showCare({ text: task.text, icon: food(task.food).icon, stars: stars() });
         vcall('showFeed', { count: task.count, given: 0, icon: food(task.food).icon,
@@ -29838,6 +29854,11 @@
     function onPick(p) {
       var cur = care.current();
       if (cur && cur.kind === 'alimentar') return onFeedPick(cur, p);
+      // AS-0700: empty hands on the right part of a tool task while the child owns the tool: pick it up and count this very tap
+      // (a pre-reader never has to find the hotbar slot). Without the tool in the bag the gentle "Usa ..." hint below still shows.
+      if (cur && !cur.done && p && p.animalId === cur.animalId && !p.item && p.part === cur.part && equipNeeded(cur)) {
+        p = { animalId: p.animalId, part: p.part, item: SA.toolHint.neededItem(cur) };
+      }
       var res = care.tap(p);
       if (res.status === 'scrub') {
         sfx(cur.sfx || 'splash');

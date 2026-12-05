@@ -11,7 +11,8 @@
  *   SA.habitat.remove(placedId)              refunds the stars: { status: 'removed', refund, stars, prop } | { status: 'missing' }
  *   SA.habitat.cleanup()                     on load: removes saved props that break the building rule and refunds their stars:
  *                                            { removed: [record], refund, stars } (never throws; junk records are kept as they are)
- *   SA.habitat.list()                      valid placed records from the save (corrupt entries are skipped)
+ *   SA.habitat.syncSolids()                  AS-0726: puts the solid placed props into SA.solids (place/remove/cleanup call it; restore on load)
+ *   SA.habitat.list()                    valid placed records from the save (corrupt entries are skipped)
  *   SA.habitat.rayToGround(origin, dir)      -> { x, z } where a camera ray meets the terrain, or null
  */
 (function (root) {
@@ -29,6 +30,11 @@
   }
 
   function list() { return (SA.save.get().placedProps || []).filter(isRecord); }
+
+  // AS-0726: keep SA.solids (the wanderers' / followers' body footprints) in step with the saved props. Only solid props count (setPlaced skips flowers).
+  function syncSolids() {
+    try { if (SA.solids && SA.solids.setPlaced) SA.solids.setPlaced(list()); } catch (e) { /* never block placing */ }
+  }
 
   function onLand(x, z) { return SA.map.groundHeight(x, z) >= SA.map.WATER_LEVEL + 0.3; }
 
@@ -76,6 +82,7 @@
     var rec = { id: nextId(placed), prop: propId, x: c.x, z: c.z };
     var stars = SA.save.get().stars - def.cost;
     SA.save.update({ stars: stars, placedProps: placed.concat([rec]) });
+    syncSolids();
     return { status: 'placed', prop: rec, stars: stars };
   }
 
@@ -86,6 +93,7 @@
     var refund = SA.data.get('props', rec.prop).cost;
     var stars = SA.save.get().stars + refund;
     SA.save.update({ stars: stars, placedProps: placed.filter(function (r) { return r !== rec; }) });
+    syncSolids();
     return { status: 'removed', refund: refund, stars: stars, prop: rec };
   }
 
@@ -96,15 +104,16 @@
     var out = { removed: [], refund: 0, stars: 0 };
     var s = SA.save.get(), all = Array.isArray(s.placedProps) ? s.placedProps : [];
     out.stars = typeof s.stars === 'number' ? s.stars : 0;
-    if (!SA.habitatClearance) return out;
+    if (!SA.habitatClearance) { syncSolids(); return out; }
     var drop = all.filter(function (r) {
       return isRecord(r) && SA.habitatClearance.blocked(SA.data.get('props', r.prop).radius, r.x, r.z);
     });
-    if (!drop.length) return out;
+    if (!drop.length) { syncSolids(); return out; }
     drop.forEach(function (r) { out.refund += SA.data.get('props', r.prop).cost || 0; });
     out.removed = drop;
     out.stars += out.refund;
     SA.save.update({ stars: out.stars, placedProps: all.filter(function (r) { return drop.indexOf(r) < 0; }) });
+    syncSolids();
     return out;
   }
 
@@ -120,5 +129,5 @@
     return isFinite(x) && isFinite(z) ? { x: x, z: z } : null;
   }
 
-  SA.habitat = { GRID: GRID, MAX_PROPS: MAX_PROPS, snap: snap, check: check, place: place, remove: remove, cleanup: cleanup, list: list, preview: preview, rayToGround: rayToGround };
+  SA.habitat = { GRID: GRID, MAX_PROPS: MAX_PROPS, snap: snap, check: check, place: place, remove: remove, cleanup: cleanup, list: list, syncSolids: syncSolids, preview: preview, rayToGround: rayToGround };
 })(typeof window !== 'undefined' ? window : globalThis);

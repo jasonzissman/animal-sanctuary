@@ -13,7 +13,8 @@
  *                                       do not keep it; allocates nothing after the first calls)
  *   SA.solids.blocked(x, z, r, skip?) -> true when any entry overlaps; skip(entry) -> true ignores that entry
  *   SA.solids.depth(x, z, r, skip?)  -> deepest overlap (0 = clear): a body already inside may walk out when this shrinks
- *   SA.solids.build(src?)            -> rebuild from the plans (src is for tests: { entries: [...] } replaces the world); returns the list
+ *   SA.solids.setPlaced(records)     -> AS-0726: the player's solid placed props (kind 'prop', radius from data) join the grid; not in list() (see below)
+ *   SA.solids.build(src?)           -> rebuild from the plans (src is for tests: { entries: [...] } replaces the world); returns the list
  *   SA.solids.overlaps(entry, x, z, r)  the exact test; SA.solids.CELL the grid cell size
  */
 (function (root) {
@@ -24,7 +25,7 @@
   var TREE_TRUNK = 0.4, ROCK_FRAC = 0.8, CACTUS_FRAC = 0.6, GIANT_ROOT = 1.55;   // trunk base per unit of data radius / the giant's buttress flare (game/render/jungle-giants.js)
   var MIN_R = 0.12, TALL = 99;   // a plan's 4th number >= TALL means too tall to jump (stored with no h)
 
-  var entries = [], grid = null, stamps = null, stamp = 0, out = [], built = false;
+  var entries = [], placed = [], grid = null, stamps = null, stamp = 0, out = [], built = false;
 
   function num(v) { return typeof v === 'number' && isFinite(v); }
   function circle(kind, x, z, r, h) {
@@ -100,8 +101,9 @@
 
   function index() {
     grid = new Map();
-    stamps = new Int32Array(entries.length);
-    entries.forEach(function (e, i) {
+    var all = placed.length ? entries.concat(placed) : entries;
+    stamps = new Int32Array(all.length);
+    all.forEach(function (e, i) {
       e.id = i;
       var x0, x1, z0, z1;
       if (e.shape === 'circle') { x0 = e.x - e.r; x1 = e.x + e.r; z0 = e.z - e.r; z1 = e.z + e.r; } else { x0 = e.x0; x1 = e.x1; z0 = e.z0; z1 = e.z1; }
@@ -128,10 +130,30 @@
   function ensure() { if (!built) build(); }
   function list() { ensure(); return entries; }
 
+  /** AS-0726: the solid habitat props the player placed (records { prop, x, z }; SA.data 'props' rows with solid: true; flowers etc. are skipped).
+   *  Replaces the previous placed set and re-indexes (only when something changed). They are queried like any other entry but are NOT in list():
+   *  the walking player already gets them from SA.blocking.solidProps. A world rebuild (build) keeps them. */
+  function setPlaced(records) {
+    var next = [];
+    (records || []).forEach(function (r) {
+      var def = null;
+      try { def = r && typeof r.prop === 'string' && SA.data ? SA.data.get('props', r.prop) : null; } catch (e) { def = null; }
+      if (!def || !def.solid || !num(r.x) || !num(r.z) || !num(def.radius) || def.radius <= 0) return;
+      var e = { kind: 'prop', shape: 'circle', x: r.x, z: r.z, r: def.radius };
+      if (num(def.height) && def.height > 0) e.h = def.height;
+      next.push(e);
+    });
+    var same = next.length === placed.length && next.every(function (e, i) { var p = placed[i]; return p.x === e.x && p.z === e.z && p.r === e.r; });
+    if (same) return placed;
+    placed = next;
+    if (built) index();
+    return placed;
+  }
+
   function query(x, z, r) {
     ensure();
     out.length = 0;
-    if (!entries.length) return out;
+    if (!entries.length && !placed.length) return out;
     if (++stamp > 2147483000) { stamps.fill(0); stamp = 1; }
     var ix0 = Math.floor((x - r) / CELL), ix1 = Math.floor((x + r) / CELL), iz0 = Math.floor((z - r) / CELL), iz1 = Math.floor((z + r) / CELL);
     for (var ix = ix0; ix <= ix1; ix++) {
@@ -165,5 +187,5 @@
     return worst;
   }
 
-  SA.solids = { CELL: CELL, build: build, list: list, query: query, blocked: blocked, depth: depth, overlaps: overlaps, penetration: penetration };
+  SA.solids = { CELL: CELL, build: build, list: list, setPlaced: setPlaced, query: query, blocked: blocked, depth: depth, overlaps: overlaps, penetration: penetration };
 })(typeof window !== 'undefined' ? window : globalThis);

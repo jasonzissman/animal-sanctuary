@@ -20,10 +20,11 @@ function setup() {
   const view = { showCare: rec('showCare'), celebrate: rec('celebrate'), confetti: rec('confetti'), toast: rec('toast') };
   const fx = { point: rec('fx.point'), show: rec('fx.show'), scrub: rec('fx.scrub'), hide: rec('fx.hide'), fly: rec('fx.fly'), free: rec('fx.free') };
   const forced = { ...care, maybeStart: (id) => care.maybeStart(id, true, 'espina') };
-  const flow = SA.careFlow.create({ care: forced, view, fx, audio: { say: rec('say'), sfx: rec('sfx') }, later: () => {}, react: rec('react') });
+  const clock = { t: 1e6 };
+  const flow = SA.careFlow.create({ care: forced, view, fx, audio: { say: rec('say'), sfx: rec('sfx') }, later: () => {}, react: rec('react'), now: () => clock.t });
   const withPatas = (a) => a.parts.some((p) => p.part === 'patas');
   const walkers = SA.data.all('animals').filter((a) => !a.easterEgg && withPatas(a));
-  return { SA, care, flow, calls, walkers };
+  return { SA, care, flow, calls, walkers, clock };
 }
 
 test('quitar la espina is data: needs las pinzas, a limp cue, gives nothing, says the new phrase; cue is validated', () => {
@@ -293,7 +294,7 @@ test('AS-0701: taps on the thorny leg or its foot count as tugs, with las pinzas
 });
 
 test('AS-0701: a tap on another paw is a gentle nudge: no tug, no miss, no penalty; the thorny paw bobs', () => {
-  const { SA, flow, care, calls, walkers } = setup();
+  const { SA, flow, care, calls, walkers, clock } = setup();
   const id = walkers[0].id;
   const others = pawHits(SA, id).filter((h) => SA.thornPaw.paw(id, h) === 'other');
   assert.ok(others.length >= 3);
@@ -302,6 +303,7 @@ test('AS-0701: a tap on another paw is a gentle nudge: no tug, no miss, no penal
   for (const h of others) {
     const r = flow.onPick({ animalId: id, part: 'patas', index: h.index, side: h.side, item: 'pinzas' });
     assert.equal(r.status, 'nudge', 'paw ' + h.index);
+    clock.t += 5000;                 // spaced taps: each one is spoken
   }
   assert.equal(care.current().remaining, 2, 'no tug counted');
   assert.equal(care.current().misses, 0, 'no miss counted');
@@ -316,6 +318,36 @@ test('AS-0701: a tap on another paw is a gentle nudge: no tug, no miss, no penal
   // and the thorny paw still works afterwards
   const t = pawHits(SA, id).find((h) => !h.extra);
   assert.equal(flow.onPick({ animalId: id, part: 'patas', index: t.index, side: t.side, item: 'pinzas' }).status, 'scrub');
+});
+
+test('AS-0701: empty hands (the default slot) on another paw is a nudge too: no auto-equip, no tug; on the thorny paw it still counts', () => {
+  const { SA, flow, care, calls, walkers } = setup();
+  const id = walkers[0].id;
+  const hits = pawHits(SA, id), other = hits.find((h) => SA.thornPaw.paw(id, h) === 'other'), thorny = hits.find((h) => !h.extra);
+  flow.offer(id);
+  SA.inventory.unequip();            // back to ✋ mano
+  const r = flow.onPick({ animalId: id, part: 'patas', index: other.index, side: other.side });
+  assert.equal(r.status, 'nudge');
+  assert.equal(SA.inventory.equipped(), null, 'a wrong paw picks nothing up');
+  assert.equal(care.current().remaining, 2);
+  assert.equal(care.current().misses, 0);
+  assert.equal(flow.onPick({ animalId: id, part: 'patas', index: thorny.index, side: thorny.side }).status, 'scrub', 'the thorny paw auto-equips and counts');
+  assert.equal(SA.inventory.equipped(), 'pinzas');
+  assert.ok(calls.length > 0);
+});
+
+test('AS-0701: rapid taps on a wrong paw speak the line at most every few seconds (the toast and wobble stay)', () => {
+  const { SA, flow, calls, walkers, clock } = setup();
+  const id = walkers[0].id;
+  const other = pawHits(SA, id).find((h) => SA.thornPaw.paw(id, h) === 'other');
+  flow.offer(id);
+  calls.length = 0;
+  const tap = () => flow.onPick({ animalId: id, part: 'patas', index: other.index, side: other.side, item: 'pinzas' });
+  tap(); clock.t += 200; tap(); clock.t += 200; tap();
+  assert.equal(calls.filter((c) => c[0] === 'say').length, 1);
+  assert.equal(calls.filter((c) => c[0] === 'toast').length, 3);
+  clock.t += 3000; tap();
+  assert.equal(calls.filter((c) => c[0] === 'say').length, 2, 'spoken again after the pause');
 });
 
 test('AS-0701: a pick without a paw index (older callers) still counts; other parts keep their funny miss', () => {

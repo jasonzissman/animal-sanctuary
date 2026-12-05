@@ -175,7 +175,7 @@
         spots.forEach(function (s) { if (s.userData.baseY === undefined) s.userData.baseY = s.position.y; s.position.y = s.userData.baseY + lift; });
         if (!pointT) spots.forEach(function (s) { delete s.userData.baseY; });
       }
-      bits =bits.filter(function (b) {
+      bits = bits.filter(function (b) {
         var d = b.userData;
         d.t += dt;
         if (d.t >= LIFE) { if (b.parent) b.parent.remove(b); b.material.dispose(); return false; }

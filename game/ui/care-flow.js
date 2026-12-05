@@ -164,12 +164,14 @@
 
     // AS-0701: a tap on a paw WITHOUT the thorn. No tug, no miss counted (the task is untouched), no telemetry: a funny wobble, "¡Esta pata!"
     // (spoken) and the thorny paw bobs (fx.point, optional). Returns { status: 'nudge' } so callers can tell it from a miss.
+    var lastNudgeSay = -1e9;
     function nudgePaw(task) {
       var n = SA.thornPaw.nudge();
       sfx('boing');
       react(task.animalId, 'wobble');
       view.toast(n.icon + ' ' + n.text);
-      say(n.key);
+      var t = clockNow();
+      if (t - lastNudgeSay >= REBRUSH_SAY_MS) { lastNudgeSay = t; say(n.key); }   // the spoken line at most every 3 s on rapid taps
       if (fx && fx.point) { try { fx.point(); } catch (e) { /* the cue never breaks play */ } }
       return { status: 'nudge', animalId: task.animalId, part: task.part };
     }
@@ -201,13 +203,15 @@
     function onPick(p) {
       var cur = care.current();
       if (cur && cur.kind === 'alimentar') return onFeedPick(cur, p);
+      // AS-0701: another paw of the same animal (any item, or empty hands): a gentle "this one", not a tug and not a miss. This runs BEFORE
+      // the AS-0700 auto-equip so an empty-hand tap on the wrong paw never picks up the tool or counts.
+      if (cur && !cur.done && cur.cue === 'limp' && p && p.animalId === cur.animalId && p.part === cur.part && SA.thornPaw && !SA.thornPaw.owns(cur.animalId, p)) {
+        return nudgePaw(cur);
+      }
       // AS-0700: empty hands on the right part of a tool task while the child owns the tool: pick it up and count this very tap
       // (a pre-reader never has to find the hotbar slot). Without the tool in the bag the gentle "Usa ..." hint below still shows.
       if (cur && !cur.done && p && p.animalId === cur.animalId && !p.item && p.part === cur.part && equipNeeded(cur)) {
-        p = { animalId: p.animalId, part: p.part, item: SA.toolHint.neededItem(cur) };
-      }
-      if (cur && !cur.done && cur.cue === 'limp' && p && p.animalId === cur.animalId && p.part === cur.part && SA.thornPaw && !SA.thornPaw.owns(cur.animalId, p)) {
-        return nudgePaw(cur);        // AS-0701: another paw of the same animal: a gentle "this one", not a tug and not a miss
+        p = { animalId: p.animalId, part: p.part, side: p.side, index: p.index, item: SA.toolHint.neededItem(cur) };
       }
       var res = care.tap(p);
       if (res.status === 'scrub') {

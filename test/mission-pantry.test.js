@@ -279,7 +279,7 @@ test('shutter: the mice at the hollow tree framed in range complete the family p
   assert.ok(Array.from(pm.ids()).includes('ratoncampo'));
   assert.equal(shutterShot(SA, pm, { back: 40 }).result.status, 'far');
   assert.equal(missions.active().id, 'ladrones', 'too far loses nothing');
-  assert.equal(shutterShot(SA, pm, { back: 9 }).result.status, 'hit');
+  assert.equal(shutterShot(SA, pm, { back: 3.5 }).result.status, 'hit');
   assert.equal(missions.active(), null, 'the mission is complete');
   assert.equal(ctx.sticker.badges[ctx.sticker.badges.length - 1].id, 'despensa-secreta');
   assert.equal(ctx.log.count('pantry'), 1);

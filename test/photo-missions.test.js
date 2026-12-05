@@ -20,9 +20,36 @@ test('subjects / ids: every module\'s subjects, with the ground-height default a
   ] });
   assert.deepEqual(Array.from(pm.ids()), ['conejo', 'place:arbol-grande']);
   const s = JSON.parse(JSON.stringify(pm.subjects()));
-  assert.deepEqual(s[0], { id: 'conejo', position: { x: 1, y: 3.8, z: 2 } });
-  assert.deepEqual(s[1], { id: 'place:arbol-grande', position: { x: 4, y: 3, z: 5 } });
+  assert.deepEqual(s[0], { id: 'conejo', size: 'pequeño', position: { x: 1, y: 3.8, z: 2 } });
+  assert.deepEqual(s[1], { id: 'place:arbol-grande', size: 'grande', position: { x: 4, y: 3, z: 5 } });
   assert.equal(SA.photoMissions.create({ modules: [] }).ids().length, 0);
+});
+
+test('AS-0707 sizeOf: photoSize wins (frogs and mice are diminuto), else traits.size; places are grande; unknown ids the default', () => {
+  const SA = loadGame(FILES);
+  assert.equal(SA.photo.sizeOf('rana'), 'diminuto');
+  assert.equal(SA.photo.sizeOf('camello'), 'grande');
+  assert.equal(SA.photo.sizeOf('cerda'), 'mediano');
+  assert.equal(SA.photo.sizeOf('place:arbol-grande'), 'grande');
+  assert.equal(SA.photo.sizeOf('nadie'), 'mediano');
+  for (const a of SA.data.all('animals')) assert.ok(SA.photo.SIZE_TIERS[SA.photo.sizeOf(a.id)], a.id);
+  assert.deepEqual(Array.from(SA.animals.PHOTO_SIZES), Object.keys(SA.photo.SIZE_TIERS), 'the data validator and the photo tiers agree');
+});
+
+test('AS-0707 photo-mission subjects follow the same rule: a far or too-small subject gives "far" (¡Acércate!) and no photo', () => {
+  const SA = loadGame(FILES);
+  const pm = SA.photoMissions.create({ modules: [fake([{ id: 'rana', x: 0, z: 7, y: 0.9, high: 0.6 }, { id: 'camello', x: 0, z: 8, y: 0.9, high: 0.6 }], [])] });
+  const cam = { position: { x: 0, y: 1.5, z: 0 }, forward: { x: 0, y: 0, z: 1 }, fov: 60, aspect: 16 / 9, player: { x: 0, y: 1.5, z: 0 } };
+  const list = SA.photo.subjects(cam, pm.subjects());
+  assert.equal(SA.photo.frameVerdict(list, ['rana']), 'far', 'a frog 7 m away');
+  assert.equal(SA.photo.frameVerdict(list, ['camello']), 'hit', 'a camel 8 m away is close enough (grande)');
+  const cues = [], emitted = [];
+  const r = SA.photo.shoot({ targets: ['rana'], far: () => cues.push('¡Acércate!'), emit: (p) => emitted.push(p), record: () => {} }, list);
+  assert.equal(r.status, 'far');
+  assert.deepEqual(cues, ['¡Acércate!']);
+  assert.equal(emitted.length, 0, 'nothing is announced');
+  const tiny = SA.photo.subjects(cam, [{ id: 'camello', size: 'grande', height: 0.2, position: { x: 0, y: 1.5, z: 4 } }]);
+  assert.equal(SA.photo.frameVerdict(tiny, ['camello']), 'far', 'in range but a speck on screen');
 });
 
 test('merge: the mission\'s subject replaces a wild animal with the same id; the others stay', () => {

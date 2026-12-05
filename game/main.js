@@ -271,14 +271,17 @@
             var u = g.userData || {};
             if (g.visible === false || u.avatar || typeof u.animalId !== 'string') return;
             g.getWorldPosition(animalPos);
-            out.push({ id: u.animalId, position: { x: animalPos.x, y: animalPos.y + 0.6, z: animalPos.z } });
+            out.push({ id: u.animalId, size: SA.photo.sizeOf(u.animalId), position: { x: animalPos.x, y: animalPos.y + 0.6, z: animalPos.z } });
           });
         };
         var shutter = SA.photoShutter.create({
           camera: function () {
             stage.camera.updateMatrixWorld();
             stage.camera.getWorldPosition(camPos); stage.camera.getWorldDirection(camDir);
-            return { position: { x: camPos.x, y: camPos.y, z: camPos.z }, forward: { x: camDir.x, y: camDir.y, z: camDir.z }, fov: stage.camera.fov, aspect: stage.camera.aspect };
+            // AS-0707: the photo range is measured from the PLAYER (chest height, so a climb counts), not from the trailing chase camera.
+            var pl = stage.rig && stage.rig.getPlayer ? stage.rig.getPlayer() : null;
+            return { position: { x: camPos.x, y: camPos.y, z: camPos.z }, forward: { x: camDir.x, y: camDir.y, z: camDir.z }, fov: stage.camera.fov, aspect: stage.camera.aspect,
+              player: pl ? { x: pl.x, y: (pl.y || 0) + (pl.lift || 0) + 0.8, z: pl.z } : undefined };
           },
           // AS-0417: a photo step's subjects (the family at the nest, the big tree...) come from SA.photoMissions at their own spots.
           animals: function () {

@@ -468,7 +468,7 @@ test('shutter: the big tree framed in range completes the finish photo (a wild r
   assert.deepEqual(Array.from(pm.ids()), ['place:arbol-grande']);
   assert.equal(shutterShot(SA, pm, { back: 40 }).result.status, 'far');
   assert.equal(missions.active().id, 'carrera', 'too far loses nothing');
-  const shot = shutterShot(SA, pm, { back: 8 });
+  const shot = shutterShot(SA, pm, { back: 3.5 });
   assert.equal(shot.result.status, 'hit');
   assert.equal(missions.active(), null, 'the mission is complete');
   assert.equal(ctx.sticker.badges[ctx.sticker.badges.length - 1].id, 'buen-corredor');

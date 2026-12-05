@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 
 // `realRecord: true` keeps the real SA.photo.record (the album), so a test can count what one shutter photo puts in it.
-export function shutterShot(SA, pm, { back = 6, side = 0, realRecord = false } = {}) {
+export function shutterShot(SA, pm, { back = 3.5, side = 0, realRecord = false } = {}) {
   const subs = pm.subjects();
   assert.ok(subs.length > 0, 'the photo step has a subject to frame');
   const t = subs[0].position;

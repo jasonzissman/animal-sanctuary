@@ -353,7 +353,7 @@ test('shutter: the chick and mamá framed in range complete the eagle photo', ()
   assert.equal(missions.active().id, 'aguila', 'too far loses nothing');
   const offers = [];
   SA.names.onRescued((id) => offers.push(id));
-  assert.equal(shutterShot(SA, pm, { back: 7 }).result.status, 'hit');
+  assert.equal(shutterShot(SA, pm, { back: 3.5 }).result.status, 'hit');
   assert.deepEqual(offers, [spec.chick], 'AS-0369: the chick is offered the name card, once');
   assert.equal(SA.names.rescuedOnce(spec.chick), false);
   assert.equal(missions.active(), null, 'the mission is complete');

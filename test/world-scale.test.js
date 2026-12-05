@@ -83,7 +83,19 @@ test('a 320 x 100 map: the dome trail climbs the montaña and the peaks stand on
 test('a 320 x 100 map: forest paths and streams stay inside the bosque', () => {
   const SA = world(BIG), bosque = SA.map.biomeRange('bosque');
   const paths = SA.forestPaths.paths();
-  assert.ok(paths.length >= 1, 'paths found: ' + paths.length);   // at the bigger size not every seeded pair has a dry route yet (a later slice retunes)
+  assert.equal(paths.length, 3, 'paths found: ' + paths.length);
   for (const p of paths) for (const [x, z] of p.points) assert.ok(x > bosque.lo && x < bosque.hi && Math.abs(z) < BIG.maxZ, `${p.id} ${x},${z}`);
   for (const s of SA.forestStreams.streams()) for (const q of s.points) assert.ok(q[0] > bosque.lo - 1 && q[0] < bosque.hi + 1, `stream ${q}`);
 });
+
+// AS-0740: every size builds all three forest paths (each start/end pair, or its `alt`, has a dry route) and none of them touches water.
+for (const [name, b] of [['320 x 100', BIG], ['224 x 72', BASE]]) {
+  test(`a ${name} map: all 3 forest paths are built and none crosses water`, () => {
+    const SA = world(b), M = SA.map, paths = SA.forestPaths.paths();
+    same(paths.map((p) => p.id), ['sendero1', 'sendero2', 'sendero3']);
+    for (const p of paths) {
+      assert.ok(p.points.length > 10, p.id);
+      for (const [x, z] of p.points) assert.ok(!M.isWater(x, z) && M.groundHeight(x, z) > M.WATER_LEVEL + 0.15, `${p.id} wet at ${x},${z}`);
+    }
+  });
+}

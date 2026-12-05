@@ -2447,6 +2447,9 @@
  *          album = { '<animalId>': { date: 'YYYY-MM-DD', pics: [{ id, date }] } } (v5, AS-0236): the first-photo date per photographed animal
  *          plus the kept picture entries (first ever + newest 3, SA.albumPics). Ids/dates only: the JPEGs live in IndexedDB (SA.photoStore).
  *          v4 saves had { '<animalId>':'YYYY-MM-DD' }; migrations[4] and normalize() turn that into { date, pics: [] } without loss.
+ *          world = { minX, maxX, minZ, maxZ } (AS-0738): the SA.map.BOUNDS this save's positions were written against. migrate() rebases every saved
+ *          x/z (placedProps, carried, player, pets / followers) from that box onto the current BOUNDS (proportional scale, then clamp); a save without
+ *          it is taken to be the old 224 x 72 map. Optional field, no version bump; bad x/z values are left alone, never dropped.
  *          inventory = { items: [{ id, count }], equipped: id|null } (added in v3; an array so removals persist
  *          through update()'s deep merge). New and migrated saves get the starting kit (STARTING_KIT).
  *          stats.unlocks = { '<target>|<biome>|<item>': taps } is easter-egg tap progress (added in v2).
@@ -2477,6 +2480,10 @@
   var RENAMED_NEEDS = { mud: 'drink' };
   var RETIRED_PROPS = { roca: true };   // AS-0383: the placeable rock is gone; old placed rocks are dropped on load (scenery rocks are decor, not props)
   var RETIRED_ITEMS = { flor: true, platano: true, zanahoria: true, pez: true, espina: true, roca: true };   // removed items (AS-0154 flor, AS-0155 other foods, AS-0460 espina: a pulled thorn is not kept, AS-0383 roca: no collectible rocks): dropped from saved inventories (and unequipped). (AS-0351: 'hoja' is a real item again, Mission 9's leaves.)
+
+  var OLD_WORLD = { minX: -112, maxX: 112, minZ: -36, maxZ: 36 };   // the 224 x 72 map saves were written against before AS-0738 stamped `world`
+  var POS_LISTS = ['placedProps', 'pets', 'followers'];             // arrays of rows holding x/z
+  var POS_ROWS = ['carried', 'player'];                              // single rows holding x/z
 
   var state = null;
   var dirty = false;
@@ -2553,6 +2560,37 @@
     }
   };
 
+  // ---- World bounds (AS-0738) ----
+  function num(n) { return typeof n === 'number' && isFinite(n); }
+  function validWorld(w) {
+    return isObj(w) && num(w.minX) && num(w.maxX) && num(w.minZ) && num(w.maxZ) && w.maxX > w.minX && w.maxZ > w.minZ;
+  }
+  function pickWorld(w) { return { minX: w.minX, maxX: w.maxX, minZ: w.minZ, maxZ: w.maxZ }; }
+  // The bounds the running game uses (SA.map loads after save.js, but migrate() runs later); the old map when SA.map is absent (tests, tools).
+  function currentWorld() {
+    var b = SA.map && SA.map.BOUNDS;
+    return validWorld(b) ? pickWorld(b) : pickWorld(OLD_WORLD);
+  }
+  function rebase(v, lo, hi, nlo, nhi) {
+    var t = hi - lo !== nhi - nlo ? nlo + (v - lo) / (hi - lo) * (nhi - nlo) : v;
+    return Math.min(nhi, Math.max(nlo, t));
+  }
+  // Maps one row's x/z from `from` onto `to` in place. A row without two finite numbers is left alone.
+  function rebaseRow(r, from, to) {
+    if (!isObj(r) || !num(r.x) || !num(r.z)) return;
+    r.x = rebase(r.x, from.minX, from.maxX, to.minX, to.maxX);
+    r.z = rebase(r.z, from.minZ, from.maxZ, to.minZ, to.maxZ);
+  }
+  // Moves every saved world position onto the current map and stamps `world`. Edits the object it is given (migrate() passes a clone).
+  function rebaseWorld(cur) {
+    var to = currentWorld();
+    var from = validWorld(cur.world) ? pickWorld(cur.world) : pickWorld(OLD_WORLD);
+    POS_LISTS.forEach(function (k) { if (Array.isArray(cur[k])) cur[k].forEach(function (r) { rebaseRow(r, from, to); }); });
+    POS_ROWS.forEach(function (k) { rebaseRow(cur[k], from, to); });
+    cur.world = to;
+    return cur;
+  }
+
   // Brings any older save up to VERSION. Returns null if the data cannot be migrated (unknown/future version).
   function migrate(old) {
     if (!isObj(old)) return null;
@@ -2567,7 +2605,7 @@
       v += 1;
       cur.version = v;
     }
-    return normalize(cur, true);
+    return normalize(rebaseWorld(cur), true);
   }
 
   // Fills missing/invalid fields from defaults; keeps unknown extra fields so nothing is lost.
@@ -2576,6 +2614,7 @@
     var d = defaults();
     var out = clone(s);
     out.version = VERSION;
+    out.world = validWorld(s.world) ? pickWorld(s.world) : currentWorld();   // AS-0738: the bounds the saved positions belong to
     out.stars = count(s.stars, d.stars);
     out.unlockedAnimals = Array.isArray(s.unlockedAnimals) ? s.unlockedAnimals.slice() : d.unlockedAnimals;
     out.placedProps = Array.isArray(s.placedProps) ? s.placedProps.filter(function (r) { return !(isObj(r) && RETIRED_PROPS[r.prop]); }) : d.placedProps;
@@ -2948,6 +2987,7 @@
     if (!dirty || !state) return true;
     var st = storage();
     if (!st) { dirty = false; return false; }
+    if (!validWorld(state.world)) state.world = currentWorld();   // AS-0738: a brand-new save records the map it was written on
     try {
       st.setItem(KEY, JSON.stringify(state));
       dirty = false;
@@ -2982,6 +3022,7 @@
     flush: flush,
     reset: reset,
     sanitizeName: sanitizeName,
+    rebaseWorld: rebaseWorld,
     isPersistent: function () { storage(); return persistent; }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

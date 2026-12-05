@@ -235,7 +235,6 @@ globalThis.SA_MANIFEST = {
     'game/mission-party.js',
     'game/mission-fragile.js',
     'game/mission-runtime.js',
-    'game/scientist-talk.js',
     'game/render/part-target-fx.js',
     'game/render/care-fx.js',
     'game/render/part-hint-fx.js',

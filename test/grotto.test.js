@@ -11,7 +11,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/data/animals.js', 'game/data/badges.js',
   'game/data/vocab.js', 'game/mountain-trail.js', 'game/map.js', 'game/peaks.js', 'game/save.js', 'game/station.js', 'game/player.js', 'game/rocks.js', 'game/surfaces.js',
   'game/lookouts.js', 'game/forest-streams.js', 'game/mountain-plan.js', 'game/jungle-plan.js', 'game/grotto-plan.js', 'game/grotto-shell.js', 'game/badges.js', 'game/stickers.js',
-  'game/treasure.js', 'game/scientist-talk.js', 'game/badges-board.js', 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/waterfall.js', 'game/render/grotto.js'];
+  'game/treasure.js', 'game/badges-board.js', 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/waterfall.js', 'game/render/grotto.js'];
 
 function boot(extra = []) {
   const ctx = vm.createContext({ console });
@@ -240,9 +240,6 @@ test('the scientist whispers the riddle after 10 rescues, until both chests are 
   assert.equal(k.riddle(), null);
   assert.ok(SA.data.get('vocab', 'phrase:tesoroadivina') || SA.vocab.get('phrase:tesoroadivina'), 'the line has a voice key');
   assert.ok(SA.vocab.get('phrase:untesoro'));
-  // the talk card carries it as a plain line
-  const prev = SA.treasure; SA.treasure = { riddle: () => ({ es: 'Detrás...', key: 'phrase:tesoroadivina' }) };
-  try { assert.equal(SA.scientistTalk.reminder({ missions: {} }).lines.at(-1).role, 'riddle'); } finally { SA.treasure = prev; }
 });
 
 test('badge data: treasure rules validate', () => {

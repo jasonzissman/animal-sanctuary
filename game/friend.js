@@ -28,7 +28,7 @@
 
   var NEED = 3, IDLE_AFTER = 2.2, SIT_FOR = 4, CHASE_FOR = 3.2, CELEBRATE_FOR = 2.2, HINT_RUN = 6, RUN_SPEED = 7, CALL_FOR = 1.6, CIRCLE = 0.9;
   var CALL = { es: '¡Por aquí!', key: 'phrase:poraqui' };
-  var POINT = { es: '¡Elige un amigo en el tablero!', key: 'phrase:eligeamigo' };   // AS-0386: the same line as SA.scientistTalk's 'amigos' role
+  var POINT = { es: '¡Elige un amigo en el tablero!', key: 'phrase:eligeamigo' };   // AS-0386: the spoken pointer at the Mis amigos board
 
   function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
 

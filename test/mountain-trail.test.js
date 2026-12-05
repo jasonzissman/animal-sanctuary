@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { loadGame } from './helpers/vm.js';
+import { ChunkObj, UnitGeom, chunkStubs } from './helpers/chunk-stubs.js';
 
 const BASE = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/mountain-trail.js', 'game/map.js',
   'game/peaks.js', 'game/save.js', 'game/station.js', 'game/player.js', 'game/rocks.js'];
@@ -154,28 +155,25 @@ test('colour: the trail is lighter ground, and the summit is snow white (determi
 
 function stubTHREE() {
   const log = { inst: [], added: [] };
-  class V { constructor() { this.x = 0; this.y = 0; this.z = 0; } set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } }
   class Group { constructor() { this.children = []; } add(c) { this.children.push(c); } }
-  class Obj { constructor() { this.position = new V(); this.rotation = new V(); this.scale = new V(); this.matrix = {}; } updateMatrix() {} }
-  class Inst { constructor(g, m, n) { Object.assign(this, { geometry: g, material: m, count: n, mats: 0, cols: 0, instanceMatrix: {} }); log.inst.push(this); } setMatrixAt() { this.mats++; } setColorAt() { this.cols++; } }
+  class Inst extends ChunkObj { constructor(g, m, n) { super(); Object.assign(this, { geometry: g, material: m, count: n, mats: 0, cols: 0, instanceMatrix: {} }); log.inst.push(this); } setMatrixAt() { this.mats++; } setColorAt() { this.cols++; } }
   class Color { set() { return this; } }
-  class Geo { setAttribute() {} computeVertexNormals() {} }
-  return { log, T: { Group, Object3D: Obj, InstancedMesh: Inst, Color, MeshPhongMaterial: class {}, BufferGeometry: Geo, Float32BufferAttribute: class {} } };
+  return { log, T: { ...chunkStubs(), Group, Object3D: ChunkObj, InstancedMesh: Inst, Color, MeshPhongMaterial: class {}, Float32BufferAttribute: class {} } };
 }
 
 test('render: the field is drawn with InstancedMesh, one per kind+variant, one instance per boulder', () => {
-  const rocks = { create: () => ({ geometry: (k, v) => ({ k, v }) }) };
-  const ctx = loadGame([...BASE, 'game/mountain-plan.js', (sa) => { sa.render = { rocks }; }, 'game/render/mountain-boulders.js']);
+  const rocks = { create: () => ({ geometry: () => new UnitGeom() }) };
+  const ctx = loadGame([...BASE, 'game/mountain-plan.js', 'game/chunks.js', (sa) => { sa.render = { rocks }; }, 'game/render/chunked-instances.js', 'game/render/mountain-boulders.js']);
   const { T: THREE, log } = stubTHREE();
   const scene = { add: (g) => log.added.push(g) };
   const f = ctx.render.createMountainBoulders(THREE, { scene });
   const L = ctx.mountainPlan.get(), st = f.stats();
   assert.deepEqual(log.added, [f.group]);
   assert.equal(st.boulders, L.boulders.length);
-  assert.equal(log.inst.length, st.drawCalls);
-  assert.ok(st.drawCalls >= 1 && st.drawCalls <= 12);
-  assert.equal(log.inst.reduce((n, m) => n + m.count, 0), L.boulders.length);
+  assert.equal(log.inst.length, st.drawCalls, 'one mesh per rock kind per ground cell');
+  assert.equal(log.inst.reduce((n, m) => n + m.count, 0), L.boulders.length, 'every boulder lands in exactly one cell');
   assert.ok(log.inst.every((m) => m.mats === m.count && m.cols === m.count));
+  assert.ok(log.inst.every((m) => m.frustumCulled !== false && m.geometry.boundingSphere.radius > 0 && m.castShadow), 'culled by a real sphere');
 });
 
 test('scripts load in order and the renderer is wired in', () => {

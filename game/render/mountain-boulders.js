@@ -18,25 +18,20 @@
       buckets[k].push(b);
     });
     var mat = new THREE.MeshPhongMaterial({ color: 0xffffff, flatShading: true, specular: 0x000000 });
-    var o = new THREE.Object3D(), c = new THREE.Color();
+    var drawCalls = 0;
     keys.forEach(function (k) {
-      var bs = buckets[k], mesh = new THREE.InstancedMesh(R.geometry(bs[0].kind, bs[0].variant), mat, bs.length);
-      bs.forEach(function (b, i) {
-        o.position.set(b.x, b.y, b.z);
-        o.rotation.set(b.tilt[0], b.yaw, b.tilt[1]);
-        o.scale.set(b.size * b.scale[0], b.size * b.scale[1], b.size * b.scale[2]);
-        o.updateMatrix();
-        mesh.setMatrixAt(i, o.matrix);
-        mesh.setColorAt(i, c.set(b.color));
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.name = 'mountain-boulders-' + k;
-      mesh.frustumCulled = false;   // the instances are spread over the whole mountain; the bounding sphere would be the unit rock
-      mesh.castShadow = true;
-      group.add(mesh);
+      // One mesh per ~32 m cell per rock kind (AS-0730) so frustum culling works.
+      drawCalls += SA.render.chunkedInstances.build(THREE, { group: group, items: buckets[k], layers: [{
+        name: 'mountain-boulders-' + k, geometry: R.geometry(buckets[k][0].kind, buckets[k][0].variant), material: mat, castShadow: true,
+        place: function (b, i, o) {
+          o.position.set(b.x, b.y, b.z);
+          o.rotation.set(b.tilt[0], b.yaw, b.tilt[1]);
+          o.scale.set(b.size * b.scale[0], b.size * b.scale[1], b.size * b.scale[2]);
+        },
+        color: function (b, i, c) { c.set(b.color); },
+      }] }).meshes.length;
     });
     if (opts && opts.scene) opts.scene.add(group);
-    return { group: group, stats: function () { return { boulders: list.length, drawCalls: keys.length }; } };
+    return { group: group, stats: function () { return { boulders: list.length, drawCalls: drawCalls }; } };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

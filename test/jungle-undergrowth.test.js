@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { loadGame } from './helpers/vm.js';
+import { ChunkObj, UnitGeom, chunkStubs } from './helpers/chunk-stubs.js';
 
 const BASE = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/mountain-trail.js', 'game/map.js',
   'game/peaks.js', 'game/save.js', 'game/station.js', 'game/player.js', 'game/forest-streams.js', 'game/forest-paths.js', 'game/fallen-logs.js', 'game/surfaces.js',
@@ -80,22 +81,21 @@ test('the undergrowth adds no colliders: solids are unchanged and the player wal
 
 test('the renderer builds two shared InstancedMeshes, adds no collider and allocates nothing per frame (stub THREE)', () => {
   const log = { inst: [], allocs: 0 };
-  class V { set() { return this; } }
-  class Obj { constructor() { log.allocs++; this.position = new V(); this.rotation = new V(); this.scale = new V(); this.matrix = {}; this.children = []; } updateMatrix() {} add(o) { this.children.push(o); } }
+  class Obj extends ChunkObj { constructor() { super(); log.allocs++; } }
   class Color { set() { return this; } lerpColors() { return this; } }
   class Inst extends Obj { constructor(g, m, n) { super(); Object.assign(this, { count: n, geometry: g, material: m, instanceMatrix: {} }); log.inst.push(this); } setMatrixAt() {} setColorAt() { this.instanceColor = {}; } }
-  const T = { Group: Obj, Object3D: Obj, Color, InstancedMesh: Inst, MeshPhongMaterial: class { constructor(o) { Object.assign(this, o); } } };
-  const R = loadGame([...BASE, 'game/render/jungle-undergrowth.js']);
-  R.render.plantShapes = { SHAPES: { fern: () => ({ id: 'fern' }), bigleaf: () => ({ id: 'bigleaf' }) } };
+  const T = { ...chunkStubs(), Group: Obj, Object3D: Obj, Color, InstancedMesh: Inst, MeshPhongMaterial: class { constructor(o) { Object.assign(this, o); } } };
+  const R = loadGame([...BASE, 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/jungle-undergrowth.js']);
+  R.render.plantShapes = { SHAPES: { fern: () => new UnitGeom(), bigleaf: () => new UnitGeom() } };
   const scene = new Obj(), view = R.render.createJungleUndergrowth(T, { scene });
   assert.deepEqual(scene.children, [view.group]);
-  assert.equal(log.inst.length, 2);
-  assert.equal(log.inst[0].material, log.inst[1].material, 'one shared material');
-  assert.ok(log.inst.every((m) => m.frustumCulled === false));
+  assert.ok(log.inst.length >= 2, 'one mesh per kind per ground cell');
+  assert.equal(new Set(log.inst.map((m) => m.material)).size, 1, 'one shared material');
+  assert.ok(log.inst.every((m) => m.frustumCulled !== false && m.geometry.boundingSphere.radius > 0), 'culled by a real sphere');
   const st = view.stats();
   assert.equal(st.plants, R.junglePlan.undergrowthGet().plants.length);
-  assert.equal(log.inst[0].count + log.inst[1].count, st.plants);
-  assert.equal(st.drawCalls, 2);
+  assert.equal(log.inst.reduce((s, m) => s + m.count, 0), st.plants, 'every plant in exactly one cell');
+  assert.equal(st.drawCalls, log.inst.length);
   const before = log.allocs;
   for (let i = 0; i < 120; i++) view.update(1 / 60);
   assert.equal(log.allocs, before, 'nothing allocated per frame');

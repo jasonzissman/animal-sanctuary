@@ -188,7 +188,15 @@
 
     function hideChip() { chipHit = null; chipLeft = 0; if (chip) { chip.style.display = 'none'; if (SA.hudPlace) SA.hudPlace.refresh(); } }
 
+    // AS-0710: during a care task the part pill is an 'instruction' in the one care-message slot (SA.careHudSlot): it shows only while it is the
+    // top message and steps aside as soon as a newer one replaces it. Outside a care task the slot is off and nothing changes.
+    var slot = SA.careHudSlot && SA.careHudSlot.shared;
+    if (slot) slot.onChange(function () {
+      if (chip && chip.style.display !== 'none' && slot.active() && !slot.shows('chip')) hideChip();
+    });
+
     function showChip(label) {
+      if (slot && slot.active() && !slot.isTop(slot.post({ kind: 'instruction', channel: 'chip', text: label.es, ttl: CHIP_SECONDS * 1000 }))) return;
       if (!chip) {
         chip = root.document.createElement('div');
         chip.setAttribute('aria-live', 'polite');

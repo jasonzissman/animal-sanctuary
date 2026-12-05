@@ -175,7 +175,7 @@
   function createView(doc, handlers) {
     var noop = function () {};
     if (!doc || typeof doc.createElement !== 'function' || !doc.body) {
-      return { showRound: noop, showStep: noop, setKeyHint: noop, showChecklist: noop, showCare: noop, cheer: noop, celebrate: noop, clear: noop, toast: noop, shake: noop, confetti: noop, showHint: noop,
+      return { showRound: noop, showStep: noop, setKeyHint: noop, showChecklist: noop, showCare: noop, cheer: noop, celebrate: noop, clear: noop, toast: noop, instruct: noop, shake: noop, confetti: noop, showHint: noop,
         setStars: noop, setPill: noop, levelCue: noop, snapshot: noop, snapshotHide: noop, pulseReplay: noop, replayVisible: function () { return false; } };
     }
     handlers = handlers || {};
@@ -306,8 +306,29 @@
     // The pill is visible while a small task is near its animal (pillOn) or while it shows a story-mission step (stepOn).
     // Without proximity wiring (handlers.gated off) it is always on, as before.
     var pillOn = !handlers.gated, stepOn = false;
-    function applyPill() { bar.style.display = pillOn || stepOn ? 'flex' : 'none'; }
+    // AS-0710: during a care task the card is one of the slot's channels (SA.careHudSlot): it shows only while it is the top message.
+    function careSlot() { return SA.careHudSlot && SA.careHudSlot.shared; }
+    function slotShows(ch) { var s = careSlot(); return !s || s.shows(ch); }
+    function applyPill() { bar.style.display = stepOn || (pillOn && slotShows('card')) ? 'flex' : 'none'; }
     applyPill();
+    if (careSlot()) careSlot().onChange(function () {
+      applyPill();
+      if (!slotShows('toast') && toastEl.style.display !== 'none') { toastEl.style.display = 'none'; if (SA.hudPlace) SA.hudPlace.refresh(); }
+    });
+
+    function showToast(msg, kind) {
+      var sl = careSlot();
+      if (sl && sl.active()) {
+        var m = sl.post({ kind: kind === 'instruction' ? 'instruction' : 'toast', channel: 'toast', text: String(msg) });
+        if (!sl.isTop(m)) return;      // a higher message is up: this one waits (and is dropped when stale)
+      }
+      toastMsg = String(msg);
+      if (SA.icons) SA.icons.set(toastEl, msg); else toastEl.textContent = msg;
+      fitToast();
+      toastEl.style.display = 'flex';
+      if (toastTimer !== null) root.clearTimeout(toastTimer);
+      toastTimer = root.setTimeout(function () { toastEl.style.display = 'none'; toastTimer = null; }, 1400);
+    }
 
     var current = '🐾';
     return {
@@ -459,14 +480,9 @@
       clear: function () { text.textContent = ''; barText = ''; speakEl_show(false); stepOn = false; endStep(); applyPill(); },
       // Proximity (AS-0225, SA.taskGate): a small task's pill shows only near its animal. Hiding keeps its content for when you return.
       setPill: function (on) { pillOn = !!on; applyPill(); },
-      toast: function (msg) {
-        toastMsg = String(msg);
-        if (SA.icons) SA.icons.set(toastEl, msg); else toastEl.textContent = msg;
-        fitToast();
-        toastEl.style.display = 'flex';
-        if (toastTimer !== null) root.clearTimeout(toastTimer);
-        toastTimer = root.setTimeout(function () { toastEl.style.display = 'none'; toastTimer = null; }, 1400);
-      },
+      // AS-0710: toast = anything else; instruct = the current thing to do (higher priority). During a care task the slot decides which shows.
+      toast: function (msg) { showToast(msg, 'toast'); },
+      instruct: function (msg) { showToast(msg, 'instruction'); },
       shake: function () {
         if (typeof bar.animate === 'function') {
           bar.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-12px)' }, { transform: 'translateX(12px)' },

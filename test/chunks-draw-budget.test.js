@@ -12,15 +12,20 @@ const FILES = ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js'
   'game/terrain-color.js', 'game/mountain-plan.js', 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/plant-shapes.js', 'game/render/rocks.js',
   'game/render/jungle-giants.js', 'game/render/jungle-undergrowth.js', 'game/render/jungle-flowers.js', 'game/render/jungle-clearing.js', 'game/render/mountain-boulders.js'];
 
-const ctx = vm.createContext({ console });
-ctx.window = ctx; ctx.self = ctx;
-for (const f of FILES) vm.runInContext(gameSource(f), ctx, { filename: f });
+// `shipped` loads the real game/map.js (320 x 100, AS-0739); otherwise gameSource() gives the 224 x 72 baseline the viewpoints below were measured on.
+function load(shipped) {
+  const c = vm.createContext({ console });
+  c.window = c; c.self = c;
+  for (const f of FILES) vm.runInContext(shipped ? fs.readFileSync(f, 'utf8') : gameSource(f), c, { filename: f });
+  return c;
+}
+const ctx = load(false);
 const { THREE, SA } = ctx;
 
-function buildAll() {
-  const scene = new THREE.Scene(), out = [];
-  SA.render.createJungleGiants(THREE, { scene }); SA.render.createJungleUndergrowth(THREE, { scene }); SA.render.createJungleFlowers(THREE, { scene });
-  SA.render.createJungleClearings(THREE, { scene }); SA.render.createMountainBoulders(THREE, { scene });
+function buildAll(c = ctx) {
+  const scene = new c.THREE.Scene(), out = [], R = c.SA.render;
+  R.createJungleGiants(c.THREE, { scene }); R.createJungleUndergrowth(c.THREE, { scene }); R.createJungleFlowers(c.THREE, { scene });
+  R.createJungleClearings(c.THREE, { scene }); R.createMountainBoulders(c.THREE, { scene });
   scene.updateMatrixWorld(true);
   scene.traverse((o) => { if (o.isMesh) out.push(o); });
   return out;
@@ -63,4 +68,28 @@ test('at fixed chase-camera viewpoints the chunked meshes never need more draw c
   }
   const far = measure(VIEWS[2][1], VIEWS[2][2]);
   assert.ok(far.after.tris < far.before.tris / 10 && far.after.calls < far.before.calls, 'the montaña view culls the whole selva');
+});
+
+// AS-0743: the 64 m cell was tuned on the 224 x 72 map. Walk the shipped 320 x 100 map end to end (three rows, both headings, low-quality far plane 170)
+// and pin the budget measured then: 24 draw calls / ~126k triangles for the whole world's chunked scenery, <= 36 calls in any view (cells 24..160 m all
+// land in 23..42), p90 22 calls. Retuning CELL is only worth it when this walk gets clearly worse.
+test('walking the shipped 320 x 100 map at the low-quality far plane stays inside the chunked-scenery draw budget', (t) => {
+  const c = load(true), S = c.SA, B = S.map.BOUNDS, all = buildAll(c);
+  assert.equal(B.maxX - B.minX, 320);
+  const far = 170, calls = [], tris = [];   // low quality: fogFar 90 + 80 (SA.qualityDetail.cameraFar)
+  let unchunkedTris = 0;
+  for (const m of all) unchunkedTris += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3 * (m.isInstancedMesh ? m.count : 1);
+  for (const z of [-30, 0, 30]) for (const yaw of [Math.PI / 2, -Math.PI / 2]) for (let x = B.minX + 4; x <= B.maxX - 4; x += 4) {
+    const cam = new c.THREE.PerspectiveCamera(45, 16 / 10, 0.5, far);
+    cam.position.set(x - Math.sin(yaw) * 8, 11.5, z - Math.cos(yaw) * 8); cam.lookAt(x, 0, z); cam.updateMatrixWorld(true);
+    const fr = new c.THREE.Frustum().setFromProjectionMatrix(new c.THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    let n = 0, tr = 0;
+    for (const m of all) if (fr.intersectsObject(m)) { n++; tr += trisOf(m.geometry) * (m.isInstancedMesh ? m.count : 1); }
+    calls.push(n); tris.push(tr);
+  }
+  const p90 = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length * 0.9)];
+  t.diagnostic(`320 x 100 walk: ${all.length} cell meshes, calls p90 ${p90(calls)} max ${Math.max(...calls)}, triangles p90 ${p90(tris)} max ${Math.max(...tris)} (all ${Math.round(unchunkedTris)})`);
+  assert.ok(Math.max(...calls) <= 40, 'no view needs more than 40 chunked draw calls');
+  assert.ok(p90(calls) <= 26, 'p90 draw calls');
+  assert.ok(Math.max(...tris) <= 140000, 'no view draws more than 140k chunked triangles');
 });

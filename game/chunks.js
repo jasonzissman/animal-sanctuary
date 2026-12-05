@@ -15,7 +15,8 @@
   var SA = root.SA;
   // Cell size (m). AS-0730 asked for ~32; measured on today's 224 x 72 map (test/chunks-draw-budget.test.js) 32 m adds draw calls (22 -> 26-27 in the selva) because
   // each extra cell repeats every look, while 64 m keeps draw calls <= the unchunked count at every viewpoint and still culls whole biomes (montaña: 22 -> 5).
-  // Retune when the world doubles (AS-0698): the break-even is where a view sees clearly fewer cells than the map holds.
+  // AS-0743: re-measured on the shipped 320 x 100 map (walks end to end, low-quality far plane): 64 m still culls well (p90 22 calls, max 36, vs 24 unchunked) and
+  // 24..160 m all land in 23..42 calls, so 64 stays (test/chunks-draw-budget.test.js). Retune only if that walk gets clearly worse.
   var CELL = 64;
 
   function assign(points, size) {

@@ -4,7 +4,7 @@
  *   SA.pickups.layout({ trees, avoid?, seed? }) -> [{ id, rule, item, where, biome, x, y, z }]
  *       Deterministic for the same input. Rules come from game/data/pickups.js: 'tree' pickups hang on canopy branch spots
  *       (SA.perch.spots, y = canopy height, climb to reach), 'ground' ones lie on dry land, 'water' ones on the bank near
- *       the river/pond. `trees` = [{ x, z, y?, scale?, kind? }], `avoid` = [[x, z], ...] decor to keep clear of.
+ *       the river/pond; neither lies within SOLID_CLEAR of any SA.solids footprint (AS-0723). `trees` = [{ x, z, y?, scale?, kind? }], `avoid` = [[x, z], ...] decor to keep clear of.
  *   SA.pickups.create({ trees, avoid, seed }) -> world
  *       world.list()                       every spot, each with `available` (false while it is growing back)
  *       world.nearest(player, radius?)     nearest available spot the player can pick up, or null
@@ -25,7 +25,8 @@
   var REACH_VERTICAL = 2.5;
   var HOVER = 0.6;          // ground/water finds float this far above the terrain so they read and bob
   var GAP = 1.6;            // min distance between a find and decor
-  var MIN_SPACING = 6;      // min distance between two ground/water finds, so the 2x map reads as spread out, not clumped (AS-0283)
+  var SOLID_CLEAR = 0.6;    // a ground/water find keeps this far from every SA.solids footprint (trunks, rocks, walls, posts)
+  var MIN_SPACING = 6;     // min distance between two ground/water finds, so the 2x map reads as spread out, not clumped (AS-0283)
   var MAX_DT = 1;
 
   function hash(str, seed) {
@@ -53,6 +54,7 @@
     if (SA.station && SA.station.inFootprint(x, z, 1)) return false;  // and so does the research station's footprint
     if (SA.desertPlan && SA.desertPlan.near(x, z, 1)) return false;   // and the desierto's arch and oasis (AS-0308)
     if (SA.mountainPlan && SA.mountainPlan.inField(x, z, 0.5)) return false;   // and the montaña's boulder field (AS-0309)
+    if (SA.solids && SA.solids.blocked(x, z, SOLID_CLEAR)) return false;   // never inside (or hugging) a trunk, rock, log, wall or post (AS-0723)
     if (where === 'water') return y >= M.WATER_LEVEL + 0.15 && M.nearWater(x, z, 3.5);
     return y >= M.WATER_LEVEL + 0.45;
   }

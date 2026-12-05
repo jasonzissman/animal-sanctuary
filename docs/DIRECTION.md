@@ -240,13 +240,12 @@ current; when your change sets or changes something future tickets must follow, 
   card (never a second overlay). `SA.missionsDialogue` (`missions-dialogue.js`, pure): `begin/view` build the single card;
   `celebration()` / `markSeen()` give the one-time cheer (fanfare + "¡Lo lograste! ¡Nueva misión!") the first station visit after a
   mission is finished, pointing 👇 at the unlocked card; "seen" is `missions.celebrated: [id]` in the save, so replays never re-cheer.
-  **Scientist greeting on every load (AS-0213, replaces the AS-0202 first-run intro):** the long intro that started Mission 1 by
-  itself is retired (`SA.introDialogue`, `intro-view.js`, `data/intro.js` are gone). As soon as the world is shown (every load, not just
-  a new save) ONE card shows the scientist's message: exactly the lines `SA.scientistTalk.reminder()` returns at that moment, in the
-  same order, as plain icon-free text (AS-0227: the old separate `saludo1/2` lines are gone, so startup and talking to her always
-  match); English toggle text comes from each line's `en`; `SA.audio.say` speaks the lines in order; 🔊 replays. It closes on ✕, Enter / E (swallowed so it does not also talk to her), a tap, or the moment the kid walks
-  (WASD / arrows, or moving more than ~0.35 away from where it opened). Never stepped through. The open/close rules are the pure
-  `SA.greeting` (`greeting.js`: `create() -> open/close/onKey/onTap/update`, tested in node:vm); `ui/greeting-view.js` is the overlay.
+  **No startup greeting (AS-0715, slice 3/4 of AS-0699; replaces the AS-0213 greeting card and the AS-0202 first-run intro):** nothing is shown or
+  spoken by a dialog when the game starts, on a new game or on load: the kid starts in front of the station beside the scientist (her post is
+  `SA.station.layout().scientist`, 1.7 m from the spawn, outside the front wall). `SA.greeting`, `ui/greeting-view.js` and their tests are gone.
+  A small bobbing yellow "!" over her head (`render/scientist-cue.js`, rule `SA.boardCue.scientistMark()`) shows only while a mission waits (no mission
+  running, one left to start, list closed); no text. First-play guidance (`SA.guide`) still speaks `phrase:eligemision` once and points at the station.
+  `SA.scientistTalk` and its vocab keys are now unused (to be retired in a later slice). Old text: the long intro that started Mission 1 by itself is retired (`SA.introDialogue`, `intro-view.js`, `data/intro.js` are gone).
   No mission starts by itself: missions are chosen at the board. A fresh save still has la cámara (the starting kit). `introSeen` in
   the save is retired: new saves do not get it, existing saves keep it untouched (nothing reads it; no version bump).
   **Hook for the board (AS-0142):** `SA.missionsBoard.pointAndStartFirst()` opens the station, points at the next card
@@ -256,7 +255,7 @@ current; when your change sets or changes something future tickets must follow, 
   **The scientist IS the mission board (AS-0699 slice 1, AS-0713):** `ui/scientist-view.js` no longer has a talk/reminder card. Talking to her calls
   `SA.station.open('scientist')`, which opens the existing mission list (`ui/missions-board-view.js`, rows from `SA.missionsBoard.cards`), plays a pop and
   says `phrase:eligemision`, and tracks `mission.list.open { from: 'scientist' }`. She never starts a mission herself (the list does). The station board
-  still works for now; later slices remove it and the startup greeting (`SA.scientistTalk.reminder()` still feeds the greeting until then).
+  still works for now; a later slice removes it. The startup greeting is already gone (AS-0715).
   **The mission modal is one simple list (AS-0714, slice 2/4):** one card per mission (number, state glyph, icon, short title). The ONLY close control
   is the station card's corner ✕ (plus Escape and a tap outside); no scientist emoji, no 🔊 button, no intro/talk card. Tapping or focusing a card speaks
   its title (vocab key); the next card's button is `¡Vamos!` (`SA.missionsBoard.VAMOS`) and starts the mission in one tap; done = `Otra vez ↻` (a

@@ -1268,7 +1268,7 @@
   add('phrase', 'graciasbien', '¡Gracias! Está bien.', 'Thank you! It is OK.');   // the scientist's cheer for a proof sent to the station (SA.proofs)
   add('phrase', 'nuevamision', '¡Nueva misión!', 'New mission!');   // she points at the unlocked mission (SA.proofs)
   add('phrase', 'ay','¡Ay! ¡Pica!', 'Ouch! Prickly!');   // the cactus prick (SA.prick)
-  // What the scientist says (SA.scientistTalk), at every load (SA.greeting) and when you use her: the one-line mission and what the current step asks.
+  // What the scientist says (SA.scientistTalk), (no startup greeting since AS-0715; the keys stay until SA.scientistTalk is retired) and when you use her: the one-line mission and what the current step asks.
   add('phrase', 'recuerdo', 'Ayuda a los animales: busca, ayuda, foto', 'Help the animals: find, help, photo');
   add('phrase', 'ayudaanimales', '¡Ayuda a los animales!', 'Help the animals!');   // AS-0639: the short intro (4 words) SA.scientistTalk now says instead of 'recuerdo'
   add('phrase', 'eligemision', 'Elige una misión en la estación', 'Pick a mission at the station');
@@ -14219,8 +14219,12 @@
     pick.userData = { scientist: true, pick: true };
     av.group.add(pick);
 
+    // AS-0715: a small bobbing "!" over her head while a mission waits (thin view: render/scientist-cue.js).
+    var cue = SA.render.createScientistCue ? SA.render.createScientistCue(THREE, av.group) : null;
+
     function update(dt, player) {
       var s = tracker.update(dt, player), w = s.wave, t = s.t, read = 1 - w;
+      if (cue) cue.update();
       av.update(dt, { x: post.x, y: SA.map ? SA.map.groundHeight(post.x, post.z) : 0, z: post.z, heading: post.heading, moving: false });
       // Idle: the clipboard raised in front, the head bowed over it, the pen hand scribbling, a slow nod.
       p.armL.rotation.x = -1.15 * read - 0.4 * w;
@@ -14229,6 +14233,45 @@
       p.head.rotation.x = (0.35 + Math.sin(t * 1.3) * 0.05) * read;   // wave: the head lifts toward the kid
     }
     return { group: av.group, update: update, parts: p };
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* SA.render.createScientistCue(THREE, parent) -> { sprite, update() } (AS-0715): a small bold yellow "!" that bobs over the scientist's head
+ * while SA.boardCue.scientistMark().show is true (a mission is waiting). No text: just the mark. Thin view; the rule is in game/board-cue.js.
+ * parent = her avatar group (so it follows her). Without a canvas it builds nothing (sprite stays null). */
+(function (root) {
+  'use strict';
+  var SA = root.SA;
+  SA.render = SA.render || {};
+
+  var HEIGHT = 2.15;   // above her head (the avatar group's origin is at her feet)
+
+  SA.render.createScientistCue = function (THREE, parent) {
+    var sprite = null, doc = root.document;
+    function build() {
+      if (sprite || !doc || !THREE.CanvasTexture || !THREE.Sprite) return;
+      var c = doc.createElement('canvas'); c.width = c.height = 128;
+      var g = c.getContext && c.getContext('2d');
+      if (!g) return;
+      g.font = '900 104px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.lineWidth = 12; g.strokeStyle = '#24543a'; g.strokeText('!', 64, 68);
+      g.fillStyle = '#ffd23c'; g.fillText('!', 64, 68);
+      sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
+      sprite.scale.set(0.55, 0.55, 1);
+      sprite.renderOrder = 5;
+      sprite.visible = false;
+      sprite.name = 'scientist-cue';
+      parent.add(sprite);
+    }
+    function update() {
+      var m = SA.boardCue && SA.boardCue.scientistMark ? SA.boardCue.scientistMark() : { show: false, lift: 0 };
+      if (m.show) build();
+      if (!sprite) return;
+      sprite.visible = !!m.show;
+      if (m.show) sprite.position.set(0, HEIGHT + m.lift, 0);
+    }
+    return { get sprite() { return sprite; }, update: update };
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -27099,103 +27142,10 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
-/* SA.greeting: the scientist's one-card hello on every load (AS-0213; pure, no THREE, no DOM; unit-tested in node:vm).
- * Replaces the long first-run intro: it starts nothing. Missions are chosen at the board in the station.
- * All lines show on ONE card at the same time; one press (or walking away) closes it. Never stepped through.
- * The text is the scientist's own message (AS-0227): the same lines, in the same order, as SA.scientistTalk.reminder().
- *
- *   SA.greeting.lines()            -> [{ es, en, key, icon? }, ...]   = SA.scientistTalk.reminder().lines (an icon only on the intro line, AS-0639), key = vocab key for SA.audio.say
- *   SA.greeting.create({ moveDist?, track? }) -> a controller (SA.greeting is the default instance's functions too):
- *       open(player?)   -> true       shows it (player = { x, z } where the kid stands, to notice walking away); false if already open
- *       isOpen()        -> bool
- *       close(reason)   -> bool       reason: 'x' | 'key' | 'tap' | 'move' | 'api'; false when it was not open
- *       onKey(e)        -> 'closed' | 'moved' | 'none'
- *           Enter / E close it ('closed': the view swallows the key so it does not also talk to her).
- *           A walking key (WASD / arrows) closes it too ('moved': the key is left alone so the kid walks on).
- *       onTap()         -> bool       a tap anywhere on the card or around it closes it
- *       update(player)  -> bool       call each frame: closes once the player is more than moveDist (0.35) from where it opened
- *   Telemetry: 'greeting.shown' and 'greeting.closed' { reason }.
- */
-(function (root) {
-  'use strict';
-  var SA = root.SA;
-
-  var MOVE_KEYS = { w: 1, a: 1, s: 1, d: 1, arrowup: 1, arrowdown: 1, arrowleft: 1, arrowright: 1 };
-
-  // AS-0227: the startup card says exactly what talking to the scientist says right now (SA.scientistTalk.reminder()).
-  function lines() {
-    var r = root.SA.scientistTalk && root.SA.scientistTalk.reminder ? root.SA.scientistTalk.reminder() : { lines: [] };
-    return r.lines.map(function (l) {
-      var o = { es: l.es, en: l.en || '', key: l.key };
-      if (l.role === 'general' && l.icon) o.icon = l.icon;   // AS-0639: only the intro line carries its picture
-      return o;
-    });
-  }
-
-  // AS-0684: the START card is icon-led. With no mission running and one left to start it is just the big 📋 and ONE short phrase
-  // ("Elige una misión en la estación"), spoken once; any other state shows lines() as before.
-  function cardLines() {
-    var r = root.SA.scientistTalk && root.SA.scientistTalk.reminder ? root.SA.scientistTalk.reminder() : { lines: [] };
-    var board = r.state === 'choose' ? r.lines.filter(function (l) { return l.role === 'board'; })[0] : null;
-    if (!board) return lines();
-    return [{ es: board.es, en: board.en || '', key: board.key, icon: board.icon || '📋' }];
-  }
-
-  function create(opts) {
-    opts = opts || {};
-    var moveDist = typeof opts.moveDist === 'number' ? opts.moveDist : 0.35;
-    var opened = false, origin = null;
-
-    function track(type, fields) {
-      try {
-        if (opts.track) opts.track(type, fields);
-        else if (root.SAT && root.SAT.track) root.SAT.track(type, fields);
-      } catch (e) { /* telemetry never breaks play */ }
-    }
-    function finite(p) { return !!p && typeof p.x === 'number' && typeof p.z === 'number' && isFinite(p.x) && isFinite(p.z); }
-
-    function open(player) {
-      if (opened) return false;
-      opened = true;
-      origin = finite(player) ? { x: player.x, z: player.z } : null;
-      track('greeting.shown', {});
-      return true;
-    }
-    function close(reason) {
-      if (!opened) return false;
-      opened = false;
-      origin = null;
-      track('greeting.closed', { reason: reason || 'api' });
-      return true;
-    }
-    function isUse(e) {
-      if (!e || e.ctrlKey || e.metaKey || e.altKey) return false;
-      var k = String(e.key || '').toLowerCase();
-      return k === 'e' || k === 'enter' || e.code === 'KeyE' || e.code === 'Enter' || e.code === 'NumpadEnter';
-    }
-    function onKey(e) {
-      if (!opened || !e || e.ctrlKey || e.metaKey || e.altKey) return 'none';
-      if (isUse(e)) { close('key'); return 'closed'; }
-      if (MOVE_KEYS[String(e.key || '').toLowerCase()] === 1) { close('move'); return 'moved'; }
-      return 'none';
-    }
-    function onTap() { return close('tap'); }
-    function update(player) {
-      if (!opened || !origin || !finite(player)) return false;
-      if (Math.hypot(player.x - origin.x, player.z - origin.z) > moveDist) return close('move');
-      return false;
-    }
-
-    return { open: open, isOpen: function () { return opened; }, close: close, onKey: onKey, onTap: onTap, update: update };
-  }
-
-  SA.greeting = { lines: lines, cardLines: cardLines, create: create };
-})(typeof window !== 'undefined' ? window : globalThis);
-</script>
-  <script>
 /* SA.scientistTalk: what the scientist says when the kid uses her (AS-0204; pure, no THREE, no DOM; unit-tested in node:vm).
- * Text generation only; since AS-0713 only the startup greeting (ui/greeting-view.js) uses it: talking to her opens the mission list
- * (game/ui/scientist-view.js, via SA.npc.talk in game/npc.js), not a card of these lines.
+ * Text generation only; since AS-0713 talking to her opens the mission list (game/ui/scientist-view.js, via SA.npc.talk in game/npc.js), not a
+ * card of these lines, and since AS-0715 there is no startup greeting either: nothing in the game shows these lines any more (dead code,
+ * to be removed with its vocab keys in a later slice of AS-0699).
  *
  *   SA.scientistTalk.reminder({ missions? }) -> {
  *       state: 'active' | 'choose' | 'done',   an active mission / pick one at the board / every built mission finished
@@ -27203,8 +27153,7 @@
  *              (a mission title's phrase:mision-* key, AS-0651) that SA.audio.say plays
  *       missionId: id | null }
  *   Each line also has `en` (scaffold text, '' when none). `icon` stays in the data (board cards etc.) but NO card draws it next to the
- *   message (AS-0227): the startup greeting (ui/greeting-view.js) and the talk card (ui/scientist-view.js) both render exactly these
- *   lines, so what she says at startup and when you talk to her always match.
+ *   message (AS-0227): the former startup greeting and talk card both rendered exactly these lines.
  *   Line 1 is always the one-line general mission ("¡Ayuda a los animales!", 4 words, AS-0639). Then the current mission's title
  *   card (its icon) plus the step it is on (find / help / follow / photo ...), or "choose a mission at the board" when none runs.
  *   It only reads SA.missions (active / next); it never starts, advances or abandons anything: missions start only at the
@@ -37285,120 +37234,6 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
-/* SA.greetingView.create(doc, o) -> { element, isOpen(), open(player), close(), update(player) }: the scientist's hello card (DOM only).
- *   o.onToggle(isOpen)   optional, e.g. main.js pauses picking while it shows.
- *   o.auto               false = do not open at once (tests); default: opens as soon as it is created (the world is shown).
- *   o.player()           optional: where the kid stands now (to notice walking away); update(player) is also called every frame.
- * Same card, same text as the scientist's reminder card (ui/scientist-view.js; AS-0227): every line of SA.scientistTalk.reminder() at
- * once, plain text with NO icons (the English line only when the English toggle is on), 🔊 replay and ✕. It closes on ✕, Enter / E, a tap anywhere, or as soon as the
- * kid starts walking. Logic: SA.greeting (game/greeting.js). Voice: SA.audio.say, line by line. It never starts a mission.
- */
-(function (root) {
-  'use strict';
-  var SA = root.SA;
-
-  var BTN = 'font:700 1.6rem system-ui,sans-serif;color:#24543a;background:#fff;border:.12em solid #24543a;border-radius:.8em;' +
-    'cursor:pointer;touch-action:manipulation;min-height:72px;min-width:72px;padding:0 .8em;margin:0;';
-
-  function create(doc, o) {
-    var none = { element: null, isOpen: function () { return false; }, open: function () { return false; }, close: function () {}, update: function () {} };
-    if (!doc || typeof doc.createElement !== 'function' || !doc.body || !SA.greeting) return none;
-    o = o || {};
-    var G = SA.greeting.create(o.logic || {});
-    function el(tag, css, text) {
-      var e = doc.createElement(tag);
-      if (css) e.style.cssText = css;
-      if (text !== undefined) e.textContent = text;
-      return e;
-    }
-    function english() { try { return !!(SA.save && SA.save.get().settings.english); } catch (e) { return false; } }
-
-    var shade = el('div', 'position:fixed;inset:0;z-index:13;display:none;align-items:center;justify-content:center;' +
-      'background:rgba(36,84,58,.45);touch-action:manipulation;');
-    var card = el('div', 'box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:.4em;' +
-      'width:min(92vw,520px);max-height:94vh;overflow:auto;padding:.8em 1em;background:#fff8d6;border:.18em solid #24543a;' +
-      'border-radius:1em;font:700 2rem system-ui,sans-serif;color:#24543a;text-align:center;');
-    shade.appendChild(card);
-    doc.body.appendChild(shade);
-
-    var token = 0, current = [];   // current: the scientist's lines as they were when the card opened
-    function stopVoice() { token += 1; if (SA.audio && SA.audio.stopVoice) { try { SA.audio.stopVoice(); } catch (e) { /* silent */ } } }
-    // Line 1 then line 2; a newer call (Replay, close) cancels the older chain.
-    function speak() {
-      stopVoice();
-      var mine = token, ls = current, i = 0;
-      function step() {
-        if (mine !== token || !G.isOpen() || i >= ls.length) return;
-        var key = ls[i++].key;
-        try { if (SA.audio && SA.audio.say) { SA.audio.say(key, step); return; } } catch (e) { /* fall through */ }
-        step();
-      }
-      step();
-    }
-
-    function button(label, aria, fn) {
-      var b = el('button', BTN, label);
-      b.type = 'button';
-      b.setAttribute('aria-label', aria);
-      b.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); fn(); });
-      return b;
-    }
-
-    function render() {
-      while (card.children.length) card.removeChild(card.children[0]);
-      var en = english();
-      current.forEach(function (l) {
-        var row = el('div', 'display:flex;flex-direction:column;align-items:center;');
-        if (l.icon) row.appendChild(el('div', 'font-size:' + (current.length === 1 ? '6rem' : '3.4rem') + ';line-height:1.1;', l.icon));   // AS-0639 / AS-0684: a big icon leads
-        row.appendChild(el('div', 'font-size:1.7rem;line-height:1.2;overflow-wrap:anywhere;', l.es));
-        if (en && l.en) row.appendChild(el('div', 'font-size:1rem;font-weight:400;line-height:1.15;', l.en));
-        card.appendChild(row);
-      });
-      var btns = el('div', 'display:flex;flex-wrap:wrap;gap:12px;justify-content:center;');
-      btns.appendChild(button('🔊', 'Otra vez', speak));
-      btns.appendChild(button('✕', 'Cerrar', function () { closeWith('x'); }));
-      card.appendChild(btns);
-    }
-
-    function hide() {
-      shade.style.display = 'none';
-      stopVoice();
-      if (o.onToggle) o.onToggle(false);
-    }
-    function closeWith(reason) { if (G.close(reason)) hide(); }
-    function open(player) {
-      var p = player || (o.player ? o.player() : null);
-      if (!G.open(p)) return false;
-      current = SA.greeting.cardLines();   // AS-0684: icon-led, one phrase when it is time to pick a mission
-      render();
-      shade.style.display = 'flex';
-      if (o.onToggle) o.onToggle(true);
-      speak();
-      return true;
-    }
-
-    // A tap on the card or around it closes it (the buttons stop their own clicks); pointer events never reach the world behind.
-    shade.addEventListener('click', function () { if (G.onTap()) hide(); });
-    ['pointerdown', 'mousedown', 'touchstart'].forEach(function (ev) { shade.addEventListener(ev, function (e) { if (e && e.stopPropagation) e.stopPropagation(); }); });
-    // Capture phase, so Enter / E close the card instead of also talking to the scientist; walking keys close it and walk on.
-    if (root.addEventListener) {
-      root.addEventListener('keydown', function (e) {
-        var r = G.onKey(e);
-        if (r === 'none') return;
-        hide();
-        if (r === 'closed') { if (e.preventDefault) e.preventDefault(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); }
-      }, true);
-    }
-
-    if (o.auto !== false) open();
-    return { element: shade, isOpen: G.isOpen, open: open, keys: function () { return current.map(function (l) { return l.key; }); }, close: function () { closeWith('api'); },
-      update: function (p) { if (G.update(p)) hide(); } };
-  }
-
-  SA.greetingView = { create: create };
-})(typeof window !== 'undefined' ? window : globalThis);
-</script>
-  <script>
 /* SA.moveHint (AS-0639): pure logic for the first-seconds "how to walk" hint. No THREE, no DOM; unit-tested in node:vm.
  *
  *   SA.moveHint.create({ maxSeconds? }) -> h
@@ -38145,7 +37980,10 @@
  *   SA.boardCue.glow(nowMs?)        -> 0..1 soft pulse of the board (base 0.35..0.75; a ping adds up to 1 for PING_S seconds)
  *   SA.boardCue.ping(nowMs?)        the scientist was used: the board glow beats strongly for PING_S seconds
  *   SA.boardCue.isClose(player, opts?) -> true when the player is within AUTO_REACH of the board (the scientist then opens it straight away)
- * The views: ui/compass-view.js (arrow, falls back to this target when no mission step has one) and render/station-board.js (glow + floating 📋).
+ *   SA.boardCue.scientistMark(opts?) -> { show, icon, lift } AS-0715: the small bobbing "!" over the scientist. show only while active() (a
+ *                                      mission waits to be started); no text. lift = metres it bobs (opts.now in ms for tests).
+ * The views: ui/compass-view.js (arrow, falls back to this target when no mission step has one), render/station-board.js (glow + floating 📋)
+ * and render/scientist-cue.js (the "!" over the scientist).
  */
 (function (root) {
   'use strict';
@@ -38189,13 +38027,19 @@
     return { active: on, target: on ? target(o) : null, glow: on ? glow(o && o.now) : 0, icon: on ? ICON : '' };
   }
 
+  // AS-0715: the scientist is the mission board, so she wears the cue: a "!" while a mission waits, nothing otherwise.
+  function scientistMark(o) {
+    var on = active(o);
+    return { show: on, icon: on ? '!' : '', lift: on ? 0.1 * Math.sin(now(o && o.now) / 1000 * 3.5) : 0 };
+  }
+
   function isClose(player, o) {
     var B = board(o);
     if (!B || !player || !isFinite(player.x) || !isFinite(player.z)) return false;
     return Math.hypot(player.x - B.x, player.z - B.z) <= AUTO_REACH;
   }
 
-  SA.boardCue = { active: active, target: target, state: state, glow: glow, ping: ping, isClose: isClose, STAND: STAND, AUTO_REACH: AUTO_REACH, PING_S: PING_S, ICON: ICON };
+  SA.boardCue = { active: active, target: target, state: state, glow: glow, ping: ping, scientistMark: scientistMark, isClose: isClose, STAND: STAND, AUTO_REACH: AUTO_REACH, PING_S: PING_S, ICON: ICON };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -44894,7 +44738,7 @@
     } catch (e) { report('idle.drive.start', e); }
     // First-minute guide (AS-0661): the arrow points at the nearest animal that needs help (and again after each finished task), with one short
     // spoken Spanish phrase (SA.guide). It yields to a running mission, an open card and the care task itself.
-    var guide = null, guideRes = null, guideSay = false, guideNeeds = [], startKey, pathView = null, pathClock = 0;
+    var guide = null, guideRes = null, guideSay = false, guideNeeds = [], pathView = null, pathClock = 0;
     try { if (SA.guide) guide = SA.guide.create(); } catch (e) { report('guide.start', e); }
     // AS-0684: on a fresh save, pulsing ground arrows lead from the kid to the Misiones board (or the animal in need) until a mission starts.
     try { if (SA.render && SA.render.createGuidePath && root.THREE) pathView = SA.render.createGuidePath(root.THREE, { scene: stage.scene }); } catch (e) { report('guidePath.start', e); }
@@ -44908,12 +44752,11 @@
       var sv = SA.save.get(), busy = !!(SA.missions && SA.missions.active && SA.missions.active()) || SA.picking.isPaused() || !!(SA.station && SA.station.isOpen && SA.station.isOpen());
       var finished = ((sv.rounds && sv.rounds.completed) || 0) + ((sv.missions && sv.missions.completions) || 0);
       var boardOn = !!(SA.boardCue && SA.boardCue.active());
-      if (startKey === undefined) startKey = greeting && greeting.isOpen() && greeting.keys ? greeting.keys()[0] || null : null;   // AS-0684: what the start card speaks
       guideRes = guide.update(dt, { player: stage.rig.getPlayer(), needs: guideNeeds, busy: busy, board: boardOn, done: finished,
-        fresh: finished === 0, boardTarget: boardOn ? SA.boardCue.target() : null, said: startKey });
+        fresh: finished === 0, boardTarget: boardOn ? SA.boardCue.target() : null, said: null });
       if (pathView) { try { pathView.update(guideRes.path ?SA.guide.path(stage.rig.getPlayer(), guideRes.path, pathClock += dt) : []); } catch (e) { pathView = null; report('guidePath.update', e); } }
       if (guideRes.speak) guideSay = true;
-      if (guideSay && guideRes.active && !(SA.audio && SA.audio.speaking && SA.audio.speaking())) {      // wait for the greeting / a spoken line to end
+      if (guideSay && guideRes.active && !(SA.audio && SA.audio.speaking && SA.audio.speaking())) {      // wait for a spoken line to end
         guideSay = false;
         try { SA.audio.say(guideRes.key); } catch (e) { /* the arrow still guides */ }
         try { if (ctl && ctl.toast) ctl.toast((guideRes.board ? '📋' : SA.guide.ICON) + ' ' + guideRes.es); } catch (e) { /* no toast */ }
@@ -45061,13 +44904,7 @@
       if (SA.wardrobeView) SA.wardrobeView.create(root.document, { THREE: root.THREE, onToggle: function (on) { SA.picking.setPaused(on); },
         onSave: function (avatar) { if (stage.avatar && stage.avatar.setLook) stage.avatar.setLook(avatar); } });
     } catch (e) { report('wardrobe.start', e); }
-    // The scientist's hello (AS-0213): on every load, one card with two short lines; closes on ✕ / Enter / E / a tap / walking.
-    // It starts no mission: missions are chosen at the board in the station.
-    var greeting = null;
-    try {
-      if (SA.greetingView) greeting = SA.greetingView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); },
-        player: function () { return stage.rig.getPlayer(); } });
-    } catch (e) { report('greeting.start', e); }
+    // AS-0715: no startup greeting. The kid starts in front of the station beside the scientist, who shows a small "!" when a mission is waiting (render/scientist-cue.js).
     // First-seconds movement hint (AS-0639): animated arrow keys (or a touch finger) until the first step; never returns this session.
     var moveHint = null;
     try { if (SA.moveHintView) moveHint = SA.moveHintView.create(root.document, root, {}); } catch (e) { report('moveHint.start', e); }
@@ -45116,7 +44953,6 @@
     // It runs after the name card exists (AS-0618): `name` opens the pet name card for the first non-story animal (its herd instance when there is one).
     try {
       if (SA.debug && SA.debug.applyOpen) SA.debug.applyOpen(root.location && root.location.hash, function (id) {
-        if (greeting && greeting.isOpen && greeting.isOpen()) greeting.close();
         var views = { grownup: SA.grownupView, friends: SA.friendsBoardView, photos: SA.albumView, seen: SA.seenView };
         if (views[id]) return views[id].open();
         if (id === 'wardrobe') return !!SA.wardrobe && SA.wardrobe.open();
@@ -45173,7 +45009,6 @@
       if (viewfinder) { try { viewfinder.update(dt); } catch (e) { viewfinder = null; report('viewfinder.update', e); } }
       if (useBtn) { try { useBtn.update(); } catch (e) { useBtn = null; report('useButton.update', e); } }
       if (bedHint) { try { bedHint.update(); } catch (e) { bedHint = null; report('bedHint.update', e); } }
-      if (greeting && greeting.isOpen()) { try { greeting.update(stage.rig.getPlayer()); } catch (e) { greeting = null; report('greeting.update', e); } }
       if (cheer) { try { cheer.update(dt); } catch (e) { cheer = null; report('cheer.update', e); } }
       if (envelope) { try { envelope.update(dt); } catch (e) { envelope = null; report('envelope.update', e); } }
       if (climbBtn) { try { climbBtn.update(); } catch (e) { climbBtn = null; report('climbButton.update', e); } }

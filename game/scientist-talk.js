@@ -1,6 +1,7 @@
 /* SA.scientistTalk: what the scientist says when the kid uses her (AS-0204; pure, no THREE, no DOM; unit-tested in node:vm).
- * Text generation only; since AS-0713 only the startup greeting (ui/greeting-view.js) uses it: talking to her opens the mission list
- * (game/ui/scientist-view.js, via SA.npc.talk in game/npc.js), not a card of these lines.
+ * Text generation only; since AS-0713 talking to her opens the mission list (game/ui/scientist-view.js, via SA.npc.talk in game/npc.js), not a
+ * card of these lines, and since AS-0715 there is no startup greeting either: nothing in the game shows these lines any more (dead code,
+ * to be removed with its vocab keys in a later slice of AS-0699).
  *
  *   SA.scientistTalk.reminder({ missions? }) -> {
  *       state: 'active' | 'choose' | 'done',   an active mission / pick one at the board / every built mission finished
@@ -8,8 +9,7 @@
  *              (a mission title's phrase:mision-* key, AS-0651) that SA.audio.say plays
  *       missionId: id | null }
  *   Each line also has `en` (scaffold text, '' when none). `icon` stays in the data (board cards etc.) but NO card draws it next to the
- *   message (AS-0227): the startup greeting (ui/greeting-view.js) and the talk card (ui/scientist-view.js) both render exactly these
- *   lines, so what she says at startup and when you talk to her always match.
+ *   message (AS-0227): the former startup greeting and talk card both rendered exactly these lines.
  *   Line 1 is always the one-line general mission ("¡Ayuda a los animales!", 4 words, AS-0639). Then the current mission's title
  *   card (its icon) plus the step it is on (find / help / follow / photo ...), or "choose a mission at the board" when none runs.
  *   It only reads SA.missions (active / next); it never starts, advances or abandons anything: missions start only at the

@@ -184,7 +184,7 @@
     } catch (e) { report('idle.drive.start', e); }
     // First-minute guide (AS-0661): the arrow points at the nearest animal that needs help (and again after each finished task), with one short
     // spoken Spanish phrase (SA.guide). It yields to a running mission, an open card and the care task itself.
-    var guide = null, guideRes = null, guideSay = false, guideNeeds = [], startKey, pathView = null, pathClock = 0;
+    var guide = null, guideRes = null, guideSay = false, guideNeeds = [], pathView = null, pathClock = 0;
     try { if (SA.guide) guide = SA.guide.create(); } catch (e) { report('guide.start', e); }
     // AS-0684: on a fresh save, pulsing ground arrows lead from the kid to the Misiones board (or the animal in need) until a mission starts.
     try { if (SA.render && SA.render.createGuidePath && root.THREE) pathView = SA.render.createGuidePath(root.THREE, { scene: stage.scene }); } catch (e) { report('guidePath.start', e); }
@@ -198,12 +198,11 @@
       var sv = SA.save.get(), busy = !!(SA.missions && SA.missions.active && SA.missions.active()) || SA.picking.isPaused() || !!(SA.station && SA.station.isOpen && SA.station.isOpen());
       var finished = ((sv.rounds && sv.rounds.completed) || 0) + ((sv.missions && sv.missions.completions) || 0);
       var boardOn = !!(SA.boardCue && SA.boardCue.active());
-      if (startKey === undefined) startKey = greeting && greeting.isOpen() && greeting.keys ? greeting.keys()[0] || null : null;   // AS-0684: what the start card speaks
       guideRes = guide.update(dt, { player: stage.rig.getPlayer(), needs: guideNeeds, busy: busy, board: boardOn, done: finished,
-        fresh: finished === 0, boardTarget: boardOn ? SA.boardCue.target() : null, said: startKey });
+        fresh: finished === 0, boardTarget: boardOn ? SA.boardCue.target() : null, said: null });
       if (pathView) { try { pathView.update(guideRes.path ?SA.guide.path(stage.rig.getPlayer(), guideRes.path, pathClock += dt) : []); } catch (e) { pathView = null; report('guidePath.update', e); } }
       if (guideRes.speak) guideSay = true;
-      if (guideSay && guideRes.active && !(SA.audio && SA.audio.speaking && SA.audio.speaking())) {      // wait for the greeting / a spoken line to end
+      if (guideSay && guideRes.active && !(SA.audio && SA.audio.speaking && SA.audio.speaking())) {      // wait for a spoken line to end
         guideSay = false;
         try { SA.audio.say(guideRes.key); } catch (e) { /* the arrow still guides */ }
         try { if (ctl && ctl.toast) ctl.toast((guideRes.board ? '📋' : SA.guide.ICON) + ' ' + guideRes.es); } catch (e) { /* no toast */ }
@@ -351,13 +350,7 @@
       if (SA.wardrobeView) SA.wardrobeView.create(root.document, { THREE: root.THREE, onToggle: function (on) { SA.picking.setPaused(on); },
         onSave: function (avatar) { if (stage.avatar && stage.avatar.setLook) stage.avatar.setLook(avatar); } });
     } catch (e) { report('wardrobe.start', e); }
-    // The scientist's hello (AS-0213): on every load, one card with two short lines; closes on ✕ / Enter / E / a tap / walking.
-    // It starts no mission: missions are chosen at the board in the station.
-    var greeting = null;
-    try {
-      if (SA.greetingView) greeting = SA.greetingView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); },
-        player: function () { return stage.rig.getPlayer(); } });
-    } catch (e) { report('greeting.start', e); }
+    // AS-0715: no startup greeting. The kid starts in front of the station beside the scientist, who shows a small "!" when a mission is waiting (render/scientist-cue.js).
     // First-seconds movement hint (AS-0639): animated arrow keys (or a touch finger) until the first step; never returns this session.
     var moveHint = null;
     try { if (SA.moveHintView) moveHint = SA.moveHintView.create(root.document, root, {}); } catch (e) { report('moveHint.start', e); }
@@ -406,7 +399,6 @@
     // It runs after the name card exists (AS-0618): `name` opens the pet name card for the first non-story animal (its herd instance when there is one).
     try {
       if (SA.debug && SA.debug.applyOpen) SA.debug.applyOpen(root.location && root.location.hash, function (id) {
-        if (greeting && greeting.isOpen && greeting.isOpen()) greeting.close();
         var views = { grownup: SA.grownupView, friends: SA.friendsBoardView, photos: SA.albumView, seen: SA.seenView };
         if (views[id]) return views[id].open();
         if (id === 'wardrobe') return !!SA.wardrobe && SA.wardrobe.open();
@@ -463,7 +455,6 @@
       if (viewfinder) { try { viewfinder.update(dt); } catch (e) { viewfinder = null; report('viewfinder.update', e); } }
       if (useBtn) { try { useBtn.update(); } catch (e) { useBtn = null; report('useButton.update', e); } }
       if (bedHint) { try { bedHint.update(); } catch (e) { bedHint = null; report('bedHint.update', e); } }
-      if (greeting && greeting.isOpen()) { try { greeting.update(stage.rig.getPlayer()); } catch (e) { greeting = null; report('greeting.update', e); } }
       if (cheer) { try { cheer.update(dt); } catch (e) { cheer = null; report('cheer.update', e); } }
       if (envelope) { try { envelope.update(dt); } catch (e) { envelope = null; report('envelope.update', e); } }
       if (climbBtn) { try { climbBtn.update(); } catch (e) { climbBtn = null; report('climbButton.update', e); } }

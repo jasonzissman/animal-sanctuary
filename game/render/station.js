@@ -218,7 +218,7 @@
     // AS-0669: the wall never fills the chase view. update(dt, player, camera) eases the wall material to SA.wallFade.target(): see-through
     // while the wall would cover > 25% of the view within ~7 m, opaque again further away. (No depth write while faded, so the room shows through.)
     // AS-0670: from inside, with the camera out the door, only the front wall (m.wallFront) fades; outside, both fade together.
-    var fade = { opacity: 1, front: 1 };
+    var fade = { opacity: 1, front: 1, hidden: false };
     function setOp(mat, cur, want, k) {
       var op = cur + (want - cur) * k;
       if (Math.abs(op - want) < 0.01) op = want;
@@ -239,6 +239,14 @@
       var prev = fade.front;
       fade.front = setOp(m.wallFront, fade.front, wantFront, k);
       if (fade.front !== prev) m.frontDress.forEach(function (d) { setOp(d, prev, fade.front, 1); });   // AS-0671: the front dressing follows the wall
+      var hide = !!SA.wallFade.hideInside && SA.wallFade.hideInside(player, eye, L);   // AS-0688: camera inside the walls, avatar outside: boards would block
+      if (hide !== fade.hidden) {
+        fade.hidden = hide;
+        ['board', 'badgesBoard', 'armario', 'fotosPoster', 'vistosPoster', 'grownupPoster', 'amigosBoard', 'photoBoard'].forEach(function (key) {
+          var part = g.userData[key];
+          if (part && part.group) part.group.visible = !hide;
+        });
+      }
     };
     g.userData.wallFade = fade;
     g.userData.frontDressing = m.frontDress;   // exposed for test/station-front-dressing.test.js

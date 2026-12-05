@@ -29,7 +29,8 @@
     // hooks.chase.trees() -> [{ x, z, y?, scale?, kind? }]: the climbable trees (SA.climb); the player state carries y and climb.
     var player = SA.climb.step(SA.player.spawn(), {}, 0), moving = false, camY = player.y || 0;   // camY: eased height of the avatar's feet
     var camYaw = CC.yawFor(player.heading);   // the camera's yaw: eased round behind the avatar
-    var wallK = 1;                // eased 0..1 share of the full distance kept when a station wall is in the way
+    var wallK = 1;                // eased 0..1 share of the full distance kept when a station wall is in the way (avatar INSIDE the room)
+    var outK = 1;                 // AS-0688: the same share while the avatar is OUTSIDE the walls (never below MIN_PULL); see update() / updatePull
     var frontOpenNow = false, frontClosing = false;   // the station's front wall is open for the wanted camera spot / easing shut (AS-0672)
     var pointers = {};          // id -> { x, y, sx, sy, mode, moved }
     var held = {};                // key -> true
@@ -78,7 +79,7 @@
     }
     function updatePull(dt) {
       if (wallK <= 0.999 || player.climb) { pullK = 1; return; }
-      pullK = CC.pullFor(pullK, function (p) { return safeY(p) - camY; }, dt);
+      pullK = Math.min(CC.pullFor(pullK, function (p) { return safeY(p) - camY; }, dt), outK);   // AS-0688: a wall behind an avatar outside pulls in like a pull
     }
     function apply() {
       var v = view();
@@ -97,12 +98,14 @@
     // little (foliageLift); trees, rocks, props and animals never move the camera (Jason 2026-11-30: one constant view).
     // forceOpen: the keep as if the wanted spot were out the open front (AS-0672: the ceiling for the eased front close). frontOpenNow
     // records whether the front is open for the real wanted spot.
+    var insideNow = false;   // the avatar stands inside the station room (set by wallKeep)
     function wallKeep(forceOpen) {
-      if (player.climb) { frontOpenNow = false; return 1; }
+      if (player.climb) { frontOpenNow = false; insideNow = false; return 1; }
       var full = CC.DEFAULTS.back, y = camYaw * Math.PI / 180, st = SA.station && SA.station.layout ? SA.station : null;
       var want = { x: player.x + Math.sin(y) * full, z: player.z + Math.cos(y) * full };
       var walls = st ? st.layout().walls : [], room = st && st.room ? st.room() : null, inside = !!room && C.inRoom(player, room);
       var open = inside && C.frontOpen(want, room);
+      insideNow = inside;
       if (!forceOpen) frontOpenNow = open;
       if (inside && (open || forceOpen)) walls = C.withoutFront(walls, room);   // AS-0670: the front wall is see-through: the camera may sit out the door
       var k = C.clearPath(player, want, null, null, walls) / full;
@@ -281,6 +284,12 @@
         // AS-0672: ...except when the front wall closes behind the camera (the wanted spot moves from out the door to inside the wall line):
         // that target drops ~1.5 m at once, so it eases in (capped by the open-front keep, so it never passes a side wall) instead of popping.
         var wasOpen = frontOpenNow, keep = wallKeep();
+        // AS-0688: OUTSIDE the walls a wall behind the avatar must not raise the eye (heightFor rose to a near top-down shot when the avatar
+        // hugged the wall). The camera pulls in along the SAME slope (outK -> pose's pull, capped by MAX_ELEV), never below MIN_PULL (~2.4 m);
+        // a wall nearer than that fades (SA.wallFade) and the station's inside dressing hides (render/station.js), so the avatar stays visible.
+        var outKeep = insideNow ? 1 : Math.max(CC.MIN_PULL, keep);
+        if (!insideNow) keep = 1;
+        outK = outKeep < outK ? outKeep : outK + (outKeep - outK) * (1 - Math.exp(-2 * Math.min(dt, 0.1)));
         if (wasOpen && !frontOpenNow) frontClosing = true;
         if (frontOpenNow || player.climb) frontClosing = false;
         if (frontClosing && keep < wallK) {
@@ -303,7 +312,7 @@
       teleport: function (x, z) {
         if (!isFinite(x) || !isFinite(z)) return;
         player = SA.climb.step({ x: x, z: z, heading: player.heading }, {}, 0, obstacles());
-        camYaw = CC.yawFor(player.heading); camY = player.y || 0; wallK = 1; pullK = 1;
+        camYaw = CC.yawFor(player.heading); camY = player.y || 0; wallK = 1; outK = 1; pullK = 1;
       },
       /** { tree, progress 0..1 } while the player pushes into a climbable trunk (the filling ring), else null. */
       autoClimb: function () { return autoTimer && autoTimer.tree && autoTimer.progress > 0 ? { tree: autoTimer.tree, progress: autoTimer.progress } : null; },

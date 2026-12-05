@@ -74,5 +74,12 @@
     return eye.z < L.cz - L.halfD + L.wallT / 2 ? FADED : 1;
   }
 
-  SA.wallFade = { frontTarget: frontTarget, NEAR: NEAR, MAX_COVER: MAX_COVER, FADED: FADED, cover: cover, target: target, inside: inside, dist: dist };
+  /** AS-0688: the avatar is outside but the camera eye sits inside the station's footprint (it hugs a wall, facing away from it, and the camera
+   * keeps a minimum distance): the room's boards and posters would sit between the eye and the avatar, so render/station.js hides them. */
+  function hideInside(p, eye, L) {
+    if (!p || !eye || !L || inside(p, L)) return false;
+    return eye.x > L.cx - L.halfW && eye.x < L.cx + L.halfW && eye.z > L.cz - L.halfD && eye.z < L.cz + L.halfD;
+  }
+
+  SA.wallFade = { hideInside: hideInside, frontTarget: frontTarget, NEAR: NEAR, MAX_COVER: MAX_COVER, FADED: FADED, cover: cover, target: target, inside: inside, dist: dist };
 })(typeof window !== 'undefined' ? window : globalThis);

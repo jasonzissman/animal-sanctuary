@@ -125,6 +125,7 @@ globalThis.SA_MANIFEST = {
     'game/render/hand-item.js',
     'game/solids.js',
     'game/footprint.js',
+    'game/clear-spot.js',
     'game/spacing.js',
     'game/wander.js',
     'game/gait.js',

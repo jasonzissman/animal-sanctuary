@@ -374,7 +374,7 @@ current; when your change sets or changes something future tickets must follow, 
   the screen every frame and gives the box to `SA.hudAvoid` (`game/hud-avoid.js`, pure). `SA.hud.layout` then moves the task card (`prompt`),
   `stepTop`, `toast` and the part pill (`pickingChip`, "🐾 las patas") the shortest way clear of that box, of each other and of the hotbar, stars and
   snapshot (touch controls too when there is room; on a cramped phone the animal and the essentials win). No box (no task) = the layout is unchanged;
-  moves under 24 px are ignored so the HUD does not jitter. `prompt.js` and `hud-place.js` re-place on `SA.hudAvoid.onChange`. Test: `test/hud-avoid.test.js`.
+  moves under 24 px are ignored so the HUD does not jitter. AS-0706: on a small portrait phone (< 420 px wide) a box that must move is first narrowed to 168 px (`compactVariant`; `SA.textFit` shrinks or wraps the text) so it fits beside the joystick; desktop/tablet/landscape keep their widths. `prompt.js` and `hud-place.js` re-place on `SA.hudAvoid.onChange`. Test: `test/hud-avoid.test.js`.
 - **One care message at a time (AS-0710, slice 1 of AS-0696).** `SA.careHudSlot` (`game/care-hud-slot.js`, pure) owns ONE slot while a care task is on (`care-flow` calls
   `begin()`/`end()`); the priority rule lives only there: instruction (tool hint, part word, nudge) > title (the task card, incl. the need-help bubble) > toast.
   A newer message of the same priority replaces the older; a lower one waits and is dropped when its ttl passes. Renderers show only while `slot.shows(channel)`:

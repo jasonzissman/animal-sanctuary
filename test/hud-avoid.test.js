@@ -88,3 +88,33 @@ test('set(): small moves are ignored (no flicker) and listeners hear real change
   assert.equal(n, 3);
   assert.equal(avoid.get(), null);
 });
+
+// AS-0706: on a small portrait phone the toast / pill that moves off the animal is a narrower box that never covers the joystick or hotbar.
+test('375x667: a toast or pill moved off the animal is compact and clears the joystick, touch buttons, hotbar, snapshot and stars', () => {
+  const [W, H] = [375, 667];
+  const shown = ['prompt', 'toast', 'pickingChip', 'hotbar', 'snapshot', 'stars', 'joystick', 'orbitPad', 'use', 'jump', 'climb'];
+  const spots = SPOTS.concat([{ name: 'large-high', cx: 0.5, cy: 0.3, w: 0.5, h: 0.4 }]);
+  for (const s of spots) {
+    const { hud, avoid } = fresh();
+    const box = boxFor(W, H, s), base = hud.layout({ width: W, height: H }, shown);
+    avoid.set(box);
+    const r = hud.layout({ width: W, height: H }, shown);
+    for (const id of MOVING) {
+      assert.ok(hud.onScreen(r[id], W, H), `${s.name}: ${id} on-screen`);
+      if (!hud.overlaps(base[id], box)) { assert.deepEqual(r[id], base[id], `${s.name}: ${id} clear of the animal already: unchanged`); continue; }
+      assert.ok(r[id].width <= 168, `${s.name}: ${id} is the compact variant (${r[id].width}px)`);
+      assert.ok(!hud.overlaps(r[id], box), `${s.name}: ${id} clear of the animal`);
+      for (const o of ['hotbar', 'snapshot', 'stars', 'joystick', 'orbitPad', 'use', 'jump', 'climb']) assert.ok(!hud.overlaps(r[id], r[o]), `${s.name}: ${id} vs ${o} ${JSON.stringify(r[id])} ${JSON.stringify(r[o])}`);
+    }
+  }
+});
+
+test('the desktop (1280x800), a tablet and a landscape phone keep their full-width boxes', () => {
+  for (const [W, H] of [[1280, 800], [667, 375], [768, 1024]]) {
+    const { hud, avoid } = fresh();
+    const base = hud.layout({ width: W, height: H });
+    avoid.set({ left: Math.round(W * 0.3), top: Math.round(H * 0.15), width: Math.round(W * 0.4), height: Math.round(H * 0.5) });
+    const r = hud.layout({ width: W, height: H });
+    for (const id of ['toast', 'pickingChip']) assert.ok(r[id].width >= Math.min(base[id].width, 180), `${W}x${H}: ${id} keeps its width`);
+  }
+});

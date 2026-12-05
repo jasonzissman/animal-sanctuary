@@ -5224,7 +5224,6 @@
  *         roof:   { y, overhang, thickness }, dish: { x, y, z, radius }   satellite dish on the roof, antenna: { x, y, z, height }
  *         telescope: { x, y, z, radius }   Mission 12's telescope on the roof (AS-0371; solid on the roof, y = the roof surface)
  *         sign:   { text: 'Estación', icon: 'atom', x, y, z }              over the door
- *         board:  { x, y, z, width, height, depth, facing }  the "Lista de misiones" board on the back wall's inner face, facing the door (AS-0210)
  *         badgesBoard: { x, y, z, width, height, depth, facing }  the "Insignias" board on the front wall's inner face, left of the doorway, facing +z (AS-0239)
  *         photoBoard: { x, y, z, width, height, depth, facing }  the photo-proof board on the WEST wall's inner face, facing +x; width runs along z (AS-0207)
  *         bed:    { x, z, w, d, h }   the bed inside, against the east wall (AS-0170); lamp: { x, y, z } the porch lamp by the door
@@ -5255,7 +5254,7 @@
   // (yTop in build), so climbTarget().topY follows and wall climbing (AS-0165) reaches the new roof. Falls from the roof never hurt (SA.climb).
   // AS-0425: at least double the old length and width. OLD_* are the previous half sizes (6.4 x 5.2 between wall centre lines).
   var OLD_HALF_W = 3.2, OLD_HALF_D = 2.6, HALF_W = 7.0, HALF_D = 5.6, WALL_H = 8.7, WALL_T = 0.5, DOOR_W = 2.2, DOOR_H = 2.1;
-  var BOARD_D = 0.12;    // how far the missions board stands out from the back wall's inner face
+  var BOARD_D = 0.12;    // how far a wall board stands out from the wall's inner face
   var SPAWN_GAP = 2.6;  // spawn this far in front of the front wall's outer face
   // AS-0665: the kid spawns looking ALONG the facade (toward +x, the open pad and the selva), not at it: facing the 8.7 m wall from 2.6 m the
   // facade filled ~60% of the chase view; this way it covers < 40% and the world ahead shows (test/station-spawn-view.test.js).
@@ -5310,10 +5309,8 @@
       telescope: { x: cx + 2.4, y: yTop + 0.3, z: cz - 0.5, radius: 0.5 },   // AS-0371: Mission 12's roof telescope (y = the roof surface)
       sign: { text: 'Estación', icon: 'atom', x: cx, y: y0 + DOOR_H + 0.5, z: fz - t - 0.05 },
       bench: { x: cx - 2.1, z: fz - t - 0.55, w: 1.7, d: 0.55 },
-      // "Lista de misiones" board (AS-0210): on the inside face of the back wall, centred on the doorway's line so it is the first thing
-      // seen on the way in. (x, y, z) is the slab's centre; it stands `depth` out from the wall, facing the door.
-      board: { x: cx, y: y0 + 2.15, z: wz1 - t - BOARD_D / 2, width: 4.8, height: 2.9, depth: BOARD_D, facing: { x: 0, z: -1 } },
-      // "Insignias" board (AS-0239): on the inside face of the FRONT wall (opposite the missions board), in the strip left of the doorway
+      // (The "Lista de misiones" board on the back wall was removed in AS-0716: the scientist opens the mission list.)
+      // "Insignias" board (AS-0239): on the inside face of the FRONT wall, in the strip left of the doorway
       // (the window is on the right). It faces +z, into the room, so the render group is turned half a circle.
       badgesBoard: { x: cx - 4.2, y: y0 + 1.9, z: fz + t + BOARD_D / 2, width: 2.4, height: 2.2, depth: BOARD_D, facing: { x: 0, z: 1 } },
       // Photo board (AS-0207): on the inside face of the WEST wall, facing +x into the room. Its long side (width) runs along z.
@@ -5336,8 +5333,6 @@
   function collisionBoxes() {
     var L = layout(), out = L.walls.slice();
     L.crates.forEach(function (c) { if (!c.stacked) out.push(box(c.x - c.size / 2, c.x + c.size / 2, c.z - c.size / 2, c.z + c.size / 2, L.floorY, L.floorY + c.size)); });
-    var b = L.board;   // stands out from the wall, so it is solid too (a thin strip against the back wall)
-    out.push(box(b.x - b.width / 2, b.x + b.width / 2, b.z - b.depth / 2, b.z + b.depth / 2, b.y - b.height / 2, b.y + b.height / 2));
     var bd = L.bed;   // the bed (AS-0170): low, so a jump clears it, but it is not walked through
     out.push(box(bd.x - bd.w / 2, bd.x + bd.w / 2, bd.z - bd.d / 2, bd.z + bd.d / 2, L.floorY, L.floorY + bd.h));
     var k = L.badgesBoard;   // the Insignias board too
@@ -5416,9 +5411,9 @@
 
   /** Everything standing against an inner wall face, as plan rectangles (door and window are openings in the front wall). */
   function wallItems() {
-    var L = layout(), t = L.wallT / 2, d = L.door, w = L.window, B = L.board, K = L.badgesBoard, P = L.photoBoard, bd = L.bed;
+    var L = layout(), t = L.wallT / 2, d = L.door, w = L.window, K = L.badgesBoard, P = L.photoBoard, bd = L.bed;
     return [rect(d.x - d.width / 2, d.x + d.width / 2, d.z - t, d.z + t), rect(w.x - w.width / 2, w.x + w.width / 2, w.z - t, w.z + t),
-      rect(B.x - B.width / 2, B.x + B.width / 2, B.z - B.depth / 2, B.z + B.depth / 2), rect(K.x - K.width / 2, K.x + K.width / 2, K.z - K.depth / 2, K.z + K.depth / 2),
+      rect(K.x - K.width / 2, K.x + K.width / 2, K.z - K.depth / 2, K.z + K.depth / 2),
       rect(P.x - P.depth / 2, P.x + P.depth / 2, P.z - P.width / 2, P.z + P.width / 2), rect(bd.x - bd.w / 2, bd.x + bd.w / 2, bd.z - bd.d / 2, bd.z + bd.d / 2), armario().box];
   }
 
@@ -5502,14 +5497,13 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
-/* SA.station missions-board target and menu hook (pure, no THREE or DOM; node:vm tested). Extends SA.station (game/station.js).
- * The "Lista de misiones" board inside the research station (layout().board, AS-0210) is the "Use" target that opens the missions
- * (AS-0211): SA.spaceTarget kind 'board', outlined like every other target. E / Enter (SA.spaceUse) or a tap on the board calls
- * SA.station.open(); ui/missions-board-view.js (and the customizer) attach to that hook, so nothing here knows what the menu shows.
+/* SA.station board targets and menu hook (pure, no THREE or DOM; node:vm tested). Extends SA.station (game/station.js).
+ * Each board inside the research station is a "Use" target: SA.spaceTarget kind 'board', outlined like every other target. E / Enter
+ * (SA.spaceUse) or a tap on it calls SA.station.open(source) or the board's own view. The missions list is NOT a board any more
+ * (AS-0716): the scientist opens it (SA.npc.talk, ui/missions-board-view.js attaches to the open() hook).
  * The door frame is NOT a target: walking through the doorway just enters.
  *
- *   SA.station.boardTarget()           -> { id: 'station-board', kind: 'board', x, y, z, reach } (the board's centre; one stable object)
- *   SA.station.badgesTarget()          -> { id: 'station-badges', kind: 'board', source: 'badges', x, y, z, reach }: the "Insignias" board
+ *   SA.station.badgesTarget()         -> { id: 'station-badges', kind: 'board', source: 'badges', x, y, z, reach }: the "Insignias" board
  *                                         on the front wall (AS-0239). Same Use pattern; it opens the card with source 'badges'
  *   SA.station.bedTarget()             -> { id: 'station-bed', kind: 'board', source: 'bed', x, y, z, reach }: the bed (AS-0170); it sleeps, it opens no card
  *   SA.station.armarioTarget()         -> { id: 'station-armario', kind: 'board', source: 'armario', x, y, z, reach }: the wardrobe cabinet (AS-0431).
@@ -5526,8 +5520,8 @@
  *   SA.station.amigosTarget()        -> { id: 'station-amigos', kind: 'board', source: 'amigos', x, y, z, reach }: the "Mis amigos 🐾" board on the 'amigos' wall
  *                                         spot (AS-0468, SA.station.amigosSpot()). It opens the friends board (SA.friendsBoardView), not the station card
  *   SA.station.photoBoardTarget()      -> { id: 'station-photoboard', kind: 'board', source: 'fotosboard', ... }: the photo-proof board (AS-0564); Use opens a card's picture big
- *   SA.station.boardTargets()        -> [boardTarget(), badgesTarget(), bedTarget(), armarioTarget(), fotosTarget(), vistosTarget(), amigosTarget(), grownupTarget()] (the list SA.spaceUse feeds the chooser; stable array, nothing allocated)
- *   SA.station.canTapBoard(player, target?) -> true when a tap on a board (default: the missions one) may open it (within TAP_REACH of it)
+ *   SA.station.boardTargets()        -> [badgesTarget(), bedTarget(), armarioTarget(), fotosTarget(), vistosTarget(), amigosTarget(), grownupTarget(), photoBoardTarget()] (the list SA.spaceUse feeds the chooser; stable array, nothing allocated)
+ *   SA.station.canTapBoard(player, target) -> true when a tap on that board may open it (within TAP_REACH of it); false without a target
  *   SA.station.openSource()            -> the source the card was opened with ('board' | 'tap' | 'badges' | ...), null while closed
  *   SA.station.open(source?)           -> true when it newly opened, false when it already was open. Fires onOpen listeners and
  *                                         SAT.track('station.open', { source: 'board' | 'tap' | ... }) once per opening
@@ -5544,15 +5538,8 @@
 
   var BOARD_REACH = 3.0;  // the board is the Use target when the player is this close to it (SA.spaceTarget.BOARD_REACH)
   var TAP_REACH = 8;      // a tap on the board opens it from this far (generous: little hands, small screens; the room is ~11 deep, ~14 wide)
-  var board = null, badges = null, bed = null, armario = null, fotos = null, vistos = null, grownup = null, amigos = null, photoB = null, list = null, opened = false, openSource = null, openers = [], closers = [];
+  var badges = null, bed = null, armario = null, fotos = null, vistos = null, grownup = null, amigos = null, photoB = null, list = null, opened = false, openSource = null, openers = [], closers = [];
 
-  function boardTarget() {
-    if (!board) {
-      var B = SA.station.layout().board;
-      board = { id: 'station-board', kind: 'board', x: B.x, y: B.y, z: B.z, reach: BOARD_REACH };
-    }
-    return board;
-  }
   function badgesTarget() {
     if (!badges) {
       var K = SA.station.layout().badgesBoard;
@@ -5620,11 +5607,13 @@
     }
     return photoB;
   }
-  function boardTargets() { return list || (list = [boardTarget(), badgesTarget(), bedTarget(), armarioTarget(), fotosTarget(), vistosTarget(), amigosTarget(), grownupTarget(), photoBoardTarget()].filter(Boolean)); }
+  function boardTargets() { return list || (list = [badgesTarget(), bedTarget(), armarioTarget(), fotosTarget(), vistosTarget(), amigosTarget(), grownupTarget(), photoBoardTarget()].filter(Boolean)); }
 
   function canTapBoard(p, target) {
     if (!p || typeof p.x !== 'number' || typeof p.z !== 'number' || !isFinite(p.x) || !isFinite(p.z)) return false;
-    var b = target || boardTarget(), dx = p.x - b.x, dz = p.z - b.z;
+    var b = target;
+    if (!b || !isFinite(b.x) || !isFinite(b.z)) return false;
+    var dx = p.x - b.x, dz = p.z - b.z;
     return dx * dx + dz * dz <= TAP_REACH * TAP_REACH;
   }
 
@@ -5652,7 +5641,6 @@
   }
   function toggle(source) { if (opened) close(); else open(source); return opened; }
 
-  SA.station.boardTarget = boardTarget;
   SA.station.badgesTarget = badgesTarget;
   SA.station.bedTarget = bedTarget;
   SA.station.armarioTarget = armarioTarget;
@@ -10479,9 +10467,6 @@
     vistos: { titles: { es: 'Animales vistos', en: 'Seen animals' }, px: 0.036, icon: { w: 0.5, h: 0.45, band: 'footer' }, previews: { count: 8, cols: 4, cellW: 0.5, cellH: 0.45, gap: 0.04 }, counts: { w: 0.9, h: 0.4 } },
     // AS-0521 (slice 4 of AS-0517): the rest of the station's wall items. `host` is the size (w x h, metres) of the thing the sheet hangs on or in
     // (a SA.station.layout() board's panel, or a poster/amigos spot), and `old` the size it had before (the tests check ~1.5-2x and that the sheet fits).
-    // Lista de misiones: two title lines and a doodle band (scribbles, star, tick, ring, paw), inside the 4.8 x 2.9 board (a 0.1 frame all round).
-    misiones: { lines: { es: ['Lista de', 'misiones'], en: ['Mission', 'list'] }, titles: { es: 'Lista de misiones', en: 'Mission list' }, px: 0.1, icon: { w: 3.2, h: 0.9, band: 'top' },
-      host: { w: 4.6, h: 2.7 }, old: { w: 3.2, h: 1.8 } },
     // Insignias: one title line and the three medals + star, inside the 2.4 x 2.2 board.
     insignias: { titles: { es: 'Insignias', en: 'Badges' }, px: 0.05, margin: 0.14, gap: 0.1, icon: { w: 1.5, h: 1.1, band: 'top' }, host: { w: 2.2, h: 2.0 }, old: { w: 1.6, h: 1.4 } },
     // Photo board: the title between two page arrows, then the 4 x 2 grid of cards, inside the 5.4 x 3.4 board.
@@ -10581,11 +10566,11 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
-/* SA.render.createStationBoard(THREE) -> { group, update(), setEnglish(on), english }: the "Lista de misiones" board on the inside of the
- * station's back wall (AS-0210), from SA.station.layout().board. A framed slab with a big block-letter title (two lines), hand-drawn-looking
- * scribble lines and a few doodles. Pure geometry and flat materials, no textures. It is the Use target that opens the missions (AS-0211): game/station-board.js,
- * with an invisible tap volume (userData.stationBoardPick) in the group.
- * The title is Spanish by default and "Mission list" while the English scaffold is on: update() (called every frame by the scene) reads
+/* SA.render.createStationBoard(THREE, opts?) -> { group, update(), setEnglish(on), english }: the "Insignias" board on the inside of the
+ * station's front wall (AS-0239), from SA.station.layout().badgesBoard. A framed slab with a big block-letter title and three medal doodles.
+ * Pure geometry and flat materials, no textures. It is a Use target (game/station-board.js), with an invisible tap volume
+ * (userData.stationBoardPick) in the group. (The "Lista de misiones" board was removed in AS-0716: the scientist opens the mission list.)
+ * The title is Spanish by default and "Badges" while the English scaffold is on: update() (called every frame by the scene) reads
  * SA.save settings.english and rebuilds only the title group when it changes. Needs SA.render.blockText (render/block-text.js).
  */
 (function (root) {
@@ -10620,38 +10605,6 @@
     return g;
   }
 
-  /** Wobbly marker lines, a star, a tick, a ring and a paw, centred on the origin (about 2.9 x 0.85 m before scaling into the layout's icon box). */
-  function buildDoodles(THREE, m, B) {
-    var g = new THREE.Group(), z = -B.depth / 2 - 0.02, ox = -0.125, oy = -0.05;
-    // Three scribble lines, each a few short tilted strokes that slightly drift (looks hand-drawn).
-    [[-1.3, 0.3, 0.03], [-1.3, 0.1, -0.04], [-1.3, -0.1, 0.02]].forEach(function (ln, row) {
-      var x = ln[0], y = ln[1], n = row === 2 ? 3 : 4;
-      for (var i = 0; i < n; i++) {
-        var len = 0.3 + ((i * 7 + row * 3) % 5) * 0.06, tilt = ln[2] * ((i % 2) ? 1 : -1.5);
-        g.add(bar(THREE, m.scribble, len, 0.035, x + len / 2 + ox, y + (i % 3) * 0.012 - 0.01 + oy, z, tilt));
-        x += len + 0.1;
-      }
-    });
-    // Star (two crossed squares), top right.
-    var sx = 1.3 + ox, sy = 0.3 + oy;
-    g.add(bar(THREE, m.gold, 0.2, 0.2, sx, sy, z - 0.004, 0), bar(THREE, m.gold, 0.2, 0.2, sx, sy, z - 0.004, Math.PI / 4));
-    // Tick mark: a short and a long stroke.
-    g.add(bar(THREE, m.green, 0.12, 0.04, 1.0 + ox, -0.2 + oy, z, -0.8), bar(THREE, m.green, 0.3, 0.04, 1.12 + ox, -0.16 + oy, z, 0.8));
-    // Ring (a circle doodle) and a paw (one pad, three toes).
-    var ring = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.02, 4, 12), m.blue);
-    ring.position.set(1.4 + ox, -0.2 + oy, z);
-    g.add(ring);
-    var pad = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), m.red);
-    pad.position.set(0.55 + ox, -0.28 + oy, z); pad.scale.z = 0.2;
-    g.add(pad);
-    [-0.07, 0, 0.07].forEach(function (dx, i) {
-      var toe = new THREE.Mesh(new THREE.SphereGeometry(0.03, 5, 4), m.red);
-      toe.position.set(0.55 + dx + ox, -0.17 + (i === 1 ? 0.03 : 0) + oy, z); toe.scale.z = 0.2;
-      g.add(toe);
-    });
-    return g;
-  }
-
   /** Badge doodles for the Insignias board: three round medals (bronze, silver, gold) with a star below, centred on the origin (about 1.22 x 0.74 m). */
   function buildBadgeDoodles(THREE, m, B) {
     var g = new THREE.Group(), z = -B.depth / 2 - 0.02, y = 0.21;
@@ -10665,12 +10618,12 @@
     return g;
   }
 
-  /** createStationBoard(THREE, opts?): opts.key = the layout key ('board' default, 'badgesBoard' for Insignias), opts.badges = true draws the
-   *  medal doodles and lays out as the 'insignias' poster (SA.posterLayout; the default is 'misiones'). Sizes and positions come from the layout (AS-0521). A board facing +z (layout facing.z > 0) is turned half a circle so its front reads from the room. */
+  /** createStationBoard(THREE, opts?): the Insignias board (layout key 'badgesBoard'; opts.id names it). It draws the medal doodles and lays out as the
+   *  'insignias' poster (SA.posterLayout). Sizes and positions come from the layout (AS-0521). A board facing +z (layout facing.z > 0) is turned half a circle so its front reads from the room. */
   SA.render.createStationBoard = function (THREE, opts) {
     opts = opts || {};
-    var B = SA.station.layout()[opts.key || 'board'], m = mats(THREE), group = new THREE.Group();
-    var key = opts.badges ? 'insignias' : 'misiones';
+    var B = SA.station.layout().badgesBoard, m = mats(THREE), group = new THREE.Group();
+    var key = 'insignias';
     group.position.set(B.x, B.y, B.z);
     if (B.facing && B.facing.z > 0) group.rotation.y = Math.PI;
     group.userData.stationBoard = true;
@@ -10681,8 +10634,8 @@
     var panel = new THREE.Mesh(new THREE.BoxGeometry(B.width - 2 * f, B.height - 2 * f, 0.02), m.panel);
     panel.position.set(0, 0, -B.depth / 2 - 0.005);
     group.add(panel);
-    var LAY = SA.posterLayout.forPoster(key, false), doodle = opts.badges ? buildBadgeDoodles(THREE, m, B) : buildDoodles(THREE, m, B);
-    var ib = LAY.parts.icon, k = opts.badges ? Math.min(ib.w / 1.22, ib.h / 0.79) : Math.min(ib.w / 2.9, ib.h / 0.85);   // scale the doodle into its own band
+    var LAY = SA.posterLayout.forPoster(key, false), doodle = buildBadgeDoodles(THREE, m, B);
+    var ib = LAY.parts.icon, k = Math.min(ib.w / 1.22, ib.h / 0.79);   // scale the doodle into its own band
     doodle.position.set(ib.x, ib.y, 0);
     doodle.scale.set(k, k, 1);
     group.add(doodle);
@@ -10706,38 +10659,10 @@
       api.title = buildTitle(THREE, m, B, lay, SA.posterLayout.linesFor(key, on), SA.posterLayout.specs[key].px);
       group.add(api.title);
     }
-    // AS-0636: the missions board only. While SA.boardCue is active (no mission running) its panel and frame glow warm, and a 📋 floats and bobs above it.
-    var cueIcon = null, cueOn = false;
-    function buildCueIcon() {
-      if (cueIcon || typeof document === 'undefined' || !THREE.CanvasTexture || !THREE.Sprite) return;
-      var c = document.createElement('canvas'); c.width = c.height = 128;
-      var g = c.getContext && c.getContext('2d');
-      if (!g) return;
-      g.font = '96px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(SA.boardCue.ICON, 64, 70);
-      cueIcon = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
-      cueIcon.scale.set(1.3, 1.3, 1);
-      cueIcon.renderOrder = 5;
-      group.add(cueIcon);
-    }
-    function updateCue() {
-      var s = SA.boardCue ? SA.boardCue.state() : { active: false, glow: 0 };
-      if (s.active) {
-        buildCueIcon();
-        [m.panel, m.frame].forEach(function (mat) { mat.emissive.setHex(0xffc933); mat.emissiveIntensity = 0.45 * s.glow; });
-        if (cueIcon) { cueIcon.visible = true; cueIcon.position.set(0, B.height / 2 + 0.9 + 0.12 * Math.sin(Date.now() / 1000 * 3), -0.3); }
-        cueOn = true;
-      } else if (cueOn) {
-        [m.panel, m.frame].forEach(function (mat) { mat.emissiveIntensity = 0; });
-        if (cueIcon) cueIcon.visible = false;
-        cueOn = false;
-      }
-    }
     function update() {
       var on = false;
       try { on = !!(SA.save && SA.save.get().settings.english); } catch (e) { on = false; }
       setEnglish(on);
-      if (!opts.badges && !opts.key) { try { updateCue(); } catch (e) { cueOn = false; } }
     }
     api.setEnglish = setEnglish; api.update = update;
     setEnglish(false);
@@ -11294,12 +11219,6 @@
     icon.position.set(s.x + bw / 2 - 0.4, s.y, s.z - 0.12);
     g.add(word.group, icon);
 
-    // The "Lista de misiones" board on the inside of the back wall, facing the doorway (AS-0210).
-    if (SA.render.createStationBoard && L.board) {
-      var board = SA.render.createStationBoard(THREE);
-      g.add(board.group);
-      g.userData.board = board;
-    }
     // The "Insignias" board on the front wall, left of the doorway, facing into the room (AS-0239).
     if (SA.render.createStationBoard && L.badgesBoard) {
       var badges = SA.render.createStationBoard(THREE, { key: 'badgesBoard', badges: true, id: 'station-badges' });
@@ -11396,7 +11315,7 @@
       var hide = !!SA.wallFade.hideInside && SA.wallFade.hideInside(player, eye, L);   // AS-0688: camera inside the walls, avatar outside: boards would block
       if (hide !== fade.hidden) {
         fade.hidden = hide;
-        ['board', 'badgesBoard', 'armario', 'fotosPoster', 'vistosPoster', 'grownupPoster', 'amigosBoard', 'photoBoard'].forEach(function (key) {
+        ['badgesBoard', 'armario', 'fotosPoster', 'vistosPoster', 'grownupPoster', 'amigosBoard', 'photoBoard'].forEach(function (key) {
           var part = g.userData[key];
           if (part && part.group) part.group.visible = !hide;
         });
@@ -11920,14 +11839,13 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
-/* SA.render.createStationBoardTap(THREE, { canvas, camera, node, getPlayer, hitsAnimal }) -> { tapAt(clientX, clientY) -> boolean }
- * A tap or click (pointerdown + pointerup without dragging) on the station's "Lista de misiones" board opens the missions
- * (SA.station.open('tap'), AS-0211). Only the board's pick volume (node = the board group from SA.render.createStationBoard, an
- * invisible enlarged box flagged userData.stationBoardPick) is raycast. An animal in front of the board wins (hitsAnimal), and taps are
- * ignored while taps are paused (SA.picking.isPaused, e.g. the album is open) or when the player is too far away
- * (SA.station.canTapBoard). The door frame has no tap volume. Thin: the rules live in game/station-board.js.
- * The bed (AS-0170) is one more instance with opts.act (called instead of opening the card).
- * The Insignias board (AS-0239) uses a second instance with opts.target = SA.station.badgesTarget() and opts.source = 'badges'.
+/* SA.render.createStationBoardTap(THREE, { canvas, camera, node, getPlayer, hitsAnimal, target, source?, act? }) -> { tapAt(clientX, clientY) -> boolean }
+ * A tap or click (pointerdown + pointerup without dragging) on one of the station's boards opens it. Only the board's pick volume
+ * (node = the board group, an invisible enlarged box flagged userData.stationBoardPick) is raycast. An animal in front of the board wins
+ * (hitsAnimal), and taps are ignored while taps are paused (SA.picking.isPaused, e.g. the album is open) or when the player is too far away
+ * (SA.station.canTapBoard(player, opts.target)). The door frame has no tap volume. Thin: the rules live in game/station-board.js.
+ * The bed (AS-0170) is one instance with opts.act (called instead of opening the card).
+ * The Insignias board (AS-0239) uses opts.target = SA.station.badgesTarget() and opts.source = 'badges'. (The missions board is gone, AS-0716.)
  */
 (function (root) {
   'use strict';
@@ -14238,7 +14156,7 @@
 </script>
   <script>
 /* SA.render.createScientistCue(THREE, parent) -> { sprite, update() } (AS-0715): a small bold yellow "!" that bobs over the scientist's head
- * while SA.boardCue.scientistMark().show is true (a mission is waiting). No text: just the mark. Thin view; the rule is in game/board-cue.js.
+ * while SA.missionCue.scientistMark().show is true (a mission is waiting). No text: just the mark. Thin view; the rule is in game/mission-cue.js.
  * parent = her avatar group (so it follows her). Without a canvas it builds nothing (sprite stays null). */
 (function (root) {
   'use strict';
@@ -14265,7 +14183,7 @@
       parent.add(sprite);
     }
     function update() {
-      var m = SA.boardCue && SA.boardCue.scientistMark ? SA.boardCue.scientistMark() : { show: false, lift: 0 };
+      var m = SA.missionCue && SA.missionCue.scientistMark ? SA.missionCue.scientistMark() : { show: false, lift: 0 };
       if (m.show) build();
       if (!sprite) return;
       sprite.visible = !!m.show;
@@ -20402,7 +20320,7 @@
  *     part     the AS-0081 aim target (an in-reach body part hit, or null/undefined)
  *     trees    [{ x, z, ... }]: climbable when within SA.climb.RANGE and the player is not already up a tree
  *     pickups  [{ x, z, ... }]: finds already in collect reach (SA.pickups world.reachable(player, SPACE_RADIUS, out))
- *     boards   [{ x, z, reach? }]: the "Lista de misiones" board inside the station (AS-0211); in reach within `reach` (default BOARD_REACH).
+ *     boards   [{ x, z, reach? }]: a board inside the station (AS-0211: Insignias, posters, bed, wardrobe); in reach within `reach` (default BOARD_REACH).
  *     npcs     [{ x, z, reach? }]: the scientist (AS-0204); in reach within `reach` (default NPC_REACH). The door frame is no target.
  *              Both score like everything else (distance, penalty for behind), so they hand off to a tree/pickup by proximity.
  *   Priority: the aim-target part first; otherwise the best trees/pickups, scored by distance with a penalty for being
@@ -37968,78 +37886,49 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
-/* SA.boardCue (AS-0636): the non-text guide to the Misiones board for a player who has no mission running (pure, no THREE, no DOM;
- * unit-tested in node:vm). Needs SA.station (+ game/station-board.js) and SA.missions; both are optional at runtime (no cue without them).
+/* SA.missionCue (AS-0716, replaces SA.boardCue AS-0636): the non-text guide to the scientist for a player who has no mission running (pure, no
+ * THREE, no DOM; unit-tested in node:vm). The station's mission board is gone: the scientist IS the mission list (AS-0713). Needs SA.npc
+ * (her post) and SA.missions; both are optional at runtime (no cue without them).
  *
- *   SA.boardCue.active(opts?)       -> true while NO mission is active, a mission is still left to start (SA.missions.next()) and the
- *                                      missions card is closed. opts: { missions?, station? } (tests inject stubs). Goes false the moment
- *                                      a mission starts, so every cue below disappears with it.
- *   SA.boardCue.target(opts?)       -> { x, z, role: 'board', id: 'station-board' } | null: the floor spot in front of the board where the kid
- *                                      stands to use it (the compass arrow points here; it hides once the kid is there, then the glow remains).
- *   SA.boardCue.state(opts?)        -> { active, target, glow, icon } glow 0..1 (a slow pulse; stronger just after ping()); icon '📋' while active.
- *   SA.boardCue.glow(nowMs?)        -> 0..1 soft pulse of the board (base 0.35..0.75; a ping adds up to 1 for PING_S seconds)
- *   SA.boardCue.ping(nowMs?)        the scientist was used: the board glow beats strongly for PING_S seconds
- *   SA.boardCue.isClose(player, opts?) -> true when the player is within AUTO_REACH of the board (the scientist then opens it straight away)
- *   SA.boardCue.scientistMark(opts?) -> { show, icon, lift } AS-0715: the small bobbing "!" over the scientist. show only while active() (a
- *                                      mission waits to be started); no text. lift = metres it bobs (opts.now in ms for tests).
- * The views: ui/compass-view.js (arrow, falls back to this target when no mission step has one), render/station-board.js (glow + floating 📋)
- * and render/scientist-cue.js (the "!" over the scientist).
+ *   SA.missionCue.active(opts?)       -> true while NO mission is active, a mission is still left to start (SA.missions.next()) and the
+ *                                        missions card is closed. opts: { missions?, station? } (tests inject stubs). Goes false the moment
+ *                                        a mission starts, so every cue below disappears with it.
+ *   SA.missionCue.target(opts?)       -> { x, z, role: 'scientist', id: 'scientist' } | null: her post (the compass arrow and the first-play
+ *                                        ground path point here; the arrow hides when the kid is near it).  opts.npc replaces SA.npc.
+ *   SA.missionCue.scientistMark(opts?) -> { show, icon, lift } AS-0715: the small bobbing "!" over the scientist. show only while active() (a
+ *                                        mission waits to be started); no text. lift = metres it bobs (opts.now in ms for tests).
+ *   SA.missionCue.ICON '📋' (the badge on the big first-play arrow)
+ * The views: ui/compass-view.js (arrow, falls back to this target when no mission step has one) and render/scientist-cue.js (the "!").
  */
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var STAND = 2.0, AUTO_REACH = 6, PING_S = 6, ICON = '📋';
-  var pingAt = -Infinity;
+  var ICON = '📋';
 
   function now(t) { return typeof t === 'number' && isFinite(t) ? t : Date.now(); }
 
   function active(o) {
     var m = (o && o.missions) || SA.missions, st = (o && o.station) || SA.station;
     try {
-      if (!st || !st.layout || !st.layout().board) return false;
-      if (st.isOpen && st.isOpen()) return false;
+      if (st && st.isOpen && st.isOpen()) return false;
       if (!m || !m.active || !m.next) return false;
       if (m.active()) return false;
       return !!m.next();
     } catch (e) { return false; }
   }
 
-  function board(o) { var st = (o && o.station) || SA.station; try { return st.layout().board; } catch (e) { return null; } }
-
   function target(o) {
-    var B = board(o);
-    if (!B) return null;
-    var f = B.facing || { x: 0, z: -1 };
-    return { x: B.x + f.x * STAND, z: B.z + f.z * STAND, role: 'board', id: 'station-board' };
+    var npc = (o && o.npc) || SA.npc, p = null;
+    try { p = npc && npc.scientist ? npc.scientist() : null; } catch (e) { p = null; }
+    return p && isFinite(p.x) && isFinite(p.z) ? { x: p.x, z: p.z, role: 'scientist', id: 'scientist' } : null;
   }
 
-  function glow(t) {
-    var ms = now(t), base = 0.55 + 0.2 * Math.sin(ms / 1000 * 3);
-    var since = (ms - pingAt) / 1000;
-    if (since >= 0 && since < PING_S) return Math.min(1, base + 0.45 * Math.abs(Math.sin(since * Math.PI * 1.5)) + 0.2);
-    return base;
-  }
-
-  function ping(t) { pingAt = now(t); }
-
-  function state(o) {
-    var on = active(o);
-    return { active: on, target: on ? target(o) : null, glow: on ? glow(o && o.now) : 0, icon: on ? ICON : '' };
-  }
-
-  // AS-0715: the scientist is the mission board, so she wears the cue: a "!" while a mission waits, nothing otherwise.
   function scientistMark(o) {
     var on = active(o);
     return { show: on, icon: on ? '!' : '', lift: on ? 0.1 * Math.sin(now(o && o.now) / 1000 * 3.5) : 0 };
   }
 
-  function isClose(player, o) {
-    var B = board(o);
-    if (!B || !player || !isFinite(player.x) || !isFinite(player.z)) return false;
-    return Math.hypot(player.x - B.x, player.z - B.z) <= AUTO_REACH;
-  }
-
-  SA.boardCue = { active: active, target: target, state: state, glow: glow, ping: ping, scientistMark: scientistMark, isClose: isClose, STAND: STAND, AUTO_REACH: AUTO_REACH, PING_S: PING_S, ICON: ICON };
+  SA.missionCue = { active: active, target: target, scientistMark: scientistMark, ICON: ICON };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -38079,7 +37968,7 @@
 /* SA.guide (AS-0661): the gentle "what do I do next?" guide for a new session (pure, no THREE, no DOM; unit-tested in node:vm).
  * For the first minute of a session, and for a short while after each finished task, it picks the NEAREST animal that needs help as a
  * target for the HUD compass arrow (role 'help', a 🐾 badge on the arrow) and says one short Spanish phrase with its voice clip, once.
- * With no open need in range it offers nothing, so the arrow falls back to the Misiones board cue (SA.boardCue) as before. No timers
+ * With no open need in range it offers nothing, so the arrow falls back to the scientist cue (SA.missionCue) as before. No timers
  * that fail anything, no punishment, no text beyond the one phrase (the view toasts it and speaks it).
  *
  *   var g = SA.guide.create({ track? })
@@ -38091,12 +37980,12 @@
  *       target { x, z, role: 'help', id: 'need:<instance>', animalId } | null; it keeps the same animal until another is clearly nearer.
  *       speak  true on the frame the guide points at a new animal (at most once per SPEAK_GAP_S): say `key` and show `es`.
  *   SA.guide.KEY 'phrase:ayudaanimales' ("¡Ayuda a los animales!", 4 words, has a voice clip); SA.guide.ICON '🐾'
- * AS-0675: with no open need in range but `input.board` true (SA.boardCue.active(): no mission running and one left to start), the guide
+ * AS-0675: with no open need in range but `input.board` true (SA.missionCue.active(): no mission running and one left to start), the guide
  * still speaks, once per window, BOARD_KEY "Elige una misión en la estación" (5 words, has a clip) and returns { active, board: true, target: null }:
- * the compass arrow already points at the Misiones board (SA.boardCue), so the next round is offered at once after a round, with no menu.
+ * the compass arrow already points at the scientist (SA.missionCue), so the next round is offered at once after a round, with no menu.
  * AS-0684 (first-play goal): input.fresh (nothing finished yet, no mission started) keeps the board guide on past FIRST_S until a mission
  * starts (busy / board false), prefers the board over far animals once the window is over, and sets out.fresh + out.path ({ x, z, role }:
- * the animal or input.boardTarget) so the view draws pulsing ground arrows (SA.guide.path) and a bigger compass arrow. input.said = the
+ * the animal or input.boardTarget = the scientist's post) so the view draws pulsing ground arrows (SA.guide.path) and a bigger compass arrow. input.said = the
  * vocab key the start card just spoke: the first board phrase is then not spoken twice.
  * SA.guide.path(player, target, t) -> [{ x, z, yaw, alpha, scale }]: ground arrow markers every STEP m from the player toward the target,
  * a light wave running along them; none within NEAR_STOP m of it (the board's own glow takes over there).
@@ -38176,7 +38065,7 @@
           if (!(input && input.board)) { if (boardSaid) boardSaid = false; return out; }
           out.active = true; out.board = true; out.key = BOARD_KEY; out.es = boardPhrase();
           var bt = input.boardTarget;
-          if (fresh) { out.fresh = true; out.path = bt && finite(bt.x) && finite(bt.z) ? { x: bt.x, z: bt.z, role: 'board' } : null; }
+          if (fresh) { out.fresh = true; out.path = bt && finite(bt.x) && finite(bt.z) ? { x: bt.x, z: bt.z, role: 'scientist' } : null; }
           if (!boardSaid) {                                // once per window: the first minute, and again after each finished round
             boardSaid = true; pointedId = null;
             if (kind === 'first' && input.said === BOARD_KEY) spokenAt = clock;   // the start card just said it: not twice
@@ -38583,8 +38472,8 @@
         } catch (e) { target = null; }
         // AS-0661: the first minute (and just after a finished task): the arrow points at the nearest animal that needs help (SA.guide), 🐾 on it.
         if (!target && !o.faint && typeof o.guide === 'function') { try { target = o.guide(); } catch (e) { target = null; } }
-        // AS-0636: no mission running and one left to start -> the arrow points at the Misiones board (SA.boardCue; gone once a mission starts).
-        if (!target && !o.faint) { try { if (SA.boardCue && SA.boardCue.active()) target = SA.boardCue.target(); } catch (e) { target = null; } }
+        // AS-0636/AS-0716: no mission running and one left to start -> the arrow points at the scientist (SA.missionCue; gone once a mission starts).
+        if (!target && !o.faint) { try { if (SA.missionCue && SA.missionCue.active()) target = SA.missionCue.target(); } catch (e) { target = null; } }
         // AS-0638: nothing else to point at and the player is far from the station -> the arrow points home, with a 🏠 badge (SA.homeCue).
         if (!target && !o.faint) { try { if (SA.homeCue) target = SA.homeCue.target(o.rig.getPlayer()); } catch (e) { target = null; } }
         var res = tracker.update(dt, { target: target, player: o.rig.getPlayer(), cam: o.rig.getState(), aspect: o.camera && o.camera.aspect });
@@ -38602,7 +38491,7 @@
         el.style.transform = 'rotate(' + (-res.angle) + 'rad) scale(' + (res.scale * pulse * (big ? 1.35 : 1)).toFixed(3) + ')';
         el.style.display = 'block';
         shown = true;
-        var icon = target && target.role === 'home' ? (SA.homeCue ? SA.homeCue.ICON : '🏠') : target && target.role === 'help' ? (SA.guide ? SA.guide.ICON : '🐾') : big && target && target.role === 'board' && SA.boardCue ? SA.boardCue.ICON : '';
+        var icon = target && target.role === 'home' ? (SA.homeCue ? SA.homeCue.ICON : '🏠') : target && target.role === 'help' ? (SA.guide ? SA.guide.ICON : '🐾') : big && target && target.role === 'scientist' && SA.missionCue ? SA.missionCue.ICON : '';
         var home = !!icon;
         if (home) {
           if (!badge) makeBadge();
@@ -43623,7 +43512,7 @@
     var canopyTrees = trees.concat(SA.junglePlan && SA.junglePlan.canopyTrees ? SA.junglePlan.canopyTrees() : []);
     var pickups = SA.render.createPickups && SA.pickups ? SA.render.createPickups(THREE, { getPlayer: rig.getPlayer, trees: canopyTrees, avoid: avoid, seed: 80, container: container }) : null;
     if (pickups) scene.add(pickups.group);
-    // Use targets of the station area: the missions board inside (AS-0211) and the scientist (AS-0204), stable lists. The doorway is none.
+    // Use targets of the station area: the boards inside and the scientist (AS-0204, she opens the mission list), stable lists. The doorway is none.
     var boardTargets = SA.station && SA.station.boardTargets ? SA.station.boardTargets() : [];
     var npcTargets = scientist && SA.npc.useTargets ? SA.npc.useTargets() : [];
     // The "Mis fotos" poster's Use (AS-0439): open the existing photo album, once (a second press while it is open does nothing).
@@ -43656,7 +43545,7 @@
     // The one Space key: acts on the single chosen target (aim part > tree/pickup in reach), see game/space-use.js.
     var spaceUse = SA.spaceUse ? SA.spaceUse.create({ getPlayer: rig.getPlayer, trees: function () { return climbables; }, picking: picking, rig: rig,
       pickups: pickups ? pickups.world : null, collect: pickups ? pickups.collectSpot : function () { return null; },
-      // The missions board in the station (AS-0211) is a Use target: E / Enter opens the missions via the station hook (and closes it again).
+      // The station's boards are Use targets: E / Enter opens each one (the Insignias board via the station hook).
       // The porch scientist (AS-0204) is an 'npc' Use target: E / Enter talks to her.
       boards: function () { return boardTargets; },
       // The waiting lost baby of a story mission (AS-0234) is one more npc target: E / Enter uses it to find it.
@@ -43688,14 +43577,10 @@
         if (npc && npc.id === 'baby') return !SA.picking.isPaused() && !!SA.missionBaby && SA.missionBaby.use();
         return !SA.picking.isPaused() && SA.npc.talk('use');
       }, root: root }) : null;
-    // Tapping or clicking the board does the same (an invisible pick volume in its group); a tap on the
-    // scientist's pick volume talks to her, and wins where the two volumes overlap.
+    // Tapping or clicking a board (an invisible pick volume in its group) does the same as Use; a tap on the
+    // scientist's pick volume talks to her (she opens the mission list), and wins where the two volumes overlap.
     var scientistTap = scientist && SA.render.createScientistTap && SA.npc ? SA.render.createScientistTap(THREE, { canvas: renderer.domElement,
       camera: camera, node: scientist.group, getPlayer: rig.getPlayer, hitsAnimal: function (x, y) { return !!picking.pickAt(x, y); } }) : null;
-    if (station && station.userData.board && SA.render.createStationBoardTap && SA.station && SA.station.canTapBoard) {
-      SA.render.createStationBoardTap(THREE, { canvas: renderer.domElement, camera: camera, node: station.userData.board.group,
-        getPlayer: rig.getPlayer, hitsAnimal: function (x, y) { return !!picking.pickAt(x, y) || !!(scientistTap && scientistTap.hits(x, y)); } });
-    }
     // A tap on the bed sleeps until morning (AS-0170).
     if (station && station.userData.night && SA.render.createStationBoardTap && SA.station && SA.station.bedTarget) {
       SA.render.createStationBoardTap(THREE, { canvas: renderer.domElement, camera: camera, node: station.userData.night.group,
@@ -43775,7 +43660,6 @@
       if (kind === 'board' && ref && ref.id === 'station-grownup') return station && station.userData && station.userData.grownupPoster ? station.userData.grownupPoster.group : null;
       if (kind === 'board' && ref && ref.id === 'station-vistos') return station && station.userData && station.userData.vistosPoster ? station.userData.vistosPoster.group : null;
       if (kind === 'board' && ref && ref.id === 'station-badges') return station && station.userData && station.userData.badgesBoard ? station.userData.badgesBoard.group : null;
-      if (kind === 'board') return station && station.userData && station.userData.board ? station.userData.board.group : null;
       return kind === 'pickup' && pickups ? pickups.nodeFor(ref) : null;
     } }) : null;
     // The filling ring round a trunk while the player pushes into it (AS-0157, SA.climb.autoStep).
@@ -43958,7 +43842,7 @@
       missionGroups: function () { return [missionAnimals, missionHatch, missionNest, missionPantry].filter(function (m) { return m && m.group; }).map(function (m) { return m.group; }); },
       // AS-0363: extra things the album picture's crop must include (the race medal hanging over the player).
       photoExtras: function () { var m = missionRace && missionRace.medalNode ? missionRace.medalNode() : null; return m ? [m] : []; },
-      render: function (dt) { if (station && station.userData.board) station.userData.board.update(); if (station && station.userData.badgesBoard) station.userData.badgesBoard.update(); if (station && station.userData.photoBoard) station.userData.photoBoard.update(photoBoardActive()); if (station && station.userData.fotosPoster) station.userData.fotosPoster.update(rig.getPlayer()); if (station && station.userData.vistosPoster) station.userData.vistosPoster.update(rig.getPlayer()); if (station && station.userData.amigosBoard) station.userData.amigosBoard.update(); if (station && station.userData.grownupPoster) station.userData.grownupPoster.update(); rig.update(dt); if (station && station.userData.wallFade) { try { station.userData.wallFade.update(dt, rig.getPlayer(), camera); } catch (e) { station.userData.wallFade = null; if (root.SAT && root.SAT.error) root.SAT.error('wallFade.update', e); } } if (wadeRipple) wadeRipple.update(dt); avatar.update(dt, rig.getPlayer()); cullScientist(); if (scientist) scientist.update(dt, rig.getPlayer()); if (handItem) handItem.update(); if (pickups) pickups.update(dt); picking.update(dt); if (careAvoid) { try { careAvoid.update(); } catch (e) { careAvoid = null; if (root.SAT && root.SAT.error) root.SAT.error('careAvoid.update', e); } } if (spaceUse) spaceUse.update(); if (props.frontGhost) { try { props.frontGhost(rig.getPlayer()); } catch (e) { props.frontGhost = null; if (root.SAT && root.SAT.error) root.SAT.error('props.frontGhost', e); } } if (outline) outline.update(dt); if (autoRing) autoRing.update(dt); if (reachCue) reachCue.update(dt); if (clickFx) clickFx.update(dt); if (farCue) { try { farCue.update(dt); } catch (e) { farCue = null; if (root.SAT && root.SAT.error) root.SAT.error('farCue.update', e); } } treeTap.update(dt); ambient.update(dt); if (missionAnimals) { try { missionAnimals.update(dt); } catch (e) { missionAnimals = null; if (root.SAT && root.SAT.error) root.SAT.error('missionSpawn.update', e); } } if (missionCarry) { try { missionCarry.update(dt, rig.getPlayer()); } catch (e) { missionCarry = null; if (root.SAT && root.SAT.error) root.SAT.error('missionCarry.update', e); } } if (missionHatch) { try { missionHatch.update(dt); } catch (e) { missionHatch = null; if (root.SAT && root.SAT.error) root.SAT.error('missionHatch.update', e); } } if (missionLog) { try { missionLog.update(dt); } catch (e) { missionLog = null; if (root.SAT && root.SAT.error) root.SAT.error('missionLog.update', e); } } if (missionBananas) { try { missionBananas.update(dt); } catch (e) { missionBananas = null; if (root.SAT && root.SAT.error) root.SAT.error('missionBananas.update', e); } } if (missionGather) { try { missionGather.update(dt); } catch (e) { missionGather = null; if (root.SAT && root.SAT.error) root.SAT.error('missionGather.update', e); } } if (missionFriends) { try { missionFriends.update(dt); } catch (e) { missionFriends = null; if (root.SAT && root.SAT.error) root.SAT.error('missionFriends.update', e); } } if (missionParty) { try { missionParty.update(dt); } catch (e) { missionParty = null; if (root.SAT && root.SAT.error) root.SAT.error('missionParty.update', e); } } if (missionDoctor) { try { missionDoctor.update(dt, rig.getPlayer()); } catch (e) { missionDoctor = null; if (root.SAT && root.SAT.error) root.SAT.error('missionDoctor.update', e); } } if (missionNest) { try { missionNest.update(dt); } catch (e) { missionNest = null; if (root.SAT && root.SAT.error) root.SAT.error('missionNest.update', e); } } if (missionPantry) { try { missionPantry.update(dt); } catch (e) { missionPantry = null; if (root.SAT && root.SAT.error) root.SAT.error('missionPantry.update', e); } } if (missionHome) { try { missionHome.update(dt); } catch (e) { missionHome = null; if (root.SAT && root.SAT.error) root.SAT.error('missionHome.update', e); } } if (missionRace) { try { missionRace.update(dt); } catch (e) { missionRace = null; if (root.SAT && root.SAT.error) root.SAT.error('missionRace.update', e); } } if (missionLetter) { try { missionLetter.update(dt); } catch (e) { missionLetter = null; if (root.SAT && root.SAT.error) root.SAT.error('missionLetter.update', e); } } if (missionTrail) { try { missionTrail.update(dt); } catch (e) { missionTrail = null; if (root.SAT && root.SAT.error) root.SAT.error('missionTrail.update', e); } } if (friend) { try { friend.update(dt); } catch (e) { friend = null; if (root.SAT && root.SAT.error) root.SAT.error('friend.update', e); } } if (friendTwin) { try { friendTwin.update(); } catch (e) { friendTwin = null; if (root.SAT && root.SAT.error) root.SAT.error('friendTwin.update', e); } } if (treetop) treetop.update(dt); fx.update(dt); careFx.update(dt); if (partHintFx) { try { partHintFx.update(dt); } catch (e) { partHintFx = null; if (root.SAT && root.SAT.error) root.SAT.error('partHintFx.update', e); } } if (stuckFx) { try { stuckFx.update(dt); } catch (e) { stuckFx = null; if (root.SAT && root.SAT.error) root.SAT.error('stuckFx.update', e); } }if (shineFx) { try { shineFx.update(dt); } catch (e) { shineFx = null; if (root.SAT && root.SAT.error) root.SAT.error('shineFx.update', e); } } if (shineSparkles) { try { shineSparkles.update(dt); } catch (e) { shineSparkles = null; if (root.SAT && root.SAT.error) root.SAT.error('shineSparkles.update', e); } } if (biomeGlow) biomeGlow.update(dt); if (daynightView) { try { daynightView.update(dt); } catch (e) { daynightView = null; if (root.SAT && root.SAT.error) root.SAT.error('daynight.update', e); } } if (sunShadow) sunShadow.update(); if (decor.userData.update) { try { decor.userData.update(dt); } catch (e) { decor.userData.update = null; if (root.SAT && root.SAT.error) root.SAT.error('decor.update', e); } } if (world.userData.update) world.userData.update(dt); if (ropeBridge) { try { ropeBridge.update(dt, rig.getPlayer()); } catch (e) { ropeBridge = null; if (root.SAT && root.SAT.error) root.SAT.error('ropeBridge.update', e); } } if (waterfall) { try { waterfall.update(dt); } catch (e) { waterfall = null; if (root.SAT && root.SAT.error) root.SAT.error('waterfall.update', e); } } if (jungleFall) { try { jungleFall.update(dt); } catch (e) { jungleFall = null; if (root.SAT && root.SAT.error) root.SAT.error('jungleWaterfall.update', e); } } if (grotto) { try { grotto.update(dt, rig.getPlayer()); } catch (e) { grotto = null; if (root.SAT && root.SAT.error) root.SAT.error('grotto.update', e); } } if (undergrowth) undergrowth.update(dt); if (clearings) clearings.update(dt);if (groundCover) { try { groundCover.update(dt); } catch (e) { groundCover = null; if (root.SAT && root.SAT.error) root.SAT.error('groundCover.update', e); } } if (taskRing) { try { taskRing.update(dt, stageApi.getTask ? stageApi.getTask() : null); } catch (e) { taskRing = null; if (root.SAT && root.SAT.error) root.SAT.error('taskRing.update', e); } } if (needIcons) { try { needIcons.update(dt, stageApi.getNeeds ? stageApi.getNeeds() : null); } catch (e) { needIcons = null; if (root.SAT && root.SAT.error) root.SAT.error('needIcons.update', e); } } if (needHelpBubble) { try { needHelpBubble.update(dt, rig.getPlayer(), stageApi.getNeeds ? stageApi.getNeeds() : null); } catch (e) { needHelpBubble = null; if (root.SAT && root.SAT.error) root.SAT.error('needHelpBubble.update', e); } } if (nameLabels) { try { nameLabels.update(dt, rig.getPlayer()); } catch (e) { nameLabels = null; if (root.SAT && root.SAT.error) root.SAT.error('nameLabels.update', e); } } if (sleepFx) { try { sleepFx.update(dt); } catch (e) { sleepFx = null; if (root.SAT && root.SAT.error) root.SAT.error('sleepFx.update', e); } } if (skyView && skyView.active()) { try { skyView.render(); } catch (e) { skyView = null; if (root.SAT && root.SAT.error) root.SAT.error('skyView.render', e); renderer.render(scene, camera); } } else renderer.render(scene, camera); },
+      render: function (dt) { if (station && station.userData.badgesBoard) station.userData.badgesBoard.update(); if (station && station.userData.photoBoard) station.userData.photoBoard.update(photoBoardActive()); if (station && station.userData.fotosPoster) station.userData.fotosPoster.update(rig.getPlayer()); if (station && station.userData.vistosPoster) station.userData.vistosPoster.update(rig.getPlayer()); if (station && station.userData.amigosBoard) station.userData.amigosBoard.update(); if (station && station.userData.grownupPoster) station.userData.grownupPoster.update(); rig.update(dt); if (station && station.userData.wallFade) { try { station.userData.wallFade.update(dt, rig.getPlayer(), camera); } catch (e) { station.userData.wallFade = null; if (root.SAT && root.SAT.error) root.SAT.error('wallFade.update', e); } } if (wadeRipple) wadeRipple.update(dt); avatar.update(dt, rig.getPlayer()); cullScientist(); if (scientist) scientist.update(dt, rig.getPlayer()); if (handItem) handItem.update(); if (pickups) pickups.update(dt); picking.update(dt); if (careAvoid) { try { careAvoid.update(); } catch (e) { careAvoid = null; if (root.SAT && root.SAT.error) root.SAT.error('careAvoid.update', e); } } if (spaceUse) spaceUse.update(); if (props.frontGhost) { try { props.frontGhost(rig.getPlayer()); } catch (e) { props.frontGhost = null; if (root.SAT && root.SAT.error) root.SAT.error('props.frontGhost', e); } } if (outline) outline.update(dt); if (autoRing) autoRing.update(dt); if (reachCue) reachCue.update(dt); if (clickFx) clickFx.update(dt); if (farCue) { try { farCue.update(dt); } catch (e) { farCue = null; if (root.SAT && root.SAT.error) root.SAT.error('farCue.update', e); } } treeTap.update(dt); ambient.update(dt); if (missionAnimals) { try { missionAnimals.update(dt); } catch (e) { missionAnimals = null; if (root.SAT && root.SAT.error) root.SAT.error('missionSpawn.update', e); } } if (missionCarry) { try { missionCarry.update(dt, rig.getPlayer()); } catch (e) { missionCarry = null; if (root.SAT && root.SAT.error) root.SAT.error('missionCarry.update', e); } } if (missionHatch) { try { missionHatch.update(dt); } catch (e) { missionHatch = null; if (root.SAT && root.SAT.error) root.SAT.error('missionHatch.update', e); } } if (missionLog) { try { missionLog.update(dt); } catch (e) { missionLog = null; if (root.SAT && root.SAT.error) root.SAT.error('missionLog.update', e); } } if (missionBananas) { try { missionBananas.update(dt); } catch (e) { missionBananas = null; if (root.SAT && root.SAT.error) root.SAT.error('missionBananas.update', e); } } if (missionGather) { try { missionGather.update(dt); } catch (e) { missionGather = null; if (root.SAT && root.SAT.error) root.SAT.error('missionGather.update', e); } } if (missionFriends) { try { missionFriends.update(dt); } catch (e) { missionFriends = null; if (root.SAT && root.SAT.error) root.SAT.error('missionFriends.update', e); } } if (missionParty) { try { missionParty.update(dt); } catch (e) { missionParty = null; if (root.SAT && root.SAT.error) root.SAT.error('missionParty.update', e); } } if (missionDoctor) { try { missionDoctor.update(dt, rig.getPlayer()); } catch (e) { missionDoctor = null; if (root.SAT && root.SAT.error) root.SAT.error('missionDoctor.update', e); } } if (missionNest) { try { missionNest.update(dt); } catch (e) { missionNest = null; if (root.SAT && root.SAT.error) root.SAT.error('missionNest.update', e); } } if (missionPantry) { try { missionPantry.update(dt); } catch (e) { missionPantry = null; if (root.SAT && root.SAT.error) root.SAT.error('missionPantry.update', e); } } if (missionHome) { try { missionHome.update(dt); } catch (e) { missionHome = null; if (root.SAT && root.SAT.error) root.SAT.error('missionHome.update', e); } } if (missionRace) { try { missionRace.update(dt); } catch (e) { missionRace = null; if (root.SAT && root.SAT.error) root.SAT.error('missionRace.update', e); } } if (missionLetter) { try { missionLetter.update(dt); } catch (e) { missionLetter = null; if (root.SAT && root.SAT.error) root.SAT.error('missionLetter.update', e); } } if (missionTrail) { try { missionTrail.update(dt); } catch (e) { missionTrail = null; if (root.SAT && root.SAT.error) root.SAT.error('missionTrail.update', e); } } if (friend) { try { friend.update(dt); } catch (e) { friend = null; if (root.SAT && root.SAT.error) root.SAT.error('friend.update', e); } } if (friendTwin) { try { friendTwin.update(); } catch (e) { friendTwin = null; if (root.SAT && root.SAT.error) root.SAT.error('friendTwin.update', e); } } if (treetop) treetop.update(dt); fx.update(dt); careFx.update(dt); if (partHintFx) { try { partHintFx.update(dt); } catch (e) { partHintFx = null; if (root.SAT && root.SAT.error) root.SAT.error('partHintFx.update', e); } } if (stuckFx) { try { stuckFx.update(dt); } catch (e) { stuckFx = null; if (root.SAT && root.SAT.error) root.SAT.error('stuckFx.update', e); } }if (shineFx) { try { shineFx.update(dt); } catch (e) { shineFx = null; if (root.SAT && root.SAT.error) root.SAT.error('shineFx.update', e); } } if (shineSparkles) { try { shineSparkles.update(dt); } catch (e) { shineSparkles = null; if (root.SAT && root.SAT.error) root.SAT.error('shineSparkles.update', e); } } if (biomeGlow) biomeGlow.update(dt); if (daynightView) { try { daynightView.update(dt); } catch (e) { daynightView = null; if (root.SAT && root.SAT.error) root.SAT.error('daynight.update', e); } } if (sunShadow) sunShadow.update(); if (decor.userData.update) { try { decor.userData.update(dt); } catch (e) { decor.userData.update = null; if (root.SAT && root.SAT.error) root.SAT.error('decor.update', e); } } if (world.userData.update) world.userData.update(dt); if (ropeBridge) { try { ropeBridge.update(dt, rig.getPlayer()); } catch (e) { ropeBridge = null; if (root.SAT && root.SAT.error) root.SAT.error('ropeBridge.update', e); } } if (waterfall) { try { waterfall.update(dt); } catch (e) { waterfall = null; if (root.SAT && root.SAT.error) root.SAT.error('waterfall.update', e); } } if (jungleFall) { try { jungleFall.update(dt); } catch (e) { jungleFall = null; if (root.SAT && root.SAT.error) root.SAT.error('jungleWaterfall.update', e); } } if (grotto) { try { grotto.update(dt, rig.getPlayer()); } catch (e) { grotto = null; if (root.SAT && root.SAT.error) root.SAT.error('grotto.update', e); } } if (undergrowth) undergrowth.update(dt); if (clearings) clearings.update(dt);if (groundCover) { try { groundCover.update(dt); } catch (e) { groundCover = null; if (root.SAT && root.SAT.error) root.SAT.error('groundCover.update', e); } } if (taskRing) { try { taskRing.update(dt, stageApi.getTask ? stageApi.getTask() : null); } catch (e) { taskRing = null; if (root.SAT && root.SAT.error) root.SAT.error('taskRing.update', e); } } if (needIcons) { try { needIcons.update(dt, stageApi.getNeeds ? stageApi.getNeeds() : null); } catch (e) { needIcons = null; if (root.SAT && root.SAT.error) root.SAT.error('needIcons.update', e); } } if (needHelpBubble) { try { needHelpBubble.update(dt, rig.getPlayer(), stageApi.getNeeds ? stageApi.getNeeds() : null); } catch (e) { needHelpBubble = null; if (root.SAT && root.SAT.error) root.SAT.error('needHelpBubble.update', e); } } if (nameLabels) { try { nameLabels.update(dt, rig.getPlayer()); } catch (e) { nameLabels = null; if (root.SAT && root.SAT.error) root.SAT.error('nameLabels.update', e); } } if (sleepFx) { try { sleepFx.update(dt); } catch (e) { sleepFx = null; if (root.SAT && root.SAT.error) root.SAT.error('sleepFx.update', e); } } if (skyView && skyView.active()) { try { skyView.render(); } catch (e) { skyView = null; if (root.SAT && root.SAT.error) root.SAT.error('skyView.render', e); renderer.render(scene, camera); } } else renderer.render(scene, camera); },
     };
     return stageApi;
   };
@@ -44740,7 +44624,7 @@
     // spoken Spanish phrase (SA.guide). It yields to a running mission, an open card and the care task itself.
     var guide = null, guideRes = null, guideSay = false, guideNeeds = [], pathView = null, pathClock = 0;
     try { if (SA.guide) guide = SA.guide.create(); } catch (e) { report('guide.start', e); }
-    // AS-0684: on a fresh save, pulsing ground arrows lead from the kid to the Misiones board (or the animal in need) until a mission starts.
+    // AS-0684: on a fresh save, pulsing ground arrows lead from the kid to the scientist (or the animal in need) until a mission starts.
     try { if (SA.render && SA.render.createGuidePath && root.THREE) pathView = SA.render.createGuidePath(root.THREE, { scene: stage.scene }); } catch (e) { report('guidePath.start', e); }
     function updateGuide(dt) {
       var list = ctl && ctl.encounterNeeds ? ctl.encounterNeeds() : [], n = 0;
@@ -44751,9 +44635,9 @@
       guideNeeds.length = n;
       var sv = SA.save.get(), busy = !!(SA.missions && SA.missions.active && SA.missions.active()) || SA.picking.isPaused() || !!(SA.station && SA.station.isOpen && SA.station.isOpen());
       var finished = ((sv.rounds && sv.rounds.completed) || 0) + ((sv.missions && sv.missions.completions) || 0);
-      var boardOn = !!(SA.boardCue && SA.boardCue.active());
+      var boardOn = !!(SA.missionCue && SA.missionCue.active());
       guideRes = guide.update(dt, { player: stage.rig.getPlayer(), needs: guideNeeds, busy: busy, board: boardOn, done: finished,
-        fresh: finished === 0, boardTarget: boardOn ? SA.boardCue.target() : null, said: null });
+        fresh: finished === 0, boardTarget: boardOn ? SA.missionCue.target() : null, said: null });
       if (pathView) { try { pathView.update(guideRes.path ?SA.guide.path(stage.rig.getPlayer(), guideRes.path, pathClock += dt) : []); } catch (e) { pathView = null; report('guidePath.update', e); } }
       if (guideRes.speak) guideSay = true;
       if (guideSay && guideRes.active && !(SA.audio && SA.audio.speaking && SA.audio.speaking())) {      // wait for a spoken line to end

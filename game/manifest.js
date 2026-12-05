@@ -324,7 +324,7 @@ globalThis.SA_MANIFEST = {
     'game/ui/envelope-fly.js',
     'game/idle-nudge.js',
     'game/compass.js',
-    'game/board-cue.js',
+    'game/mission-cue.js',
     'game/home-cue.js',
     'game/guide.js',
     'game/target-ring.js',

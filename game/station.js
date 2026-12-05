@@ -8,7 +8,6 @@
  *         roof:   { y, overhang, thickness }, dish: { x, y, z, radius }   satellite dish on the roof, antenna: { x, y, z, height }
  *         telescope: { x, y, z, radius }   Mission 12's telescope on the roof (AS-0371; solid on the roof, y = the roof surface)
  *         sign:   { text: 'Estación', icon: 'atom', x, y, z }              over the door
- *         board:  { x, y, z, width, height, depth, facing }  the "Lista de misiones" board on the back wall's inner face, facing the door (AS-0210)
  *         badgesBoard: { x, y, z, width, height, depth, facing }  the "Insignias" board on the front wall's inner face, left of the doorway, facing +z (AS-0239)
  *         photoBoard: { x, y, z, width, height, depth, facing }  the photo-proof board on the WEST wall's inner face, facing +x; width runs along z (AS-0207)
  *         bed:    { x, z, w, d, h }   the bed inside, against the east wall (AS-0170); lamp: { x, y, z } the porch lamp by the door
@@ -39,7 +38,7 @@
   // (yTop in build), so climbTarget().topY follows and wall climbing (AS-0165) reaches the new roof. Falls from the roof never hurt (SA.climb).
   // AS-0425: at least double the old length and width. OLD_* are the previous half sizes (6.4 x 5.2 between wall centre lines).
   var OLD_HALF_W = 3.2, OLD_HALF_D = 2.6, HALF_W = 7.0, HALF_D = 5.6, WALL_H = 8.7, WALL_T = 0.5, DOOR_W = 2.2, DOOR_H = 2.1;
-  var BOARD_D = 0.12;    // how far the missions board stands out from the back wall's inner face
+  var BOARD_D = 0.12;    // how far a wall board stands out from the wall's inner face
   var SPAWN_GAP = 2.6;  // spawn this far in front of the front wall's outer face
   // AS-0665: the kid spawns looking ALONG the facade (toward +x, the open pad and the selva), not at it: facing the 8.7 m wall from 2.6 m the
   // facade filled ~60% of the chase view; this way it covers < 40% and the world ahead shows (test/station-spawn-view.test.js).
@@ -94,10 +93,8 @@
       telescope: { x: cx + 2.4, y: yTop + 0.3, z: cz - 0.5, radius: 0.5 },   // AS-0371: Mission 12's roof telescope (y = the roof surface)
       sign: { text: 'Estación', icon: 'atom', x: cx, y: y0 + DOOR_H + 0.5, z: fz - t - 0.05 },
       bench: { x: cx - 2.1, z: fz - t - 0.55, w: 1.7, d: 0.55 },
-      // "Lista de misiones" board (AS-0210): on the inside face of the back wall, centred on the doorway's line so it is the first thing
-      // seen on the way in. (x, y, z) is the slab's centre; it stands `depth` out from the wall, facing the door.
-      board: { x: cx, y: y0 + 2.15, z: wz1 - t - BOARD_D / 2, width: 4.8, height: 2.9, depth: BOARD_D, facing: { x: 0, z: -1 } },
-      // "Insignias" board (AS-0239): on the inside face of the FRONT wall (opposite the missions board), in the strip left of the doorway
+      // (The "Lista de misiones" board on the back wall was removed in AS-0716: the scientist opens the mission list.)
+      // "Insignias" board (AS-0239): on the inside face of the FRONT wall, in the strip left of the doorway
       // (the window is on the right). It faces +z, into the room, so the render group is turned half a circle.
       badgesBoard: { x: cx - 4.2, y: y0 + 1.9, z: fz + t + BOARD_D / 2, width: 2.4, height: 2.2, depth: BOARD_D, facing: { x: 0, z: 1 } },
       // Photo board (AS-0207): on the inside face of the WEST wall, facing +x into the room. Its long side (width) runs along z.
@@ -120,8 +117,6 @@
   function collisionBoxes() {
     var L = layout(), out = L.walls.slice();
     L.crates.forEach(function (c) { if (!c.stacked) out.push(box(c.x - c.size / 2, c.x + c.size / 2, c.z - c.size / 2, c.z + c.size / 2, L.floorY, L.floorY + c.size)); });
-    var b = L.board;   // stands out from the wall, so it is solid too (a thin strip against the back wall)
-    out.push(box(b.x - b.width / 2, b.x + b.width / 2, b.z - b.depth / 2, b.z + b.depth / 2, b.y - b.height / 2, b.y + b.height / 2));
     var bd = L.bed;   // the bed (AS-0170): low, so a jump clears it, but it is not walked through
     out.push(box(bd.x - bd.w / 2, bd.x + bd.w / 2, bd.z - bd.d / 2, bd.z + bd.d / 2, L.floorY, L.floorY + bd.h));
     var k = L.badgesBoard;   // the Insignias board too
@@ -200,9 +195,9 @@
 
   /** Everything standing against an inner wall face, as plan rectangles (door and window are openings in the front wall). */
   function wallItems() {
-    var L = layout(), t = L.wallT / 2, d = L.door, w = L.window, B = L.board, K = L.badgesBoard, P = L.photoBoard, bd = L.bed;
+    var L = layout(), t = L.wallT / 2, d = L.door, w = L.window, K = L.badgesBoard, P = L.photoBoard, bd = L.bed;
     return [rect(d.x - d.width / 2, d.x + d.width / 2, d.z - t, d.z + t), rect(w.x - w.width / 2, w.x + w.width / 2, w.z - t, w.z + t),
-      rect(B.x - B.width / 2, B.x + B.width / 2, B.z - B.depth / 2, B.z + B.depth / 2), rect(K.x - K.width / 2, K.x + K.width / 2, K.z - K.depth / 2, K.z + K.depth / 2),
+      rect(K.x - K.width / 2, K.x + K.width / 2, K.z - K.depth / 2, K.z + K.depth / 2),
       rect(P.x - P.depth / 2, P.x + P.depth / 2, P.z - P.width / 2, P.z + P.width / 2), rect(bd.x - bd.w / 2, bd.x + bd.w / 2, bd.z - bd.d / 2, bd.z + bd.d / 2), armario().box];
   }
 

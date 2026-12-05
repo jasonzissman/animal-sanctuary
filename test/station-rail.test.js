@@ -36,7 +36,7 @@ test('it is visual only: layout, collision boxes and the climb target are unchan
   const T = SA.station.climbTarget();
   assert.equal(T.topY, L.roof.y + L.roof.thickness);
   assert.equal(T.top.solids.length, 3, 'only the dish, antenna and telescope are solid on the roof');
-  assert.equal(SA.station.collisionBoxes().length, 12);
+  assert.equal(SA.station.collisionBoxes().length, 11, '5 walls, 2 crates, the bed, Insignias, photo board and wardrobe (the missions board was removed, AS-0716)');
 });
 
 test('build() makes one box mesh per rail and post from a stub THREE', () => {

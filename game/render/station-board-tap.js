@@ -1,11 +1,10 @@
-/* SA.render.createStationBoardTap(THREE, { canvas, camera, node, getPlayer, hitsAnimal }) -> { tapAt(clientX, clientY) -> boolean }
- * A tap or click (pointerdown + pointerup without dragging) on the station's "Lista de misiones" board opens the missions
- * (SA.station.open('tap'), AS-0211). Only the board's pick volume (node = the board group from SA.render.createStationBoard, an
- * invisible enlarged box flagged userData.stationBoardPick) is raycast. An animal in front of the board wins (hitsAnimal), and taps are
- * ignored while taps are paused (SA.picking.isPaused, e.g. the album is open) or when the player is too far away
- * (SA.station.canTapBoard). The door frame has no tap volume. Thin: the rules live in game/station-board.js.
- * The bed (AS-0170) is one more instance with opts.act (called instead of opening the card).
- * The Insignias board (AS-0239) uses a second instance with opts.target = SA.station.badgesTarget() and opts.source = 'badges'.
+/* SA.render.createStationBoardTap(THREE, { canvas, camera, node, getPlayer, hitsAnimal, target, source?, act? }) -> { tapAt(clientX, clientY) -> boolean }
+ * A tap or click (pointerdown + pointerup without dragging) on one of the station's boards opens it. Only the board's pick volume
+ * (node = the board group, an invisible enlarged box flagged userData.stationBoardPick) is raycast. An animal in front of the board wins
+ * (hitsAnimal), and taps are ignored while taps are paused (SA.picking.isPaused, e.g. the album is open) or when the player is too far away
+ * (SA.station.canTapBoard(player, opts.target)). The door frame has no tap volume. Thin: the rules live in game/station-board.js.
+ * The bed (AS-0170) is one instance with opts.act (called instead of opening the card).
+ * The Insignias board (AS-0239) uses opts.target = SA.station.badgesTarget() and opts.source = 'badges'. (The missions board is gone, AS-0716.)
  */
 (function (root) {
   'use strict';

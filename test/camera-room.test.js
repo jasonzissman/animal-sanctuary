@@ -51,7 +51,7 @@ const spots = {
   centre: { x: L.cx, z: L.cz },
   'corner back-west': { x: R.x0 + inset, z: R.z1 - inset }, 'corner back-east': { x: R.x1 - inset, z: R.z1 - inset },
   'corner front-west': { x: R.x0 + inset, z: R.z0 + inset }, 'corner front-east': { x: R.x1 - inset, z: R.z0 + inset },
-  'missions board': { x: L.board.x, z: L.board.z - 1.5 }, 'insignias board': { x: L.badgesBoard.x, z: L.badgesBoard.z + 1.5 },
+  'back wall': { x: L.cx, z: R.z1 - 1.5 }, 'insignias board': { x: L.badgesBoard.x, z: L.badgesBoard.z + 1.5 },
   'photo board': { x: L.photoBoard.x + 1.5, z: L.photoBoard.z }, bed: { x: L.bed.x - 1.2, z: L.bed.z },
   armario: S.spots().find((s) => s.id === 'armario').stand, 'inside the door': { x: L.door.x, z: R.z0 + 0.6 },
 };
@@ -79,14 +79,14 @@ test('walking in through the doorway: the camera is never inside the front wall,
   }
 });
 
-test('AS-0670: just inside the door the missions board is on screen and the view is level, not a top-down shot of hair', () => {
-  const board = { x: L.board.x, y: L.board.y, z: L.board.z };
+test('AS-0670: just inside the door the back of the room is on screen and the view is level, not a top-down shot of hair', () => {
+  const board = { x: L.cx, y: L.floorY + 2.1, z: R.z1 - 0.2 };   // the back wall's middle (the missions board hung here until AS-0716)
   for (const dz of [0.2, 0.6, 1.2, 2]) {
     const p = { x: L.door.x, z: R.z0 + dz, y: L.floorY, heading: 0 }, v = view(p);
     assert.ok(C.inRoom(p, R) && v.k > 0.9, `dz ${dz}: the camera keeps (nearly) its full distance behind them, k=${v.k}`);
     assert.ok(v.eye.z < frontOuter, `dz ${dz}: the camera sits out the door`);
     assert.ok(dipDeg(v) < 20, `dz ${dz}: view dips ${dipDeg(v).toFixed(1)} deg, not steeply top-down`);
-    assert.ok(onScreen(project(v, board)), `dz ${dz}: the missions board centre is on screen ${JSON.stringify(project(v, board))}`);
+    assert.ok(onScreen(project(v, board)), `dz ${dz}: the back wall's middle is on screen ${JSON.stringify(project(v, board))}`);
     for (const [name, dy] of [['feet', 0.05], ['torso', AVATAR_H * 0.55], ['head', AVATAR_H]]) {
       assert.ok(onScreen(project(v, { x: p.x, y: L.floorY + dy, z: p.z })), `dz ${dz}: the avatar's ${name} is on screen`);
     }

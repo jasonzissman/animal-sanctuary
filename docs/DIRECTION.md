@@ -200,16 +200,17 @@ current; when your change sets or changes something future tickets must follow, 
   `obstacles()` (those boxes as circle chains, appended to the player's obstacle list in scene.js), `spawn()` (what `SA.player.spawn()`
   returns when the module is loaded) and `inFootprint()` (decor and animal placement keep out). `game/render/station.js` builds the model
   from flat primitives (the sign letters are boxes, no textures; the block font is shared in `render/block-text.js`). Later slices put the scientist and briefing in/at the station.
-  **"Lista de misiones" board (AS-0210, slice 1 of AS-0205):** `layout().board` sits on the back wall's inner face facing the door (it is in `collisionBoxes()`);
-  `render/station-board.js` builds it (frame, title, scribbles, doodles) and `update()` swaps the title to "Mission list" when the English scaffold is on.
-  **The board is the missions entry point (AS-0211, slice 2 of AS-0205; it replaces the AS-0146 door target).** The door frame is no
-  Use target, glows nothing and has no tap volume: walking through the doorway just enters. `game/station-board.js` adds
-  `SA.station.boardTarget()/boardTargets()` (the board's centre from `layout().board`, reach `BOARD_REACH` 3.0, i.e. the back half of the
-  room) and `canTapBoard(player)`, plus the menu hook (unchanged): `SA.station.open(source)` / `close()` / `toggle()` / `isOpen()` /
+  **The "Lista de misiones" board is GONE (AS-0716, slice 4/4 of AS-0699):** there is no `layout().board`, no `boardTarget()`, no board mesh, no board tap and no
+  `game/board-cue.js`; the back wall holds only posters and the wardrobe. The scientist opens the mission list (AS-0713). The old text below about the board
+  (AS-0210/AS-0211) is history; what survives is the board *pattern* used by the other boards. `SA.missionCue` (`game/mission-cue.js`, replaces `SA.boardCue`) keeps
+  only the "a mission waits" rule (`active()`), the "!" mark (`scientistMark()`) and `target()` = the scientist's post (the compass arrow and the first-play ground path point at her).
+  **Board pattern (AS-0211, slice 2 of AS-0205; it replaced the AS-0146 door target).** The door frame is no
+  Use target, glows nothing and has no tap volume: walking through the doorway just enters. `game/station-board.js` has
+  `SA.station.boardTargets()` (the other boards, stable list, reach `BOARD_REACH` 3.0) and `canTapBoard(player, target)` (false without a target), plus the menu hook: `SA.station.open(source)` / `close()` / `toggle()` / `isOpen()` /
   `onOpen(fn)` / `onClose(fn)` (`SAT.track('station.open', { source: 'board' | 'tap' })` once per opening). `SA.spaceTarget` takes `boards`
   (kind `'board'`, scored like trees and pickups, so it hands off by proximity and facing) and `npcs` (kind `'npc'`, the scientist);
   `SA.spaceUse` calls `openBoard(board)` (scene.js: `SA.station.toggle('board')`) or `talk(npc)` on E / Enter (Space jumps, it never
-  opens it); the board group (`station.userData.board.group`) is what the one outline glows; `render/station-board-tap.js` raycasts the
+  opens it); the board group (`station.userData.<board>.group`) is what the one outline glows; `render/station-board-tap.js` raycasts the
   board's invisible pick volume (`userData.stationBoardPick`) so a tap/click on it calls `SA.station.open('tap')` too. `ui/station-menu-view.js` is only a
   card shell (✕ plus an optional small title on the ✕ row via `setTitle`: "Misiones" / "Insignias"; no ⚛️ or "La estación", AS-0444); the customizer (AS-0144) attaches via `SA.station.onOpen` and renders into the view's `body`.
   **Insignias board (AS-0239, slice 1 of AS-0219):** a second board on the FRONT wall's inner face, left of the doorway, opposite the
@@ -217,7 +218,7 @@ current; when your change sets or changes something future tickets must follow, 
   'board', source: 'badges' }`) joins `boardTargets()`; the chooser, the outline (scene.js `nodeFor`) and `render/station-board-tap.js` (a second
   instance with `target` + `source: 'badges'`) treat it like the missions board, but it opens the card with source `'badges'`
   (`SAT.track('station.open', { source: 'badges' })`; `SA.station.openSource()` says which board opened the card). The model is
-  `SA.render.createStationBoard(THREE, { key: 'badgesBoard', badges: true, titles })`: "Insignias" ("Badges" with English on) and medal doodles.
+  `SA.render.createStationBoard(THREE, { id })` (now Insignias only): "Insignias" ("Badges" with English on) and medal doodles.
   The pure `SA.badgesBoard.rows()` (`badges-board.js`) maps `SA.badges.progress()` to `{ id, icon, name, have, need, earned, text }` (`text` =
   `n/m` or ✅); `ui/badges-board-view.js` draws icon + name + text rows into the same station `body` and shows only for source `'badges'`
   (the missions view hides itself for that source). **Card polish (AS-0240, slice 2):** rows also carry `es`, `goal`, `say`, `fraction`
@@ -243,7 +244,7 @@ current; when your change sets or changes something future tickets must follow, 
   **No startup greeting (AS-0715, slice 3/4 of AS-0699; replaces the AS-0213 greeting card and the AS-0202 first-run intro):** nothing is shown or
   spoken by a dialog when the game starts, on a new game or on load: the kid starts in front of the station beside the scientist (her post is
   `SA.station.layout().scientist`, 1.7 m from the spawn, outside the front wall). `SA.greeting`, `ui/greeting-view.js` and their tests are gone.
-  A small bobbing yellow "!" over her head (`render/scientist-cue.js`, rule `SA.boardCue.scientistMark()`) shows only while a mission waits (no mission
+  A small bobbing yellow "!" over her head (`render/scientist-cue.js`, rule `SA.missionCue.scientistMark()`) shows only while a mission waits (no mission
   running, one left to start, list closed); no text. First-play guidance (`SA.guide`) still speaks `phrase:eligemision` once and points at the station.
   `SA.scientistTalk` and its vocab keys are now unused (to be retired in a later slice). Old text: the long intro that started Mission 1 by itself is retired (`SA.introDialogue`, `intro-view.js`, `data/intro.js` are gone).
   No mission starts by itself: missions are chosen at the board. A fresh save still has la cámara (the starting kit). `introSeen` in

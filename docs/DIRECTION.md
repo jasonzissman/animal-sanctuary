@@ -253,12 +253,10 @@ current; when your change sets or changes something future tickets must follow, 
   (mission 1 on a fresh save) and runs its intro; returns `{ ok, id }` or `{ ok:false, reason:'busy'|'none'|'no-board' }`.
   **Using the scientist (AS-0204, slice 3/3 of AS-0142):** E / Enter (she is a target in `SA.spaceUse`'s `npcs` list, kind `'npc'`,
   `SA.npc.useTarget()`) or a tap on her invisible pick volume (`userData.scientist`, `render/scientist-tap.js`) calls `SA.npc.talk(source)`.
-  `ui/scientist-view.js` shows a card and speaks it: the one-line mission "¡Ayuda a los animales!" (AS-0639, `phrase:ayudaanimales`, with a big 🐾 above it: the ONLY icon these cards draw), then the current
-  mission title and the step it is on, or "Elige una misión en la estación" when none runs. **One shared, icon-free message
-  (AS-0227):** the text comes from the pure `SA.scientistTalk.reminder()` (`scientist-talk.js`, step kinds -> vocab key); both this
-  card and the startup greeting render exactly those lines as plain text, with no emoji icon rows (only 🔊 and ✕; AS-0639: plus the
-  intro line's 🐾). `icon` stays in the line data for other users (board cards), but these two cards draw it only for the `general` line. 🔊 replays it, ✕ closes it (the old 💬
-  "replay the intro" button went away with the intro, AS-0213). She never starts a mission: missions start only at the Misiones board.
+  **The scientist IS the mission board (AS-0699 slice 1, AS-0713):** `ui/scientist-view.js` no longer has a talk/reminder card. Talking to her calls
+  `SA.station.open('scientist')`, which opens the existing mission list (`ui/missions-board-view.js`, rows from `SA.missionsBoard.cards`), plays a pop and
+  says `phrase:eligemision`, and tracks `mission.list.open { from: 'scientist' }`. She never starts a mission herself (the list does). The station board
+  still works for now; later slices remove it and the startup greeting (`SA.scientistTalk.reminder()` still feeds the greeting until then).
 - **Climb anything too steep to walk (AS-0163 to AS-0165).** Trees, mountain peaks and the station all climb the same way:
   face it -> outline -> E/Enter, or push forward 0.6 s. Tops are flat enough to stand and turn (peaks: a 2-3 unit summit);
   walk or jump off the edge to drop down safely. Climb targets are data; anything new that is too steep joins them.

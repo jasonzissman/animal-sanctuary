@@ -4,7 +4,7 @@ import { loadGame } from './helpers/vm.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/save.js',
   'game/data/vocab.js', 'game/data/foods.js', 'game/data/items.js', 'game/inventory.js', 'game/map.js', 'game/station.js', 'game/npc.js',
-  'game/data/missions.js', 'game/missions.js', 'game/scientist-talk.js', 'game/ui/scientist-view.js'];
+  'game/data/missions.js', 'game/missions.js', 'game/scientist-talk.js'];
 const KEY = 'santuario_save_v1';
 
 function fakeStorage(initial = {}) {
@@ -192,103 +192,17 @@ test('the scientist is a Use target near her post, tappable from a generous rang
   assert.equal(SA.npc.onTalk(null)(), undefined);
 });
 
-// --- overlay -------------------------------------------------------------------------------------------------------------
+// --- overlay: gone (AS-0713). Talking to her opens the mission list: see test/scientist-view.test.js ---------------------------
 
-function fakeDom() {
-  const mk = () => ({ style: {}, children: [], listeners: {}, attrs: {}, textContent: '',
-    appendChild(c) { this.children.push(c); }, removeChild(c) { this.children.splice(this.children.indexOf(c), 1); },
-    setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(t, f) { this.listeners[t] = f; } });
-  return { createElement: mk, body: mk() };
-}
-const texts = (n) => [n.textContent, ...n.children.flatMap(texts)];
-const find = (n, pred) => (pred(n) ? n : n.children.map((c) => find(c, pred)).find(Boolean));
-const click = (n) => n.listeners.click({ stopPropagation() {}, target: n });
-
-function views(storage) {
-  const SA = setup(storage), said = [];
-  SA.audio = { say: (k, done) => { said.push({ k, done }); }, stopVoice() {} };
-  const toggles = [];
-  const v = SA.scientistView.create(fakeDom(), { onToggle: (on) => toggles.push(on) });
-  return { SA, v, said, toggles };
-}
-
-test('using her speaks the one-line mission then the current mission, with picture cards and a Replay button', () => {
-  const { SA, v, said, toggles } = views();
-  SA.missions.start('mama');
-  assert.equal(SA.npc.talk('use'), true);
-  assert.equal(v.isOpen(), true);
-  assert.deepEqual(toggles, [true]);
-  const t = texts(v.element);
-  ['¡Ayuda a los animales!', '¿Dónde está mamá?', '¡Busca!'].forEach((x) => assert.ok(t.includes(x), x));
-  assert.ok(!t.some((x) => /\p{Extended_Pictographic}/u.test(x) && !['🔊', '✕', '🐾'].includes(x)), 'no emoji icons next to the message (AS-0227), except the intro\'s 🐾 (AS-0639)');
-  assert.ok(t.includes('🐾'), 'the intro is paired with an icon');
-  assert.equal(said.length, 1);
-  assert.equal(said[0].k, 'phrase:ayudaanimales');
-  said[0].done();
-  assert.equal(said[1].k, 'phrase:mision-donde-esta-mama', 'the title is spoken by its vocab key (AS-0651)');
-  said[1].done();
-  assert.equal(said[2].k, 'phrase:busca');
-  click(find(v.element, (n) => n.attrs['aria-label'] === 'Otra vez'));
-  assert.equal(said[3].k, 'phrase:ayudaanimales', 'Replay starts the reminder over');
-  said[2].done();   // the cancelled chain does not speak on
-  assert.equal(said.length, 4);
-  assert.equal(SA.npc.talk('tap'), false, 'already open');
-  click(find(v.element, (n) => n.attrs['aria-label'] === 'Cerrar'));
-  assert.equal(v.isOpen(), false);
-  assert.deepEqual(toggles, [true, false]);
-});
-
-test('with no mission running it points to the board and never starts one', () => {
-  const { SA, v, said } = views();
-  SA.npc.talk('tap');
-  assert.ok(texts(v.element).includes('Elige una misión en la estación'));
-  assert.ok(!texts(v.element).includes('📋'), 'no icon row');
-  assert.equal(said[0].k, 'phrase:ayudaanimales');
-  said[0].done();
-  assert.equal(said[1].k, 'phrase:eligemision');
-  v.close();
-  assert.equal(SA.missions.active(), null);
-  assert.equal(SA.missions.status('mama'), 'available');
-});
-
-test('talking to her after the greeting still shows the reminder card (🔊 and ✕ only); the retired intro is gone', () => {
-  const { SA, v } = views();
-  assert.equal(SA.introView, undefined);
-  assert.equal(SA.introDialogue, undefined);
-  assert.equal(SA.npc.talk('use'), true);
-  assert.equal(v.isOpen(), true);
-  const labels = [];
-  const walk = (n) => { if (n.attrs && n.attrs['aria-label']) labels.push(n.attrs['aria-label']); n.children.forEach(walk); };
-  walk(v.element);
-  assert.deepEqual(labels, ['Otra vez', 'Cerrar']);
-  assert.equal(SA.scientistTalk.reminder().replay, undefined);
-  assert.equal(SA.missions.active(), null, 'she never starts a mission');
-});
-
-test('the card is a no-op without a DOM and closes on Escape or a tap outside', () => {
+test('AS-0469: after the 3rd rescue the reminder (the startup greeting) points at the Mis amigos board in one line, no option buttons', () => {
   const SA = setup();
-  assert.equal(SA.scientistView.create(null, {}).element, null);
-  assert.equal(SA.scientistView.create(null, {}).open(), false);
-  const { v } = views();
-  v.open('api');
-  v.element.listeners.click({ target: v.element });
-  assert.equal(v.isOpen(), false);
-});
-
-test('AS-0469: after the 3rd rescue she points at the board in one line and the card shows only 🔊 and ✕ (no option buttons)', () => {
-  const { SA, v } = views();
   SA.friend = { pending: () => true };
-  SA.friendCard = { open: () => { throw new Error('the old picker is never opened from her'); } };
   const r = SA.scientistTalk.reminder();
   assert.equal(r.lines.some((l) => ['friend', 'choice', 'button', 'option'].includes(l.role)), false);
   assert.equal(r.lines.at(-1).es, '¡Elige un amigo en el tablero!');
   assert.equal(r.lines.at(-1).role, 'amigos');
-  SA.npc.talk('use');
-  assert.ok(texts(v.element).includes('¡Elige un amigo en el tablero!'));
-  const labels = [];
-  const walk = (n) => { if (n.attrs && n.attrs['aria-label']) labels.push(n.attrs['aria-label']); n.children.forEach(walk); };
-  walk(v.element);
-  assert.deepEqual(labels, ['Otra vez', 'Cerrar']);
+  assert.equal(SA.introView, undefined);
+  assert.equal(SA.introDialogue, undefined);
 });
 
 // --- render: the invisible pick volume ---------------------------------------------------------------------------------

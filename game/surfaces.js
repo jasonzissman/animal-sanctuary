@@ -37,7 +37,7 @@
   var DECK_ABOVE = 0.35;      // the deck sits this far above the highest bank it joins
   var MIN_ABOVE_WATER = 0.9;  // and never lower than this above the water level
   var MIN_GAP = 16;           // metres between the two bridges
-  var FORD_CLEAR = 8;
+  var FORD_CLEAR = 8, FORD_CLEAR_BIG = 5;
   var PROP_HALF_LEN = 1.925, PROP_HALF_WID = 1.3, PROP_TOP = 0.27;   // the sandbox puente: seven 0.55 planks, deck top 0.27 above the ground/water
   var ROPE_REACH = 1.2;   // a rope deck counts for a player whose feet are within this of its planks
   var cached = null, placed = [], placedSolids = [], cachedSolids = null, allSolids = null, fixed = [], ropeRails = null;
@@ -105,16 +105,19 @@
 
   function layout(seed) {
     var M = SA.map, rand = M.rng(seed === undefined ? SEED : seed), out = [], lo = M.BOUNDS.minZ + 6, hi = M.BOUNDS.maxZ - 6;
+    var want = M.scaleCount(COUNT, 'bosque');   // AS-0734: COUNT is for a baseline bosque strip; a bigger forest has a longer river and more bridges
+    // The river's dry banks are rare (pools split the forest), so on the bigger map a bridge may stand closer to the ford (the baseline keeps 8 m).
+    var fordClear = want > COUNT ? FORD_CLEAR_BIG : FORD_CLEAR;
     function ok(z) {
-      if (Math.abs(z - M.FORD.z) < FORD_CLEAR) return false;
+      if (Math.abs(z - M.FORD.z) < fordClear) return false;
       for (var i = 0; i < out.length; i++) if (Math.abs(out[i].z - z) < MIN_GAP) return false;
       return dryEnds(riverDeck(z, ''), 2);
     }
-    for (var t = 0; t < 200 && out.length < COUNT; t++) {
+    for (var t = 0; t < 200 && out.length < want; t++) {
       var z = lo + rand() * (hi - lo);
       if (ok(z)) out.push(riverDeck(z, ''));
     }
-    for (var zz = lo; out.length < COUNT && zz <= hi; zz += 1) if (ok(zz)) out.push(riverDeck(zz, ''));   // seeded picks fell short: scan
+    for (var zz = lo; out.length < want && zz <= hi; zz += 1) if (ok(zz)) out.push(riverDeck(zz, ''));   // seeded picks fell short: scan
     out.sort(function (a, b) { return a.z - b.z; });
     out.forEach(function (d, i) { d.id = 'puente' + (i + 1); });
     return out;

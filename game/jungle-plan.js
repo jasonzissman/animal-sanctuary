@@ -83,13 +83,16 @@
    *  pond; the cliff stands on the outside (local +x points back across the pond), clear of every giant, the station, the spawn, lookouts, bridges and
    *  streams, with dry rising ground behind it. Coordinates: x, z = the foot of the sheet (a hair inside the pond's water edge); cliff blocks and fx are
    *  LOCAL offsets (x toward the pond, z along the face); the renderer turns the group by `yaw`. cliffSolids are world [x, z, r, 99]. */
-  function makeFalls(rand, giants) {
+  function makeFalls(rand, giants, taken, avoid) {
     var M = SA.map, P = M.POND, range = M.biomeRange('selva'), B = M.BOUNDS, zs = [-1.65, 0, 1.65];
+    taken = taken || [];
     for (var t = 0; t < FALL_TRIES; t++) {
       var ang = rand() * Math.PI * 2, ca = Math.cos(ang), sa = Math.sin(ang), d = P.radius + 0.6 - FALL_FACE;   // the sheet falls just inside the water edge
       var x = P.x + ca * d, z = P.z + sa * d, cx = P.x + ca * (d + 2.2), cz = P.z + sa * (d + 2.2);
       if (cx < range.lo + BORDER || cx > range.hi - BORDER || cz < B.minZ + BORDER || cz > B.maxZ - BORDER) continue;
       if (giants.some(function (g) { return Math.hypot(cx - g.x, cz - g.z) < g.canopyR + FALL_R; })) continue;
+      if (taken.some(function (w) { return Math.hypot(cx - w.cx, cz - w.cz) < 2 * FALL_R + 1; })) continue;   // AS-0734: extra falls round the same pond keep clear of each other
+      if (avoid && avoid.some(function (c) { return Math.hypot(cx - c.x, cz - c.z) < c.r + FALL_R; })) continue;
       if (SA.player && SA.player.inSpawnZone(cx, cz, FALL_R)) continue;
       if (SA.station && SA.station.inFootprint(cx, cz, FALL_R + 1)) continue;
       if (SA.lookouts && SA.lookouts.near(cx, cz, FALL_R + 2)) continue;
@@ -107,8 +110,9 @@
       var cliff = zs.map(function (dz, i) {   // left, middle (a notch for the water), right
         return { x: i === 1 ? -1.2 : -1.0, z: dz, w: i === 1 ? 1.6 : 1.7, d: i === 1 ? 2.4 : 2.8, y: baseY, h: topY - (i === 1 ? 0.5 : i * 0.2) - baseY };
       });
-      return { x: x, z: z, ang: ang, yaw: yaw, local: true, moss: true, cx: cx, cz: cz, r: FALL_R, poolY: M.WATER_LEVEL, lowY: low, topY: topY, fx: 0, sheetW: 1.5, cliff: cliff,
-        cliffSolids: [-2.0, 2.0].map(function (dz) { return [x + (-1.2) * cy + dz * sy, z - (-1.2) * sy + dz * cy, 1.0, 99]; }) };   // two side walls: the middle block is the grotto's tunnel (AS-0174)
+      var extra = taken.length > 0;   // AS-0734: a scenic fall (no grotto behind it): its middle block is solid too
+      return { id: extra ? 'selva-' + (taken.length + 1) : 'selva', extra: extra, x: x, z: z, ang: ang, yaw: yaw, local: true, moss: true, cx: cx, cz: cz, r: FALL_R, poolY: M.WATER_LEVEL, lowY: low, topY: topY, fx: 0, sheetW: 1.5, cliff: cliff,
+        cliffSolids: (extra ? [-2.0, 0, 2.0] : [-2.0, 2.0]).map(function (dz) { return [x + (-1.2) * cy + dz * sy, z - (-1.2) * sy + dz * cy, 1.0, 99]; }) };   // two side walls: the middle block is the grotto's tunnel (AS-0174)
     }
     return null;
   }
@@ -144,7 +148,11 @@
       giants.push(makeGiant(rand, x, z, giants.length));
     }
     var falls = makeFalls(rand, giants);   // after the giants, so the same seed keeps the same trees
-    return { giants: giants, waterfall: falls, clearings: makeClearings(rand, giants, falls) };
+    var clearings = makeClearings(rand, giants, falls);
+    // AS-0734: a bigger selva has more falls at the same density; the extras come after the clearings (own seed), so nothing already placed moves.
+    var all = falls ? [falls] : [], more = M.scaleCount(1, 'selva'), r2 = M.rng((seed === undefined ? SEED : seed) + 1);
+    for (var k = 1; k < more && all.length; k++) { var f = makeFalls(r2, giants, all, clearings); if (f) all.push(f); }
+    return { giants: giants, waterfall: falls, waterfalls: all, clearings: clearings };
   }
 
   function get() { return cached || (cached = layout()); }
@@ -152,13 +160,13 @@
   function solids() {
     if (cachedSolids) return cachedSolids;
     var L = get(), out = L.giants.map(function (g) { return [g.x, g.z, g.solidR, 99]; });
-    if (L.waterfall) Array.prototype.push.apply(out, L.waterfall.cliffSolids);   // the cliff is rock: it cannot be jumped
+    L.waterfalls.forEach(function (w) { Array.prototype.push.apply(out, w.cliffSolids); });   // the cliff is rock: it cannot be jumped
     return (cachedSolids = out);
   }
 
   function avoidPoints() {
     var L = get(), out = L.giants.map(function (g) { return [g.x, g.z]; });
-    if (L.waterfall) out.push([L.waterfall.cx, L.waterfall.cz]);
+    L.waterfalls.forEach(function (w) { out.push([w.cx, w.cz]); });
     return out;
   }
 
@@ -167,7 +175,8 @@
     var L = get(), G = L.giants, p = pad || 0, w = L.waterfall;
     for (var i = 0; i < G.length; i++) if (Math.hypot(x - G[i].x, z - G[i].z) < G[i].solidR + p) return true;
     if (w && SA.grottoPlan && SA.grottoPlan.near(x, z, p)) return true;   // the grotto behind the fall (AS-0174)
-    return !!w && Math.hypot(x - w.cx, z - w.cz) < w.r + p;
+    for (var j = 0; j < L.waterfalls.length; j++) if (Math.hypot(x - L.waterfalls[j].cx, z - L.waterfalls[j].cz) < L.waterfalls[j].r + p) return true;
+    return false;
   }
 
   /** True within pad of a clearing's open circle. */

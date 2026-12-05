@@ -67,7 +67,7 @@
       if (!SA.junglePlan) return;
       var L = SA.junglePlan.get();
       L.giants.forEach(function (g) { circle('giant', g.x, g.z, Math.max(g.solidR || 0, (g.trunkR || 0) * GIANT_ROOT)); });
-      if (L.waterfall) circles('boulder', L.waterfall.cliffSolids);
+      L.waterfalls.forEach(function (w) { circles('boulder', w.cliffSolids); });
     });
     safe(function () { if (SA.peaks) SA.peaks.LIST.forEach(function (p) { circle('peak', p.x, p.z, SA.peaks.SOLID_R); }); });   // the climbable grey peaks: the walking player stops at their foot (AS-0723)
     safe(function () { if (SA.grottoPlan) circles('grotto', SA.grottoPlan.solids()); });
@@ -75,7 +75,7 @@
       if (!SA.mountainPlan) return;
       var L = SA.mountainPlan.get();
       L.boulders.forEach(function (b) { circle('boulder', b.x, b.z, b.r, b.h); });
-      if (L.waterfall) { circles('boulder', L.waterfall.cliffSolids); circles('pool', L.waterfall.poolSolid ? [L.waterfall.poolSolid] : []); }
+      L.waterfalls.forEach(function (w) { circles('boulder', w.cliffSolids); circles('pool', w.poolSolid ? [w.poolSolid] : []); });
     });
     safe(function () { if (SA.fallenLogs) circles('log', SA.fallenLogs.solids()); });
     safe(function () { if (SA.forestStreams && SA.forestStreams.stoneSolids) circles('rock', SA.forestStreams.stoneSolids()); });

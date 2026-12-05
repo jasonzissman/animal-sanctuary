@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FILES = ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
-  'game/map.js', 'game/animal-plan.js', 'game/animal-markings.js', 'game/render/zigzag.js', 'game/render/instances.js', 'game/render/animal-shade.js', 'game/render/animals.js'];
+  'game/map.js', 'game/chunks.js', 'game/render/chunked-instances.js', 'game/animal-plan.js', 'game/animal-markings.js', 'game/render/zigzag.js', 'game/render/instances.js', 'game/render/animal-shade.js', 'game/render/animals.js'];
 
 function load() {
   const ctx = vm.createContext({ console });
@@ -136,7 +136,9 @@ test('shipped animals with markings build ONE instanced mesh, decor only, outsid
       assert.ok(!g.userData.pickVolumes.includes(inst[0]));
       assert.ok(g.userData.pickVolumes.every((p) => p.userData.pick && p.userData.part));
     }
-    assert.equal(groups[0].children.find((m) => m.isInstancedMesh).geometry, groups[1] ? groups[1].children.find((m) => m.isInstancedMesh).geometry : groups[0].children.find((m) => m.isInstancedMesh).geometry, 'geometry shared across the herd');
+    const mine = groups.map((g) => g.children.find((m) => m.isInstancedMesh));   // AS-0731: own geometry (own bounding sphere), SAME vertex buffers across the herd
+    assert.ok(mine.every((m) => m.geometry.attributes.position === mine[0].geometry.attributes.position), 'vertex buffers shared across the herd');
+    assert.ok(mine.every((m) => m.frustumCulled && m.geometry.boundingSphere && m.geometry.boundingSphere.radius > 0), 'culled by a real sphere');
   }
   const plain = group.children.find((g) => g.userData.animalId === 'conejo');
   assert.ok(!plain.children.some((m) => m.isInstancedMesh), 'animals without markings get none');

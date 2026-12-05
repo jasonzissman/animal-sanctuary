@@ -12,7 +12,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/data/animals.js',
   'game/mountain-trail.js', 'game/map.js', 'game/peaks.js', 'game/save.js', 'game/station.js', 'game/hud.js', 'game/camera.js', 'game/camera-fit.js',
   'game/player.js', 'game/rocks.js', 'game/surfaces.js', 'game/lookouts.js', 'game/forest-streams.js', 'game/mountain-plan.js', 'game/jungle-plan.js',
-  'game/grotto-plan.js', 'game/grotto-shell.js', 'game/render/waterfall.js', 'game/render/grotto.js'];
+  'game/grotto-plan.js', 'game/grotto-shell.js', 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/waterfall.js', 'game/render/grotto.js'];
 const ctx = vm.createContext({ console });
 ctx.window = ctx;
 for (const f of ['game/vendor/three.min.js', ...FILES]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });

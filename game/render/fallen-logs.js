@@ -49,7 +49,7 @@
     var mesh = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, specular: 0x000000 }));
     mesh.name = 'fallen-logs';
     mesh.castShadow = true;
-    mesh.frustumCulled = false;
+    // frustumCulled stays true (AS-0731): the bounding sphere comes from the merged vertices, which already hold every log.
     group.add(mesh);
     opts.scene.add(group);
     return { group: group, mesh: mesh, stats: function () { return { logs: list.length, triangles: out.idx.length / 3 }; } };

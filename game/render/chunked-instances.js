@@ -10,6 +10,7 @@
  *     pad     metres added to every sphere (vertex-shader sway moves vertices outside the geometry's box).
  *   mesh.userData.chunk = { ix, iz, total }   total = instances in the cell (mesh.count may be lowered later by SA.qualityDetail).
  *   SA.render.chunkedInstances.setSphere(THREE, mesh, sphere)   give a mesh its own geometry (shared attributes) with this bounding sphere.
+ *   SA.render.chunkedInstances.fitInstances(THREE, mesh, pad?)   setSphere from the mesh's own instance matrices (AS-0731: small local meshes).
  */
 (function (root) {
   'use strict';
@@ -68,5 +69,14 @@
     return { meshes: meshes, cells: cells };
   }
 
-  SA.render.chunkedInstances = { build: build, setSphere: setSphere };
+  /** For one SMALL local InstancedMesh (an oasis' palms, an animal's markings): fits the mesh's bounding sphere to its first `count` instance matrices. */
+  function fitInstances(THREE, mesh, pad) {
+    var box = boxOf(mesh.userData.chunkSource || mesh.geometry), a = mesh.instanceMatrix.array, n = Math.min(mesh.count, a.length / 16), spheres = [], i;
+    for (i = 0; i < n; i++) spheres.push(SA.chunks.boxSphere(box.min, box.max, a.subarray(i * 16, i * 16 + 16)));
+    var s = SA.chunks.union(spheres, pad || 0);
+    if (s) setSphere(THREE, mesh, s);
+    return s;
+  }
+
+  SA.render.chunkedInstances = { build: build, setSphere: setSphere, fitInstances: fitInstances };
 })(typeof window !== 'undefined' ? window : globalThis);

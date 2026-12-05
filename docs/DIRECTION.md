@@ -1231,6 +1231,14 @@ draw calls) and one InstancedMesh per cell per layer is made, each with its own 
 of its instances. Pools that follow the player (ground cover) re-fit one sphere per refill with `chunkedInstances.setSphere`. Retune `CELL`
 when the world doubles (`test/chunks-draw-budget.test.js` prints draw calls and triangles at fixed viewpoints).
 
+**Slice 2/5 (AS-0731)**: nothing but the sky and stars (`daynight.js`) may set `frustumCulled = false` (`test/chunks-world-meshes.test.js` greps all of
+`game/`). Stream stones, water pebbles and reeds are chunked per cell. Plain merged meshes (water and foam ribbons, bridges, rope bridge, lookouts, logs,
+desert arch) stay ONE draw call each and simply keep three.js's default bounding sphere computed from their vertices (splitting them per cell would add draw
+calls to every view). Small local InstancedMeshes (oasis palms, animal markings) use `chunkedInstances.fitInstances(THREE, mesh, pad)`, which fits a sphere to
+the mesh's own instance matrices; the waterfall spray gets a fixed local `setSphere`. A mesh with its own geometry (these helpers) shares the source's vertex
+buffers, so `mesh.geometry` is no longer identical between animals of one species (the attributes are). Measured at 8 chase views (4 biomes x east/north):
+draw calls of these meshes 33 -> 0..8, triangles 12110 -> 0..8952 (printed by the test).
+
 ## Unchanged from the spec
 
 Visual-first and low-reading, correct Spanish grammar agreement, never punish, original Easter-egg creatures (no

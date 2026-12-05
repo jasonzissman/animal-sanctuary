@@ -202,6 +202,7 @@ function stubTHREE() {
 
 test('waterfall render: mossy cliff, scrolling sheet and ONE instanced spray at the site; no pool; update() allocates nothing', () => {
   const R = loadGame([...BASE, 'game/rocks.js', 'game/mountain-plan.js', 'game/render/waterfall.js']);
+  R.render.chunkedInstances = { setSphere: (t, m, s) => { m.sphere = s; } };   // AS-0731: the real helper is tested against real three.js (test/chunks*.test.js)
   const { T, log } = stubTHREE(), added = [];
   const f = R.render.createJungleWaterfall(T, { scene: { add: (g) => added.push(g) } });
   assert.deepEqual(added, [f.group]);

@@ -83,7 +83,7 @@ test('index.html and the manifest load the plan before world.js and the banks re
 test('with the real three.js: water has a moving wave, foam and instanced pebbles and reeds build', () => {
   const ctx = vm.createContext({ console });
   ctx.window = ctx; ctx.self = ctx;
-  for (const f of ['game/vendor/three.min.js', ...FILES, 'game/terrain-color.js', 'game/render/world.js', 'game/render/plant-shapes.js', 'game/render/water-banks.js']) {
+  for (const f of ['game/vendor/three.min.js', ...FILES, 'game/terrain-color.js', 'game/render/world.js', 'game/render/plant-shapes.js', 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/water-banks.js']) {
     vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
   }
   const { THREE } = ctx, world = ctx.SA.render.buildWorld(THREE), scene = new THREE.Scene();
@@ -99,8 +99,13 @@ test('with the real three.js: water has a moving wave, foam and instanced pebble
   assert.equal(st.pebbles, plan.pebbles.length);
   assert.equal(st.reeds, plan.reeds.length);
   assert.ok(st.foamTriangles > 100);
-  const [foam, pebbles, reeds] = wb.meshes;
+  const foam = wb.meshes[0], pebbles = wb.meshes.filter((m) => /^water-pebbles/.test(m.name)), reeds = wb.meshes.filter((m) => /^water-reeds/.test(m.name));
   assert.equal(foam.name, 'water-foam');
-  assert.ok(pebbles.isInstancedMesh && reeds.isInstancedMesh && pebbles.count === st.pebbles && reeds.count === st.reeds);
+  // AS-0731: chunked per ground cell; the instance counts still add up and nothing opts out of frustum culling.
+  const sum = (a) => a.reduce((n, m) => n + m.count, 0);
+  assert.ok(pebbles.length && reeds.length && pebbles.every((m) => m.isInstancedMesh) && reeds.every((m) => m.isInstancedMesh));
+  assert.equal(sum(pebbles), st.pebbles);
+  assert.equal(sum(reeds), st.reeds);
+  assert.ok(wb.meshes.every((m) => m.frustumCulled === true));
   assert.ok(scene.children.includes(wb.group));
 });

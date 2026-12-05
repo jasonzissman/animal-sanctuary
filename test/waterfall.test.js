@@ -86,6 +86,7 @@ function stubTHREE() {
 
 test('render: cliff, rim, pool, sheet and ONE instanced spray mesh in one group', () => {
   const R = loadGame([...BASE, 'game/mountain-plan.js', 'game/render/waterfall.js']);
+  R.render.chunkedInstances = { setSphere: (t, m, s) => { m.sphere = s; } };   // AS-0731: the real helper is tested against real three.js (test/chunks*.test.js)
   const { T: THREE, log } = stubTHREE();
   const scene = { add: (g) => log.added.push(g) };
   const f = R.render.createWaterfall(THREE, { scene });
@@ -105,6 +106,7 @@ test('render: cliff, rim, pool, sheet and ONE instanced spray mesh in one group'
 
 test('render: update() scrolls the sheet and moves the spray but allocates no THREE objects', () => {
   const R = loadGame([...BASE, 'game/mountain-plan.js', 'game/render/waterfall.js']);
+  R.render.chunkedInstances = { setSphere: (t, m, s) => { m.sphere = s; } };
   const { T: THREE, log } = stubTHREE();
   const f = R.render.createWaterfall(THREE, { scene: { add() {} } });
   const allocs = log.allocs, before = f.uScroll.value, built = log.matrices;

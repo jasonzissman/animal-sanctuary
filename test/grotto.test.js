@@ -10,7 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/data/animals.js', 'game/data/badges.js',
   'game/data/vocab.js', 'game/mountain-trail.js', 'game/map.js', 'game/peaks.js', 'game/save.js', 'game/station.js', 'game/player.js', 'game/rocks.js', 'game/surfaces.js',
   'game/lookouts.js', 'game/forest-streams.js', 'game/mountain-plan.js', 'game/jungle-plan.js', 'game/grotto-plan.js', 'game/grotto-shell.js', 'game/badges.js', 'game/stickers.js',
-  'game/treasure.js', 'game/scientist-talk.js', 'game/badges-board.js', 'game/render/waterfall.js', 'game/render/grotto.js'];
+  'game/treasure.js', 'game/scientist-talk.js', 'game/badges-board.js', 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/waterfall.js', 'game/render/grotto.js'];
 
 function boot(extra = []) {
   const ctx = vm.createContext({ console });

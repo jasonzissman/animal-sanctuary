@@ -2,11 +2,12 @@
  *   - Water: ONE merged ribbon mesh for every stream (3 vertices across, a vertex per metre along), laid on the terrain (each vertex sits a hand
  *     above SA.map.groundHeight, so it follows the slopes) and ending inside the river. It uses the same shader wave as the river and pond
  *     (SA.render.applyWaterWave, game/render/world.js) on the world's shared clock, so the surface moves with no per-frame allocation.
- *   - Stones: ONE InstancedMesh of flat-topped stones. A stone's top is `h` above the ground, exactly what SA.forestStreams.stoneSolids()
+ *   - Stones: flat-topped stones, one InstancedMesh per 64 m ground cell (SA.render.chunkedInstances, AS-0731). A stone's top is `h` above the ground, exactly what SA.forestStreams.stoneSolids()
  *     tells SA.player (a low solid: hop onto it and stand on top, AS-0176).
  * The layout is the pure, seeded SA.forestStreams (game/forest-streams.js). The ground is not carved, so wading is the existing shallows rule (AS-0109).
  *
- *   fs.group  THREE.Group (already added to the scene)     fs.meshes  [water, stones]; names 'forest-stream-water', 'forest-stream-stones'
+ *   fs.group  THREE.Group (already added to the scene)     fs.meshes  [water, ...stone cells, foam]; names 'forest-stream-water', 'forest-stream-stones@ix,iz'
+ *   fs.stoneMeshes  the stone cell meshes only
  *   fs.stats() { streams, stones, waterTriangles }
  */
 (function (root) {
@@ -66,24 +67,18 @@
     return g;
   }
 
-  function stoneMesh(THREE, stones) {
-    var mesh = new THREE.InstancedMesh(stoneGeometry(THREE), new THREE.MeshPhongMaterial({ color: 0xffffff, flatShading: true, specular: 0x000000 }), Math.max(1, stones.length));
-    var o = new THREE.Object3D(), lo = new THREE.Color('#8a8d86'), hi = new THREE.Color('#bdb59c'), c = new THREE.Color();
-    stones.forEach(function (s, i) {
-      var y = SA.map.groundHeight(s.x, s.z);
-      o.position.set(s.x, y - 0.06, s.z);                    // sunk a little so the foot never floats on a slope
-      o.rotation.set(0, s.rot, 0);
-      o.scale.set(s.r, s.h + 0.06, s.r);
-      o.updateMatrix();
-      mesh.setMatrixAt(i, o.matrix);
-      mesh.setColorAt(i, c.copy(lo).lerp(hi, s.tone));
-    });
-    mesh.count = stones.length;
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.name = 'forest-stream-stones';
-    mesh.frustumCulled = false;
-    return mesh;
+  /** The stepping stones, one InstancedMesh per ground cell (AS-0731: chunked, so each is culled by a real bounding sphere). */
+  function stoneMeshes(THREE, stones, group) {
+    var lo = new THREE.Color('#8a8d86'), hi = new THREE.Color('#bdb59c');
+    return SA.render.chunkedInstances.build(THREE, { group: group, items: stones, layers: [{
+      name: 'forest-stream-stones', geometry: stoneGeometry(THREE), material: new THREE.MeshPhongMaterial({ color: 0xffffff, flatShading: true, specular: 0x000000 }),
+      place: function (s, i, o) {
+        o.position.set(s.x, SA.map.groundHeight(s.x, s.z) - 0.06, s.z);   // sunk a little so the foot never floats on a slope
+        o.rotation.set(0, s.rot, 0);
+        o.scale.set(s.r, s.h + 0.06, s.r);
+      },
+      color: function (s, i, c) { c.copy(lo).lerp(hi, s.tone); },
+    }] }).meshes;
   }
 
   SA.render.createForestStreams = function (THREE, opts) {
@@ -94,19 +89,17 @@
     var water = new THREE.Mesh(waterGeometry(THREE, list), mat);
     water.name = 'forest-stream-water';
     water.renderOrder = 1;
-    water.frustumCulled = false;
-    var stones = [];
+    var stones = [];   // (the ribbons are plain meshes: three.js computes their bounding sphere from the vertices, so they stay frustum culled)
     list.forEach(function (st) { stones = stones.concat(st.stones); });
-    var stoneM = stoneMesh(THREE, stones);
     var foam = new THREE.Mesh(foamGeometry(THREE, list), new THREE.MeshBasicMaterial({ color: '#f4fbff', transparent: true, opacity: 0.85, side: THREE.DoubleSide,
       depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     foam.name = 'forest-stream-foam';
     foam.renderOrder = 2;
-    foam.frustumCulled = false;
-    group.add(water, foam, stoneM);
+    group.add(water, foam);
+    var stoneM = stoneMeshes(THREE, stones, group);
     opts.scene.add(group);
     return {
-      group: group, meshes: [water, stoneM, foam],
+      group: group, meshes: [water].concat(stoneM, [foam]), stoneMeshes: stoneM,
       stats: function () { return { streams: list.length, stones: stones.length, waterTriangles: water.geometry.index.count / 3, foamTriangles: foam.geometry.index.count / 3 }; },
     };
   };

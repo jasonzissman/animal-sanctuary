@@ -1,6 +1,8 @@
 // AS-0308: the desierto's seeded rock arch and oasis (pure layout, node:vm) and the stub-THREE render smoke test.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import fs from 'node:fs';
 import { loadGame } from './helpers/vm.js';
 
 const BASE = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/map.js', 'game/peaks.js', 'game/save.js',
@@ -109,6 +111,8 @@ function stubTHREE() {
 test('render: arch mesh plus pool, rim and two instanced palm meshes, all in one group', () => {
   const R = loadGame([...BASE, 'game/desert-plan.js', 'game/render/desert-landmarks.js']);
   const { T, log } = stubTHREE();
+  const fitted = [];
+  R.render.chunkedInstances = { fitInstances: (t, m) => fitted.push(m) };   // AS-0731: the real helper is tested with real three.js below
   const added = [];
   const lm = R.render.createDesertLandmarks(T, { scene: { add: (g) => added.push(g) } });
   assert.deepEqual(added, [lm.group]);
@@ -118,4 +122,25 @@ test('render: arch mesh plus pool, rim and two instanced palm meshes, all in one
   assert.equal(log.inst.length, 2, 'palms are instanced: one trunk mesh and one frond mesh');
   assert.ok(log.inst.every((m) => m.count === 5 && m.set === 5));
   assert.equal(lm.group.children.length, 5);
+  assert.deepEqual(fitted, log.inst, 'both palm meshes get a bounding sphere fitted to their instances');
+});
+
+test('render (real three.js): the palms keep their instance count and are culled by a sphere that holds every palm; nothing opts out of culling', () => {
+  const ctx = vm.createContext({ console });
+  ctx.window = ctx; ctx.self = ctx;
+  for (const f of ['game/vendor/three.min.js', ...BASE, 'game/desert-plan.js', 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/desert-landmarks.js']) {
+    vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
+  }
+  const { THREE, SA } = ctx, scene = new THREE.Scene(), lm = SA.render.createDesertLandmarks(THREE, { scene });
+  const palms = lm.group.children.filter((m) => m.isInstancedMesh), o = SA.desertPlan.get().oasis;
+  assert.equal(palms.length, 2);
+  scene.updateMatrixWorld(true);
+  for (const m of palms) {
+    assert.equal(m.count, 5);
+    assert.equal(m.frustumCulled, true);
+    const s = m.geometry.boundingSphere, tip = new THREE.Vector3();
+    assert.ok(s.radius > 0 && s.radius < 30, 'a local sphere, not the whole map');
+    for (const p of o.palms) assert.ok(s.containsPoint(tip.set(p.x, p.y + 0.5, p.z)), 'sphere holds the palm');
+  }
+  lm.group.traverse((m) => { if (m.isMesh) assert.notEqual(m.frustumCulled, false, m.name); });
 });

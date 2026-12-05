@@ -75,7 +75,10 @@ test('AS-0675: no needy animal but a mission left to start: speaks the board phr
   const v = SA.vocab.get(SA.guide.BOARD_KEY);
   assert.ok(v && v.es.split(/\s+/).length <= 6, 'short Spanish phrase');
   const clips = fs.readFileSync('game/data/voice-clips.js', 'utf8');
-  assert.ok(clips.includes('"' + SA.guide.BOARD_KEY + '"'), 'it has a voice clip');
+  assert.equal(v.es, 'Habla con la científica', 'AS-0719: points at the scientist, not the station');
+  assert.ok(!/estaci/i.test(v.es), 'no mention of the removed station board');
+  assert.ok(!clips.includes('"' + SA.guide.BOARD_KEY + '"'), 'AS-0719: clipless (speechSynthesis fallback) until the next hand Piper render');
+  assert.ok(!SA.vocab.get('phrase:eligemision'), 'the stale key is gone');
   const r = g.update(0.016, input({ needs: [], board: true }));
   assert.deepEqual([r.active, r.board, r.target, r.speak, r.key], [true, true, null, true, SA.guide.BOARD_KEY]);
   assert.equal(r.es, v.es);

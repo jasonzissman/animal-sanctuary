@@ -14,11 +14,11 @@
  *       speak  true on the frame the guide points at a new animal (at most once per SPEAK_GAP_S): say `key` and show `es`.
  *   SA.guide.KEY 'phrase:ayudaanimales' ("¡Ayuda a los animales!", 4 words, has a voice clip); SA.guide.ICON '🐾'
  * AS-0675: with no open need in range but `input.board` true (SA.missionCue.active(): no mission running and one left to start), the guide
- * still speaks, once per window, BOARD_KEY "Elige una misión en la estación" (5 words, has a clip) and returns { active, board: true, target: null }:
+ * still speaks, once per window, BOARD_KEY "Habla con la científica" (4 words, no clip yet: speechSynthesis fallback) and returns { active, board: true, target: null }:
  * the compass arrow already points at the scientist (SA.missionCue), so the next round is offered at once after a round, with no menu.
  * AS-0684 (first-play goal): input.fresh (nothing finished yet, no mission started) keeps the board guide on past FIRST_S until a mission
  * starts (busy / board false), prefers the board over far animals once the window is over, and sets out.fresh + out.path ({ x, z, role }:
- * the animal or input.boardTarget = the scientist's post) so the view draws pulsing ground arrows (SA.guide.path) and a bigger compass arrow. input.said = the
+ * the animal or input.boardTarget = the scientist, SA.missionCue.target()) so the view draws pulsing ground arrows (SA.guide.path) and a bigger compass arrow. input.said = the
  * vocab key the start card just spoke: the first board phrase is then not spoken twice.
  * SA.guide.path(player, target, t) -> [{ x, z, yaw, alpha, scale }]: ground arrow markers every STEP m from the player toward the target,
  * a light wave running along them; none within NEAR_STOP m of it (the board's own glow takes over there).
@@ -32,7 +32,7 @@
   var RANGE = 80;            // an animal further than this is not "near": the board cue takes over
   var KEEP_SLACK = 6;        // keep the animal pointed at unless another is this much nearer
   var SPEAK_GAP_S = 12;      // the phrase is spoken at most this often
-  var BOARD_KEY = 'phrase:eligemision', BOARD_ES = 'Elige una misión en la estación';
+  var BOARD_KEY = 'phrase:hablacientifica', BOARD_ES = 'Habla con la científica';   // AS-0719: the scientist is the mission board
   var STEP = 3.2, MAX_MARKERS = 7, NEAR_STOP = 5;   // AS-0684 path markers
   var KEY = 'phrase:ayudaanimales', ICON = '🐾', FALLBACK_ES = '¡Ayuda a los animales!';
 

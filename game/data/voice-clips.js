@@ -327,7 +327,6 @@
     "phrase:ay": "assets/voice/phrase-ay.m4a",
     "phrase:recuerdo": "assets/voice/phrase-recuerdo.m4a",
     "phrase:ayudaanimales": "assets/voice/phrase-ayudaanimales.m4a",
-    "phrase:eligemision": "assets/voice/phrase-eligemision.m4a",
     "phrase:masmisiones": "assets/voice/phrase-masmisiones.m4a",
     "phrase:pasoayuda": "assets/voice/phrase-pasoayuda.m4a",
     "phrase:pasosigue": "assets/voice/phrase-pasosigue.m4a",

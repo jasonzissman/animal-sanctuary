@@ -9,6 +9,7 @@ current; when your change sets or changes something future tickets must follow, 
   `instanceId`) makes that animal glow (soft pulsing halo) and lays the first-play ground chevrons from the kid to a standable spot for ~4 s, then they fade
   (`SA.farPath`, `game/far-path.js`, pure; view `game/render/far-cue.js`). A ground animal: a free spot 2.2 m from it on the kid's side. A treetop / peak /
   roof animal: the foot of the nearest climb target (1.5 m beyond its base edge, where Space can start the climb), never inside an obstacle or water. No text.
+  A tap on empty ground with a far animal on screen (AS-0689, `SA.clickOutcome.nearestFar`) does the same toward the nearest such animal; none on screen: no arrows.
 - **First play points at the station board (AS-0684).** The start card is icon-led: a big 📋 and ONE short phrase ("Elige una misión en la estación", spoken once;
   `SA.greeting.cardLines()`; a running mission still shows its lines). On a fresh save (nothing finished yet) `SA.guide` (`input.fresh`) keeps guiding past the first
   minute until a mission starts: bigger compass arrow with a 📋 badge, plus pulsing ground arrows from the kid toward the board (`SA.guide.path`,

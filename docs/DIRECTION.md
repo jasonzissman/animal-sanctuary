@@ -373,6 +373,11 @@ current; when your change sets or changes something future tickets must follow, 
   `stepTop`, `toast` and the part pill (`pickingChip`, "🐾 las patas") the shortest way clear of that box, of each other and of the hotbar, stars and
   snapshot (touch controls too when there is room; on a cramped phone the animal and the essentials win). No box (no task) = the layout is unchanged;
   moves under 24 px are ignored so the HUD does not jitter. `prompt.js` and `hud-place.js` re-place on `SA.hudAvoid.onChange`. Test: `test/hud-avoid.test.js`.
+- **One care message at a time (AS-0710, slice 1 of AS-0696).** `SA.careHudSlot` (`game/care-hud-slot.js`, pure) owns ONE slot while a care task is on (`care-flow` calls
+  `begin()`/`end()`); the priority rule lives only there: instruction (tool hint, part word, nudge) > title (the task card, incl. the need-help bubble) > toast.
+  A newer message of the same priority replaces the older; a lower one waits and is dropped when its ttl passes. Renderers show only while `slot.shows(channel)`:
+  the card (`ui/prompt.js` pill + `render/need-help-bubble.js`), the part pill (`render/picking.js`) and the toast (`view.toast` = lowest, `view.instruct` = instruction).
+  Outside a care task the slot is off and nothing changes. Test: `test/care-hud-slot.test.js`.
 - **Messages always win (AS-0121).** No HUD element may cover a message, animal name or part label. The equipped-item
   name chip only flashes for ~1.5 s on equip and hides while a message shows; the highlighted hotbar slot is the lasting cue.
 - **No modes: keys always move the player.** Arrow keys/WASD only ever walk the player; nothing (finding an animal,

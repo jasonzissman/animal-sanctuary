@@ -15546,7 +15546,15 @@
 
     function hideChip() { chipHit = null; chipLeft = 0; if (chip) { chip.style.display = 'none'; if (SA.hudPlace) SA.hudPlace.refresh(); } }
 
+    // AS-0710: during a care task the part pill is an 'instruction' in the one care-message slot (SA.careHudSlot): it shows only while it is the
+    // top message and steps aside as soon as a newer one replaces it. Outside a care task the slot is off and nothing changes.
+    var slot = SA.careHudSlot && SA.careHudSlot.shared;
+    if (slot) slot.onChange(function () {
+      if (chip && chip.style.display !== 'none' && slot.active() && !slot.shows('chip')) hideChip();
+    });
+
     function showChip(label) {
+      if (slot && slot.active() && !slot.isTop(slot.post({ kind: 'instruction', channel: 'chip', text: label.es, ttl: CHIP_SECONDS * 1000 }))) return;
       if (!chip) {
         chip = root.document.createElement('div');
         chip.setAttribute('aria-live', 'polite');
@@ -17875,6 +17883,97 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
+/* SA.careHudSlot: ONE care-message slot for the HUD during a care task (AS-0710, slice 1 of AS-0696). Pure (no THREE, no DOM; loadable in node:vm).
+ *
+ * Several HUD pieces used to show at once over the animal being helped: the task card ("Tiene una espina" + the need-help bubble with its
+ * progress dots), the "🐾 las patas" part pill, the tool hint ("Usa las pinzas" + icon) and toasts. They now post here, and ONLY the top
+ * message is visible. The priority rule lives in this file and nowhere else:
+ *     instruction (3)  the current thing to do: a tool hint, the part word, a nudge ("¡Esta pata!"), a how-to-help line
+ *     title       (2)  the task title / card ("Tiene una espina", its progress), stays until the task ends
+ *     toast       (1)  anything else (a greeting, a pickup...): waits under a higher message and is dropped when its ttl passes
+ * A newer message of the same priority REPLACES the older one (no stacking); a lower one waits (a title under an instruction comes back when
+ * the instruction ends) or is dropped as stale (ttl, counted from when it was posted).
+ *
+ *   var slot = SA.careHudSlot.create({ now?, setTimeout?, clearTimeout? })      SA.careHudSlot.shared is the one the game uses
+ *   slot.begin() / slot.end()       a care task starts / ends (end clears every message). Outside a task the slot is OFF: shows() is true for
+ *                                   every channel and post() does nothing, so nothing changes outside a care task.
+ *   slot.active()                   a care task is on
+ *   slot.post({ kind, channel, text?, ttl? }) -> message | null    channel = which HUD piece renders it: 'card' | 'chip' | 'toast'.
+ *                                   ttl in ms (default: title none, instruction/toast 1400); null when the slot is off
+ *   slot.release(kind, channel?)    drop the messages of that kind (and channel) now (the task title when the task is done)
+ *   slot.top() -> message | null    the ONE visible message         slot.shows(channel) -> bool   may this HUD piece be on screen now?
+ *   slot.onChange(fn)               fn() after the visible message changed (a renderer shows / hides its element)
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA = root.SA || {};
+
+  var PRIORITY = { instruction: 3, title: 2, toast: 1 };
+  var CHANNELS = ['card', 'chip', 'toast'];
+  var DEFAULT_TTL = { instruction: 1400, title: 0, toast: 1400 };   // 0 = until released / the task ends
+
+  function create(o) {
+    o = o || {};
+    var now = o.now || function () { return Date.now(); };
+    var setT = o.setTimeout || (typeof root.setTimeout === 'function' ? function (fn, ms) { return root.setTimeout(fn, ms); } : null);
+    var clearT = o.clearTimeout || (typeof root.clearTimeout === 'function' ? function (t) { root.clearTimeout(t); } : function () {});
+    var on = false, list = [], seq = 0, timer = null, shownId = 'off:', listeners = [];
+
+    function prune() {
+      var t = now();
+      list = list.filter(function (m) { return !m.expires || t < m.expires; });
+    }
+    function best() {
+      prune();
+      var b = null;
+      list.forEach(function (m) { if (!b || PRIORITY[m.kind] > PRIORITY[b.kind] || (PRIORITY[m.kind] === PRIORITY[b.kind] && m.id > b.id)) b = m; });
+      return b;
+    }
+    function notify() {
+      var b = best(), id = (on ? 'on' : 'off') + ':' + (b ? b.id : '');   // going on / off changes what every renderer may show too
+      if (timer !== null) { clearT(timer); timer = null; }
+      var soon = Infinity, t = now();
+      list.forEach(function (m) { if (m.expires) soon = Math.min(soon, m.expires - t); });
+      if (setT && soon < Infinity) timer = setT(function () { timer = null; notify(); }, Math.max(1, soon));
+      if (id === shownId) return;
+      shownId = id;
+      listeners.slice().forEach(function (fn) { try { fn(); } catch (e) { /* a renderer never breaks play */ } });
+    }
+
+    function post(m) {
+      if (!on || !m || PRIORITY[m.kind] === undefined || CHANNELS.indexOf(m.channel) < 0) return null;
+      var ttl = typeof m.ttl === 'number' ? m.ttl : DEFAULT_TTL[m.kind];
+      // The newer message of the same priority replaces the older one (no stacking).
+      list = list.filter(function (x) { return PRIORITY[x.kind] !== PRIORITY[m.kind]; });
+      var msg = { id: ++seq, kind: m.kind, channel: m.channel, text: m.text || '', expires: ttl > 0 ? now() + ttl : 0 };
+      list.push(msg);
+      notify();
+      return msg;
+    }
+
+    function release(kind, channel) {
+      var n = list.length;
+      list = list.filter(function (m) { return !(m.kind === kind && (!channel || m.channel === channel)); });
+      if (list.length !== n) notify();
+    }
+
+    function begin() { on = true; list = []; notify(); }
+    function end() { on = false; list = []; notify(); }
+    function top() { return on ? best() : null; }
+    function shows(channel) { if (!on) return true; var b = best(); return !!b && b.channel === channel; }
+
+    return {
+      begin: begin, end: end, active: function () { return on; }, post: post, release: release, top: top, shows: shows,
+      isTop: function (m) { return !!m && on && best() === m; },
+      tick: notify,                                  // re-evaluate after the clock moved (the timer does this itself in the game)
+      onChange: function (fn) { if (typeof fn === 'function') listeners.push(fn); },
+    };
+  }
+
+  SA.careHudSlot = { PRIORITY: PRIORITY, CHANNELS: CHANNELS, DEFAULT_TTL: DEFAULT_TTL, create: create, shared: create() };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
 /* SA.textFit: pure "does this text fit its box" maths for the HUD's white boxes (no THREE, no DOM; loadable in node:vm). AS-0401.
  *
  *   SA.textFit.width(text, fontPx)   a deliberately generous estimate of the rendered width of `text` in bold system-ui (px)
@@ -18348,7 +18447,7 @@
   function createView(doc, handlers) {
     var noop = function () {};
     if (!doc || typeof doc.createElement !== 'function' || !doc.body) {
-      return { showRound: noop, showStep: noop, setKeyHint: noop, showChecklist: noop, showCare: noop, cheer: noop, celebrate: noop, clear: noop, toast: noop, shake: noop, confetti: noop, showHint: noop,
+      return { showRound: noop, showStep: noop, setKeyHint: noop, showChecklist: noop, showCare: noop, cheer: noop, celebrate: noop, clear: noop, toast: noop, instruct: noop, shake: noop, confetti: noop, showHint: noop,
         setStars: noop, setPill: noop, levelCue: noop, snapshot: noop, snapshotHide: noop, pulseReplay: noop, replayVisible: function () { return false; } };
     }
     handlers = handlers || {};
@@ -18479,8 +18578,29 @@
     // The pill is visible while a small task is near its animal (pillOn) or while it shows a story-mission step (stepOn).
     // Without proximity wiring (handlers.gated off) it is always on, as before.
     var pillOn = !handlers.gated, stepOn = false;
-    function applyPill() { bar.style.display = pillOn || stepOn ? 'flex' : 'none'; }
+    // AS-0710: during a care task the card is one of the slot's channels (SA.careHudSlot): it shows only while it is the top message.
+    function careSlot() { return SA.careHudSlot && SA.careHudSlot.shared; }
+    function slotShows(ch) { var s = careSlot(); return !s || s.shows(ch); }
+    function applyPill() { bar.style.display = stepOn || (pillOn && slotShows('card')) ? 'flex' : 'none'; }
     applyPill();
+    if (careSlot()) careSlot().onChange(function () {
+      applyPill();
+      if (!slotShows('toast') && toastEl.style.display !== 'none') { toastEl.style.display = 'none'; if (SA.hudPlace) SA.hudPlace.refresh(); }
+    });
+
+    function showToast(msg, kind) {
+      var sl = careSlot();
+      if (sl && sl.active()) {
+        var m = sl.post({ kind: kind === 'instruction' ? 'instruction' : 'toast', channel: 'toast', text: String(msg) });
+        if (!sl.isTop(m)) return;      // a higher message is up: this one waits (and is dropped when stale)
+      }
+      toastMsg = String(msg);
+      if (SA.icons) SA.icons.set(toastEl, msg); else toastEl.textContent = msg;
+      fitToast();
+      toastEl.style.display = 'flex';
+      if (toastTimer !== null) root.clearTimeout(toastTimer);
+      toastTimer = root.setTimeout(function () { toastEl.style.display = 'none'; toastTimer = null; }, 1400);
+    }
 
     var current = '🐾';
     return {
@@ -18632,14 +18752,9 @@
       clear: function () { text.textContent = ''; barText = ''; speakEl_show(false); stepOn = false; endStep(); applyPill(); },
       // Proximity (AS-0225, SA.taskGate): a small task's pill shows only near its animal. Hiding keeps its content for when you return.
       setPill: function (on) { pillOn = !!on; applyPill(); },
-      toast: function (msg) {
-        toastMsg = String(msg);
-        if (SA.icons) SA.icons.set(toastEl, msg); else toastEl.textContent = msg;
-        fitToast();
-        toastEl.style.display = 'flex';
-        if (toastTimer !== null) root.clearTimeout(toastTimer);
-        toastTimer = root.setTimeout(function () { toastEl.style.display = 'none'; toastTimer = null; }, 1400);
-      },
+      // AS-0710: toast = anything else; instruct = the current thing to do (higher priority). During a care task the slot decides which shows.
+      toast: function (msg) { showToast(msg, 'toast'); },
+      instruct: function (msg) { showToast(msg, 'instruction'); },
       shake: function () {
         if (typeof bar.animate === 'function') {
           bar.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-12px)' }, { transform: 'translateX(12px)' },
@@ -20714,6 +20829,7 @@
       sprite.scale.set(WORLD_W, WORLD_W * h / W, 1);
     }
 
+    var hooked = null, cardOn = true;
     function update(dt, player, needs) {
       var d = dt > 0 ? dt : 0, hit = null, g = null;
       if (picker && player && opts.animals) {
@@ -20728,6 +20844,11 @@
         hit = picker.update({ player: player, needs: list });
         if (hit) g = list.filter(function (n) { return n.instanceId === hit.instanceId; })[0].group;
       } else if (picker) picker.reset();
+      // AS-0710: during a care task this bubble is the task card: it steps aside while an instruction (tool hint, part word) is the top message.
+      // The answer is cached and refreshed on the slot's onChange (no per-frame filtering).
+      var slot = SA.careHudSlot && SA.careHudSlot.shared;
+      if (slot && hooked !== slot) { hooked = slot; cardOn = slot.shows('card'); slot.onChange(function () { cardOn = slot.shows('card'); }); }
+      if (hit && slot && !cardOn) hit = null;
       // AS-0541: a hands task (✋ "Acaríciale la barriga") with a tool in hand: the ✋ pulses and the hotbar lights that slot.
       var hh = hit && hit.lines.hands && SA.needHelp ? SA.needHelp.handsHint(hit.needId) : null;
       if (SA.needHelp && SA.needHelp.setFocus) SA.needHelp.setFocus(hh && hh.holding ? hit.needId : null);
@@ -30317,6 +30438,13 @@
     function sfx(name) { try { if (audio && audio.sfx) audio.sfx(name); } catch (e) { /* silent */ } }
     function stars() { return SA.save.get().stars; }
 
+    // AS-0710: the one care-message slot (SA.careHudSlot). A task begins it, posts its title; the tool hint, nudges and wrong-pairing lines are
+    // instructions (view.instruct(text)); the part pill is posted by render/picking.js. The priority rule is in the slot only.
+    function slot() { return o.slot || (SA.careHudSlot && SA.careHudSlot.shared) || null; }
+
+    // An instruction line (the tool hint, a nudge, a wrong-pairing name): the view's instruct() (the slot's top priority), else a plain toast.
+    function instruct(text) { if (typeof view.instruct === 'function') view.instruct(text); else view.toast(text); }
+
     function vcall(name, arg) { if (typeof view[name] === 'function') view[name](arg); }
     function food(id) { return SA.data.get('foods', id); }
 
@@ -30349,7 +30477,9 @@
       if (SA.picking && SA.picking.setActiveTask) SA.picking.setActiveTask(task);   // its animal's parts become aimable (AS-0128)
       if (SA.needHelp && SA.needHelp.progress) SA.needHelp.progress.start(task);    // AS-0542: dots for a multi-tap task
       if (fx) fx.show(task);
-      equipNeeded(task);                // AS-0700: las pinzas / el cepillo / la botella are already in hand when the task appears
+      var sl = slot();
+      if (sl) { sl.begin(); sl.post({ kind: 'title', channel: 'card', text: task.text }); }   // the task card: shown unless an instruction is up
+      equipNeeded(task);               // AS-0700: las pinzas / el cepillo / la botella are already in hand when the task appears
       if (task.kind === 'alimentar') {
         view.showCare({ text: task.text, icon: food(task.food).icon, stars: stars() });
         vcall('showFeed', { count: task.count, given: 0, icon: food(task.food).icon,
@@ -30372,6 +30502,8 @@
       if (SA.picking && SA.picking.setRubTarget) SA.picking.setRubTarget(null);
       if (fx) fx.scrub(0);
       vcall('hideFeed');
+      var sl = slot();
+      if (sl) { sl.release('instruction'); sl.release('title'); }   // done: the card and any hint step aside for the celebration toast
       sfx(res.sfx || 'pop');
       react(res.animalId, res.reaction);
       view.celebrate({ icon: '✨', stars: res.stars });
@@ -30388,6 +30520,7 @@
       if (o.onFinish) { try { o.onFinish(finished); } catch (e) { /* a hook never breaks play */ } }
       later(function () {
         if (SA.needHelp && SA.needHelp.progress && !care.active()) SA.needHelp.progress.end();
+        if (sl && !care.active()) sl.end();      // a newer task may already have begun the slot again
         if (fx) fx.hide();
         if (o.onDone) o.onDone(finished);
       }, NEXT_MS);
@@ -30403,13 +30536,13 @@
       var help = null;
       try { help = o.helpLine ? o.helpLine(animalId) : null; } catch (e) { help = null; }
       if (help) {
-        view.toast(help.icon + ' ' + help.text); say(help.key);
+        instruct(help.icon + ' ' + help.text); say(help.key);
         // AS-0541: a tool tried on a hands task (belly rub): the hotbar slot of the held tool pulses ~2 s ("put it away"), no message.
         if (itemKey && help.need && SA.needHelp && SA.needHelp.pulseHands) SA.needHelp.pulseHands(help.need);
         return;
       }
       var partDef = part && SA.data.get('parts', part);
-      view.toast('🙈 ' + (itemEs ? itemEs + ' · ' : '') + (partDef ? partDef.label.es : ''));
+      instruct('🙈 ' + (itemEs ? itemEs + ' · ' : '') + (partDef ? partDef.label.es : ''));
       var keys = (itemKey ? ['item:' + itemKey] : []).concat(partDef ? ['part:' + part] : []);
       keys.forEach(function (k, i) { if (i) later(function () { say(k); }, WORD_GAP_MS); else say(k); });
     }
@@ -30423,7 +30556,7 @@
       if (!h) return false;
       sfx('boing');
       react(task.animalId, 'wobble');
-      view.toast(h.icon + ' ' + h.text);
+      instruct(h.icon + ' ' + h.text);
       say('item:' + task.item);
       return true;
     }
@@ -30435,7 +30568,7 @@
       var n = SA.thornPaw.nudge();
       sfx('boing');
       react(task.animalId, 'wobble');
-      view.toast(n.icon + ' ' + n.text);
+      instruct(n.icon + ' ' + n.text);
       var t = clockNow();
       if (t - lastNudgeSay >= REBRUSH_SAY_MS) { lastNudgeSay = t; say(n.key); }   // the spoken line at most every 3 s on rapid taps
       if (fx && fx.point) { try { fx.point(); } catch (e) { /* the cue never breaks play */ } }
@@ -30486,6 +30619,10 @@
         var removed = fx ? fx.scrub(res.spotsLeft) : 0;
         if (fx && !removed && fx.sparkle) fx.sparkle();      // AS-0542: a sparkle on the part even when no bit comes off (a pet or brush)
         // AS-0542: a short cheer replaces the instruction (never repeated after a success): "¡Bien! ¡Otra vez!", "¡Casi!" before the last.
+        // AS-0710: a right tug means the instruction (the part pill render/picking.js just posted, the tool hint) has done its job: it steps
+        // aside so the card with its progress dots is the one message on screen while the dot fills.
+        var sl = slot();
+        if (sl) sl.release('instruction');
         var pr = SA.needHelp && SA.needHelp.progress ? SA.needHelp.progress.tap(res) : null;
         if (pr && pr.cheer) { vcall('cheer', pr.cheer.es); say(pr.cheer.key); }
       } else if (res.status === 'wrong') {
@@ -30530,7 +30667,7 @@
       } else if (res.status === 'wrong') {
         sfx('giggle');
         vcall('bounceFood', foodId);
-        view.toast('😄 ' + res.label);
+        instruct('😄 ' + res.label);
         say('food:' + foodId);
       }
       return res;
@@ -30570,6 +30707,7 @@
       if (SA.picking && SA.picking.setRubTarget) SA.picking.setRubTarget(null);
       if (fx) { fx.scrub(0); fx.hide(); }
       vcall('hideFeed');
+      if (slot()) slot().end();
       return true;
     }
 

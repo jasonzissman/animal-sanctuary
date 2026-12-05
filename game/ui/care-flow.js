@@ -51,6 +51,13 @@
     function sfx(name) { try { if (audio && audio.sfx) audio.sfx(name); } catch (e) { /* silent */ } }
     function stars() { return SA.save.get().stars; }
 
+    // AS-0710: the one care-message slot (SA.careHudSlot). A task begins it, posts its title; the tool hint, nudges and wrong-pairing lines are
+    // instructions (view.instruct(text)); the part pill is posted by render/picking.js. The priority rule is in the slot only.
+    function slot() { return o.slot || (SA.careHudSlot && SA.careHudSlot.shared) || null; }
+
+    // An instruction line (the tool hint, a nudge, a wrong-pairing name): the view's instruct() (the slot's top priority), else a plain toast.
+    function instruct(text) { if (typeof view.instruct === 'function') view.instruct(text); else view.toast(text); }
+
     function vcall(name, arg) { if (typeof view[name] === 'function') view[name](arg); }
     function food(id) { return SA.data.get('foods', id); }
 
@@ -83,7 +90,9 @@
       if (SA.picking && SA.picking.setActiveTask) SA.picking.setActiveTask(task);   // its animal's parts become aimable (AS-0128)
       if (SA.needHelp && SA.needHelp.progress) SA.needHelp.progress.start(task);    // AS-0542: dots for a multi-tap task
       if (fx) fx.show(task);
-      equipNeeded(task);                // AS-0700: las pinzas / el cepillo / la botella are already in hand when the task appears
+      var sl = slot();
+      if (sl) { sl.begin(); sl.post({ kind: 'title', channel: 'card', text: task.text }); }   // the task card: shown unless an instruction is up
+      equipNeeded(task);               // AS-0700: las pinzas / el cepillo / la botella are already in hand when the task appears
       if (task.kind === 'alimentar') {
         view.showCare({ text: task.text, icon: food(task.food).icon, stars: stars() });
         vcall('showFeed', { count: task.count, given: 0, icon: food(task.food).icon,
@@ -106,6 +115,8 @@
       if (SA.picking && SA.picking.setRubTarget) SA.picking.setRubTarget(null);
       if (fx) fx.scrub(0);
       vcall('hideFeed');
+      var sl = slot();
+      if (sl) { sl.release('instruction'); sl.release('title'); }   // done: the card and any hint step aside for the celebration toast
       sfx(res.sfx || 'pop');
       react(res.animalId, res.reaction);
       view.celebrate({ icon: '✨', stars: res.stars });
@@ -122,6 +133,7 @@
       if (o.onFinish) { try { o.onFinish(finished); } catch (e) { /* a hook never breaks play */ } }
       later(function () {
         if (SA.needHelp && SA.needHelp.progress && !care.active()) SA.needHelp.progress.end();
+        if (sl && !care.active()) sl.end();      // a newer task may already have begun the slot again
         if (fx) fx.hide();
         if (o.onDone) o.onDone(finished);
       }, NEXT_MS);
@@ -137,13 +149,13 @@
       var help = null;
       try { help = o.helpLine ? o.helpLine(animalId) : null; } catch (e) { help = null; }
       if (help) {
-        view.toast(help.icon + ' ' + help.text); say(help.key);
+        instruct(help.icon + ' ' + help.text); say(help.key);
         // AS-0541: a tool tried on a hands task (belly rub): the hotbar slot of the held tool pulses ~2 s ("put it away"), no message.
         if (itemKey && help.need && SA.needHelp && SA.needHelp.pulseHands) SA.needHelp.pulseHands(help.need);
         return;
       }
       var partDef = part && SA.data.get('parts', part);
-      view.toast('🙈 ' + (itemEs ? itemEs + ' · ' : '') + (partDef ? partDef.label.es : ''));
+      instruct('🙈 ' + (itemEs ? itemEs + ' · ' : '') + (partDef ? partDef.label.es : ''));
       var keys = (itemKey ? ['item:' + itemKey] : []).concat(partDef ? ['part:' + part] : []);
       keys.forEach(function (k, i) { if (i) later(function () { say(k); }, WORD_GAP_MS); else say(k); });
     }
@@ -157,7 +169,7 @@
       if (!h) return false;
       sfx('boing');
       react(task.animalId, 'wobble');
-      view.toast(h.icon + ' ' + h.text);
+      instruct(h.icon + ' ' + h.text);
       say('item:' + task.item);
       return true;
     }
@@ -169,7 +181,7 @@
       var n = SA.thornPaw.nudge();
       sfx('boing');
       react(task.animalId, 'wobble');
-      view.toast(n.icon + ' ' + n.text);
+      instruct(n.icon + ' ' + n.text);
       var t = clockNow();
       if (t - lastNudgeSay >= REBRUSH_SAY_MS) { lastNudgeSay = t; say(n.key); }   // the spoken line at most every 3 s on rapid taps
       if (fx && fx.point) { try { fx.point(); } catch (e) { /* the cue never breaks play */ } }
@@ -220,6 +232,10 @@
         var removed = fx ? fx.scrub(res.spotsLeft) : 0;
         if (fx && !removed && fx.sparkle) fx.sparkle();      // AS-0542: a sparkle on the part even when no bit comes off (a pet or brush)
         // AS-0542: a short cheer replaces the instruction (never repeated after a success): "¡Bien! ¡Otra vez!", "¡Casi!" before the last.
+        // AS-0710: a right tug means the instruction (the part pill render/picking.js just posted, the tool hint) has done its job: it steps
+        // aside so the card with its progress dots is the one message on screen while the dot fills.
+        var sl = slot();
+        if (sl) sl.release('instruction');
         var pr = SA.needHelp && SA.needHelp.progress ? SA.needHelp.progress.tap(res) : null;
         if (pr && pr.cheer) { vcall('cheer', pr.cheer.es); say(pr.cheer.key); }
       } else if (res.status === 'wrong') {
@@ -264,7 +280,7 @@
       } else if (res.status === 'wrong') {
         sfx('giggle');
         vcall('bounceFood', foodId);
-        view.toast('😄 ' + res.label);
+        instruct('😄 ' + res.label);
         say('food:' + foodId);
       }
       return res;
@@ -304,6 +320,7 @@
       if (SA.picking && SA.picking.setRubTarget) SA.picking.setRubTarget(null);
       if (fx) { fx.scrub(0); fx.hide(); }
       vcall('hideFeed');
+      if (slot()) slot().end();
       return true;
     }
 

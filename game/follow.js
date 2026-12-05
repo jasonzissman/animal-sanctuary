@@ -27,6 +27,11 @@
  * STUCK_SECONDS (2) while it wants to move, it pops to a free spot just
  * behind the leader (dry preferred). When the leader comes back within GAP_START its old footprints are cleared. It always
  * ends outside every solid.
+ * BODY FOOTPRINT (AS-0725, slice of AS-0704): a follower with `f.fp` (SA.footprint.of(animal): the capsule from tail tip to head / neck tip
+ * along its heading) keeps that WHOLE capsule out of SA.solids, as wanderers do: every step, every turn (a turn that would swing the head or
+ * tail into a trunk is held), every hop landing and every pop spot is checked; steering slides or turns around trunks, rocks, logs and
+ * buildings. A pose already inside may walk or turn out (the depth only shrinks). Stuck for JAM still hops / ghosts, and the pop-to-player
+ * rescue is unchanged. No `fp` (or no SA.footprint / SA.solids loaded): exactly the old round-body behaviour.
  */
 (function (root) {
   'use strict';
@@ -73,10 +78,30 @@
   /** True when a follower may stand at (x, z) on dry ground (spawn spots): open and not water. */
   function free(x, z, solids) { return inMap(x, z) && !SA.map.isWater(x, z) && open(x, z, solids); }
 
+  /** Depth (0 = clear) of f's body capsule at (x, z) facing h against SA.solids; 0 without a footprint. Bridge posts are ignored on a deck. */
+  var skipX = 0, skipZ = 0;
+  function bridgeSkip(e) { return e.kind === 'bridge' && SA.surfaces && SA.surfaces.walkable(skipX, skipZ, 0.9); }
+  function fpDepth(f, x, z, h) {
+    if (!f.fp || !SA.footprint || !SA.solids) return 0;
+    skipX = x; skipZ = z;
+    return SA.footprint.depth(f.fp, x, z, h, bridgeSkip);
+  }
+  /** The body may take the pose (x, z, h): its footprint is clear, or no deeper in scenery than the pose it has now. */
+  function poseOk(f, x, z, h) {
+    var d = fpDepth(f, x, z, h);
+    return d === 0 || d < fpDepth(f, f.x, f.z, f.heading) - 1e-9;
+  }
+  /** The heading turnTo would give f after dt (without changing f). */
+  function turned(f, want, dt) {
+    var d = angleDiff(f.heading, want), m = TURN_RATE * dt;
+    return f.heading + (Math.abs(d) <= m ? d : (d > 0 ? m : -m));
+  }
+
   /** Walking from f to (x, z) is allowed: water included, on the map, and not deeper into any solid than f already is (so a
-   *  follower that a prop landed on can still walk out). */
-  function canStep(f, x, z, solids) {
+   *  follower that a prop landed on can still walk out). With a footprint, the body at heading h must fit too (poseOk). */
+  function canStep(f, x, z, solids, h) {
     if (!inMap(x, z)) return false;
+    if (f.fp && !poseOk(f, x, z, h)) return false;
     for (var i = 0; i < solids.length; i++) {
       var s = solids[i], lim = s[2] + BODY, d = Math.hypot(x - s[0], z - s[1]);
       if (d < lim - 1e-6 && d < Math.hypot(f.x - s[0], f.z - s[1]) - 1e-6) return false;
@@ -103,8 +128,13 @@
     var d = angleDiff(f.heading, want), m = TURN_RATE * dt;
     f.heading += Math.abs(d) <= m ? d : (d > 0 ? m : -m);
   }
+  /** turnTo that holds the turn when it would swing the head or tail into scenery (AS-0725). */
+  function turnSafe(f, want, dt) {
+    if (f.fp && !poseOk(f, f.x, f.z, turned(f, want, dt))) return;
+    turnTo(f, want, dt);
+  }
   function faceLeader(f, leader, dt) {
-    if (dist(f, leader) > 0.01) turnTo(f, Math.atan2(leader.x - f.x, leader.z - f.z), dt);
+    if (dist(f, leader) > 0.01) turnSafe(f, Math.atan2(leader.x - f.x, leader.z - f.z), dt);
   }
 
   /** Leader breadcrumb trail. A jump that travels more than HOP_GAP leaves one `hop` crumb at the landing spot. */
@@ -135,13 +165,14 @@
    *  a leader out swimming gets a follower popped into the water behind them. */
   function popBehind(f, leader, solids) {
     var from = { x: f.x, z: f.z }, h = num(leader.heading, 0), spot = null;
-    for (var pass = 0; pass < 2 && !spot; pass++) {
-      var ok = pass ? open : free;
+    // passes: dry + body clear, any + body clear, then (no spot where the whole body fits) dry, any: the old centre-only rule
+    for (var pass = 0; pass < (f.fp ? 4 : 2) && !spot; pass++) {
+      var ok = pass % 2 ? open : free, body = f.fp && pass < 2;
       for (var r = GAP_STOP; r <= 4 && !spot; r += 0.75) {
         for (var k = 0; k < 12 && !spot; k++) {
           var off = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.55;
           var x = leader.x - Math.sin(h + off) * r, z = leader.z - Math.cos(h + off) * r;
-          if (ok(x, z, solids)) spot = { x: x, z: z };
+          if (ok(x, z, solids) && (!body || fpDepth(f, x, z, Math.atan2(leader.x - x, leader.z - z)) === 0)) spot = { x: x, z: z };
         }
       }
     }
@@ -159,6 +190,14 @@
     f.moving = true;
   }
 
+  /** After a hop the body must be clear at its heading, or at the hop's own direction (the heading snaps to it). */
+  function landsClear(f, h) {
+    if (fpDepth(f, f.x, f.z, f.heading) === 0) return true;
+    var hd = Math.atan2(h.tx - h.fx, h.tz - h.fz);
+    if (Math.hypot(h.tx - h.fx, h.tz - h.fz) > 0.01 && fpDepth(f, f.x, f.z, hd) === 0) { f.heading = hd; return true; }
+    return false;
+  }
+
   function advanceHop(f, leader, solids, dt) {
     var h = f.hop;
     h.t += dt;
@@ -170,7 +209,8 @@
     if (Math.hypot(h.tx - h.fx, h.tz - h.fz) > 0.01) turnTo(f, Math.atan2(h.tx - h.fx, h.tz - h.fz), dt);
     if (u < 1) return f;
     f.hop = null; f.lift = 0; f.x = h.tx; f.z = h.tz; f.mark = null; f.stuck = 0;
-    return open(f.x, f.z, solids) ? settle(f) : popBehind(f, leader, solids);   // landing spot got taken: pop instead
+    if (open(f.x, f.z, solids) && landsClear(f, h)) return settle(f);
+    return popBehind(f, leader, solids);   // landing spot got taken (or the body would land in scenery): pop instead
   }
 
   /** Another follower (a solid tagged `mate`) is in the way of f moving to (x, z): ghosting slips through scenery, never through a friend. */
@@ -196,13 +236,15 @@
     var ok = open(f.x, f.z, solids);
     if (!ok) g.passed = true;
     if (f.lost > U.LOST_POP) return popBehind(f, leader, solids);
-    if (ok && (g.passed || left <= len + 1e-6 || g.t >= U.GHOST_MAX)) { f.ghost = null; f.mark = null; f.stuck = 0; }
+    if (ok && fpDepth(f, f.x, f.z, f.heading) === 0 && (g.passed || left <= len + 1e-6 || g.t >= U.GHOST_MAX)) { f.ghost = null; f.mark = null; f.stuck = 0; }
     return settle(f);
   }
 
   /** Steering cannot make progress (AS-0552): hop over a low blocker, else start slipping straight through. */
   function escape(f, target, solids) {
-    var spot = U.hopSpot(f, target, solids, open);
+    var spot = U.hopSpot(f, target, solids, f.fp ? function (x, z, s) {
+      return open(x, z, s) && fpDepth(f, x, z, Math.atan2(x - f.x, z - f.z)) === 0;
+    } : open);
     f.mark = null; f.stuck = 0;
     if (spot) startHop(f, spot, spot.peak, true);
     else f.ghost = { t: 0, passed: false, tx: target.x, tz: target.z };
@@ -214,14 +256,15 @@
     while (t.length > 1 && guard++ < 6 && !t[0].hop && !t[1].hop && lineClear(f, t[1], solids)) t.shift();
   }
 
-  /** Walk up to `len` toward (tx, tz), steering around solids and water. Returns the distance moved. */
-  function walk(f, tx, tz, len, solids) {
+  /** Walk up to `len` toward (tx, tz), steering around solids and water. Returns the distance moved. `turnDt` is the time the
+   *  caller turns the heading for afterwards (the body is checked at that heading; 0 keeps the heading). */
+  function walk(f, tx, tz, len, solids, turnDt) {
     var base = Math.atan2(tx - f.x, tz - f.z);
     for (var i = 0; i < STEER.length; i++) {
       for (var j = 0; j < (i === 0 ? 1 : 2); j++) {
         var off = STEER[i] * (j === 0 ? f.side : -f.side), a = base + off;
         var nx = f.x + Math.sin(a) * len, nz = f.z + Math.cos(a) * len;
-        if (!canStep(f, nx, nz, solids)) continue;
+        if (!canStep(f, nx, nz, solids, f.fp ? turned(f, a, turnDt || 0) : 0)) continue;
         if (i > 0) f.side = j === 0 ? f.side : -f.side;
         var moved = Math.hypot(nx - f.x, nz - f.z);
         f.x = nx; f.z = nz;
@@ -266,12 +309,12 @@
       m = f.mark = { x: f.x, z: f.z, ux: (target.x - f.x) / Math.max(before, 0.001), uz: (target.z - f.z) / Math.max(before, 0.001), target: key };
       f.stuck = 0;
     }
-    var r2 = walk(f, target.x, target.z, Math.min(speed * dt, Math.max(before, 0.001)), solids);
+    var r2 = walk(f, target.x, target.z, Math.min(speed * dt, Math.max(before, 0.001)), solids, dt);
     f.moving = r2.moved > 0;
     // stuck = no progress toward the target: net movement along the way to it (shuffling or sliding along a bank is not progress)
     if ((f.x - m.x) * m.ux + (f.z - m.z) * m.uz > STUCK_PROGRESS) { f.mark = null; f.lost = 0; } else { f.stuck += dt; f.lost += dt; }
     if (!f.mark) f.stuck = 0;
-    turnTo(f, r2.moved > 0 ? r2.angle : Math.atan2(target.x - f.x, target.z - f.z), dt);
+    if (r2.moved > 0) turnTo(f, r2.angle, dt); else turnSafe(f, Math.atan2(target.x - f.x, target.z - f.z), dt);
     if (f.lost > STUCK_SECONDS) return popBehind(f, leader, solids);
     if (f.stuck >= U.JAM) {                              // steering is going nowhere: hop over it, or slip through it
       escape(f, target, solids);
@@ -304,5 +347,5 @@
   }
 
   SA.follow = { GAP_MIN: GAP_MIN, GAP_STOP: GAP_STOP, GAP_START: GAP_START, POP_DIST: POP_DIST, STUCK_SECONDS: STUCK_SECONDS,
-    BODY: BODY, SWIM_SPEED: SWIM_SPEED, swimY: swimY, HOP_HEIGHT: HOP_HEIGHT, create: create, step: step, stepAll: stepAll, stepGroup: stepGroup, free: free, open: open, MATE_R: MATE_R };
+    BODY: BODY, poseOk: poseOk, SWIM_SPEED: SWIM_SPEED, swimY: swimY, HOP_HEIGHT: HOP_HEIGHT, create: create, step: step, stepAll: stepAll, stepGroup: stepGroup, free: free, open: open, MATE_R: MATE_R };
 })(typeof window !== 'undefined' ? window : globalThis);

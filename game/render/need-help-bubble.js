@@ -6,7 +6,7 @@
  *                                      ([{ animalId, instanceId, icon, need }]). Fades in for the faced animal in reach, and fades out
  *                                      when it is out of reach, not faced, or its need is met (it is gone from `needs`).
  *
- * AS-0542: a multi-tap task (SA.needHelp.progress) adds a third row of big dots (one per tap, filled as you succeed, the newest pops), and
+ * AS-0542: a multi-tap task (SA.needHelp.progress) no longer draws dots (AS-0694: the care card's horizontal progress bar is the progress), and
  * after a good tap the cheer ("¡Bien! ¡Otra vez!" / "¡Casi!") replaces the help line.
  * Two rows, icons first: [need icon] "Tiene miedo" / [help icon] "Acaríciale la barriga". With the English toggle on, a small English line
  * sits under each row. Each row's font shrinks until it fits its box (measureText), so text never spills (AS-0401). One canvas texture
@@ -17,7 +17,7 @@
   var SA = root.SA;
   SA.render = SA.render || {};
 
-  var W = 384, ROW = 72, SMALL = 32, PAD = 14, ICON = 44, MAX_FONT = 34, MIN_FONT = 16, WORLD_W = 2.6, LIFT = 1.3, FADE_IN = 6, FADE_OUT = 4, PULSE_HALF = 0.3, POP_TIME = 0.35;
+  var W = 384, ROW = 72, SMALL = 32, PAD = 14, ICON = 44, MAX_FONT = 34, MIN_FONT = 16, WORLD_W = 2.6, LIFT = 1.3, FADE_IN = 6, FADE_OUT = 4, PULSE_HALF = 0.3;
 
   function heightOf(group) {
     var h = 0;
@@ -36,7 +36,7 @@
     group.name = 'needHelpBubble';
     opts.scene.add(group);
     var picker = SA.needHelp ? SA.needHelp.create() : null;
-    var textures = {}, sprite = null, spriteKey = null, alpha = 0, shown = 0, lastShown = null, clock = 0, lastFilled = 0, popLeft = 0;
+    var textures = {}, sprite = null, spriteKey = null, alpha = 0, shown = 0, lastShown = null, clock = 0;
 
     // big = the icon drawn ~25% larger (AS-0541: the ✋ pulses by swapping the normal and the big texture while a tool is in hand)
     function drawRow(ctx, y, row, english, big) {
@@ -54,23 +54,12 @@
       if (english && row.en) { ctx.font = '600 ' + SMALL * 0.7 + 'px system-ui, sans-serif'; ctx.fillStyle = '#5a7a68'; ctx.fillText(row.en, PAD + ICON + 10, cy + 29, textW); }
     }
 
-    // AS-0542: a row of big dots, one per tap needed, filled as the kid succeeds (no numbers). `pop` draws the newest dot a bit bigger.
-    function drawDots(ctx, y, st, pop) {
-      var n = st.total, r = Math.min(17, (W - PAD * 2) / (n * 2.6)), gap = r * 2.6, x0 = W / 2 - (n - 1) * gap / 2, cy = y + ROW / 2;
-      for (var i = 0; i < n; i++) {
-        var on = i < st.filled, rr = on && pop && i === st.filled - 1 ? r * 1.3 : r;
-        ctx.beginPath(); ctx.arc(x0 + i * gap, cy, rr, 0, Math.PI * 2);
-        ctx.fillStyle = on ? '#3fae6b' : '#e3ece6'; ctx.fill();
-        ctx.lineWidth = 3; ctx.strokeStyle = on ? '#24543a' : '#9db3a5'; ctx.stroke();
-      }
-    }
-
-    function textureFor(lines, english, big, prog, pop) {
-      var cheer = prog && prog.cheer, dots = prog && prog.total > 1;
+    function textureFor(lines, english, big, prog) {
+      var cheer = prog && prog.cheer;
       var id = lines.why.key + '|' + lines.how.key + '|' + english + (big ? '|big' : '') +
-        (dots ? '|d' + prog.filled + '/' + prog.total + (cheer ? cheer.key : '') + (pop ? 'p' : '') : '');
+        (cheer ? '|' + cheer.key : '');
       if (textures[id] !== undefined) return textures[id];
-      var tex = null, h = ROW * (dots ? 3 : 2) + 8;
+      var tex = null, h = ROW * 2 + 8;
       try {
         var canvas = doc && doc.createElement('canvas');
         var ctx = canvas && canvas.getContext && canvas.getContext('2d');
@@ -84,7 +73,6 @@
           drawRow(ctx, 4, lines.why, english);
           // after a good tap the cheer replaces the help line (never repeated after a success)
           drawRow(ctx, 4 + ROW, cheer ? { icon: '✨', es: cheer.es, en: cheer.en } : lines.how, english, big);
-          if (dots) drawDots(ctx, 4 + ROW * 2, prog, pop);
           tex = new THREE.CanvasTexture(canvas);
         }
       } catch (e) { tex = null; }
@@ -128,16 +116,12 @@
       var hh = hit && hit.lines.hands && SA.needHelp ? SA.needHelp.handsHint(hit.needId) : null;
       if (SA.needHelp && SA.needHelp.setFocus) SA.needHelp.setFocus(hh && hh.holding ? hit.needId : null);
       clock += d;
-      popLeft = Math.max(0, popLeft - d);
-      if (!hit) lastFilled = 0;
       if (hit) {
         var pr = SA.needHelp && SA.needHelp.progress ? SA.needHelp.progress.state() : null;
         if (pr && pr.animalId !== hit.animalId) pr = null;
-        var filled = pr ? pr.filled : 0;
-        if (filled !== lastFilled) { if (filled > lastFilled) popLeft = POP_TIME; lastFilled = filled; }      // a dot just filled: a small pop
-        var tex = textureFor(hit.lines, englishOn(), !!(hh && hh.pulseIcon) && Math.floor(clock / PULSE_HALF) % 2 === 1, pr, popLeft > 0);
+        var tex = textureFor(hit.lines, englishOn(), !!(hh && hh.pulseIcon) && Math.floor(clock / PULSE_HALF) % 2 === 1, pr);
         if (tex) {
-          lastShown = { lines: hit.lines, g: g, h: heightOf(g), tex: tex, english: englishOn(), th: ROW * (pr && pr.total > 1 ? 3 : 2) + 8 };
+          lastShown = { lines: hit.lines, g: g, h: heightOf(g), tex: tex, english: englishOn(), th: ROW * 2 + 8 };
           alpha = Math.min(1, alpha + d * FADE_IN);
         } else hit = null;
       }

@@ -381,8 +381,10 @@ current; when your change sets or changes something future tickets must follow, 
   the card (`ui/prompt.js` pill + `render/need-help-bubble.js`), the part pill (`render/picking.js`) and the toast (`view.toast` = lowest, `view.instruct` = instruction).
   Outside a care task the slot is off and nothing changes. Test: `test/care-hud-slot.test.js`.
 - **One merged care card (AS-0711, slice 2 of AS-0696).** During a care task everything readable is ONE fully opaque card (`SA.careCard` model `game/care-card.js`,
-  drawn by `game/ui/care-card-view.js`): tool icon + short line + 🔊 on row 1; the part word ("🐾 las patas") and, for multi-tap tasks, a horizontal segmented progress bar
-  on row 2. Hints (`Usa las pinzas`, the thorn nudge, cheers) and a tapped part's word replace the line/part inside the card for ~1.8 s (`care-flow.instruct`, `picking.showChip`);
+  drawn by `game/ui/care-card-view.js`): tool icon + short line + 🔊 on row 1; the part word ("🐾 las patas") and, for multi-tap tasks, ONE wide horizontal progress bar
+  (AS-0694: a rounded track >= 60% of the card, the task's `goalIcon` (game/data/care.js; a feed task's food) at its full end; each right tap fills 1/rubs with a ~260 ms eased fill,
+  a sparkle at the fill edge and a pop one step higher in pitch; the last step fills, turns green and flashes ~650 ms before the card goes; wrong taps never move it;
+  one-tap tasks show no bar; prefers-reduced-motion = instant fills, no flash; the help bubble no longer draws dots) on row 2. Hints (`Usa las pinzas`, the thorn nudge, cheers) and a tapped part's word replace the line/part inside the card for ~1.8 s (`care-flow.instruct`, `picking.showChip`);
   there is no floating part pill, tool toast or need-help bubble over the animal any more (only the in-world part marker stays). The card has a fixed HUD rect `careCard`
   (`SA.hud`, step zone: top centre, the stepTop row on a phone, 1.5 pills tall); `SA.hudAvoid` moves it to the bottom centre above the hotbar only when the animal is up
   there. Tap = Replay. Test: `test/care-card.test.js`.

@@ -17,12 +17,12 @@
  *   SA.needHelp.setFocus(need|null) (bubble, per frame) / pulseHands(need) (after a tool is tried, ~2 s) / handsSlot() -> slot|null (hotbar view)
  *   nh.shown() the last result; nh.reset().
  *
- * Progress dots for MULTI-TAP care tasks (AS-0542, slice 3 of AS-0529): desenredar / quitarespina tugs, acariciar and cepillar rubs; any
- * task with `rubs` > 1 (rule from the task data, never an animal id; a feed task counts its own food).
+ * Progress for MULTI-TAP care tasks (AS-0542, slice 3 of AS-0529): desenredar / quitarespina tugs, acariciar and cepillar rubs; any
+ * task with `rubs` > 1; the care card (SA.careCard / SA.careCardView, AS-0694) draws it as a horizontal bar (rule from the task data, never an animal id; a feed task counts its own food).
  *   SA.needHelp.progress.start(task) -> state | null   { animalId, total, filled, cheer: null | { key, es, en, last } }
- *   SA.needHelp.progress.tap(res)    -> state | null   a care.tap() result: 'scrub' fills the next dot and sets the cheer ("¡Bien! ¡Otra vez!",
- *        "¡Casi!" before the last one); 'done' fills them all (the usual celebration takes over, no cheer); a miss ('wrong') or anything
- *        else changes nothing and gives no message (returns null)
+ *   SA.needHelp.progress.tap(res)    -> state | null   a care.tap() result: 'scrub' advances the bar one step and sets the cheer ("¡Bien! ¡Otra vez!",
+ *        "¡Casi!" before the last one); 'done' fills it (the usual celebration takes over, no cheer); a miss ('wrong') or anything
+ *        else changes nothing (the bar never moves) and gives no message (returns null)
  *   SA.needHelp.progress.state() / .end()             the live state (the bubble reads it) / the task is over or put away
  *   SA.needHelp.progress.dots(state) -> [bool]        one entry per tap needed, true = filled (no numbers are ever shown)
  */

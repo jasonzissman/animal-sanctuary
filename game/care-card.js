@@ -3,12 +3,13 @@
  * During a care task everything the child needs to read is ONE opaque card at a fixed screen spot (top centre; bottom centre when the animal is
  * up there: SA.hudAvoid) instead of a task pill, a "🐾 las patas" part pill, a tool bubble and a bubble over the animal:
  *     [tool icon] short instruction line                    🔊
- *     [part icon] las patas                [▮▮▯] progress bar (multi-tap tasks only)
+ *     [part icon] las patas   [██████░░░░░░] 💧   progress bar + goal icon (multi-tap tasks only; AS-0694)
  * This module only holds WHAT the card says; game/ui/care-card-view.js draws it.
  *
- *   SA.careCard.begin({ icon, text, part?: { icon, es }, total? }) -> state    a care task starts (total = taps needed; > 1 shows the bar)
+ *   SA.careCard.begin({ icon, text, part?: { icon, es }, total?, goal? }) -> state    a care task starts (total = taps needed; > 1 shows the bar,
+ *                                     goal = the icon at the full end of the bar)
  *   SA.careCard.end()                 the task is over or put away: the card hides
- *   SA.careCard.active() -> bool      SA.careCard.state() -> { icon, text, part, total, filled, line } | null      (text = the temporary line, else the task line)
+ *   SA.careCard.active() -> bool      SA.careCard.state() -> { icon, text, part, total, filled, goal, full, line } | null      (text = the temporary line, else the task line)
  *   SA.careCard.instruct(text, ms?)   a short line (a tool hint "Usa las pinzas", a nudge, a cheer) replaces the task line for ms (default 1800)
  *   SA.careCard.flashPart(label, ms?) the tapped part's word ("las orejas") replaces the task's part for ms (default 1800)
  *   SA.careCard.setProgress(n)        n taps done so far (the bar fills; never goes back)
@@ -47,7 +48,7 @@
       d = d || {};
       line = null; flash = null;
       st = { icon: d.icon || '✋', text: String(d.text || ''), part: d.part && d.part.es ? { icon: d.part.icon || '🐾', es: d.part.es } : null,
-        total: d.total > 1 ? Math.floor(d.total) : 0, filled: 0 };
+        total: d.total > 1 ? Math.floor(d.total) : 0, filled: 0, goal: d.goal || '✨' };
       arm(); emit();
       return state();
     }
@@ -58,7 +59,7 @@
     function state() {
       if (!st) return null;
       tickQuiet();
-      return { icon: st.icon, text: line ? line.text : st.text, line: !!line, part: flash ? flash.part : st.part, total: st.total, filled: st.filled };
+      return { icon: st.icon, text: line ? line.text : st.text, line: !!line, part: flash ? flash.part : st.part, total: st.total, filled: st.filled, goal: st.goal, full: st.total > 1 && st.filled >= st.total };
     }
     function tickQuiet() {
       var t = now();

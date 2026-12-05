@@ -6,9 +6,9 @@ import { loadGame } from './helpers/vm.js';
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/foods.js', 'game/data/clues.js', 'game/clues.js', 'game/save.js', 'game/audio.js', 'game/picking.js',
   'game/data/items.js', 'game/inventory.js', 'game/data/actions.js', 'game/data/care.js', 'game/care.js', 'game/icons.js',
-  'game/data/needs.js', 'game/need-help.js', 'game/ui/care-flow.js'];
+  'game/data/needs.js', 'game/care-card.js', 'game/need-help.js', 'game/ui/care-flow.js'];
 
-function setup(kind, animalId) {
+function setup(kind, animalId, useCard) {
   const SA = loadGame(FILES);
   SA.save.reset();
   const care = SA.care.create({ rng: SA.clues.makeRng(4), level: 1, track() {} });
@@ -16,11 +16,13 @@ function setup(kind, animalId) {
   const rec = (name) => (...a) => calls.push([name, ...a]);
   const view = { showCare: rec('showCare'), celebrate: rec('celebrate'), confetti: rec('confetti'), toast: rec('toast'), cheer: rec('cheer') };
   const timers = [];
+  let cardModel = null;
   const fx = { show() {}, scrub: (n) => { calls.push(['scrub', n]); return 1; }, sparkle: rec('sparkle'), hide() {}, free: rec('free') };
   const only = { ...care, maybeStart: (id) => care.maybeStart(id, true, kind) };
-  const flow = SA.careFlow.create({ care: only, view, fx, audio: { say: rec('say'), sfx: rec('sfx') }, later: (fn, ms) => timers.push([fn, ms]), react() {} });
+  const flow = SA.careFlow.create({ care: only, view, fx, audio: { say: rec('say'), sfx: rec('sfx') }, later: (fn, ms) => timers.push([fn, ms]), react() {},
+    card: useCard ? (cardModel = SA.careCard.create({ setTimeout: () => 0, clearTimeout: () => {} })) : undefined });
   assert.equal(flow.offer(animalId), true);
-  return { SA, flow, care, calls, timers, task: care.current() };
+  return { SA, flow, care, calls, timers, task: care.current(), card: cardModel };
 }
 
 const BIRD = 'tucan';
@@ -108,4 +110,43 @@ test('the cheer words exist with Spanish and English, short enough for the bubbl
   assert.equal(SA.vocab.get('phrase:casi').es, '¡Casi!');
   assert.equal(SA.needHelp.progress.start({ kind: 'desenredar', rubs: 1, animalId: 'x' }), null, 'a single tap has no dots');
   assert.deepEqual([...SA.needHelp.progress.dots(null)], []);
+});
+
+test('AS-0694: the card bar advances 1/rubs per right tap with a rising pop, wrong taps do not move it, the last step fills, flashes, then the card goes', () => {
+  const t = setup('desenredar', BIRD, true);
+  const st = () => t.card.state();
+  assert.deepEqual([st().total, st().filled, st().goal], [3, 0, '🐦'], 'bar for 3 tugs, goal icon from the task data');
+  const tug = () => t.flow.onPick({ animalId: BIRD, part: 'alas' });
+  const pops = () => t.calls.filter((c) => c[0] === 'sfx' && c[1] === 'pop' && c[2] === 0.7).map((c) => c[3]);
+  tug();
+  assert.equal(st().filled, 1);
+  t.flow.onPick({ animalId: BIRD, part: 'cabeza' });
+  t.flow.onPick({ animalId: BIRD, part: 'alas', item: 'cepillo' });
+  assert.equal(st().filled, 1, 'wrong taps do not move the bar');
+  tug();
+  assert.equal(st().filled, 2);
+  const [p1, p2] = pops();
+  assert.ok(p2 > p1, 'each step pops higher');
+  assert.equal(tug().status, 'done');
+  assert.equal(st().filled, 3, 'the last step fills to full');
+  assert.equal(st().full, true);
+  assert.ok(pops()[2] > p2);
+  assert.ok(t.calls.some((c) => c[0] === 'celebrate'), 'the celebration runs');
+  const flash = t.timers.find(([, ms]) => ms > 0 && ms < 1000);
+  assert.ok(flash, 'the card stays up a moment so the full bar can flash');
+  t.timers.forEach(([fn]) => fn());
+  assert.equal(t.card.active(), false, 'then it goes away');
+});
+
+test('AS-0694: single-tap tasks show no bar; a feed task of several fills the bar per food given', () => {
+  const drink = setup('beber', 'mono', true);
+  assert.equal(drink.card.state().total, 0, 'a one-tap drink has no bar');
+  const feed = setup('alimentar', 'conejo', true);
+  const n = feed.task.count;
+  assert.equal(feed.card.state().total, n > 1 ? n : 0);
+  if (n > 1) {
+    const food = feed.task.items[0].food;
+    feed.flow.onFeed(food);
+    assert.equal(feed.card.state().filled, 1);
+  }
 });

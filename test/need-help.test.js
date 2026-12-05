@@ -215,7 +215,7 @@ test('render: one pooled bubble sprite fades in for the faced animal, fits its t
   assert.equal(b.count(), 0);
 });
 
-test('AS-0542 render: a multi-tap task adds a dots row (no numbers); a good tap fills a dot and the cheer replaces the help line', () => {
+test('AS-0542 render: a multi-tap task draws NO dots in the bubble (the care card bar is the progress); the cheer replaces the help line', () => {
   const SA = loadGame(FILES);
   const THREE = stubThree();
   const drawn = [];
@@ -230,11 +230,11 @@ test('AS-0542 render: a multi-tap task adds a dots row (no numbers); a good tap 
   SA.needHelp.progress.start(task);
   b.update(1, player, needs);
   const arcs = () => drawn.filter((d) => d[0] === 'arc').length;
-  assert.equal(arcs(), 3, 'three empty dots');
+  assert.equal(arcs(), 0, 'AS-0694: no dots in the bubble any more');
   assert.ok(drawn.some((d) => d[0] === 'fillText' && d[1] === 'Acaríciale la barriga'), 'the help line shows before the first success');
   assert.ok(drawn.every((d) => d[0] !== 'fillText' || !/^\d|\/|de \d/.test(String(d[1]))), 'no numbers or fractions');
   const s = b.group.children[0];
-  assert.equal(Math.round(s.scale.y / s.scale.x * 384), 72 * 3 + 8, 'a third row is added');
+  assert.equal(Math.round(s.scale.y / s.scale.x * 384), 72 * 2 + 8, 'two rows only');
   SA.needHelp.progress.tap({ status: 'scrub', remaining: 2 });
   drawn.length = 0;
   b.update(0.1, player, needs);

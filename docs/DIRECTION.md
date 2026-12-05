@@ -1235,6 +1235,12 @@ shape is wrong. Build them with `SA.render.chunkedInstances.build(THREE, { group
 draw calls) and one InstancedMesh per cell per layer is made, each with its own geometry (shared attribute buffers) carrying the bounding sphere
 of its instances. Pools that follow the player (ground cover) re-fit one sphere per refill with `chunkedInstances.setSphere`. Retune `CELL`
 when the world doubles (`test/chunks-draw-budget.test.js` prints draw calls and triangles at fixed viewpoints).
+**AS-0743 re-measure on the shipped 320 x 100 map** (no `#stats` hash exists; seeded node run with real three.js frustum tests, chase camera, low-quality far 170):
+the whole chunked scenery is 24 looks / ~126k triangles unchunked; walking the map end to end (3 rows, both headings) at `CELL` 64 draws p90 22 calls,
+max 36, triangles p90 106k, max 124k; other cell sizes: 32 m p90 28 / max 38 calls, 96 m p90 22 / max 23 calls but no triangle culling (p90 124k). Costs
+differ by < 15% either way, so 64 stays; `test/chunks-draw-budget.test.js` pins the walk (<= 40 calls, p90 <= 26). Real-GPU fps could not be measured
+here (no GPU / eval in the sandbox); health.json's `fps_p10_7d` is the live check. Walking times from the station at 4 m/s
+(`test/world-walk-times.test.js`): bosque centre 8 s, selva 12 s, montaña 28 s, desierto 32 s, trail start 18 s, summit 52 s (running is 2.5x faster), farthest corner ~43 s.
 
 **Slice 2/5 (AS-0731)**: nothing but the sky and stars (`daynight.js`) may set `frustumCulled = false` (`test/chunks-world-meshes.test.js` greps all of
 `game/`). Stream stones, water pebbles and reeds are chunked per cell. Plain merged meshes (water and foam ribbons, bridges, rope bridge, lookouts, logs,

@@ -88,7 +88,8 @@
       var ang = rand() * Math.PI * 2, rr = ANIMAL_RING_MIN + rand() * (ANIMAL_RING_MAX - ANIMAL_RING_MIN);
       var x = pool.x + Math.cos(ang) * rr, z = pool.z + Math.sin(ang) * rr;
       if (!dryOk(x, z, sick.biome, solids)) continue;
-      return { animal: at(sick.id, x, z, rand() * Math.PI * 2), bucket: bucket, pool: pool, shelf: shelfOf(spec) };
+      var face = rand() * Math.PI * 2, fit = SA.clearSpot ? SA.clearSpot.fit(sick, x, z, face) : { x: x, z: z, rotY: face };   // AS-0722: footprint clear of scenery
+      return { animal: at(sick.id, fit.x, fit.z, fit.rotY), bucket: bucket, pool: pool, shelf: shelfOf(spec) };
     }
     return null;
   }

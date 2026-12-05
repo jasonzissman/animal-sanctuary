@@ -67,7 +67,9 @@
     for (var i = 0; i < spec.animals.length; i++) {
       var p = pick(fr, spec.friendBiome || 'bosque');
       if (!p) return null;
-      friends.push({ id: spec.animals[i], x: p.x, z: p.z, y: p.y, rotY: rand() * Math.PI * 2 });
+      var face = rand() * Math.PI * 2, animal = SA.data.get('animals', spec.animals[i]);
+      var fit = SA.clearSpot && animal ? SA.clearSpot.fit(animal, p.x, p.z, face) : { x: p.x, z: p.z, rotY: face };   // AS-0722: footprint clear of scenery
+      friends.push({ id: spec.animals[i], x: fit.x, z: fit.z, y: M.groundHeight(fit.x, fit.z), rotY: fit.rotY });
     }
     return { friends: friends, tree: { id: spec.tree, x: tp.x, z: tp.z, y: tp.y, monkey: spec.monkey || null } };
   }

@@ -147,6 +147,10 @@
       fid = current().id;
       if (forcedSpot) { f.x = forcedSpot.x; f.z = forcedSpot.z; forcedSpot = null; }   // AS-0617: start by the tree and rock
       if (!SA.follow.free(f.x, f.z, [])) { f.x = player.x; f.z = player.z; }
+      if (SA.clearSpot) {   // AS-0722: a friend starts with its whole footprint clear of scenery (a trunk behind you does not swallow its tail)
+        var row = animal(f.animalId), fit = row && SA.clearSpot.fit(row, f.x, f.z, f.heading, { ok: function (x, z) { return SA.follow.free(x, z, []); } });
+        if (fit && fit.moved) { f.x = fit.x; f.z = fit.z; f.heading = fit.rotY; }
+      }
       still = 0; idleT = 0;
     }
 

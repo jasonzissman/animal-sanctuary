@@ -259,6 +259,17 @@
     });
   }
 
+  /** AS-0722: nudge a picked spot (and heading) so the animal's whole footprint starts clear of SA.solids (SA.clearSpot), without crowding the
+   *  spots already taken (body gap + pick-volume clearance). Returns { x, z, rotY }; unchanged when nothing needs moving. */
+  function clearOfSolids(a, x, z, rotY, spots, me, gap) {
+    if (!SA.clearSpot) return { x: x, z: z, rotY: rotY };
+    return SA.clearSpot.fit(a, x, z, rotY, { ok: function (px, pz) {
+      if (!SA.clearSpot.standable(a, px, pz) || onPeak(px, pz, 1) || SA.mountainPlan && SA.mountainPlan.inField(px, pz, 0.5) || SA.desertPlan && SA.desertPlan.near(px, pz, 1) || SA.surfaces && SA.surfaces.near(px, pz, 1)) return false;
+      for (var i = 0; i < spots.length; i++) if (Math.hypot(spots[i][0] - px, spots[i][1] - pz) < Math.max(me.r + spots[i][2] + gap, me.pick + spots[i][3])) return false;
+      return true;
+    } });
+  }
+
   /** Spots keep SA.spacing.GAP between body radii AND stay clear of each other's pick volumes (centre distance >=
    *  the sum of the pick radii), so a tap never lands on two animals. The animals of one biome take its quadrants one
    *  by one (AS-0249: the map is 2x, so they spread over the whole strip, not the middle); empty quadrants become a
@@ -303,8 +314,10 @@
         if (score > bestRoom) { best = [x, z]; bestRoom = score; }
       }
       best = best || [q.cx, q.cz];
+      var rotY = (rand() - 0.5) * 1.2, fit = clearOfSolids(a, best[0], best[1], rotY, spots, me, gap);   // AS-0722: whole footprint clear of scenery
+      best = [fit.x, fit.z]; rotY = fit.rotY;
       spots.push([best[0], best[1], me.r, me.pick]);
-      result[a.id] = { x: best[0], z: best[1], y: M.groundHeight(best[0], best[1]), rotY: (rand() - 0.5) * 1.2, quad: q.id, radius: DEFAULT_RADIUS };
+      result[a.id] = { x: best[0], z: best[1], y: M.groundHeight(best[0], best[1]), rotY: rotY, quad: q.id, radius: DEFAULT_RADIUS };
     });
     coverEmptyQuadrants(animals, result);
     return result;
@@ -376,8 +389,10 @@
         }
         }
         best = best || [(c.x0 + c.x1) / 2, (c.z0 + c.z1) / 2];
+        var rotY = (rand() - 0.5) * 1.2, fit = clearOfSolids(a, best[0], best[1], rotY, spots, me, gap);   // AS-0722: whole footprint clear of scenery
+        best = [fit.x, fit.z]; rotY = fit.rotY;
         spots.push([best[0], best[1], me.r, me.pick]);
-        rows.push({ instanceId: a.id + '#' + n, animalId: a.id, x: best[0], z: best[1], y: M.groundHeight(best[0], best[1]), rotY: (rand() - 0.5) * 1.2, radius: DEFAULT_RADIUS });
+        rows.push({ instanceId: a.id + '#' + n, animalId: a.id, x: best[0], z: best[1], y: M.groundHeight(best[0], best[1]), rotY: rotY, radius: DEFAULT_RADIUS });
       }
     });
     return animals.reduce(function (out, a) { return out.concat(byId[a.id]); }, []);

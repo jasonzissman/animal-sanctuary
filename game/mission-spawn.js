@@ -70,7 +70,11 @@
     if (!b) return null;
     var m = pick(rand, strip, mama.biome, solids, function (x, z) { return Math.hypot(x - b[0], z - b[1]) >= apart; });
     if (!m) return null;
-    function at(id, p, face) { return { id: id, x: p[0], z: p[1], y: M.groundHeight(p[0], p[1]), rotY: face }; }
+    // AS-0722: each animal starts with its whole footprint clear of scenery (SA.clearSpot nudges the spot or the heading)
+    function at(id, p, face) {
+      var f = SA.clearSpot ? SA.clearSpot.fit(SA.data.get('animals', id), p[0], p[1], face) : { x: p[0], z: p[1], rotY: face };
+      return { id: id, x: f.x, z: f.z, y: M.groundHeight(f.x, f.z), rotY: f.rotY };
+    }
     return { baby: at(baby.id, b, (rand() - 0.5) * 6.28), mama: at(mama.id, m, (rand() - 0.5) * 6.28) };
   }
 

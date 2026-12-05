@@ -12200,6 +12200,17 @@
     });
   }
 
+  /** AS-0722: nudge a picked spot (and heading) so the animal's whole footprint starts clear of SA.solids (SA.clearSpot), without crowding the
+   *  spots already taken (body gap + pick-volume clearance). Returns { x, z, rotY }; unchanged when nothing needs moving. */
+  function clearOfSolids(a, x, z, rotY, spots, me, gap) {
+    if (!SA.clearSpot) return { x: x, z: z, rotY: rotY };
+    return SA.clearSpot.fit(a, x, z, rotY, { ok: function (px, pz) {
+      if (!SA.clearSpot.standable(a, px, pz) || onPeak(px, pz, 1) || SA.mountainPlan && SA.mountainPlan.inField(px, pz, 0.5) || SA.desertPlan && SA.desertPlan.near(px, pz, 1) || SA.surfaces && SA.surfaces.near(px, pz, 1)) return false;
+      for (var i = 0; i < spots.length; i++) if (Math.hypot(spots[i][0] - px, spots[i][1] - pz) < Math.max(me.r + spots[i][2] + gap, me.pick + spots[i][3])) return false;
+      return true;
+    } });
+  }
+
   /** Spots keep SA.spacing.GAP between body radii AND stay clear of each other's pick volumes (centre distance >=
    *  the sum of the pick radii), so a tap never lands on two animals. The animals of one biome take its quadrants one
    *  by one (AS-0249: the map is 2x, so they spread over the whole strip, not the middle); empty quadrants become a
@@ -12244,8 +12255,10 @@
         if (score > bestRoom) { best = [x, z]; bestRoom = score; }
       }
       best = best || [q.cx, q.cz];
+      var rotY = (rand() - 0.5) * 1.2, fit = clearOfSolids(a, best[0], best[1], rotY, spots, me, gap);   // AS-0722: whole footprint clear of scenery
+      best = [fit.x, fit.z]; rotY = fit.rotY;
       spots.push([best[0], best[1], me.r, me.pick]);
-      result[a.id] = { x: best[0], z: best[1], y: M.groundHeight(best[0], best[1]), rotY: (rand() - 0.5) * 1.2, quad: q.id, radius: DEFAULT_RADIUS };
+      result[a.id] = { x: best[0], z: best[1], y: M.groundHeight(best[0], best[1]), rotY: rotY, quad: q.id, radius: DEFAULT_RADIUS };
     });
     coverEmptyQuadrants(animals, result);
     return result;
@@ -12317,8 +12330,10 @@
         }
         }
         best = best || [(c.x0 + c.x1) / 2, (c.z0 + c.z1) / 2];
+        var rotY = (rand() - 0.5) * 1.2, fit = clearOfSolids(a, best[0], best[1], rotY, spots, me, gap);   // AS-0722: whole footprint clear of scenery
+        best = [fit.x, fit.z]; rotY = fit.rotY;
         spots.push([best[0], best[1], me.r, me.pick]);
-        rows.push({ instanceId: a.id + '#' + n, animalId: a.id, x: best[0], z: best[1], y: M.groundHeight(best[0], best[1]), rotY: (rand() - 0.5) * 1.2, radius: DEFAULT_RADIUS });
+        rows.push({ instanceId: a.id + '#' + n, animalId: a.id, x: best[0], z: best[1], y: M.groundHeight(best[0], best[1]), rotY: rotY, radius: DEFAULT_RADIUS });
       }
     });
     return animals.reduce(function (out, a) { return out.concat(byId[a.id]); }, []);
@@ -14511,6 +14526,90 @@
   function blocked(fp, x, z, heading, skip) { return depth(fp, x, z, heading, skip) > 0; }
 
   SA.footprint = { MIN_R: MIN_R, IDLE_PAD: IDLE_PAD, of: of, reach: reach, depth: depth, blocked: blocked };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* SA.clearSpot: ONE shared "start clear of scenery" helper for every placed animal (AS-0722, slice 3/4 of AS-0704).
+ * Herds (SA.animalPlan), mission animals (SA.missionSpawn, SA.missionDoctor, SA.missionFriends) and a friend that starts to follow all
+ * call it with the spot they picked. If the animal's whole footprint (SA.footprint: tail tip .. head / neck tip along its heading, AS-0721)
+ * overlaps a solid (SA.solids: trunks, rocks, logs, walls, towers), it first tries other headings on the spot, then the nearest clear
+ * spot on growing rings around it. Pure (no THREE, no DOM; loads in node:vm); it knows no animal id: size and shape come from the model data.
+ * Without SA.solids / SA.footprint / SA.animalPlan loaded it returns the spot unchanged.
+ *
+ *   SA.clearSpot.fit(animal, x, z, rotY, opts?) -> { x, z, rotY, moved }
+ *       animal   the animal data row (game/data/animals.js)
+ *       rotY     the heading (rotation.y; forward is (sin, cos))
+ *       opts.ok(x, z)   extra rule for a candidate spot (e.g. a herd's spacing); default: the animal's own biome, dry flat-enough ground,
+ *                       inside the map and off the research station
+ *       opts.maxR (6)   how far it may be nudged; opts.step (0.4) the ring spacing
+ *   SA.clearSpot.isClear(animal, x, z, rotY) -> true when the whole footprint is clear of SA.solids
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA = root.SA || {};
+
+  var MAX_R = 6, STEP = 0.4, HEADINGS = 12, EDGE = 1.5;
+  var cache = {};
+
+  function ready() { return !!(SA.solids && SA.footprint && SA.animalPlan); }
+
+  function fpOf(animal) { return cache[animal.id] || (cache[animal.id] = SA.footprint.of(animal)); }
+
+  function clear(animal, x, z, h) {
+    var fp = fpOf(animal);
+    if (SA.footprint.depth(fp, x, z, h) > 0) return false;
+    return !(SA.spacing && SA.solids.depth(x, z, SA.spacing.bodyRadius(animal)) > 0);
+  }
+
+  // The default rule: where a wanderer of that biome may stand (the same checks as SA.wander's inBounds, minus per-frame extras).
+  function standable(animal, x, z) {
+    var M = SA.map;
+    if (!M) return true;
+    var B = M.BOUNDS;
+    if (x < B.minX + EDGE || x > B.maxX - EDGE || z < B.minZ + EDGE || z > B.maxZ - EDGE) return false;
+    if (animal.biome && (M.biomeAt(x - 1) !== animal.biome || M.biomeAt(x + 1) !== animal.biome)) return false;
+    if (SA.forestStreams && SA.forestStreams.inWater(x, z, 0.8)) return false;
+    if (SA.fallenLogs && SA.fallenLogs.near(x, z, 0.6)) return false;
+    if (SA.station && SA.station.inFootprint && SA.station.inFootprint(x, z, 1.5)) return false;
+    return M.groundHeight(x, z) >= M.WATER_LEVEL + 0.45;
+  }
+
+  // The nearest heading to rotY at which the footprint is clear, or null.
+  function headingAt(animal, x, z, rotY) {
+    for (var k = 0; k <= HEADINGS / 2; k++) {
+      for (var sg = -1; sg <= 1; sg += 2) {
+        if (k === 0 && sg === 1) continue;
+        var h = rotY + sg * k * 2 * Math.PI / HEADINGS;
+        if (clear(animal, x, z, h)) return h;
+      }
+    }
+    return null;
+  }
+
+  function isClear(animal, x, z, rotY) { return !ready() || !animal || clear(animal, x, z, rotY || 0); }
+
+  function fit(animal, x, z, rotY, opts) {
+    rotY = rotY || 0;
+    var same = { x: x, z: z, rotY: rotY, moved: false };
+    if (!ready() || !animal || animal.perch === 'tree') return same;
+    var o = opts || {}, okFn = o.ok || function (px, pz) { return standable(animal, px, pz); };
+    if (clear(animal, x, z, rotY)) return same;
+    var h = headingAt(animal, x, z, rotY);
+    if (h !== null) return { x: x, z: z, rotY: h, moved: true };
+    var step = o.step || STEP, maxR = o.maxR || MAX_R;
+    for (var r = step; r <= maxR + 1e-9; r += step) {
+      var n = Math.max(8, Math.ceil(2 * Math.PI * r / step));
+      for (var i = 0; i < n; i++) {
+        var a = i * 2 * Math.PI / n, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+        if (!okFn(px, pz)) continue;
+        var hh = headingAt(animal, px, pz, rotY);
+        if (hh !== null) return { x: px, z: pz, rotY: hh, moved: true };
+      }
+    }
+    return same;   // nowhere clear within reach: keep the spot (SA.wander's own rules still walk it out)
+  }
+
+  SA.clearSpot = { fit: fit, isClear: isClear, standable: standable };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -24930,7 +25029,11 @@
     if (!b) return null;
     var m = pick(rand, strip, mama.biome, solids, function (x, z) { return Math.hypot(x - b[0], z - b[1]) >= apart; });
     if (!m) return null;
-    function at(id, p, face) { return { id: id, x: p[0], z: p[1], y: M.groundHeight(p[0], p[1]), rotY: face }; }
+    // AS-0722: each animal starts with its whole footprint clear of scenery (SA.clearSpot nudges the spot or the heading)
+    function at(id, p, face) {
+      var f = SA.clearSpot ? SA.clearSpot.fit(SA.data.get('animals', id), p[0], p[1], face) : { x: p[0], z: p[1], rotY: face };
+      return { id: id, x: f.x, z: f.z, y: M.groundHeight(f.x, f.z), rotY: f.rotY };
+    }
     return { baby: at(baby.id, b, (rand() - 0.5) * 6.28), mama: at(mama.id, m, (rand() - 0.5) * 6.28) };
   }
 
@@ -25960,7 +26063,8 @@
       var ang = rand() * Math.PI * 2, rr = ANIMAL_RING_MIN + rand() * (ANIMAL_RING_MAX - ANIMAL_RING_MIN);
       var x = pool.x + Math.cos(ang) * rr, z = pool.z + Math.sin(ang) * rr;
       if (!dryOk(x, z, sick.biome, solids)) continue;
-      return { animal: at(sick.id, x, z, rand() * Math.PI * 2), bucket: bucket, pool: pool, shelf: shelfOf(spec) };
+      var face = rand() * Math.PI * 2, fit = SA.clearSpot ? SA.clearSpot.fit(sick, x, z, face) : { x: x, z: z, rotY: face };   // AS-0722: footprint clear of scenery
+      return { animal: at(sick.id, fit.x, fit.z, fit.rotY), bucket: bucket, pool: pool, shelf: shelfOf(spec) };
     }
     return null;
   }
@@ -26681,7 +26785,9 @@
     for (var i = 0; i < spec.animals.length; i++) {
       var p = pick(fr, spec.friendBiome || 'bosque');
       if (!p) return null;
-      friends.push({ id: spec.animals[i], x: p.x, z: p.z, y: p.y, rotY: rand() * Math.PI * 2 });
+      var face = rand() * Math.PI * 2, animal = SA.data.get('animals', spec.animals[i]);
+      var fit = SA.clearSpot && animal ? SA.clearSpot.fit(animal, p.x, p.z, face) : { x: p.x, z: p.z, rotY: face };   // AS-0722: footprint clear of scenery
+      friends.push({ id: spec.animals[i], x: fit.x, z: fit.z, y: M.groundHeight(fit.x, fit.z), rotY: fit.rotY });
     }
     return { friends: friends, tree: { id: spec.tree, x: tp.x, z: tp.z, y: tp.y, monkey: spec.monkey || null } };
   }
@@ -37040,6 +37146,10 @@
       fid = current().id;
       if (forcedSpot) { f.x = forcedSpot.x; f.z = forcedSpot.z; forcedSpot = null; }   // AS-0617: start by the tree and rock
       if (!SA.follow.free(f.x, f.z, [])) { f.x = player.x; f.z = player.z; }
+      if (SA.clearSpot) {   // AS-0722: a friend starts with its whole footprint clear of scenery (a trunk behind you does not swallow its tail)
+        var row = animal(f.animalId), fit = row && SA.clearSpot.fit(row, f.x, f.z, f.heading, { ok: function (x, z) { return SA.follow.free(x, z, []); } });
+        if (fit && fit.moved) { f.x = fit.x; f.z = fit.z; f.heading = fit.rotY; }
+      }
       still = 0; idleT = 0;
     }
 

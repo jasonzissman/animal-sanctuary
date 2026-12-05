@@ -22,7 +22,7 @@ test('same inputs give the same colour; the seed changes it; channels stay in 0.
   const seeds = new Set();
   for (let s = 1; s <= 6; s++) seeds.add(key(T.groundColor(-20.5, 3.25, 0.4, s)));
   assert.ok(seeds.size > 1, 'different seeds give different ground');
-  for (let x = -112; x <= 112; x += 3.7) {
+  for (let x = SA.map.BOUNDS.minX; x <= SA.map.BOUNDS.maxX; x += 3.7) {
     const c = T.groundColor(x, x * 0.3, 1.2, SEED);
     for (const v of [c.r, c.g, c.b]) assert.ok(v >= 0 && v <= 1);
   }

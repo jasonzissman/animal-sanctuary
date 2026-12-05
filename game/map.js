@@ -9,17 +9,27 @@
   var SA = root.SA;
 
   var BOUNDS = { minX: -112, maxX: 112, minZ: -36, maxZ: 36 };   // 224 x 72, about 2x the area of the original 160 x 50 map (AS-0247)
-  // Biome strips by x, west to east; each is 56 wide (`lo`/`hi` = world x range) and together they tile BOUNDS in x.
-  var STRIPS = [
-    { id: 'montana', lo: -112, hi: -56 }, { id: 'bosque', lo: -56, hi: 0 },
-    { id: 'selva', lo: 0, hi: 56 }, { id: 'desierto', lo: 56, hi: 112 },
-  ];
+  // AS-0737: nothing below hard-codes a world extent. Biome strips by x, west to east: equal widths that tile BOUNDS in x (`lo`/`hi` = world x
+  // range; 56 each today). Every terrain feature (river, pond, ford, peaks, trail, forest paths...) is an offset from a strip edge or a fraction of
+  // the depth, scaled by scaleX()/scaleZ() (1 at the 224 x 72 baseline, so today's world is unchanged), so growing BOUNDS regrows the whole world.
+  var STRIP_IDS = ['montana', 'bosque', 'selva', 'desierto'];
+  var STRIPS = STRIP_IDS.map(function (id, i) {
+    var w = (BOUNDS.maxX - BOUNDS.minX) / STRIP_IDS.length;
+    return { id: id, lo: BOUNDS.minX + i * w, hi: i === STRIP_IDS.length - 1 ? BOUNDS.maxX : BOUNDS.minX + (i + 1) * w };
+  });
   // The mountain and dune ramps start just inside their strip's inner border, so they follow STRIPS and are never hardcoded.
   var MOUNTAIN_EDGE = STRIPS[0].hi + 2, DUNE_EDGE = STRIPS[3].lo - 2;
   var WATER_LEVEL = -0.3;
-  var RIVER = { centerX: -28, wiggle: 3, freq: 0.14, halfWidth: 2.6 };   // middle of the bosque strip
-  var POND = { x: 31, z: 14, radius: 5 };                                // inside the selva strip
-  var FORD = { z: 27, halfLen: 2.5, level: 0.15 };   // river crossing (dry ground at this height across the river)
+  // Baseline (224 x 72) metres: x offsets are from a strip's west edge, z values are world z at the baseline depth (scaled by scaleZ()).
+  var SCALE0 = { stripWidth: 56, depth: 72 };
+  /** How many times wider a biome strip is than the 56 m baseline, and how many times deeper the map is than the 72 m baseline: 1 and 1 today. */
+  function scaleX() { return (BOUNDS.maxX - BOUNDS.minX) / STRIP_IDS.length / SCALE0.stripWidth; }
+  function scaleZ() { return (BOUNDS.maxZ - BOUNDS.minZ) / SCALE0.depth; }
+  /** World x of a baseline offset `dx` metres east of biome `id`'s west edge (scaled with the strip); null for an unknown biome. */
+  function stripX(id, dx) { var r = biomeRange(id); return r ? r.lo + dx * scaleX() : null; }
+  var RIVER = { centerX: stripX('bosque', 28), wiggle: 3, freq: 0.14, halfWidth: 2.6 };   // middle of the bosque strip
+  var POND = { x: stripX('selva', 31), z: 14 * scaleZ(), radius: 5 };                      // inside the selva strip
+  var FORD = { z: 27 * scaleZ(), halfLen: 2.5, level: 0.15 };   // river crossing (dry ground at this height across the river)
 
   // AS-0736: placement counts are densities x area, so growing BOUNDS grows the population at the same density. BASE is the 224 x 72 map the
   // counts in the placement modules were tuned on (four 56 x 72 strips): at that size scaleCount() returns its argument unchanged.
@@ -62,8 +72,10 @@
 
   // The summit ridge (AS-0309): a broad bell across x (SA.mountainTrail.DOME), flat along z over the trail's legs so they run along contours.
   // Without the trail module there is no ridge (h = 0) and the mountain is just the lumpy slope.
-  var DOME = SA.mountainTrail ? SA.mountainTrail.DOME : { x: -100, half: 46, h: 0, zFlat: 17, zFade: 17 };
-  function domeWeight(x, z) { return smooth(1 - Math.abs(x - DOME.x) / DOME.half) * smooth((DOME.zFlat + DOME.zFade - Math.abs(z)) / DOME.zFade); }
+  // SA.mountainTrail derives it from this module's strips on first use (AS-0737), so it is read lazily and never cached before the trail loads.
+  var NO_DOME = { x: 0, half: 1, h: 0, zFlat: 0, zFade: 1 }, domeCache = null;
+  function dome() { return domeCache || (SA.mountainTrail ? (domeCache = SA.mountainTrail.DOME) : NO_DOME); }
+  function domeWeight(x, z) { var D = dome(); return smooth(1 - Math.abs(x - D.x) / D.half) * smooth((D.zFlat + D.zFade - Math.abs(z)) / D.zFade); }
 
   /** The mountain strip without the trail: it rises from just inside the montaña border (MOUNTAIN_EDGE) to bumpy peaks up to ~5.5 high,
    *  plus the summit ridge, where the lumps are mostly smoothed away, and entirely within 3 m of the trail (fading back in by 12 m, `d` = the
@@ -71,8 +83,8 @@
   function mountainBase(x, z, d) {
     var ramp = smooth((MOUNTAIN_EDGE - x) / 10);
     if (ramp <= 0) return 0;
-    var bump = Math.max(0, Math.sin(x * 0.19) * Math.sin(z * 0.23 + 1.3)), dw = DOME.h > 0 ? domeWeight(x, z) : 0;
-    return ramp * (1 + 4.5 * bump * bump * (1 - 0.85 * smooth(2 * dw)) * smooth((d - 3) / 9)) + DOME.h * dw;
+    var bump = Math.max(0, Math.sin(x * 0.19) * Math.sin(z * 0.23 + 1.3)), dw = dome().h > 0 ? domeWeight(x, z) : 0;
+    return ramp * (1 + 4.5 * bump * bump * (1 - 0.85 * smooth(2 * dw)) * smooth((d - 3) / 9)) + dome().h * dw;
   }
 
   var trailProfile = null, trailHit = { d: 0, s: 0 };
@@ -204,7 +216,8 @@
   }
 
   SA.map = {
-    BOUNDS: BOUNDS, STRIPS: STRIPS, biomeRange: biomeRange, WATER_LEVEL: WATER_LEVEL, RIVER: RIVER, POND: POND, FORD: FORD, MOUNTAIN_EDGE: MOUNTAIN_EDGE, DUNE_EDGE: DUNE_EDGE, MAX_WALK_SLOPE: MAX_WALK_SLOPE, duneHeight: duneHeight, mountainHeight: mountainHeight, DOME: DOME,
+    BOUNDS: BOUNDS, STRIPS: STRIPS, biomeRange: biomeRange, WATER_LEVEL: WATER_LEVEL, RIVER: RIVER, POND: POND, FORD: FORD, MOUNTAIN_EDGE: MOUNTAIN_EDGE, DUNE_EDGE: DUNE_EDGE, MAX_WALK_SLOPE: MAX_WALK_SLOPE, duneHeight: duneHeight, mountainHeight: mountainHeight,
+    scaleX: scaleX, scaleZ: scaleZ, stripX: stripX,
     BASE: BASE, area: area, areaScale: areaScale, scaleCount: scaleCount,
     clamp: clamp, biomeAt: biomeAt, riverX: riverX, baseHeight: baseHeight, groundHeight: groundHeight, followHeight: followHeight, cameraHeight: cameraHeight, cameraFloor: cameraFloor, isWater: isWater, nearWater: nearWater, rng: rng,
   };

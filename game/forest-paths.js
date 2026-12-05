@@ -20,13 +20,18 @@
   var FADE = 0.7;       // soft colour edge beyond the strip
   var CELL = 2;         // route grid size
   var TRIES = 30;       // start/goal pairs tried per path until a route exists
-  // Where each path starts and ends (x, z ranges, world metres): a western walk, a north-east walk and a southern one over the river ford.
+  // Where each path starts and ends (x, z ranges): a western walk, a north-east walk and a southern one over the river ford.
   // The low ground (pools and the river) splits the forest into dry regions; each pair lies inside one region (a pair with no route is retried).
+  // AS-0737: baseline (224 x 72) metres, x measured east from the bosque's west edge; rect() scales them to the strip and depth (1x today).
   var ENDS = [
-    { a: [-54, -46, 0, 6], b: [-42, -32, -26, -18] },
-    { a: [-20, -14, -33, -28], b: [-14, -8, -14, -12] },
-    { a: [-44, -34, 22, 32], b: [-14, -4, 26, 32] },
+    { a: [2, 10, 0, 6], b: [14, 24, -26, -18] },
+    { a: [36, 42, -33, -28], b: [42, 48, -14, -12] },
+    { a: [12, 22, 22, 32], b: [42, 52, 26, 32] },
   ];
+  function rect(r) {
+    var M = SA.map, sz = M.scaleZ();
+    return [M.stripX('bosque', r[0]), M.stripX('bosque', r[1]), r[2] * sz, r[3] * sz];
+  }
   var cached = null, cachedBox = null;
 
   function bosque() { return SA.map.biomeRange('bosque'); }
@@ -105,7 +110,7 @@
     var rand = SA.map.rng(seed === undefined ? SEED : seed), g = makeGrid(rand), out = [];
     ENDS.forEach(function (e, idx) {
       for (var t = 0; t < TRIES; t++) {
-        var a = pickCell(g, e.a, rand), b = pickCell(g, e.b, rand);
+        var a = pickCell(g, rect(e.a), rand), b = pickCell(g, rect(e.b), rand);
         var cells = a >= 0 && b >= 0 ? route(g, a, b) : null;
         if (!cells || cells.length < 8) continue;
         var pts = smooth(cells.map(function (c) { return [g.x0 + Math.floor(c / g.nz) * CELL, g.z0 + (c % g.nz) * CELL]; }), 2);

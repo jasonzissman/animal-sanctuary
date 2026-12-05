@@ -88,10 +88,16 @@
   }
 
   // Forest path dirt (AS-0300): light tan in two tones blended by noise, lighter than the grass around it.
-  var FOREST_LO = -56, FOREST_HI = 0, DIRT_A = hex('#e2c797'), DIRT_B = hex('#d0b080');
+  // The bosque's x range and the trail's far end come from SA.map on first use (AS-0737), not literals.
+  var FOREST_LO = 0, FOREST_HI = 0, TRAIL_HI = 0, DIRT_A = hex('#e2c797'), DIRT_B = hex('#d0b080'), ranged = false;
+  function ranges() {
+    var M = SA.map, b = M.biomeRange('bosque');
+    FOREST_LO = b.lo; FOREST_HI = b.hi; TRAIL_HI = M.MOUNTAIN_EDGE + 4;   // the trail starts at the mountain's edge; 4 m of margin beyond it
+    ranged = true;
+  }
 
   // Mountain trail (AS-0309): sandy gravel in two tones, lighter than the scree, still darker than the snow so it shows all the way up.
-  var TRAIL_HI = -50, TRAIL_A = hex('#d9c9a0'), TRAIL_B = hex('#c9b88d');
+  var TRAIL_A = hex('#d9c9a0'), TRAIL_B = hex('#c9b88d');
 
   // Wet bank (AS-0304): the ground beside a forest stream is darker and a little browner. Full strength inside WET_FULL metres of the
   // stream's centre line (the water is at most ~0.95 wide), fading smoothly to nothing at WET_REACH.
@@ -120,6 +126,7 @@
 
   function groundColor(x, z, height, seed, out) {
     var o = out || { r: 0, g: 0, b: 0 };
+    if (!ranged) ranges();
     var strips = SA.map.STRIPS, n = strips.length, i, last = n - 1;
     var jitter = (noise(z * 0.2, 7.5, (seed | 0) + 9) - 0.5) * 2;   // the border wiggles +-1 m along z
     var done = false;

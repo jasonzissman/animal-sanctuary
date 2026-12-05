@@ -1,5 +1,6 @@
 /* SA.mountainTrail: the montaña's switchback trail as a pure polyline (no THREE, no DOM, no dependencies; node:vm tested). AS-0309, slice 3/4 of AS-0136.
- * Load BEFORE game/map.js: SA.map.mountainHeight reads it to carve a smooth, gentle grade into the ground along the trail.
+ * SA.map.mountainHeight reads it to carve a smooth, gentle grade into the ground along the trail. The geometry is derived from SA.map's montaña
+ * strip and depth (AS-0737) the first time anything is read, so script order does not matter (SA.map must be loaded by then).
  *
  *   SA.mountainTrail.POINTS         [[x, z], ...] the centre line (~1 m apart), from the biome border (start) up to the summit (end)
  *   SA.mountainTrail.LENGTH         metres along the centre line;  SA.mountainTrail.START / END  the two end points [x, z]
@@ -17,10 +18,12 @@
   var WIDTH = 2.6, FADE = 2.2, COLOR_FADE = 0.7;
   // Waypoints: a walk in from the border, then three legs across the slope joined by hairpin turns 10 m apart (so a leg's shoulder, 3.5 m
   // from its centre line, never meets the next leg's, even inside the rounded hairpin), ending on the summit. Chaikin corner-cutting turns the corners into rounded bends.
-  var WAYPOINTS = [[-54, 12], [-70, 12], [-70, -12], [-80, -12], [-80, 12], [-90, 12], [-90, -8], [-98, -1]];
+  // AS-0737: [metres west of the mountain's inner border (SA.map.MOUNTAIN_EDGE), z], in baseline (224 x 72) metres; build() scales x by
+  // SA.map.scaleX() and z by SA.map.scaleZ() (both 1 today), so the trail follows the montaña strip when BOUNDS grow.
+  var WAYPOINTS = [[0, 12], [16, 12], [16, -12], [26, -12], [26, 12], [36, 12], [36, -8], [44, -1]];
   // The summit ridge the trail climbs (read by SA.map): a bell across x peaking on the crest line x = DOME.x, `h` metres high, flat for |z| <= zFlat
-  // (so each straight leg runs along a contour) and rounded off over the next zFade metres.
-  var DOME = { x: -100, half: 46, h: 7, zFlat: 17, zFade: 17 };
+  // (so each straight leg runs along a contour) and rounded off over the next zFade metres. Baseline: crest 12 m inside the map's west edge.
+  var DOME0 = { x: 12, half: 46, h: 7, zFlat: 17, zFade: 17 };
   var PASSES = 3;
 
   function chaikin(pts, passes) {
@@ -49,20 +52,30 @@
     return out;
   }
 
-  var POINTS = resample(chaikin(WAYPOINTS, PASSES), 1);
-  var N = POINTS.length, px = new Float64Array(N), pz = new Float64Array(N), cum = new Float64Array(N);
-  var minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-  POINTS.forEach(function (q, i) {
-    px[i] = q[0]; pz[i] = q[1];
-    cum[i] = i ? cum[i - 1] + Math.hypot(px[i] - px[i - 1], pz[i] - pz[i - 1]) : 0;
-    if (q[0] < minX) minX = q[0]; if (q[0] > maxX) maxX = q[0];
-    if (q[1] < minZ) minZ = q[1]; if (q[1] > maxZ) maxZ = q[1];
-  });
-  var LENGTH = cum[N - 1];
   var REACH = 12.5;   // beyond this many metres from the bounding box of the line the distance is reported as Infinity (SA.map smooths the lumps within 12 m)
   var scratch = { d: Infinity, s: 0 };
 
+  // Built on first use (AS-0737) because the geometry comes from SA.map's strips, and SA.map reads this module's DOME, so neither can need the
+  // other at load time (any script order works).
+  var built = false, POINTS, N, px, pz, cum, minX, maxX, minZ, maxZ, LENGTH, DOME;
+  function build() {
+    var M = SA.map, sx = M.scaleX(), sz = M.scaleZ(), lo = M.biomeRange('montana').lo;
+    DOME = { x: lo + DOME0.x * sx, half: DOME0.half * sx, h: DOME0.h, zFlat: DOME0.zFlat * sz, zFade: DOME0.zFade * sz };
+    POINTS = resample(chaikin(WAYPOINTS.map(function (w) { return [M.MOUNTAIN_EDGE - w[0] * sx, w[1] * sz]; }), PASSES), 1);
+    N = POINTS.length; px = new Float64Array(N); pz = new Float64Array(N); cum = new Float64Array(N);
+    minX = Infinity; maxX = -Infinity; minZ = Infinity; maxZ = -Infinity;
+    POINTS.forEach(function (q, i) {
+      px[i] = q[0]; pz[i] = q[1];
+      cum[i] = i ? cum[i - 1] + Math.hypot(px[i] - px[i - 1], pz[i] - pz[i - 1]) : 0;
+      if (q[0] < minX) minX = q[0]; if (q[0] > maxX) maxX = q[0];
+      if (q[1] < minZ) minZ = q[1]; if (q[1] > maxZ) maxZ = q[1];
+    });
+    LENGTH = cum[N - 1];
+    built = true;
+  }
+
   function sample(x, z, out) {
+    if (!built) build();
     out = out || scratch;
     out.d = Infinity; out.s = 0;
     if (x < minX - REACH || x > maxX + REACH || z < minZ - REACH || z > maxZ + REACH) return out;
@@ -90,6 +103,7 @@
   }
 
   function pointAt(s, out) {
+    if (!built) build();
     s = s < 0 ? 0 : s > LENGTH ? LENGTH : s;
     var k = 0;
     while (k < N - 2 && cum[k + 1] < s) k++;
@@ -98,8 +112,12 @@
     return out;
   }
 
-  SA.mountainTrail = {
-    DOME: DOME, WIDTH: WIDTH, FADE: FADE, POINTS: POINTS, LENGTH: LENGTH, START: POINTS[0], END: POINTS[N - 1],
+  function lazy(read) { return { enumerable: true, get: function () { if (!built) build(); return read(); } }; }
+  SA.mountainTrail = Object.defineProperties({
+    WIDTH: WIDTH, FADE: FADE,
     sample: sample, distance: distance, onTrail: onTrail, strength: strength, pointAt: pointAt,
-  };
+  }, {
+    DOME: lazy(function () { return DOME; }), POINTS: lazy(function () { return POINTS; }), LENGTH: lazy(function () { return LENGTH; }),
+    START: lazy(function () { return POINTS[0]; }), END: lazy(function () { return POINTS[N - 1]; }),
+  });
 })(typeof window !== 'undefined' ? window : globalThis);

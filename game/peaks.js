@@ -23,10 +23,13 @@
   var SEGMENTS = 8;       // radial sides of the drawn cone (CylinderGeometry): the surface follows its flat faces, not a smooth circle
   var HALF_SIDE = Math.PI / SEGMENTS;
 
-  var LIST = [
-    { id: 'pico-n1', x: -98, z: -26, height: 6.5 }, { id: 'pico-n2', x: -84, z: -22, height: 7.5 }, { id: 'pico-n3', x: -70, z: -28, height: 6 },
-    { id: 'pico-s1', x: -100, z: 26, height: 7 }, { id: 'pico-s2', x: -86, z: 29, height: 6 }, { id: 'pico-s3', x: -72, z: 24, height: 7.5 },
+  // AS-0737: positions are baseline (224 x 72) metres, `dx` east of the montaña's west edge and `z` at the baseline depth; SA.map scales them to
+  // the strip and depth, so the peaks stay on the mountain when BOUNDS grow (1x today: the same spots as before).
+  var SPEC = [
+    { id: 'pico-n1', dx: 14, z: -26, height: 6.5 }, { id: 'pico-n2', dx: 28, z: -22, height: 7.5 }, { id: 'pico-n3', dx: 42, z: -28, height: 6 },
+    { id: 'pico-s1', dx: 12, z: 26, height: 7 }, { id: 'pico-s2', dx: 26, z: 29, height: 6 }, { id: 'pico-s3', dx: 40, z: 24, height: 7.5 },
   ];
+  var LIST = SPEC.map(function (p) { return { id: p.id, x: SA.map.stripX('montana', p.dx), z: p.z * SA.map.scaleZ(), height: p.height }; });
 
   var bases = {};   // peak id -> ground height at its centre before any mound (computed once)
   function baseY(p) {

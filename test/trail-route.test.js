@@ -7,7 +7,7 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/peaks.js', 'game/station.js', 'game/trail-route.js'];
 
 test('a route across the river crosses where the ford is, never through water or the station', () => {
-  const SA = loadGame(FILES), R = SA.trailRoute, from = SA.station.spawn(), to = { x: -45, z: -20 };
+  const SA = loadGame(FILES), R = SA.trailRoute, from = SA.station.spawn(), to = { x: SA.map.biomeRange('bosque').lo + 11, z: SA.map.BOUNDS.minZ + 16 };
   const way = R.find(from, to);
   assert.deepEqual([way[0].x, way[0].z], [from.x, from.z]);
   assert.deepEqual([way[way.length - 1].x, way[way.length - 1].z], [to.x, to.z]);

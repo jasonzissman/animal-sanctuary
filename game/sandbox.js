@@ -49,6 +49,13 @@
 
     // AS-0539: saved props that now sit against a building are returned (stars refunded) before the rest are put back in the scene.
     function restore() {
+      try {   // AS-0741: a save that was just rebased onto a bigger map: nudge props that now sit in water / another biome / against the station
+        if (SA.save.wasRebased && SA.save.wasRebased()) {
+          var v = SA.habitat.revalidate();
+          SA.save.ackRebased();
+          if (v.returned.length) stars(v.stars);
+        }
+      } catch (e) { /* never block the load */ }
       try {
         var c = SA.habitat.cleanup();
         if (c.removed.length) stars(c.stars);

@@ -144,6 +144,7 @@ globalThis.SA_MANIFEST = {
     'game/render/photo-capture.js',
     'game/photo.js',
     'game/photo-frame.js',
+    'game/photo-occluders.js',
     'game/photo-shutter.js',
     'game/album.js',
     'game/reroll.js',

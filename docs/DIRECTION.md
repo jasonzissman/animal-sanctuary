@@ -75,7 +75,12 @@ current; when your change sets or changes something future tickets must follow, 
   **"Pretty close" (AS-0707):** a photo counts only when the animal is within its size tier's range of the PLAYER (3D distance from the
   avatar, not the trailing chase camera: about 6 m by default, 4 m `diminuto` (frogs, lizards, mice), 5 m `pequeño`, 9 m `grande`; the table
   is `SA.photo.SIZE_TIERS`, the tier is the animal's optional `photoSize` else `traits.size`) AND it is at least 12% of the frame height on
-  screen (`SA.photo.MIN_SCREEN_HEIGHT`). Mission subjects carry a size too, so they follow the same rule. Hidden-behind-a-tree is slice 2 of AS-0695.
+  screen (`SA.photo.MIN_SCREEN_HEIGHT`). Mission subjects carry a size too, so they follow the same rule.
+  **"Clearly visible" (AS-0708):** the animal's centre must be visible from the camera AND from the player. What hides it is built as real 3D
+  volumes by the pure `SA.photoOccluders.build` (`game/photo-occluders.js`): tree trunk box + canopy ball at the `SA.perch.KINDS` height,
+  rocks/logs/boulders as boxes at their data height, giant selva trunks and canopy slabs, tower platform and legs, station wall boxes and
+  roof; the terrain (hills, peaks) is sampled along both rays with `SA.map.groundHeight` (`SA.photo.terrainBlocks`). A hidden subject is
+  simply not in view (no photo announcement, no cue). New solid scenery should add its volumes there, not the walk list.
   **Every photo mission follows that rule (AS-0417):** each story module with a `photo` step (`SA.missionHatch`, `Party`, `Doctor`,
   `Log` (puppy), `Nest`, `Pantry`, `Home`, `Race`, `Letter`) exposes `photoSubjects()` (`[{ id, x, z, y? }]`, empty unless that step is
   current): animal ids, or `'place:<place>'` for the big tree / the lookout mailbox. `SA.photoMissions` (`game/photo-missions.js`) joins

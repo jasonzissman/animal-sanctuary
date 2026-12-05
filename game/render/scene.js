@@ -75,6 +75,27 @@
         }),
       }));
     }
+    // AS-0708: what hides an animal from the photo camera: real 3D volumes (tree trunks + canopies, rocks, logs, boulders, the station, the
+    // towers; SA.photoOccluders), built once from the same data as the walk lists above, which stay untouched. The terrain is SA.map.groundHeight.
+    var photoVolumes = null;
+    function photoOccluders() {
+      if (photoVolumes) return photoVolumes;
+      var st = SA.station, lay = st && st.layout ? st.layout() : null;
+      photoVolumes = SA.photoOccluders ? SA.photoOccluders.build({
+        decor: decor.children.map(function (o) { return { x: o.position.x, y: o.position.y, z: o.position.z, decor: o.userData && o.userData.decor, scale: o.scale ? o.scale.x : 1 }; }),
+        giants: SA.junglePlan ? SA.junglePlan.get().giants : [],
+        solids: [].concat(streamStones, logSolids, desertSolids, boulderSolids, SA.grottoPlan ? SA.grottoPlan.solids().map(function (s) { return [s[0], s[1], s[2], 2.4]; }) : []),   // the grotto's rock walls are about tunnel height
+        towers: SA.lookouts ? SA.lookouts.towers() : [],
+        boxes: st && st.collisionBoxes ? st.collisionBoxes() : [],
+        roof: lay ? { x0: lay.cx - lay.halfW - lay.roof.overhang, x1: lay.cx + lay.halfW + lay.roof.overhang, z0: lay.cz - lay.halfD - lay.roof.overhang, z1: lay.cz + lay.halfD + lay.roof.overhang, y: lay.roof.y, thickness: lay.roof.thickness } : null,
+        ground: SA.map.groundHeight,
+      }) : [];
+      return photoVolumes;
+    }
+    // What still moves (placed props, big animals) stays a walk-list footprint: [x, z, r] ground circles.
+    function photoDynamic() {
+      return SA.blocking.obstacles({ decor: [], propPoints: solidPropPoints, animals: animals.children.map(function (g) { var u = g.userData || {}; return { x: g.position.x, z: g.position.z, animalId: u.animalId, perched: u.perched }; }) });
+    }
     // The cacti (data prick: true) never move: their circles are read once.
     var prickCircles = null;
     function pricklies() {
@@ -475,7 +496,7 @@
       animals: animals, treeTap: treeTap, onTreeTap: null, skyView: skyView, climbTargets: function () { return climbables.slice(); },   // climbTargets: AS-0628 debug
       avatar: avatar, pickups: pickups, spaceUse: spaceUse,
       // The photo shutter (AS-0416, SA.photoShutter): the walk list (what hides an animal), the "¡Acércate!" bubble and the mission's animals.
-      obstacles: obstacles, reachCue: reachCue, missionGroup: function () { return missionAnimals ? missionAnimals.group : null; },
+      obstacles: obstacles, photoOccluders: photoOccluders, photoObstacles: photoDynamic, reachCue: reachCue, missionGroup: function () { return missionAnimals ? missionAnimals.group : null; },
       // AS-0349: every mission render group that holds built animals (lost baby + mamá, duckling family, eagle chick, mouse family), for the photobook's picture lookup.
       missionGroups: function () { return [missionAnimals, missionHatch, missionNest, missionPantry].filter(function (m) { return m && m.group; }).map(function (m) { return m.group; }); },
       // AS-0363: extra things the album picture's crop must include (the race medal hanging over the player).

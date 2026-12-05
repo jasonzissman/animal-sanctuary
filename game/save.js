@@ -72,6 +72,7 @@
   var POS_ROWS = ['carried', 'player'];                              // single rows holding x/z
 
   var state = null;
+  var rebased = false;   // AS-0741: the last load() moved positions onto a different map box; SA.habitat.revalidate() then re-checks the placed props
   var dirty = false;
   var timer = null;
   var persistent = true;
@@ -173,6 +174,7 @@
     var from = validWorld(cur.world) ? pickWorld(cur.world) : pickWorld(OLD_WORLD);
     POS_LISTS.forEach(function (k) { if (Array.isArray(cur[k])) cur[k].forEach(function (r) { rebaseRow(r, from, to); }); });
     POS_ROWS.forEach(function (k) { rebaseRow(cur[k], from, to); });
+    if (from.minX !== to.minX || from.maxX !== to.maxX || from.minZ !== to.minZ || from.maxZ !== to.maxZ) rebased = true;
     cur.world = to;
     return cur;
   }
@@ -507,6 +509,7 @@
     hookPageHide();
     if (timer !== null) { clearTimer(); }
     dirty = false;
+    rebased = false;
     var st = storage();
     var raw = null;
     if (st) {
@@ -609,6 +612,9 @@
     reset: reset,
     sanitizeName: sanitizeName,
     rebaseWorld: rebaseWorld,
+    // AS-0741: true when the last load() rebased positions onto a different map box (read once at start-up by SA.sandbox.restore()).
+    wasRebased: function () { ensure(); return rebased; },
+    ackRebased: function () { rebased = false; },
     isPersistent: function () { storage(); return persistent; }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

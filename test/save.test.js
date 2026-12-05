@@ -240,7 +240,8 @@ test('v1 save migrates to v2: stats.unlocks added, everything else kept', () => 
   assert.equal(s.version, 7);
   assert.deepEqual(s.stats, { parts: { orejas: { taps: 3, misses: 1 } }, unlocks: {} });
   assert.deepEqual(s.inventory, { items: KIT, equipped: null });
-  const { inventory, ...rest } = s;
+  const { inventory, world, ...rest } = s;
+  assert.deepEqual(world, { minX: -112, maxX: 112, minZ: -36, maxZ: 36 }, 'AS-0738: the migrated save records the map bounds');
   assert.equal(rest.settings.quality, 'auto', 'old saves default the graphics choice to Auto');
   assert.deepEqual({ ...rest, version: 1, stats: old.stats, settings: { ...rest.settings, quality: undefined } }, { ...old, settings: { ...old.settings, quality: undefined } });
   assert.equal(storage.getItem(CORRUPT), null);

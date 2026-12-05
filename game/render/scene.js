@@ -366,7 +366,7 @@
     var needIcons = SA.render.createNeedIcons ? SA.render.createNeedIcons(THREE, { scene: scene, animals: animals }) : null;   // floating emoji over animals that need help (AS-0245)
     var friendTwin = SA.render.friendTwin && friend ? SA.render.friendTwin.create({ animals: animals, friend: friend.group }) : null;   // AS-0507: the herd twin of your friend is not drawn while it follows
     var nameLabels = SA.render.createNameLabels ? SA.render.createNameLabels(THREE, { scene: scene, animals: animals, camera: camera, canvas: renderer.domElement, friend: friend ? friend.group : null }) : null;   // 'Luna la rápida' over a named animal you are near (AS-0169)
-    var careFx = SA.render.createCareFx(THREE, { animals: animals, ambient: ambient });
+    var careFx = SA.render.createCareFx(THREE, { animals: animals, ambient: ambient, rig: rig, camera: camera, picking: picking });   // AS-0702: marks + frames the task's part
     var partHintFx = SA.render.createPartHintFx ? SA.render.createPartHintFx(THREE, { animals: animals, picking: picking }) : null;   // AS-0492
     var stuckFx = SA.render.createStuckNudgeFx ? SA.render.createStuckNudgeFx(THREE, { animals: animals, picking: picking, scene: scene }) : null;   // AS-0513
     var shineFx = SA.render.createShineFx && SA.shine ? SA.render.createShineFx(THREE, { animals: animals }) : null;   // a brushed animal looks brighter with a sheen (AS-0463)

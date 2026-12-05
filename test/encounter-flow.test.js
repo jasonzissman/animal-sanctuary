@@ -36,7 +36,7 @@ function setup() {
 
 test('update gives some animals a need and needs() lists their floating icons', () => {
   const t = setup();
-  assert.equal(t.ef.needs().length, 2);
+  assert.equal(t.ef.needs().length, 3, 'the floor of three (AS-0697)');
   for (const n of t.ef.needs()) assert.ok(n.icon && typeof n.animalId === 'string');
   t.allowed.v = false;
   assert.equal(t.ef.needs().length, 0, 'no icons while a story mission runs');
@@ -100,10 +100,11 @@ test('helping logs a save.rescues entry of kind encounter that badges count, and
   assert.equal(t.enc.need(id), null, 'the scheduler resolved it');
   assert.equal(t.ef.active(), null);
   assert.ok(t.events.some((e) => e.t === 'encounter.helped'));
-  // the cooldown passes: a new need appears later
-  t.clock.t += SA.encounters.COOLDOWN_MS + 1;
-  t.ef.update(t.place);
+  // below the floor the short refill delay passes: a new need appears
   assert.equal(t.ef.tasks().length, 2);
+  t.clock.t += SA.encounters.SHORT_COOLDOWN_MS + 1;
+  t.ef.update(t.place);
+  assert.equal(t.ef.tasks().length, 3);
 });
 
 test('a badge earned by the help is reported once', () => {
@@ -211,8 +212,10 @@ test('AS-0287: the flow helps the needy herd instance: care by species, pinned t
   ef.update(herd, { x: 0, z: 0 });
   const task = ef.tasks()[0];
   assert.ok(task && task.instanceId.startsWith(species.id + '#'));
-  assert.deepEqual(Array.from(ef.needs(), (n) => n.instanceId), [task.instanceId], 'one floating icon, on that instance');
-  const others = herd.map((h) => h.instanceId).filter((k) => k !== task.instanceId);
+  assert.equal(ef.needs().length, 3, 'a floating icon on three of the four instances');
+  assert.ok(Array.from(ef.needs(), (n) => n.instanceId).includes(task.instanceId));
+  const needy = ef.needs().map((n) => n.instanceId);
+  const others = herd.map((h) => h.instanceId).filter((k) => !needy.includes(k));
   assert.equal(t.enc.need(others[0]), null);
   assert.equal(ef.start(task.instanceId), true);
   assert.equal(offers[0][0], species.id, 'the care task is keyed by species');

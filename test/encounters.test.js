@@ -35,7 +35,10 @@ test('about 1 in 4 animals gets a need, never above MAX, never on excluded (miss
   const { SA, enc, animals } = setup();
   const eight = animals.slice(0, 8);
   enc.sync({ animals: eight, excludeIds: [] });
-  assert.equal(enc.tasks().length, 2);
+  assert.equal(enc.tasks().length, SA.encounters.MIN, 'the floor of 3 beats 1 in 4 (= 2) on a small map');
+  const sixteen = setup(5);
+  sixteen.enc.sync({ animals: animals.slice(0, 16), excludeIds: [] });
+  assert.equal(sixteen.enc.tasks().length, 4, '1 in 4 still rules above the floor');
   const many = Array.from({ length: 40 }, (_, i) => ({ ...animals[i % animals.length], id: animals[i % animals.length].id + i }));
   const big = setup(3);
   big.enc.sync({ animals: many, excludeIds: [] });
@@ -115,21 +118,109 @@ test('resolving removes the need; after the cooldown a new need appears on a dif
   const { SA, enc, clock, animals } = setup();
   const four = animals.slice(0, 4);
   enc.sync({ animals: four, excludeIds: [] });
-  assert.equal(enc.tasks().length, 1);
+  assert.equal(enc.tasks().length, SA.encounters.MIN);
   const first = enc.tasks()[0].animalId;
   assert.equal(enc.resolve(first), true);
   assert.equal(enc.resolve(first), false, 'already fixed');
   assert.equal(enc.need(first), null);
-  assert.equal(enc.tasks().length, 0);
+  assert.equal(enc.tasks().length, 2);
   enc.sync({ animals: four, excludeIds: [] });
-  assert.equal(enc.tasks().length, 0, 'still cooling down');
-  clock.t += SA.encounters.COOLDOWN_MS - 1;
+  assert.equal(enc.tasks().length, 2, 'still cooling down');
+  clock.t += SA.encounters.SHORT_COOLDOWN_MS - 1;
   enc.sync({ animals: four, excludeIds: [] });
-  assert.equal(enc.tasks().length, 0);
+  assert.equal(enc.tasks().length, 2);
   clock.t += 1;
   enc.sync({ animals: four, excludeIds: [] });
-  assert.equal(enc.tasks().length, 1);
-  assert.notEqual(enc.tasks()[0].animalId, first);
+  assert.equal(enc.tasks().length, 3);
+  assert.notEqual(enc.tasks().find((t) => t.animalId !== first && !enc.tasks().slice(0, 2).includes(t)).animalId, first);
+});
+
+// AS-0697: the floor, the short refill below it and the far, other-biome replacement.
+const spread = (animals) => animals.map((a, i) => ({ id: a.id, x: i * 40, z: (i % 3) * 25 }));
+
+test('AS-0697: with small tasks allowed and >= 3 eligible animals, open needs refill within the short delay and never exceed MAX', () => {
+  const { SA, animals } = setup();
+  for (let seed = 1; seed <= 20; seed++) {
+    for (const count of [3, 4, 6, 12, animals.length]) {
+      const s = setup(seed);
+      const list = spread(animals.slice(0, count));
+      const player = { x: 0, z: 0 };
+      s.enc.sync({ animals: list, excludeIds: [], near: player });
+      assert.ok(s.enc.tasks().length >= 3, `seed ${seed} n=${count}: starts at the floor`);
+      for (let step = 0; step < 12; step++) {
+        const fixed = s.enc.tasks()[step % s.enc.tasks().length];
+        s.enc.resolve(fixed.instanceId);
+        if (step % 4 === 3) s.enc.resolve(s.enc.tasks()[0].instanceId);     // two fixes close together
+        s.clock.t += SA.encounters.SHORT_COOLDOWN_MS;
+        s.enc.sync({ animals: list, excludeIds: [], near: player });
+        assert.ok(s.enc.tasks().length >= 3, `seed ${seed} n=${count} step ${step}: back at the floor after the short delay`);
+        assert.ok(s.enc.tasks().length <= SA.encounters.MAX);
+      }
+    }
+  }
+});
+
+test('AS-0697: above the floor the long cooldown applies; below it the short one', () => {
+  const { SA, enc, clock, animals } = setup(4);
+  const list = spread(animals.slice(0, 16));            // 1 in 4 = 4 needs
+  enc.sync({ animals: list, excludeIds: [], near: { x: 0, z: 0 } });
+  assert.equal(enc.tasks().length, 4);
+  enc.resolve(enc.tasks()[0].instanceId);               // 3 open: at the floor, not below it
+  clock.t += SA.encounters.SHORT_COOLDOWN_MS;
+  enc.sync({ animals: list, excludeIds: [], near: { x: 0, z: 0 } });
+  assert.equal(enc.tasks().length, 3, 'at the floor the long cooldown still holds');
+  clock.t += SA.encounters.COOLDOWN_MS - SA.encounters.SHORT_COOLDOWN_MS;
+  enc.sync({ animals: list, excludeIds: [], near: { x: 0, z: 0 } });
+  assert.equal(enc.tasks().length, 4);
+});
+
+test('AS-0697: after resolve() the replacement goes to the far third from the player, in another biome when available', () => {
+  const { SA, animals } = setup();
+  const byBiome = {};
+  animals.forEach((a) => { (byBiome[a.biome] = byBiome[a.biome] || []).push(a); });
+  assert.ok(Object.keys(byBiome).length >= 3);
+  for (let seed = 1; seed <= 25; seed++) {
+    const s = setup(seed);
+    // 12 animals in a line, 100 m apart, the player at the west end beside the animal that gets fixed
+    const pick = animals.filter((a) => !a.easterEgg).slice(0, 12);
+    const list = pick.map((a, i) => ({ id: a.id, x: i * 100, z: 0 }));
+    s.enc.sync({ animals: list, excludeIds: [], near: { x: 0, z: 0 } });
+    const open = s.enc.tasks();
+    assert.ok(open.length >= 3);
+    const fixed = open[0];
+    const fixedBiome = animals.find((a) => a.id === fixed.animalId).biome;
+    const player = { x: list.find((l) => l.id === fixed.animalId).x, z: 0 };
+    s.enc.resolve(fixed.instanceId);
+    s.clock.t += SA.encounters.SHORT_COOLDOWN_MS;
+    s.enc.sync({ animals: list, excludeIds: [], near: player });
+    const now = s.enc.tasks();
+    const added = now.find((t) => !open.some((o) => o.id === t.id));
+    assert.ok(added, `seed ${seed}: a replacement need`);
+    const free = list.filter((l) => !open.some((o) => o.animalId === l.id) || l.id === fixed.animalId);
+    free.sort((a, b) => Math.abs(b.x - player.x) - Math.abs(a.x - player.x));
+    const farThird = free.slice(0, Math.ceil(free.length / 3));
+    assert.ok(farThird.some((l) => l.id === added.animalId), `seed ${seed}: ${added.animalId} is in the far third`);
+    const farOther = farThird.filter((l) => animals.find((a) => a.id === l.id).biome !== fixedBiome);
+    if (farOther.length) assert.notEqual(animals.find((a) => a.id === added.animalId).biome, fixedBiome, `seed ${seed}: another biome`);
+  }
+});
+
+test('AS-0697: a story mission still pauses the refill, and the floor refills when it ends', () => {
+  const { SA, enc, clock, allowed, animals } = setup(6);
+  const list = spread(animals.slice(0, 8));
+  enc.sync({ animals: list, excludeIds: [], near: { x: 0, z: 0 } });
+  enc.resolve(enc.tasks()[0].instanceId);
+  allowed.v = false;
+  clock.t += 60000;
+  enc.sync({ animals: list, excludeIds: [], near: { x: 0, z: 0 } });
+  assert.equal(enc.tasks().length, 2, 'no new need during a mission');
+  allowed.v = true;
+  enc.sync({ animals: list, excludeIds: [], near: { x: 0, z: 0 } });
+  assert.equal(enc.tasks().length, 3);
+  const two = setup(6);
+  two.enc.sync({ animals: list.slice(0, 2), excludeIds: [] });
+  assert.equal(two.enc.tasks().length, 2, 'the floor cannot exceed the eligible animals');
+  assert.equal(SA.encounters.MIN, 3);
 });
 
 test('a need on an animal that becomes a mission animal or leaves play is dropped', () => {
@@ -204,19 +295,21 @@ test('AS-0287: a need is keyed by instanceId, so the rest of the herd is unaffec
   const species = animals.find((a) => !a.easterEgg);
   enc.sync({ animals: herd(species.id, 4), excludeIds: [] });
   const tasks = enc.tasks();
-  assert.equal(tasks.length, 1, 'about one animal in four');
+  assert.equal(tasks.length, 3, 'the floor of three needs, the rest of the herd has none');
   const t = tasks[0];
   assert.equal(t.animalId, species.id);
   assert.match(t.instanceId, new RegExp(`^${species.id}#\\d$`));
   assert.ok(enc.need(t.instanceId));
-  const others = herd(species.id, 4).map((h) => h.instanceId).filter((k) => k !== t.instanceId);
+  const needy = tasks.map((x) => x.instanceId);
+  const others = herd(species.id, 4).map((h) => h.instanceId).filter((k) => !needy.includes(k));
+  assert.equal(others.length, 1);
   for (const k of others) assert.equal(enc.need(k), null, k + ' has no need');
   assert.equal(enc.hint(others[0]), null);
   assert.equal(enc.shouldCall(others[0]), false);
   assert.equal(enc.resolve(others[0]), false, 'resolving a herd-mate does nothing');
-  assert.equal(enc.tasks().length, 1);
+  assert.equal(enc.tasks().length, 3);
   assert.equal(enc.resolve(t.instanceId), true);
-  assert.equal(enc.tasks().length, 0);
+  assert.equal(enc.tasks().length, 2);
 });
 
 test('AS-0287: a species id resolves to the needy instance nearest the player; a left or excluded instance drops its need', () => {
@@ -253,7 +346,7 @@ test('AS-0287: with far and near instances, the gate shows the need only beside 
   const mine = list.find((p) => p.instanceId === t.instanceId);
   const nt = SA.nearbyTask.create({ focus: { allowsSmall: () => true } });
   const walk = (x) => nt.update({ player: { x, z: 0, heading: 0 }, animals: list, tasks: enc.tasks() });
-  const other = list.find((p) => p.instanceId !== t.instanceId);
+  const other = list.find((p) => !enc.tasks().some((x) => x.instanceId === p.instanceId));
   assert.equal(walk(other.x), null, 'standing by a herd-mate that has no need shows nothing');
   const r = walk(mine.x + 2);
   assert.equal(r.instanceId, t.instanceId);

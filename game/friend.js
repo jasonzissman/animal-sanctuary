@@ -147,6 +147,9 @@
       fid = current().id;
       if (forcedSpot) { f.x = forcedSpot.x; f.z = forcedSpot.z; forcedSpot = null; }   // AS-0617: start by the tree and rock
       if (!SA.follow.free(f.x, f.z, [])) { f.x = player.x; f.z = player.z; }
+      var frow = animal(f.animalId);
+      // AS-0725: the body capsule (tail tip to head / neck tip) stays out of SA.solids while following, as wanderers do (SA.follow reads f.fp)
+      try { f.fp = frow && SA.footprint && SA.animalPlan ? SA.footprint.of(frow) : null; } catch (e) { f.fp = null; }
       if (SA.clearSpot) {   // AS-0722: a friend starts with its whole footprint clear of scenery (a trunk behind you does not swallow its tail)
         var row = animal(f.animalId), fit = row && SA.clearSpot.fit(row, f.x, f.z, f.heading, { ok: function (x, z) { return SA.follow.free(x, z, []); } });
         if (fit && fit.moved) { f.x = fit.x; f.z = fit.z; f.heading = fit.rotY; }
@@ -160,7 +163,7 @@
         var dx = l.tx - f.x, dz = l.tz - f.z, d = Math.hypot(dx, dz), len = Math.min(RUN_SPEED * dt, l.left, Math.max(0, d - 2));
         f.heading = Math.atan2(dx, dz);
         var nx = f.x + (d > 0 ? dx / d : 0) * len, nz = f.z + (d > 0 ? dz / d : 0) * len;
-        if (len > 0.001 && SA.follow.free(nx, nz, solids)) { f.x = nx; f.z = nz; l.left -= len; f.moving = true; f.lift = Math.abs(Math.sin(l.t * 14)) * 0.12; }
+        if (len > 0.001 && SA.follow.free(nx, nz, solids) && (!f.fp || SA.follow.poseOk(f, nx, nz, f.heading))) { f.x = nx; f.z = nz; l.left -= len; f.moving = true; f.lift = Math.abs(Math.sin(l.t * 14)) * 0.12; }
         else { f.moving = false; f.lift = 0; l.left = 0; }
         l.t += dt;
         if (l.left <= 0.001) { l.phase = 'call'; l.t = 0; f.moving = false; f.lift = 0; callOut(); }

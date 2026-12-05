@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import fs from 'node:fs';
+import { gameSource } from './helpers/vm.js';
 
 const FILES = ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/mountain-trail.js',
   'game/map.js', 'game/peaks.js', 'game/save.js', 'game/station.js', 'game/player.js', 'game/forest-streams.js', 'game/forest-paths.js', 'game/fallen-logs.js', 'game/surfaces.js',
@@ -13,7 +14,7 @@ const FILES = ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js'
 
 const ctx = vm.createContext({ console });
 ctx.window = ctx; ctx.self = ctx;
-for (const f of FILES) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
+for (const f of FILES) vm.runInContext(gameSource(f), ctx, { filename: f });
 const { THREE, SA } = ctx;
 
 function buildAll() {

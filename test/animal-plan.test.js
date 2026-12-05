@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadGame } from './helpers/vm.js';
+import { loadGame, gameSource } from './helpers/vm.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/map.js', 'game/animal-plan.js'];
@@ -186,7 +186,7 @@ test('buildAnimals: groups per animal; every part mesh and pick volume carries u
   ctx.window = ctx;
   ctx.self = ctx;
   for (const f of ['game/vendor/three.min.js', ...DATA, 'game/render/zigzag.js', 'game/render/instances.js', 'game/render/animals.js']) {
-    vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+    vm.runInContext(gameSource(f), ctx, { filename: f });
   }
   const { SA, THREE } = ctx;
   const group = SA.render.buildAnimals(THREE);
@@ -223,7 +223,7 @@ function pickerFor(animalId) {
   ctx.window = ctx;
   ctx.self = ctx;
   for (const f of ['game/vendor/three.min.js', ...DATA, 'game/render/zigzag.js', 'game/render/instances.js', 'game/render/animals.js']) {
-    vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+    vm.runInContext(gameSource(f), ctx, { filename: f });
   }
   const { SA, THREE } = ctx;
   const group = SA.render.buildAnimals(THREE);
@@ -299,7 +299,7 @@ test('pupils: the plan carries the data pupil colour; the renderer adds it as a 
   ctx.window = ctx;
   ctx.self = ctx;
   for (const f of ['game/vendor/three.min.js', ...DATA, 'game/render/zigzag.js', 'game/render/instances.js', 'game/render/animals.js']) {
-    vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+    vm.runInContext(gameSource(f), ctx, { filename: f });
   }
   const { SA, THREE } = ctx;
   for (const a of SA.data.all('animals')) {
@@ -358,7 +358,7 @@ test('AS-0404: legs plan as tapered and necks as capsules; geometry is shared, m
   ctx.window = ctx;
   ctx.self = ctx;
   for (const f of ['game/vendor/three.min.js', ...DATA, 'game/render/zigzag.js', 'game/render/instances.js', 'game/render/animals.js']) {
-    vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+    vm.runInContext(gameSource(f), ctx, { filename: f });
   }
   const { SA, THREE } = ctx;
   let legs = 0, necks = 0;
@@ -435,7 +435,7 @@ test('AS-0406: the renderer draws paws, hooves and claws from the plan; claws ge
   ctx.window = ctx;
   ctx.self = ctx;
   for (const f of ['game/vendor/three.min.js', ...DATA, 'game/render/zigzag.js', 'game/render/instances.js', 'game/render/animals.js']) {
-    vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+    vm.runInContext(gameSource(f), ctx, { filename: f });
   }
   const { SA, THREE } = ctx;
   const group = SA.render.buildAnimals(THREE);

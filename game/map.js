@@ -8,7 +8,7 @@
   'use strict';
   var SA = root.SA;
 
-  var BOUNDS = { minX: -112, maxX: 112, minZ: -36, maxZ: 36 };   // 224 x 72, about 2x the area of the original 160 x 50 map (AS-0247)
+  var BOUNDS = { minX: -160, maxX: 160, minZ: -50, maxZ: 50 };   // 320 x 100 (AS-0739), about 2x the area of the 224 x 72 map, which was 2x the original 160 x 50 (AS-0247)
   // AS-0737: nothing below hard-codes a world extent. Biome strips by x, west to east: equal widths that tile BOUNDS in x (`lo`/`hi` = world x
   // range; 56 each today). Every terrain feature (river, pond, ford, peaks, trail, forest paths...) is an offset from a strip edge or a fraction of
   // the depth, scaled by scaleX()/scaleZ() (1 at the 224 x 72 baseline, so today's world is unchanged), so growing BOUNDS regrows the whole world.
@@ -126,7 +126,7 @@
   }
 
   // Seeded dune phases (AS-0307): fixed for every load, so the dunes are the same each time and tests can pin them.
-  var DUNE_SEED = 307, DUNE_RAMP = 14;
+  var DUNE_SEED = 307, DUNE_RAMP = 14 * scaleX() * (scaleX() > 1 ? 1.5 : 1);   // AS-0739: the ramp-in grows with the strip width (14 m at the 224 x 72 baseline) and is gentler on the 80 m desierto
   var DUNE_PHASE = (function () { var r = rng(DUNE_SEED), p = []; for (var i = 0; i < 6; i++) p.push(r() * 6.2832); return p; })();
   /** The steepest the ground may rise per metre run (rise/run) anywhere a player walks; the dunes are tuned (and tested) well below it. */
   var MAX_WALK_SLOPE = 0.7;
@@ -142,7 +142,7 @@
     var mid = 0.5 + 0.5 * Math.sin(x * 0.1 - z * 0.07 + P[2] + Math.sin(x * 0.05 + P[3]) * 1.5);        // a second, slower set
     var env = 0.55 + 0.45 * Math.sin(z * 0.07 + x * 0.03 + P[4]);                                          // some dunes tall, some low
     var ripple = 0.07 * Math.sin(x * 1.9 + Math.sin(z * 0.6 + P[5]) * 1.4 + z * 0.4);                      // wind ripples
-    return ramp * (0.9 + env * 2.6 * big + 0.9 * mid + ripple);
+    return ramp * (0.93 + env * 2.6 * big + 0.9 * mid + ripple);   // AS-0739: the desierto is 80 m wide now, so the whole noise range is walked; the floor and crest are tuned to stay dry and walkable
   }
 
   function riverX(z) { return RIVER.centerX + RIVER.wiggle * Math.sin(z * RIVER.freq); }
@@ -216,7 +216,7 @@
   }
 
   SA.map = {
-    BOUNDS: BOUNDS, STRIPS: STRIPS, biomeRange: biomeRange, WATER_LEVEL: WATER_LEVEL, RIVER: RIVER, POND: POND, FORD: FORD, MOUNTAIN_EDGE: MOUNTAIN_EDGE, DUNE_EDGE: DUNE_EDGE, MAX_WALK_SLOPE: MAX_WALK_SLOPE, duneHeight: duneHeight, mountainHeight: mountainHeight,
+    BOUNDS: BOUNDS, STRIPS: STRIPS, biomeRange: biomeRange, WATER_LEVEL: WATER_LEVEL, RIVER: RIVER, POND: POND, FORD: FORD, MOUNTAIN_EDGE: MOUNTAIN_EDGE, DUNE_EDGE: DUNE_EDGE, DUNE_RAMP: DUNE_RAMP, MAX_WALK_SLOPE: MAX_WALK_SLOPE, duneHeight: duneHeight, mountainHeight: mountainHeight,
     scaleX: scaleX, scaleZ: scaleZ, stripX: stripX,
     BASE: BASE, area: area, areaScale: areaScale, scaleCount: scaleCount,
     clamp: clamp, biomeAt: biomeAt, riverX: riverX, baseHeight: baseHeight, groundHeight: groundHeight, followHeight: followHeight, cameraHeight: cameraHeight, cameraFloor: cameraFloor, isWater: isWater, nearWater: nearWater, rng: rng,

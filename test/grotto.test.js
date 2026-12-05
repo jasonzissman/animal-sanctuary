@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { gameSource } from './helpers/vm.js';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -17,7 +18,7 @@ function boot(extra = []) {
   ctx.window = ctx;
   for (const f of ['game/vendor/three.min.js', ...FILES, ...extra]) {
     const abs = path.resolve(ROOT, f);
-    vm.runInContext(fs.readFileSync(abs, 'utf8'), ctx, { filename: abs });
+    vm.runInContext(gameSource(abs), ctx, { filename: abs });
   }
   return { SA: ctx.window.SA, THREE: ctx.THREE };
 }

@@ -1,7 +1,7 @@
 // AS-0307: big seeded desierto dunes with wind ripples; groundHeight stays smooth and always walkable. Pure logic (node:vm).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped as loadGame } from './helpers/vm.js';   // the shipped 320 x 100 map (AS-0739)
 
 const SA = loadGame(['game/sa.js', 'game/data-registry.js', 'game/map.js']);
 const M = SA.map;
@@ -32,7 +32,7 @@ test('dunes are deterministic (seeded) and fade in from DUNE_EDGE', () => {
 
 test('the desierto has dunes of several heights plus small ripples', () => {
   const hs = [];
-  const x0 = M.DUNE_EDGE + 18;   // past the ramp-in
+  const x0 = M.DUNE_EDGE + Math.max(18, M.DUNE_RAMP + 1);   // past the ramp-in (it grows with the strip width, AS-0739)
   for (let x = x0; x <= B.maxX; x += 2) for (let z = B.minZ; z <= B.maxZ; z += 2) hs.push(M.duneHeight(x, z));
   const lo = Math.min(...hs), hi = Math.max(...hs);
   assert.ok(lo >= 0.85, 'always dry sand, got ' + lo);

@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadGame } from './helpers/vm.js';
+import { loadGame, gameSource } from './helpers/vm.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOGIC = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/picking.js'];
@@ -108,7 +108,7 @@ function stage(english, noTask) {
   const ctx = vm.createContext({ console });
   ctx.window = ctx; ctx.self = ctx;
   ctx.document = { createElement: makeEl, body: makeEl() };
-  for (const f of files) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+  for (const f of files) vm.runInContext(gameSource(f), ctx, { filename: f });
   const { SA, THREE } = ctx;
   if (english) SA.save = { get: () => ({ settings: { english: true } }) };
   const handlers = {};

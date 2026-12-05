@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { gameSource } from './helpers/vm.js';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -15,7 +16,7 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/grotto-plan.js', 'game/grotto-shell.js', 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/waterfall.js', 'game/render/grotto.js'];
 const ctx = vm.createContext({ console });
 ctx.window = ctx;
-for (const f of ['game/vendor/three.min.js', ...FILES]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+for (const f of ['game/vendor/three.min.js', ...FILES]) vm.runInContext(gameSource(f), ctx, { filename: f });
 const SA = ctx.SA, THREE = ctx.THREE, GP = SA.grottoPlan, SH = SA.grottoShell, C = SA.camera, F = SA.cameraFit;
 
 /** The camera eye (local frame x/z, world y) for a player at local (lx, 0) walking along local x by `sgn`, as the rig settles (clearPath against the grotto solids). */

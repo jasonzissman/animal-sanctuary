@@ -12,6 +12,10 @@
  *                        task.cue picks the look: 'tangled' = flat green leaf bits on ONE wing and the bird hops, not flies;
  *                        'limp' = a small thorn on ONE paw and the animal limps (never chosen by animal id)
  *                        'tremble' = no bits: the animal shakes (ambient) until free() clears the cue
+ *   AS-0702: show() also marks the task's part ON the animal (game/render/part-target-fx.js: a bobbing yellow arrow above it and a pulsing
+ *                        glow on it; SA.partTarget picks the one thorny paw / tangled wing) and turns the player toward the animal when
+ *                        the part is not comfortably in view (opts.rig + opts.camera; the thorn is a big bright cone sticking out of the paw)
+ *   opts.picking         optional: lets the glow hand a mesh back to picking's hover glow (restGlow)
  *   opts.ambient         optional SA.render.createAmbient: the animal being cared for stands still until hide()
  *   fx.update(dt)        call every frame (animates the sparkle particles)
  * Spots are small flattened spheres added to the animal group (part meshes are non-uniformly scaled, so they are
@@ -31,8 +35,11 @@
     var geo = new THREE.SphereGeometry(1, 7, 5);
     var tangleMats = [new THREE.MeshLambertMaterial({ color: 0xb08a4a }), new THREE.MeshLambertMaterial({ color: 0x8a6a34 })];
     var leafMats = [new THREE.MeshLambertMaterial({ color: 0x4caf50 }), new THREE.MeshLambertMaterial({ color: 0x7a5a2e })];   // leaf, twig
-    var thornGeo = new THREE.ConeGeometry(0.4, 1.4, 5);
-    var thornMats = [new THREE.MeshLambertMaterial({ color: 0x6d4c2a }), new THREE.MeshLambertMaterial({ color: 0x3f5a2a })];   // brown thorn, green base
+    var thornGeo = new THREE.ConeGeometry(0.4, 1.4, 6);
+    // AS-0702: a BRIGHT thorn (hot orange-red, glowing a little on its own) that a child can spot from the chase camera; not brown / green like the fur.
+    var thornMats = [new THREE.MeshLambertMaterial({ color: 0xff4a1c, emissive: 0xff3b00, emissiveIntensity: 0.55 }),
+      new THREE.MeshLambertMaterial({ color: 0xff9d2e, emissive: 0xff7a00, emissiveIntensity: 0.55 })];
+    var targetFx = SA.render.createPartTargetFx ? SA.render.createPartTargetFx(THREE, { picking: opts.picking }) : null;   // AS-0702: arrow + glow on the target part
     var group = null, spots = [], bits = [], lastSpot = null, partPos = null;
     var seed = 1;
     function rand() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
@@ -60,6 +67,7 @@
     }
 
     function clear() {
+      if (targetFx) targetFx.hide();
       ungrowPaws();
       pointT = 0;
       spots.forEach(function (s) { if (s.parent) s.parent.remove(s); });
@@ -71,13 +79,32 @@
       return g.children.filter(function (m) { return !m.userData.pick && m.userData.part === part; });
     }
 
+    // AS-0702: "the camera frames that paw". The chase camera itself never moves (one constant view); when the target part is not comfortably on
+    // screen, the player turns toward the animal (rig.glideTo) and the camera swings round behind them. Once per task; optional (opts.rig + opts.camera).
+    function frameTarget(targets) {
+      var rig = opts.rig;
+      if (!rig || !SA.partTarget || !targets.length || typeof rig.getState !== 'function' || typeof rig.glideTo !== 'function') return;
+      var m = targets[0], p = new THREE.Vector3(m.position.x, m.position.y, m.position.z);
+      group.localToWorld(p);
+      var st = rig.getState();
+      if (!st || typeof st !== 'object') return;
+      var aspect = opts.camera && opts.camera.aspect;
+      if (SA.partTarget.needsFrame({ x: p.x, y: p.y, z: p.z }, st, aspect)) rig.glideTo(group.position.x, group.position.z);
+    }
+
     function show(task) {
       clear();
       group = SA.render.instances.forTask(animals, task.animalId);   // AS-0255 / AS-0479: the pinned instance, else the tapped / nearest one; ambient is keyed by group.name
       if (!group) return false;
       var meshes = partMeshes(group, task.part);
       if (task.part && !meshes.length) return false;      // a feed task has no part: only the zoom below
-      partPos = meshes.length ? meshes[0].position.clone() : null;
+      // AS-0702: the part mesh(es) the task is ABOUT (one paw / wing for a cue task): the spots sit on the first, the arrow + glow mark them all.
+      var picked = SA.partTarget ? SA.partTarget.pick(task, meshes.map(function (m) { return m.userData; })) : (meshes.length ? [0] : []);
+      var targets = picked.map(function (i) { return meshes[i]; });
+      if (!targets.length) targets = meshes.slice(0, 1);
+      partPos = targets.length ? targets[0].position.clone() : null;
+      if (targetFx && targets.length) targetFx.show(group, targets);
+      frameTarget(targets);
       // The look follows task.cue ('tangled' leaf bits, 'limp' thorn bits), never the animal: both sit on ONE part mesh.
       var cue = task.cue || (task.tangled ? 'tangled' : null);
       var palette = task.kind === 'cepillar' ? tangleMats
@@ -86,7 +113,7 @@
       if (cue && ambient && ambient.setCue) ambient.setCue(group.name, cue);   // the bird hops / the animal limps
       else if (cue === 'tangled' && ambient && ambient.setTangled) ambient.setTangled(group.name, true);
       for (var i = 0; task.part && i < count; i++) {
-        var m = cue ? meshes[0] : meshes[i % meshes.length];      // a stuck leaf / thorn is on ONE wing / paw
+        var m = cue ? targets[0] : meshes[i % meshes.length];      // a stuck leaf / thorn is on ONE wing / paw
         var spot = new THREE.Mesh(cue === 'limp' ? thornGeo : geo, palette[i % 2]);
         // a point on the ellipsoid around the part, biased upward so the spot shows from the tilted camera
         var a = rand() * Math.PI * 2, el = rand() * 1.1 - 0.1, h = Math.sqrt(Math.max(0, 1 - el * el));
@@ -94,10 +121,14 @@
           m.position.y + el * m.scale.y * 0.5, m.position.z + Math.sin(a) * h * m.scale.z * 0.5);
         var r = Math.min(0.14, Math.max(0.05, Math.min(m.scale.x, m.scale.y, m.scale.z) * 0.4)) * (0.8 + rand() * 0.4);
         if (cue === 'tangled') { r *= 1.3; spot.scale.set(r * 1.8, r * 0.3, r * 1.1); spot.rotation.set(0, a, 0.4 * (i - 1)); }   // flat leaf bits
-        else if (cue === 'limp') {                  // a small thorn: a thin cone sticking out sideways near the foot of the paw
-          spot.position.set(m.position.x + Math.cos(a) * m.scale.x * 0.5, m.position.y - m.scale.y * 0.25 + i * 0.05, m.position.z + Math.sin(a) * m.scale.z * 0.5);
-          spot.scale.setScalar(Math.max(0.08, Math.min(0.16, r * 1.6)));
-          spot.rotation.set(0, 0, Math.cos(a) >= 0 ? -1.2 : 1.2);
+        else if (cue === 'limp') {                  // AS-0702: a BIG bright thorn rooted in the paw's surface and sticking out and up, clear of the fur
+          a = Math.atan2(m.position.z, m.position.x) + (rand() - 0.5) * 1.0;     // away from the body (never between the legs), a little spread per thorn
+          var len = Math.max(0.5, Math.min(0.9, m.scale.y * 1.4)), up = 0.8, flat = Math.cos(up);
+          var dir = new THREE.Vector3(Math.cos(a) * flat, Math.sin(up), Math.sin(a) * flat);
+          var base = new THREE.Vector3(m.position.x + Math.cos(a) * m.scale.x * 0.5, m.position.y - m.scale.y * 0.2 + i * 0.05, m.position.z + Math.sin(a) * m.scale.z * 0.5);
+          spot.scale.setScalar(len / 1.4);
+          spot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+          spot.position.copy(base).addScaledVector(dir, len * 0.4);   // the cone's base is just inside the paw, the rest sticks out
         } else spot.scale.set(r, r * 0.6, r);
         spot.userData = { spot: true, index: i, cue: cue, dx: Math.cos(a), dz: Math.sin(a) };
         group.add(spot);
@@ -124,6 +155,7 @@
     // tug: a leaf bit tilts more and lifts, a thorn slides out along its own direction.
     function scrub(spotsLeft) {
       var removed = 0;
+      if (spotsLeft <= 0 && targetFx) targetFx.hide();     // the task is done: the arrow and glow go away with the last bit
       while (spots.length > Math.max(0, spotsLeft)) {
         var s = spots.pop();
         lastSpot = s.position.clone();
@@ -169,6 +201,7 @@
     function point() { if (spots.length) pointT = POINT_S; }
 
     function update(dt) {
+      if (targetFx) targetFx.update(dt);
       if (pointT > 0) {
         pointT = Math.max(0, pointT - dt);
         var lift = pointT > 0 ? Math.abs(Math.sin((POINT_S - pointT) * Math.PI * 4)) * 0.12 : 0;

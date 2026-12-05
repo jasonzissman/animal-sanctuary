@@ -1025,6 +1025,11 @@ current; when your change sets or changes something future tickets must follow, 
   "¡Ya camina bien!") + care task kind `espina` "Quita la espina de las patas" (2 tugs, only animals with patas): the animal steps in
   place with an uneven limp (`SA.gait.limp`, the first paw hardly swings) and a thorn bit shows on one paw; done: `fx.free(id, cue)`.
   A new need is a data row plus a cue (add a cue = add it to `CUES` and give ambient/care-fx a look for it).
+  AS-0702 (rule for every part task): the target part is marked ON the animal, not only named in the card. `SA.partTarget.pick(task, metas)`
+  (pure, data-driven: the one thorny paw / tangled wing, else every mesh of `task.part`) feeds `care-fx`, which shows
+  `render/part-target-fx.js` (a bobbing yellow arrow above the part and a pulsing glow on it) and a big bright orange-red thorn sticking out of
+  the paw. If the part is not comfortably in view (`SA.partTarget.needsFrame`) the player turns toward the animal (`rig.glideTo`); the chase
+  camera itself still never moves.
   **Brushing makes it shine (AS-0463, slice 1 of AS-0396):** finishing a `cepillar` task calls `SA.shine.start(animalId)` (`game/shine.js`, pure,
   not saved, 180 s of PLAY time ticked by the render loop, easing out over the last 20 s) and the done result says `phrase:quebonito` /
   `phrase:quebonita` by the animal's gender. `SA.render.createShineFx` (`game/render/shine-fx.js`) swaps that animal's part meshes to cloned,

@@ -436,7 +436,7 @@ test('care fx: a limp task puts thorn bits on ONE paw and sets the limp cue; fre
   assert.ok(thorns.every((m) => m.geometry.type === 'ConeGeometry'), 'thorn-shaped, not round blobs');
   const legs = group.children.filter((m) => !m.userData.pick && m.userData.part === 'patas');
   const nearest = (b) => legs.map((w) => w.position.distanceTo(b.position)).indexOf(Math.min(...legs.map((w) => w.position.distanceTo(b.position))));
-  assert.equal(new Set(thorns.map(nearest)).size, 1, 'all the thorn bits are on the same paw');
+  assert.ok(thorns.every((t) => SA.thornPaw.paw(id, legs[nearest(t)].userData) === 'thorny'), 'all the thorn bits are on the thorny paw (AS-0702: they stick out, so compare by paw)');
   assert.deepEqual(calls.filter((c) => c[0] === 'cue'), [['cue', id + '#0', 'limp']]);
   // AS-0701: the thorny paw's pick volumes (leg + foot) are enlarged while the task runs and put back after
   const vols = group.userData.pickVolumes.filter((v) => v.userData.part === 'patas');

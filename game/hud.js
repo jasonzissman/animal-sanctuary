@@ -226,7 +226,8 @@
     if (Array.isArray(visibleIds)) visibleIds.forEach(function (id) { on[id] = true; }); else on = all;
     var full = compute(size, all), vis = compute(size, on), res = {};
     IDS.forEach(function (id) { res[id] = on[id] ? vis[id] : full[id]; });
-    return res;
+    // AS-0703: during a care task the task card, step pill, toast and part pill steer clear of the animal's on-screen bounds
+    return SA.hudAvoid ? SA.hudAvoid.apply(res, size, Array.isArray(visibleIds) ? visibleIds : null) : res;
   }
 
   // A copy of `r` kept on-screen (inside the margin) and moved the shortest way (left/right/up/down) clear of every rect in `others`.

@@ -296,6 +296,7 @@
     }
     reflow();
     if (typeof root.addEventListener === 'function') root.addEventListener('resize', reflow);
+    if (SA.hudAvoid) SA.hudAvoid.onChange(reflow);      // AS-0703: the helped animal moved on screen: card and toast re-place clear of it
 
     function setIcon(emoji, silhouette) {
       if (SA.icons) SA.icons.set(icon, emoji); else icon.textContent = emoji;   // AS-0461: a drawn icon (las pinzas) is an inline SVG

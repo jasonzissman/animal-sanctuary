@@ -40,6 +40,8 @@
     return last;
   }
 
+  if (SA.hudAvoid) SA.hudAvoid.onChange(function () { refresh(); });   // AS-0703: the animal moved on screen: messages re-place clear of it
+
   function register(id, el, opts) {
     var none = { refresh: function () {} };
     if (!SA.hud || !el || !el.style || SA.hud.IDS.indexOf(id) < 0) return none;

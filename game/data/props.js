@@ -12,6 +12,9 @@
  *   radius    keep-clear distance (world units) from the prop centre that wandering animals respect (SA.propAvoid)
  *   height    optional, solid only (AS-0176): top of the placed prop in world units; a jump above it clears it (rock only)
  *   mission   optional true (AS-0346): a story-mission prop (the hollow tree); the mission places it, so it is never a hotbar habitat item (likewise sombrilla, Mission 5's shade; AS-0450 dropped the placeable rock)
+ *   occluder  solid props only (AS-0709), REQUIRED on a solid prop: { kind, height } what the photo line of sight sees (SA.photoOccluders):
+ *             kind 'tree' (a trunk box + a crown ball, height = its top), 'rock' (a box of that height), 'canopy' (a thin slab on a pole: only the
+ *             top 0.6 m, height = its top), 'none' (flat: a pond, nothing hides an animal). height in (0, 12]; 'none' has no height. A soft prop has none.
  *   solid     true = also blocks the walking player (same radius); false = soft, the player walks through (flores)
  */
 (function (root) {
@@ -20,6 +23,17 @@
   var fail = SA.data.fail;
 
   var WHERE = ['land', 'shore'];
+
+  var OCCLUDERS = ['tree', 'rock', 'canopy', 'none'];
+
+  function validateOccluder(p) {
+    var o = p.occluder;
+    if (o === undefined) { if (p.solid) fail('occluder', 'a solid prop must declare { kind, height } (kind "none" for a flat one)'); return; }
+    if (!p.solid) fail('occluder', 'only a solid prop may have an occluder');
+    if (!o || typeof o !== 'object' || OCCLUDERS.indexOf(o.kind) < 0) fail('occluder.kind', 'must be one of ' + OCCLUDERS.join(', '));
+    if (o.kind === 'none') { if (o.height !== undefined) fail('occluder.height', 'a "none" occluder has no height'); return; }
+    if (typeof o.height !== 'number' || !isFinite(o.height) || o.height <= 0 || o.height > 12) fail('occluder.height', 'must be a number in (0, 12]');
+  }
 
   function validateProp(p) {
     if (!/^[a-z]+$/.test(p.id)) fail('id', 'must be lowercase ASCII letters');
@@ -39,6 +53,7 @@
     if (p.height !== undefined && (!p.solid || typeof p.height !== 'number' || !isFinite(p.height) || p.height <= 0 || p.height > 3)) {
       fail('height', 'only a solid prop may have a height, a number in (0, 3]');
     }
+    validateOccluder(p);
   }
 
   function prop(id, icon, es, en, cost, builder, biomes, where, radius, solid) {
@@ -56,6 +71,9 @@
     prop('arbolhueco', '🌳', 'el árbol hueco', 'hollow tree', 1, 'hollowtree', ['bosque'], 'land', 2.4, false)
   ];
   props.forEach(function (p) { if (p.id === 'arbolhueco') p.mission = true; });
+  // AS-0709: what the photo line of sight sees of a solid prop (builders in game/render/props.js: the tree's crown tops out at 4.5, the umbrella at 2.65).
+  var OCC = { arbol: { kind: 'tree', height: 4.5 }, charca: { kind: 'none' }, sombrilla: { kind: 'canopy', height: 2.65 } };
+  props.forEach(function (p) { if (OCC[p.id]) p.occluder = OCC[p.id]; });
 
   SA.data.defineKind('props', validateProp);
   SA.data.register('props', props);

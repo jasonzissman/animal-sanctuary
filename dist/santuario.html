@@ -17715,6 +17715,8 @@
  *       solids  [[x, z, r, h]]                 low/tall footprints with a height (fallen logs, stream stones, boulders, desert rocks, grotto walls) -> boxes
  *       towers  [{ x, z, groundY, topY, base, platform }]  lookout towers (SA.lookouts.towers()): the platform slab and the four legs
  *       boxes   [{ x0, x1, z0, z1, y0, y1 }]   building boxes (SA.station.collisionBoxes()); `roof` { x0, x1, z0, z1, y, thickness } adds the roof slab
+ *       props   [{ prop, x, z, y? }]           placed habitat props (SA.habitat.list()); a solid prop's data `occluder` { kind, height } (game/data/props.js,
+ *                                              AS-0709) gives a tree (trunk + crown), a rock (box), a canopy (slab) or nothing (a flat pond); no id checks
  *       ground  function (x, z) -> height      the terrain: solids and towers stand on it when they carry no y
  *   SA.photoOccluders.KIND_CANOPY(kindHeight, scale) -> { y, r }   the canopy sphere of a tree whose perch height is kindHeight
  *   SA.photoOccluders.SOLID_H  default height of a small solid decor item without data height
@@ -17761,10 +17763,33 @@
     });
   }
 
+  function propVolumes(out, list, ground) {
+    list.forEach(function (r) {
+      if (!r || typeof r.x !== 'number' || typeof r.z !== 'number' || typeof r.prop !== 'string') return;
+      var def = null;
+      try { def = SA.data.get('props', r.prop); } catch (e) { def = null; }
+      var o = def && def.solid ? def.occluder : null;
+      if (!o || o.kind === 'none' || !(o.height > 0)) return;
+      var g = typeof r.y === 'number' ? r.y : ground(r.x, r.z), rad = def.radius, h = o.height;
+      if (o.kind === 'tree') {
+        var tr = Math.max(0.12, rad * 0.25), cr = rad * 0.9;
+        put(out, box(r.x - tr, r.x + tr, r.z - tr, r.z + tr, g, g + h * 0.6));           // the trunk
+        put(out, ball(r.x, g + h - cr, r.z, cr));                                          // the crown, topping out at the data height
+      } else if (o.kind === 'canopy') {
+        var sr = rad * 0.9;
+        put(out, box(r.x - sr, r.x + sr, r.z - sr, r.z + sr, g + h - 0.6, g + h));       // a slab on a pole: you see under it
+      } else {                                                                           // a rock: a squat box of its real height
+        var rr = rad * 0.8;
+        put(out, box(r.x - rr, r.x + rr, r.z - rr, r.z + rr, g, g + h));
+      }
+    });
+  }
+
   function build(src) {
     src = src || {};
     var out = [], ground = typeof src.ground === 'function' ? function (x, z) { return num(src.ground(x, z), 0); } : function () { return 0; };
     try { decorVolumes(out, Array.isArray(src.decor) ? src.decor : [], ground); } catch (e) { /* a bad row never breaks the shutter */ }
+    try { propVolumes(out, Array.isArray(src.props) ? src.props : [], ground); } catch (e) { /* a bad record never breaks the shutter */ }
     (Array.isArray(src.giants) ? src.giants : []).forEach(function (t) {
       if (!t || typeof t.x !== 'number' || typeof t.z !== 'number' || !(t.topY > 0)) return;
       var g = num(t.y, ground(t.x, t.z)), tr = num(t.trunkR, 1.9) * 0.8, cr = num(t.canopyR, 5) * 0.85;
@@ -32798,6 +32823,9 @@
  *   radius    keep-clear distance (world units) from the prop centre that wandering animals respect (SA.propAvoid)
  *   height    optional, solid only (AS-0176): top of the placed prop in world units; a jump above it clears it (rock only)
  *   mission   optional true (AS-0346): a story-mission prop (the hollow tree); the mission places it, so it is never a hotbar habitat item (likewise sombrilla, Mission 5's shade; AS-0450 dropped the placeable rock)
+ *   occluder  solid props only (AS-0709), REQUIRED on a solid prop: { kind, height } what the photo line of sight sees (SA.photoOccluders):
+ *             kind 'tree' (a trunk box + a crown ball, height = its top), 'rock' (a box of that height), 'canopy' (a thin slab on a pole: only the
+ *             top 0.6 m, height = its top), 'none' (flat: a pond, nothing hides an animal). height in (0, 12]; 'none' has no height. A soft prop has none.
  *   solid     true = also blocks the walking player (same radius); false = soft, the player walks through (flores)
  */
 (function (root) {
@@ -32806,6 +32834,17 @@
   var fail = SA.data.fail;
 
   var WHERE = ['land', 'shore'];
+
+  var OCCLUDERS = ['tree', 'rock', 'canopy', 'none'];
+
+  function validateOccluder(p) {
+    var o = p.occluder;
+    if (o === undefined) { if (p.solid) fail('occluder', 'a solid prop must declare { kind, height } (kind "none" for a flat one)'); return; }
+    if (!p.solid) fail('occluder', 'only a solid prop may have an occluder');
+    if (!o || typeof o !== 'object' || OCCLUDERS.indexOf(o.kind) < 0) fail('occluder.kind', 'must be one of ' + OCCLUDERS.join(', '));
+    if (o.kind === 'none') { if (o.height !== undefined) fail('occluder.height', 'a "none" occluder has no height'); return; }
+    if (typeof o.height !== 'number' || !isFinite(o.height) || o.height <= 0 || o.height > 12) fail('occluder.height', 'must be a number in (0, 12]');
+  }
 
   function validateProp(p) {
     if (!/^[a-z]+$/.test(p.id)) fail('id', 'must be lowercase ASCII letters');
@@ -32825,6 +32864,7 @@
     if (p.height !== undefined && (!p.solid || typeof p.height !== 'number' || !isFinite(p.height) || p.height <= 0 || p.height > 3)) {
       fail('height', 'only a solid prop may have a height, a number in (0, 3]');
     }
+    validateOccluder(p);
   }
 
   function prop(id, icon, es, en, cost, builder, biomes, where, radius, solid) {
@@ -32842,6 +32882,9 @@
     prop('arbolhueco', '🌳', 'el árbol hueco', 'hollow tree', 1, 'hollowtree', ['bosque'], 'land', 2.4, false)
   ];
   props.forEach(function (p) { if (p.id === 'arbolhueco') p.mission = true; });
+  // AS-0709: what the photo line of sight sees of a solid prop (builders in game/render/props.js: the tree's crown tops out at 4.5, the umbrella at 2.65).
+  var OCC = { arbol: { kind: 'tree', height: 4.5 }, charca: { kind: 'none' }, sombrilla: { kind: 'canopy', height: 2.65 } };
+  props.forEach(function (p) { if (OCC[p.id]) p.occluder = OCC[p.id]; });
 
   SA.data.defineKind('props', validateProp);
   SA.data.register('props', props);
@@ -44527,7 +44570,7 @@
     // AS-0708: what hides an animal from the photo camera: real 3D volumes (tree trunks + canopies, rocks, logs, boulders, the station, the
     // towers; SA.photoOccluders), built once from the same data as the walk lists above, which stay untouched. The terrain is SA.map.groundHeight.
     var photoVolumes = null;
-    function photoOccluders() {
+    function staticPhotoVolumes() {
       if (photoVolumes) return photoVolumes;
       var st = SA.station, lay = st && st.layout ? st.layout() : null;
       photoVolumes = SA.photoOccluders ? SA.photoOccluders.build({
@@ -44541,9 +44584,12 @@
       }) : [];
       return photoVolumes;
     }
-    // What still moves (placed props, big animals) stays a walk-list footprint: [x, z, r] ground circles.
+    // AS-0709: the placed habitat props (trees, rocks...) are real volumes too, from each prop's data `occluder`; rebuilt by refreshAvoid.
+    var placedVolumes = [];
+    function photoOccluders() { return staticPhotoVolumes().concat(placedVolumes); }
+    // What still moves (big animals) stays a walk-list footprint: [x, z, r] ground circles. Placed props are volumes now (placedVolumes).
     function photoDynamic() {
-      return SA.blocking.obstacles({ decor: [], propPoints: solidPropPoints, animals: animals.children.map(function (g) { var u = g.userData || {}; return { x: g.position.x, z: g.position.z, animalId: u.animalId, perched: u.perched }; }) });
+      return SA.blocking.obstacles({ decor: [], propPoints: [], animals: animals.children.map(function (g) { var u = g.userData || {}; return { x: g.position.x, z: g.position.z, animalId: u.animalId, perched: u.perched }; }) });
     }
     // The cacti (data prick: true) never move: their circles are read once.
     var prickCircles = null;
@@ -44826,6 +44872,7 @@
       if (SA.propAvoid && SA.habitat) {
         var records = SA.habitat.list();
         solidPropPoints = SA.blocking.solidProps(records);
+        placedVolumes = SA.photoOccluders ? SA.photoOccluders.build({ props: records, ground: SA.map.groundHeight }) : [];
         if (SA.surfaces) SA.surfaces.setPlaced(records);   // the placed puentes are walkable decks (AS-0158)
         ambient.setAvoid(avoid.concat(spawnZone, SA.propAvoid.points(records)));   // wanderers still keep clear of every prop
       }

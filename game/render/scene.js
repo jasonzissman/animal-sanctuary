@@ -77,7 +77,7 @@
     // AS-0708: what hides an animal from the photo camera: real 3D volumes (tree trunks + canopies, rocks, logs, boulders, the station, the
     // towers; SA.photoOccluders), built once from the same data as the walk lists above, which stay untouched. The terrain is SA.map.groundHeight.
     var photoVolumes = null;
-    function photoOccluders() {
+    function staticPhotoVolumes() {
       if (photoVolumes) return photoVolumes;
       var st = SA.station, lay = st && st.layout ? st.layout() : null;
       photoVolumes = SA.photoOccluders ? SA.photoOccluders.build({
@@ -91,9 +91,12 @@
       }) : [];
       return photoVolumes;
     }
-    // What still moves (placed props, big animals) stays a walk-list footprint: [x, z, r] ground circles.
+    // AS-0709: the placed habitat props (trees, rocks...) are real volumes too, from each prop's data `occluder`; rebuilt by refreshAvoid.
+    var placedVolumes = [];
+    function photoOccluders() { return staticPhotoVolumes().concat(placedVolumes); }
+    // What still moves (big animals) stays a walk-list footprint: [x, z, r] ground circles. Placed props are volumes now (placedVolumes).
     function photoDynamic() {
-      return SA.blocking.obstacles({ decor: [], propPoints: solidPropPoints, animals: animals.children.map(function (g) { var u = g.userData || {}; return { x: g.position.x, z: g.position.z, animalId: u.animalId, perched: u.perched }; }) });
+      return SA.blocking.obstacles({ decor: [], propPoints: [], animals: animals.children.map(function (g) { var u = g.userData || {}; return { x: g.position.x, z: g.position.z, animalId: u.animalId, perched: u.perched }; }) });
     }
     // The cacti (data prick: true) never move: their circles are read once.
     var prickCircles = null;
@@ -376,6 +379,7 @@
       if (SA.propAvoid && SA.habitat) {
         var records = SA.habitat.list();
         solidPropPoints = SA.blocking.solidProps(records);
+        placedVolumes = SA.photoOccluders ? SA.photoOccluders.build({ props: records, ground: SA.map.groundHeight }) : [];
         if (SA.surfaces) SA.surfaces.setPlaced(records);   // the placed puentes are walkable decks (AS-0158)
         ambient.setAvoid(avoid.concat(spawnZone, SA.propAvoid.points(records)));   // wanderers still keep clear of every prop
       }

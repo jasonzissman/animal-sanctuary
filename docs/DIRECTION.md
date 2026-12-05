@@ -81,6 +81,9 @@ current; when your change sets or changes something future tickets must follow, 
   rocks/logs/boulders as boxes at their data height, giant selva trunks and canopy slabs, tower platform and legs, station wall boxes and
   roof; the terrain (hills, peaks) is sampled along both rays with `SA.map.groundHeight` (`SA.photo.terrainBlocks`). A hidden subject is
   simply not in view (no photo announcement, no cue). New solid scenery should add its volumes there, not the walk list.
+  **Placed props (AS-0709):** every solid prop in `game/data/props.js` must declare `occluder: { kind: 'tree'|'rock'|'canopy'|'none', height }`
+  (validated); `SA.photoOccluders.build({ props: SA.habitat.list() })` turns it into the same volumes (tree = trunk + crown, rock = box,
+  canopy = thin slab, none = flat pond). The scene rebuilds them in `refreshAvoid`; placed props no longer appear in the photo walk list.
   **Every photo mission follows that rule (AS-0417):** each story module with a `photo` step (`SA.missionHatch`, `Party`, `Doctor`,
   `Log` (puppy), `Nest`, `Pantry`, `Home`, `Race`, `Letter`) exposes `photoSubjects()` (`[{ id, x, z, y? }]`, empty unless that step is
   current): animal ids, or `'place:<place>'` for the big tree / the lookout mailbox. `SA.photoMissions` (`game/photo-missions.js`) joins

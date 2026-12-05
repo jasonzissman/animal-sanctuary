@@ -11,6 +11,8 @@
  *       solids  [[x, z, r, h]]                 low/tall footprints with a height (fallen logs, stream stones, boulders, desert rocks, grotto walls) -> boxes
  *       towers  [{ x, z, groundY, topY, base, platform }]  lookout towers (SA.lookouts.towers()): the platform slab and the four legs
  *       boxes   [{ x0, x1, z0, z1, y0, y1 }]   building boxes (SA.station.collisionBoxes()); `roof` { x0, x1, z0, z1, y, thickness } adds the roof slab
+ *       props   [{ prop, x, z, y? }]           placed habitat props (SA.habitat.list()); a solid prop's data `occluder` { kind, height } (game/data/props.js,
+ *                                              AS-0709) gives a tree (trunk + crown), a rock (box), a canopy (slab) or nothing (a flat pond); no id checks
  *       ground  function (x, z) -> height      the terrain: solids and towers stand on it when they carry no y
  *   SA.photoOccluders.KIND_CANOPY(kindHeight, scale) -> { y, r }   the canopy sphere of a tree whose perch height is kindHeight
  *   SA.photoOccluders.SOLID_H  default height of a small solid decor item without data height
@@ -57,10 +59,33 @@
     });
   }
 
+  function propVolumes(out, list, ground) {
+    list.forEach(function (r) {
+      if (!r || typeof r.x !== 'number' || typeof r.z !== 'number' || typeof r.prop !== 'string') return;
+      var def = null;
+      try { def = SA.data.get('props', r.prop); } catch (e) { def = null; }
+      var o = def && def.solid ? def.occluder : null;
+      if (!o || o.kind === 'none' || !(o.height > 0)) return;
+      var g = typeof r.y === 'number' ? r.y : ground(r.x, r.z), rad = def.radius, h = o.height;
+      if (o.kind === 'tree') {
+        var tr = Math.max(0.12, rad * 0.25), cr = rad * 0.9;
+        put(out, box(r.x - tr, r.x + tr, r.z - tr, r.z + tr, g, g + h * 0.6));           // the trunk
+        put(out, ball(r.x, g + h - cr, r.z, cr));                                          // the crown, topping out at the data height
+      } else if (o.kind === 'canopy') {
+        var sr = rad * 0.9;
+        put(out, box(r.x - sr, r.x + sr, r.z - sr, r.z + sr, g + h - 0.6, g + h));       // a slab on a pole: you see under it
+      } else {                                                                           // a rock: a squat box of its real height
+        var rr = rad * 0.8;
+        put(out, box(r.x - rr, r.x + rr, r.z - rr, r.z + rr, g, g + h));
+      }
+    });
+  }
+
   function build(src) {
     src = src || {};
     var out = [], ground = typeof src.ground === 'function' ? function (x, z) { return num(src.ground(x, z), 0); } : function () { return 0; };
     try { decorVolumes(out, Array.isArray(src.decor) ? src.decor : [], ground); } catch (e) { /* a bad row never breaks the shutter */ }
+    try { propVolumes(out, Array.isArray(src.props) ? src.props : [], ground); } catch (e) { /* a bad record never breaks the shutter */ }
     (Array.isArray(src.giants) ? src.giants : []).forEach(function (t) {
       if (!t || typeof t.x !== 'number' || typeof t.z !== 'number' || !(t.topY > 0)) return;
       var g = num(t.y, ground(t.x, t.z)), tr = num(t.trunkR, 1.9) * 0.8, cr = num(t.canopyR, 5) * 0.85;

@@ -14850,6 +14850,8 @@
  *                       inside the map and off the research station
  *       opts.maxR (6)   how far it may be nudged; opts.step (0.4) the ring spacing
  *   SA.clearSpot.isClear(animal, x, z, rotY) -> true when the whole footprint is clear of SA.solids
+ *   SA.clearSpot.allClear(items) -> AS-0727: true when every { animal: id | row, x, z, rotY } of a composed mission arrangement (a family ring, a pup, a
+ *       rabbit at the start flag) is clear; the mission placers use it to reject a candidate spot instead of nudging their arrangement's shape
  */
 (function (root) {
   'use strict';
@@ -14895,6 +14897,15 @@
 
   function isClear(animal, x, z, rotY) { return !ready() || !animal || clear(animal, x, z, rotY || 0); }
 
+  function allClear(items) {
+    if (!ready()) return true;
+    for (var i = 0; i < (items || []).length; i++) {
+      var it = items[i], row = it && (typeof it.animal === 'string' ? SA.data.get('animals', it.animal) : it.animal);
+      if (row && row.perch !== 'tree' && !clear(row, it.x, it.z, it.rotY || 0)) return false;
+    }
+    return true;
+  }
+
   function fit(animal, x, z, rotY, opts) {
     rotY = rotY || 0;
     var same = { x: x, z: z, rotY: rotY, moved: false };
@@ -14916,7 +14927,7 @@
     return same;   // nowhere clear within reach: keep the spot (SA.wander's own rules still walk it out)
   }
 
-  SA.clearSpot = { fit: fit, isClear: isClear, standable: standable };
+  SA.clearSpot = { fit: fit, isClear: isClear, allClear: allClear, standable: standable };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -25711,7 +25722,7 @@
  *                                        camera in hand it puts la cámara in hand (press again for the shutter) and returns true; otherwise true when the photo step moved on
  *   SA.missionHatch.pickSize(role)        [w, h, d] of the enlarged invisible pick volume (touch) for 'baby' / 'mama' (the renderer builds it)
  *   SA.missionHatch.trail(from, to, o?) -> [{ x, z, rot, kind: 'foot' | 'feather' }]  PURE: tiny tracks from the nest edge to the egg
- *   SA.missionHatch.family(nest, seed?) -> { mama, baby }  PURE: where mamá and the hatchling stand beside the nest
+ *   SA.missionHatch.family(nest, seed?, ids?) -> { mama, baby }  PURE: where mamá and the hatchling stand beside the nest (ids { mama, baby }: clear of SA.solids, AS-0727)
  *   SA.missionHatch.onHatch / onSticker  hooks (main.js): the hatch moment { baby, mama }; the sticker earned { mission, badges }
  *   SA.missionHatch.create({ missions?, carry?, runtime?, log?, audio?, inventory?, later?, track? })   a separate instance (tests)
  * The photo step also offers the name card for the baby once per session via SA.names.rescuedOnce(spec.baby) (AS-0505).
@@ -25738,13 +25749,19 @@
   }
 
   // Mamá stands a step from the nest, the hatchling on the other side, both turned toward it (rotY 0 = facing +z).
-  function family(nest, seed) {
-    var a = (((typeof seed === 'number' ? seed : 1) >>> 0) % 628) / 100, M = SA.map;
+  // AS-0727: with the animal ids (spec) the pair turns round the nest, in 30 degree steps, to the first angle where neither starts inside scenery (SA.clearSpot).
+  function family(nest, seed, ids) {
+    var a0 = (((typeof seed === 'number' ? seed : 1) >>> 0) % 628) / 100, M = SA.map, out;
     function at(ang, r) {
       var x = nest.x + Math.cos(ang) * r, z = nest.z + Math.sin(ang) * r;
       return { x: x, z: z, y: M && M.groundHeight ? M.groundHeight(x, z) : nest.y || 0, rotY: Math.atan2(nest.x - x, nest.z - z) };
     }
-    return { mama: at(a, 1.9), baby: at(a + 2.3, 1.1) };
+    for (var k = 0; k < 12; k++) {
+      var a = a0 + k * Math.PI / 6;
+      out = { mama: at(a, 1.9), baby: at(a + 2.3, 1.1) };
+      if (!ids || !SA.clearSpot || SA.clearSpot.allClear([{ animal: ids.mama, x: out.mama.x, z: out.mama.z, rotY: out.mama.rotY }, { animal: ids.baby, x: out.baby.x, z: out.baby.z, rotY: out.baby.rotY }])) return out;
+    }
+    return family(nest, seed);   // nowhere clear all round: the first angle (SA.wander walks them out)
   }
 
   function create(opts) {
@@ -25767,7 +25784,7 @@
       cur = c;
       spec = c && c.spec && c.spec.hatch || null;
       st = { key: spec ? c.key : null, phase: 'none', t: 0 };
-      fam = spec ? family(c.to, hashOf(c.key)) : null;
+      fam = spec ? family(c.to, hashOf(c.key), spec) : null;
     }
     function hashOf(key) { var h = 7; for (var i = 0; i < String(key).length; i++) h = (h * 31 + String(key).charCodeAt(i)) >>> 0; return h; }
 
@@ -25945,12 +25962,13 @@
 
   // One candidate z: the river there must hold the rock in deep water; the log's whole path and the approach on the west bank are dry,
   // low and clear of everything; the span over the water lies away from the ford and the bridges.
-  function fits(z, solids, surf) {
+  function fits(z, solids, surf, spec) {
     var M = SA.map, cx = M.riverX(z), x;
     if (Math.abs(z - M.FORD.z) < 12 || z < M.BOUNDS.minZ + 8 || z > M.BOUNDS.maxZ - 8) return false;
     if (!M.isWater(cx, z) || M.groundHeight(cx, z) > M.WATER_LEVEL - 0.15 || !M.isWater(cx - EAST, z)) return false;
     for (x = cx - WEST - HALF - 1.2; x <= cx - WEST + HALF; x += 1.2) if (!dry(x, z, 0.2, 0.8) || !clearOf(x, z, 1, solids)) return false;
     if (!dry(cx - WEST + HALF, z, 0.15, 0.9)) return false;
+    if (spec && SA.clearSpot && !SA.clearSpot.allClear([{ animal: spec.animal, x: cx, z: z, rotY: Math.PI / 2 }])) return false;   // AS-0727: the pup on its rock starts clear of scenery
     var zs = [-1, 0, 1];
     for (var i = 0; i < zs.length; i++) {
       for (x = cx - WEST - HALF; x <= cx + ROCK_R; x += 1.5) {
@@ -25967,9 +25985,9 @@
     var rand = M.rng(((typeof seed === 'number' ? seed : 1) >>> 0) + 6007), z = null, t;
     for (t = 0; t < TRIES && z === null; t++) {
       var c = M.BOUNDS.minZ + 8 + rand() * (M.BOUNDS.maxZ - M.BOUNDS.minZ - 16);
-      if (fits(c, solids, surf)) z = c;
+      if (fits(c, solids, surf, spec)) z = c;
     }
-    for (var s = M.BOUNDS.minZ + 8; z === null && s <= M.BOUNDS.maxZ - 8; s += 1) if (fits(s, solids, surf)) z = s;   // luck ran out: a deterministic scan
+    for (var s = M.BOUNDS.minZ + 8; z === null && s <= M.BOUNDS.maxZ - 8; s += 1) if (fits(s, solids, surf, spec)) z = s;   // luck ran out: a deterministic scan
     if (z === null) return null;
     var cx = M.riverX(z), bx = cx - WEST - HALF - BANK_OFF;
     return {
@@ -29324,6 +29342,7 @@
       add('mama', f.mama, SLOTS.mama);
       add('papa', f.papa, SLOTS.papa);
       for (var b = 0; b < f.babies; b++) add('baby', f.baby, SLOTS.baby[b]);
+      if (SA.clearSpot && !SA.clearSpot.allClear(family)) continue;   // AS-0727: nobody starts inside a trunk, rock or log
       return { tree: tree, family: family };
     }
     return null;
@@ -29555,19 +29574,26 @@
       var x = range.lo + EDGE + rand() * (range.hi - range.lo - 2 * EDGE), z = M.BOUNDS.minZ + EDGE + rand() * (M.BOUNDS.maxZ - M.BOUNDS.minZ - 2 * EDGE);
       var d = Math.hypot(x - S.x, z - S.z), left = TRIES - t, free = left <= FREE_TRIES, use = free ? [] : solids;
       var gap = left > RELAX_TRIES ? SOLID_GAP : SOLID_GAP * Math.max(0, left - FREE_TRIES) / (RELAX_TRIES - FREE_TRIES);   // full gap, then shrinking to 0
-      if (d < MIN_FROM_START || (t < NEAR_TRIES && d > MAX_FROM_START) || !spotOk(x, z, biome, use, gap) || !ringFits(spec, seed, x, z, use)) continue;
+      if (d < MIN_FROM_START || (t < NEAR_TRIES && d > MAX_FROM_START) || !spotOk(x, z, biome, use, gap)) continue;
       var spot = { x: x, y: M.groundHeight(x, z), z: z, r: SPOT_R, face: Math.atan2(S.x - x, S.z - z) };
-      var f = spec.family, family = [];
-      var add = function (role, animal, slot, inside) {
-        var w = toWorld(spot, slot[0], slot[1]), n = toWorld(spot, inside[0], inside[1]);
-        family.push({ role: role, animal: animal, x: w.x, y: M.groundHeight(w.x, w.z), z: w.z, rotY: Math.atan2(spot.x - w.x, spot.z - w.z), scale: SCALE[role],
-          inside: { x: n.x, y: spot.y, z: n.z, rotY: spot.face } });
-      };
-      add('adult', f.adult, SLOTS.adult, INSIDE.adult);
-      for (var b = 0; b < f.babies; b++) add('baby', f.baby, SLOTS.baby[b], INSIDE.baby[b]);
+      var family = familyAt(spot, spec.family);
+      if (SA.clearSpot && !SA.clearSpot.allClear(family) || !ringFits(spec, seed, x, z, use)) continue;   // AS-0727: nobody starts inside a trunk, rock or log
       return { spot: spot, family: family };
     }
     return null;
+  }
+
+  // The family around a spot (the adult beside it, the kits around her), each facing the spot, plus where each settles once the home is built.
+  function familyAt(spot, f) {
+    var family = [];
+    function add(role, animal, slot, inside) {
+      var w = toWorld(spot, slot[0], slot[1]), n = toWorld(spot, inside[0], inside[1]);
+      family.push({ role: role, animal: animal, x: w.x, y: SA.map.groundHeight(w.x, w.z), z: w.z, rotY: Math.atan2(spot.x - w.x, spot.z - w.z), scale: SCALE[role],
+        inside: { x: n.x, y: spot.y, z: n.z, rotY: spot.face } });
+    }
+    add('adult', f.adult, SLOTS.adult, INSIDE.adult);
+    for (var b = 0; b < f.babies; b++) add('baby', f.baby, SLOTS.baby[b], INSIDE.baby[b]);
+    return family;
   }
 
   function create(opts) {
@@ -30071,6 +30097,7 @@
         }
         if (wet) continue;
         var rx = x + px * 2.4, rz = z + pz * 2.4;
+        if (SA.clearSpot && !SA.clearSpot.allClear([{ animal: spec.rabbit, x: rx, z: rz, rotY: face }])) continue;   // AS-0727: the rabbit starts clear of scenery; try another bearing
         return { start: { x: x, y: M.groundHeight(x, z), z: z, r: START_R, face: face }, goal: { x: gx, y: M.groundHeight(gx, gz), z: gz, r: GOAL_R },
           flags: flags, rabbit: { animal: spec.rabbit, x: rx, y: M.groundHeight(rx, rz), z: rz, rotY: face, scale: 1 } };
       }

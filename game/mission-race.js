@@ -117,6 +117,7 @@
         }
         if (wet) continue;
         var rx = x + px * 2.4, rz = z + pz * 2.4;
+        if (SA.clearSpot && !SA.clearSpot.allClear([{ animal: spec.rabbit, x: rx, z: rz, rotY: face }])) continue;   // AS-0727: the rabbit starts clear of scenery; try another bearing
         return { start: { x: x, y: M.groundHeight(x, z), z: z, r: START_R, face: face }, goal: { x: gx, y: M.groundHeight(gx, gz), z: gz, r: GOAL_R },
           flags: flags, rabbit: { animal: spec.rabbit, x: rx, y: M.groundHeight(rx, rz), z: rz, rotY: face, scale: 1 } };
       }

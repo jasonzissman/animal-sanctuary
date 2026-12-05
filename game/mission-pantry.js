@@ -95,6 +95,7 @@
       add('mama', f.mama, SLOTS.mama);
       add('papa', f.papa, SLOTS.papa);
       for (var b = 0; b < f.babies; b++) add('baby', f.baby, SLOTS.baby[b]);
+      if (SA.clearSpot && !SA.clearSpot.allClear(family)) continue;   // AS-0727: nobody starts inside a trunk, rock or log
       return { tree: tree, family: family };
     }
     return null;

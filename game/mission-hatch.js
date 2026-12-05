@@ -18,7 +18,7 @@
  *                                        camera in hand it puts la cámara in hand (press again for the shutter) and returns true; otherwise true when the photo step moved on
  *   SA.missionHatch.pickSize(role)        [w, h, d] of the enlarged invisible pick volume (touch) for 'baby' / 'mama' (the renderer builds it)
  *   SA.missionHatch.trail(from, to, o?) -> [{ x, z, rot, kind: 'foot' | 'feather' }]  PURE: tiny tracks from the nest edge to the egg
- *   SA.missionHatch.family(nest, seed?) -> { mama, baby }  PURE: where mamá and the hatchling stand beside the nest
+ *   SA.missionHatch.family(nest, seed?, ids?) -> { mama, baby }  PURE: where mamá and the hatchling stand beside the nest (ids { mama, baby }: clear of SA.solids, AS-0727)
  *   SA.missionHatch.onHatch / onSticker  hooks (main.js): the hatch moment { baby, mama }; the sticker earned { mission, badges }
  *   SA.missionHatch.create({ missions?, carry?, runtime?, log?, audio?, inventory?, later?, track? })   a separate instance (tests)
  * The photo step also offers the name card for the baby once per session via SA.names.rescuedOnce(spec.baby) (AS-0505).
@@ -45,13 +45,19 @@
   }
 
   // Mamá stands a step from the nest, the hatchling on the other side, both turned toward it (rotY 0 = facing +z).
-  function family(nest, seed) {
-    var a = (((typeof seed === 'number' ? seed : 1) >>> 0) % 628) / 100, M = SA.map;
+  // AS-0727: with the animal ids (spec) the pair turns round the nest, in 30 degree steps, to the first angle where neither starts inside scenery (SA.clearSpot).
+  function family(nest, seed, ids) {
+    var a0 = (((typeof seed === 'number' ? seed : 1) >>> 0) % 628) / 100, M = SA.map, out;
     function at(ang, r) {
       var x = nest.x + Math.cos(ang) * r, z = nest.z + Math.sin(ang) * r;
       return { x: x, z: z, y: M && M.groundHeight ? M.groundHeight(x, z) : nest.y || 0, rotY: Math.atan2(nest.x - x, nest.z - z) };
     }
-    return { mama: at(a, 1.9), baby: at(a + 2.3, 1.1) };
+    for (var k = 0; k < 12; k++) {
+      var a = a0 + k * Math.PI / 6;
+      out = { mama: at(a, 1.9), baby: at(a + 2.3, 1.1) };
+      if (!ids || !SA.clearSpot || SA.clearSpot.allClear([{ animal: ids.mama, x: out.mama.x, z: out.mama.z, rotY: out.mama.rotY }, { animal: ids.baby, x: out.baby.x, z: out.baby.z, rotY: out.baby.rotY }])) return out;
+    }
+    return family(nest, seed);   // nowhere clear all round: the first angle (SA.wander walks them out)
   }
 
   function create(opts) {
@@ -74,7 +80,7 @@
       cur = c;
       spec = c && c.spec && c.spec.hatch || null;
       st = { key: spec ? c.key : null, phase: 'none', t: 0 };
-      fam = spec ? family(c.to, hashOf(c.key)) : null;
+      fam = spec ? family(c.to, hashOf(c.key), spec) : null;
     }
     function hashOf(key) { var h = 7; for (var i = 0; i < String(key).length; i++) h = (h * 31 + String(key).charCodeAt(i)) >>> 0; return h; }
 

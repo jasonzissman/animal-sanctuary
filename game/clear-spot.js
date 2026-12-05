@@ -12,6 +12,8 @@
  *                       inside the map and off the research station
  *       opts.maxR (6)   how far it may be nudged; opts.step (0.4) the ring spacing
  *   SA.clearSpot.isClear(animal, x, z, rotY) -> true when the whole footprint is clear of SA.solids
+ *   SA.clearSpot.allClear(items) -> AS-0727: true when every { animal: id | row, x, z, rotY } of a composed mission arrangement (a family ring, a pup, a
+ *       rabbit at the start flag) is clear; the mission placers use it to reject a candidate spot instead of nudging their arrangement's shape
  */
 (function (root) {
   'use strict';
@@ -57,6 +59,15 @@
 
   function isClear(animal, x, z, rotY) { return !ready() || !animal || clear(animal, x, z, rotY || 0); }
 
+  function allClear(items) {
+    if (!ready()) return true;
+    for (var i = 0; i < (items || []).length; i++) {
+      var it = items[i], row = it && (typeof it.animal === 'string' ? SA.data.get('animals', it.animal) : it.animal);
+      if (row && row.perch !== 'tree' && !clear(row, it.x, it.z, it.rotY || 0)) return false;
+    }
+    return true;
+  }
+
   function fit(animal, x, z, rotY, opts) {
     rotY = rotY || 0;
     var same = { x: x, z: z, rotY: rotY, moved: false };
@@ -78,5 +89,5 @@
     return same;   // nowhere clear within reach: keep the spot (SA.wander's own rules still walk it out)
   }
 
-  SA.clearSpot = { fit: fit, isClear: isClear, standable: standable };
+  SA.clearSpot = { fit: fit, isClear: isClear, allClear: allClear, standable: standable };
 })(typeof window !== 'undefined' ? window : globalThis);

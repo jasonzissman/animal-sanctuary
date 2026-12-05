@@ -38,6 +38,7 @@ globalThis.SA_MANIFEST = {
     'game/telemetry.js',
     'game/quality.js',
     'game/quality-detail.js',
+    'game/sim-lod.js',
     'game/audio.js',
     'game/audio-ui.js',
     'game/speech.js',

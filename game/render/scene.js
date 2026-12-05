@@ -319,7 +319,16 @@
     var autoRing = SA.render.createAutoClimbRing ? SA.render.createAutoClimbRing(THREE, { scene: scene, getAutoClimb: rig.autoClimb }) : null;
     // Wanderers also keep out of the spawn circle, so the player never starts beside (or has to wait for) an animal.
     var spawnZone = SA.player && SA.player.spawnZone ? [SA.player.spawnZone()] : [];
-    var ambient = SA.render.createAmbient({ animals: animals, avoid: avoid.concat(spawnZone), trees: canopyTrees });
+    // AS-0732 (SA.simLod): far animals update at a low rate; the following friend and animals with a need always run every frame.
+    var lodFrame = -1, lodNeeds = null, lodFriend = null;   // needs + friend are read once per frame, not once per far animal
+    var ambient = SA.render.createAmbient({ animals: animals, avoid: avoid.concat(spawnZone), getPlayer: rig.getPlayer,
+      priority: function (key, g, frame) {
+        if (frame !== lodFrame) {
+          var cur = SA.friend && SA.friend.current ? SA.friend.current() : null;
+          lodFrame = frame; lodFriend = cur ? cur.id : null; lodNeeds = stageApi.getNeeds ? stageApi.getNeeds() : null;
+        }
+        return SA.simLod.isPriority(key, g.userData.animalId, lodNeeds, lodFriend);
+      }, trees: canopyTrees });
     // Tree animals give a tell from the ground (AS-0117): a shadow below them, now and then rustling leaves and a soft call.
     // Built after the ambient system, which marks the tree dwellers (userData.perched).
     // AS-0293 / AS-0501: every placed animal (missions, friends, your friend) is passed here when built; safe before sunShadow exists or without it.

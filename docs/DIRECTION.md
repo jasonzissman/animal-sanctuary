@@ -1239,6 +1239,13 @@ the mesh's own instance matrices; the waterfall spray gets a fixed local `setSph
 buffers, so `mesh.geometry` is no longer identical between animals of one species (the attributes are). Measured at 8 chase views (4 biomes x east/north):
 draw calls of these meshes 33 -> 0..8, triangles 12110 -> 0..8952 (printed by the test).
 
+**Slice 3/5 (AS-0732)**: per-frame logic only near the player. `SA.simLod` (`game/sim-lod.js`, pure, after `quality-detail.js`) picks an update period from the
+distance to the player: within `near()` (= the fog start, 70 m x `SA.qualityDetail.fogScale`) every frame, out to 2x that every 3rd frame, beyond every 6th
+(each entity has its own phase so they spread over frames). A skipped frame adds its dt to the entity's `acc`; the next run gets it all (capped at 0.3 s), so far
+animals still move at the right speed (`render/ambient.js` feeds it to `SA.wander` in <= 0.1 s steps). Nothing sleeps for good. Always full rate: pinned mission
+targets, animals with a care cue or loop, the following friend and animals with a need (`SA.simLod.isPriority`, wired in `scene.js`). `SA.simLod.stats`
+({ran, skipped}) is the debug counter. A new per-frame loop over all animals or props should use `SA.simLod.step` the same way.
+
 ## Unchanged from the spec
 
 Visual-first and low-reading, correct Spanish grammar agreement, never punish, original Easter-egg creatures (no

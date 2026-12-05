@@ -401,7 +401,7 @@
       if (label && SA.picking.labelVisible(hit, chipCtx(hit))) { chipHit = hit; showChip(label); }
       SA.picking.speakPart(hit.part);
       var item = SA.inventory && SA.inventory.equipped ? SA.inventory.equipped() : null;
-      SA.picking.emit({ animalId: hit.animalId, part: hit.part, item: item || undefined });
+      SA.picking.emit({ animalId: hit.animalId, part: hit.part, index: hit.index, side: hit.side || undefined, item: item || undefined });
     }
 
     // Rubbing a care target: one rub per RUB_PX of travel over the part (quiet: no chip or part reaction).
@@ -416,7 +416,7 @@
         if (hit.mesh) setGlow(hit.mesh, 1);
         if (hit.instanceId) SA.render.instances.tapped(hit.animalId, hit.instanceId);
         var held = SA.inventory && SA.inventory.equipped ? SA.inventory.equipped() : null;
-        SA.picking.emit({ animalId: hit.animalId, part: hit.part, item: held || undefined });   // rubbing counts with the tool in hand
+        SA.picking.emit({ animalId: hit.animalId, part: hit.part, index: hit.index, side: hit.side || undefined, item: held || undefined });   // rubbing counts with the tool in hand
       }
     }
 

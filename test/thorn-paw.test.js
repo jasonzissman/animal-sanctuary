@@ -8,7 +8,7 @@ import { loadGame } from './helpers/vm.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/foods.js', 'game/data/props.js', 'game/data/clues.js', 'game/clues.js', 'game/save.js', 'game/audio.js', 'game/picking.js',
-  'game/data/items.js', 'game/inventory.js', 'game/hotbar.js', 'game/tool-hint.js', 'game/data/actions.js', 'game/data/care.js', 'game/care.js', 'game/ui/care-flow.js',
+  'game/data/items.js', 'game/inventory.js', 'game/hotbar.js', 'game/tool-hint.js', 'game/data/actions.js', 'game/data/care.js', 'game/care.js', 'game/ui/care-flow.js', 'game/thorn-paw.js',
   'game/map.js', 'game/animal-plan.js', 'game/wander.js', 'game/gait.js', 'game/render/instances.js', 'game/render/ambient.js'];
 
 function setup() {
@@ -18,7 +18,7 @@ function setup() {
   const care = SA.care.create({ rng: SA.clues.makeRng(7), level: 1, track: () => {} });
   const rec = (name) => (...a) => calls.push([name, ...a]);
   const view = { showCare: rec('showCare'), celebrate: rec('celebrate'), confetti: rec('confetti'), toast: rec('toast') };
-  const fx = { show: rec('fx.show'), scrub: rec('fx.scrub'), hide: rec('fx.hide'), fly: rec('fx.fly'), free: rec('fx.free') };
+  const fx = { point: rec('fx.point'), show: rec('fx.show'), scrub: rec('fx.scrub'), hide: rec('fx.hide'), fly: rec('fx.fly'), free: rec('fx.free') };
   const forced = { ...care, maybeStart: (id) => care.maybeStart(id, true, 'espina') };
   const flow = SA.careFlow.create({ care: forced, view, fx, audio: { say: rec('say'), sfx: rec('sfx') }, later: () => {}, react: rec('react') });
   const withPatas = (a) => a.parts.some((p) => p.part === 'patas');
@@ -239,6 +239,106 @@ test('saves holding the retired espina item (and equipping it) migrate without i
   assert.equal(SA2.inventory.count('espina'), 0);
 });
 
+// The renderer tags every `patas` mesh (legs, then their feet) with userData { index, side }: the same specs SA.animalPlan makes.
+function pawHits(SA, id) {
+  return SA.animalPlan.plan(SA.data.get('animals', id)).filter((s) => s.part === 'patas').map((s) => ({ animalId: id, part: 'patas', index: s.index, side: s.side, extra: !!s.extra, pos: s.position }));
+}
+
+test('AS-0701: SA.thornPaw knows the thorny leg and its foot; every other leg and foot is another paw', () => {
+  const { SA, walkers } = setup();
+  for (const a of walkers) {
+    const hits = pawHits(SA, a.id), legs = hits.filter((h) => !h.extra);
+    assert.deepEqual({ ...SA.thornPaw.thorny(a.id) }, { index: legs[0].index, side: legs[0].side }, a.id);
+    assert.equal(SA.thornPaw.paw(a.id, legs[0]), 'thorny');
+    legs.slice(1).forEach((l) => assert.equal(SA.thornPaw.paw(a.id, l), 'other', a.id + ' leg ' + l.index));
+    const feet = hits.filter((h) => h.extra);
+    // each extra piece belongs to the nearest leg: exactly the feet standing under the thorny leg are the thorny paw
+    const mine = feet.filter((f) => SA.thornPaw.paw(a.id, f) === 'thorny');
+    mine.forEach((f) => assert.ok(Math.hypot(f.pos[0] - legs[0].pos[0], f.pos[2] - legs[0].pos[2]) < 0.4, a.id + ' foot ' + f.index + ' is under the thorny leg'));
+    if (feet.length) assert.ok(mine.length >= 1, a.id + ': the thorny leg has a foot that counts too');
+    assert.ok(feet.length === 0 || feet.some((f) => SA.thornPaw.paw(a.id, f) === 'other'));
+  }
+});
+
+test('AS-0701: SA.thornPaw never punishes what it cannot tell: no index, another part, an unknown animal all count', () => {
+  const { SA, walkers } = setup();
+  const id = walkers[0].id;
+  assert.equal(SA.thornPaw.paw(id, { part: 'patas' }), 'unknown');
+  assert.equal(SA.thornPaw.paw(id, { part: 'cola', index: 3 }), 'unknown');
+  assert.equal(SA.thornPaw.paw(id, { part: 'patas', index: 999 }), 'unknown');
+  assert.equal(SA.thornPaw.paw(id, null), 'unknown');
+  assert.equal(SA.thornPaw.paw('no-such-animal', { part: 'patas', index: 1 }), 'unknown');
+  assert.equal(SA.thornPaw.thorny('no-such-animal'), null);
+  assert.ok(SA.thornPaw.owns(id, { part: 'patas' }));
+});
+
+test('AS-0701: the nudge phrase is short Spanish with a vocab key (clipless until the next Piper render)', () => {
+  const { SA } = setup();
+  const n = SA.thornPaw.nudge();
+  assert.equal(n.text, '¡Esta pata!');
+  assert.ok(n.text.split(/\s+/).length <= 6);
+  assert.equal(SA.vocab.get(n.key).es, n.text);
+});
+
+test('AS-0701: taps on the thorny leg or its foot count as tugs, with las pinzas', () => {
+  const { SA, flow, care, walkers } = setup();
+  const id = walkers.find((w) => pawHits(SA, w.id).some((h) => h.extra)).id;
+  const hits = pawHits(SA, id), leg = hits.find((h) => !h.extra);
+  const foot = hits.filter((h) => h.extra).find((h) => SA.thornPaw.paw(id, h) === 'thorny');
+  assert.ok(foot, 'the thorny paw has a foot');
+  assert.equal(flow.offer(id), true);
+  assert.equal(flow.onPick({ animalId: id, part: 'patas', index: foot.index, side: foot.side, item: 'pinzas' }).status, 'scrub', 'the foot counts');
+  assert.equal(care.current().remaining, 1);
+  assert.equal(flow.onPick({ animalId: id, part: 'patas', index: leg.index, side: leg.side, item: 'pinzas' }).status, 'done', 'so does the leg');
+});
+
+test('AS-0701: a tap on another paw is a gentle nudge: no tug, no miss, no penalty; the thorny paw bobs', () => {
+  const { SA, flow, care, calls, walkers } = setup();
+  const id = walkers[0].id;
+  const others = pawHits(SA, id).filter((h) => SA.thornPaw.paw(id, h) === 'other');
+  assert.ok(others.length >= 3);
+  assert.equal(flow.offer(id), true);
+  calls.length = 0;
+  for (const h of others) {
+    const r = flow.onPick({ animalId: id, part: 'patas', index: h.index, side: h.side, item: 'pinzas' });
+    assert.equal(r.status, 'nudge', 'paw ' + h.index);
+  }
+  assert.equal(care.current().remaining, 2, 'no tug counted');
+  assert.equal(care.current().misses, 0, 'no miss counted');
+  assert.ok(care.active(), 'the task goes on');
+  const toasts = calls.filter((c) => c[0] === 'toast').map((c) => c[1]);
+  assert.equal(toasts.length, others.length);
+  toasts.forEach((t) => assert.ok(t.endsWith('¡Esta pata!') && t.split(/\s+/).length <= 6, t));
+  assert.equal(calls.filter((c) => c[0] === 'say' && c[1] === 'phrase:estapata').length, others.length, 'spoken through SA.audio');
+  assert.equal(calls.filter((c) => c[0] === 'fx.point').length, others.length, 'the render points at the paw');
+  assert.ok(calls.some((c) => c[0] === 'react' && c[2] === 'wobble'));
+  assert.ok(!calls.some((c) => c[0] === 'celebrate' || c[0] === 'fx.scrub'));
+  // and the thorny paw still works afterwards
+  const t = pawHits(SA, id).find((h) => !h.extra);
+  assert.equal(flow.onPick({ animalId: id, part: 'patas', index: t.index, side: t.side, item: 'pinzas' }).status, 'scrub');
+});
+
+test('AS-0701: a pick without a paw index (older callers) still counts; other parts keep their funny miss', () => {
+  const { SA, flow, care, walkers } = setup();
+  const id = walkers[0].id;
+  flow.offer(id);
+  assert.equal(flow.onPick({ animalId: id, part: 'patas', item: 'pinzas' }).status, 'scrub');
+  assert.equal(flow.onPick({ animalId: id, part: 'cola', item: 'pinzas' }).status, 'wrong');
+  assert.equal(care.current().misses, 1);
+});
+
+test('AS-0701: SA.picking.emit carries the paw index and side to the care flow', () => {
+  const { SA } = setup();
+  const got = [];
+  SA.picking.onPick((p) => got.push(p));
+  SA.picking.emit({ animalId: 'x', part: 'patas', index: 2, side: 'left', item: 'pinzas' });
+  SA.picking.emit({ animalId: 'x', part: 'cola' });
+  SA.picking.emit({ animalId: 'x', index: 5 });
+  assert.deepEqual({ ...got[0] }, { animalId: 'x', part: 'patas', index: 2, side: 'left', item: 'pinzas' });
+  assert.deepEqual({ ...got[1] }, { animalId: 'x', part: 'cola' });
+  assert.deepEqual({ ...got[2] }, { animalId: 'x' }, 'a whole-animal pick carries no part and no index');
+});
+
 function fakeWalker(id) {
   const leg = (side, index, z) => ({ userData: { animalId: id, part: 'patas', side, index }, position: { x: side === 'left' ? -0.3 : 0.3, y: 0.3, z },
     rotation: { x: 0, y: 0, z: 0 }, scale: { x: 0.2, y: 0.6, z: 0.2 } });
@@ -286,7 +386,7 @@ test('care fx: a limp task puts thorn bits on ONE paw and sets the limp cue; fre
   ctx.window = ctx;
   ctx.self = ctx;
   for (const f of ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js',
-    'game/data/animals.js', 'game/map.js', 'game/animal-plan.js', 'game/render/zigzag.js', 'game/render/instances.js', 'game/render/animals.js', 'game/render/care-fx.js']) {
+    'game/data/animals.js', 'game/map.js', 'game/animal-plan.js', 'game/thorn-paw.js', 'game/render/zigzag.js', 'game/render/instances.js', 'game/render/animals.js', 'game/render/care-fx.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
   }
   const { SA, THREE } = ctx;
@@ -306,6 +406,27 @@ test('care fx: a limp task puts thorn bits on ONE paw and sets the limp cue; fre
   const nearest = (b) => legs.map((w) => w.position.distanceTo(b.position)).indexOf(Math.min(...legs.map((w) => w.position.distanceTo(b.position))));
   assert.equal(new Set(thorns.map(nearest)).size, 1, 'all the thorn bits are on the same paw');
   assert.deepEqual(calls.filter((c) => c[0] === 'cue'), [['cue', id + '#0', 'limp']]);
+  // AS-0701: the thorny paw's pick volumes (leg + foot) are enlarged while the task runs and put back after
+  const vols = group.userData.pickVolumes.filter((v) => v.userData.part === 'patas');
+  const isThorny = (v) => SA.thornPaw.paw(id, v.userData) === 'thorny';
+  assert.ok(vols.some(isThorny) && vols.some((v) => !isThorny(v)));
+  fx.hide();
+  const base = vols.map((v) => [v.scale.x, v.scale.y, v.scale.z]);
+  fx.show({ animalId: id, part: 'patas', spots: 2, kind: 'espina', cue: 'limp' });
+  vols.forEach((v, i) => {
+    const k = isThorny(v) ? SA.thornPaw.GROW : 1;
+    assert.ok([v.scale.x, v.scale.y, v.scale.z].every((n, j) => Math.abs(n - base[i][j] * k) < 1e-9), 'volume ' + i + ' x' + k);
+  });
+  const bits = group.children.filter((m) => m.userData.spot), y0 = bits.map((m) => m.position.y);
+  assert.equal(bits.length, 2);
+  fx.point();
+  fx.update(0.125);
+  assert.ok(bits.every((m, i) => m.position.y > y0[i] + 0.05), 'the thorn bobs up to point at the paw');
+  fx.update(5);
+  assert.deepEqual(bits.map((m) => m.position.y), y0, 'and settles back');
+  fx.hide();
+  vols.forEach((v, i) => assert.deepEqual([v.scale.x, v.scale.y, v.scale.z], base[i], 'restored ' + i));
+  fx.show({ animalId: id, part: 'patas', spots: 2, kind: 'espina', cue: 'limp' });
   fx.scrub(0);
   fx.free(id, 'limp');
   assert.deepEqual(calls.slice(-1)[0], ['cue', id + '#0', null]);

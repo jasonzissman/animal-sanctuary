@@ -233,6 +233,7 @@
   add('phrase', 'ayuda-sed', 'Tiene sed', 'It is thirsty');
   add('phrase', 'ayuda-agua', 'Dale agua', 'Give it water');
   add('phrase', 'ayuda-espina', 'Tiene una espina', 'It has a thorn');
+  add('phrase', 'estapata', '¡Esta pata!', 'This paw!');   // AS-0701: a tap on another paw during the thorn task points at the thorny one (SA.thornPaw)
   add('phrase', 'ayuda-pinzas', 'Usa las pinzas', 'Use the tweezers');
   add('phrase', 'ayuda-hoja', 'Tiene una hoja', 'It has a leaf');
   add('phrase', 'ayuda-quitahoja', 'Quita la hoja', 'Take the leaf off');

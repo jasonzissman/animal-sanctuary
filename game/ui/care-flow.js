@@ -7,6 +7,8 @@
  *                                     the part rub-able); false when no task was started
  *                                     AS-0700: offer() puts the task's tool in hand when the child owns it (las pinzas for a thorn; not over a placed prop), and an
  *                                     empty-hand tap on the task's part equips it and counts that tap, so the hotbar selection always matches what the care logic uses.
+ *                                     AS-0701: in a thorn task (cue 'limp') only the thorny paw counts (SA.thornPaw: its leg or foot; a pick without an index counts);
+ *                                     a tap on another paw returns { status: 'nudge' }: wobble + "¡Esta pata!" + fx.point(), no tug, no miss, no penalty.
  *   flow.active()                   a task is in progress     flow.current() the task | null     flow.nudge() counts one stuck-nudge hint (SA.stuckFlow, AS-0513)
  *   flow.peek(animalId, kind?)        AS-0477: the upcoming task { text, kind, ... } without starting it (SA.care.peek); the task that then starts is that one.
  *                                     mission-flow's Replay in the gap between two help tasks speaks its text
@@ -160,6 +162,18 @@
       return true;
     }
 
+    // AS-0701: a tap on a paw WITHOUT the thorn. No tug, no miss counted (the task is untouched), no telemetry: a funny wobble, "¡Esta pata!"
+    // (spoken) and the thorny paw bobs (fx.point, optional). Returns { status: 'nudge' } so callers can tell it from a miss.
+    function nudgePaw(task) {
+      var n = SA.thornPaw.nudge();
+      sfx('boing');
+      react(task.animalId, 'wobble');
+      view.toast(n.icon + ' ' + n.text);
+      say(n.key);
+      if (fx && fx.point) { try { fx.point(); } catch (e) { /* the cue never breaks play */ } }
+      return { status: 'nudge', animalId: task.animalId, part: task.part };
+    }
+
     // AS-0251: after the funny wrong-tool reaction, the hotbar slot of the tool the task needs pulses for ~2 s (purely visual, no text).
     function pulseNeeded(task, res) {
       if (res.reason !== 'tool' || !SA.toolHint || !SA.toolHint.neededItem) return;
@@ -191,6 +205,9 @@
       // (a pre-reader never has to find the hotbar slot). Without the tool in the bag the gentle "Usa ..." hint below still shows.
       if (cur && !cur.done && p && p.animalId === cur.animalId && !p.item && p.part === cur.part && equipNeeded(cur)) {
         p = { animalId: p.animalId, part: p.part, item: SA.toolHint.neededItem(cur) };
+      }
+      if (cur && !cur.done && cur.cue === 'limp' && p && p.animalId === cur.animalId && p.part === cur.part && SA.thornPaw && !SA.thornPaw.owns(cur.animalId, p)) {
+        return nudgePaw(cur);        // AS-0701: another paw of the same animal: a gentle "this one", not a tug and not a miss
       }
       var res = care.tap(p);
       if (res.status === 'scrub') {

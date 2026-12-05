@@ -149,6 +149,24 @@ test('the prompt pill view: tap replays, the camera is a badge (not a button), n
   view.showRound({ text: 'Busca el animal verde', icon: '🐸', hintShown: false, stars: 0, camera: false });
   assert.equal(cam.style.display, 'none');
   assert.ok(pillEl.children.some((c) => c.textContent === 'Busca el animal verde'));
+  // AS-0690: a 🔊 sits in the pill while a prompt is up and is gone when it clears; the pill is still the one click target
+  const speaker = pillEl.children.find((c) => c.textContent === '🔊');
+  assert.ok(speaker && speaker.style.display !== 'none', 'the 🔊 icon shows beside the phrase');
+  view.clear();
+  assert.equal(speaker.style.display, 'none');
+  view.showRound({ text: 'Busca el animal verde', icon: '🐸', hintShown: false, stars: 0, camera: false });
+  assert.notEqual(speaker.style.display, 'none');
+  pillEl.listeners.click();
+  assert.equal(replays, 2);
+  // the hit area reaches 44 px even where the pill is only 32 px high (667x375)
+  made.length = 0;
+  const small = G.prompt.createView({ createElement: mk, body: { appendChild() {} }, documentElement: { clientWidth: 667, clientHeight: 375 } }, {});
+  small.showRound({ text: 'Busca el animal verde', icon: '🐸', hintShown: false, stars: 0, camera: false });
+  const pill2 = made.find((e) => e.attrs.role === 'button');
+  const hit = pill2.children.find((c) => /position:absolute/.test(c.style.cssText || ''));
+  const h = parseInt(pill2.style.height, 10);
+  assert.equal(h, 32);
+  assert.ok(h - 2 * parseInt(hit.style.top, 10) >= 44, 'an invisible hit area grows the 32 px pill to a 44 px tap target');
 });
 
 // AS-0252: narrow touch screens (small iPad / Chromebook): the 9-slot hotbar shrinks to fit and the chip clears the touch controls.

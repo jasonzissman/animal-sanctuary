@@ -67,13 +67,13 @@ test('props.remove drops the prop from the wander avoid list', () => {
   assert.equal(JSON.stringify(calls.at(-1)), JSON.stringify([[1, 2]]));
 });
 
-test('the chase rig gets walk obstacles: decor, animals and placed props (refreshed on add)', () => {
+test('the chase rig gets walk obstacles: scenery (SA.solids, AS-0723), animals and placed props (refreshed on add)', () => {
   const { SA, stage, rigHooks } = setup();
   const obstacles = rigHooks[0].chase.obstacles;
-  assert.equal(JSON.stringify(obstacles()), JSON.stringify([[1, 2, 1], [7, 8, 1.3]]));
+  assert.equal(JSON.stringify(obstacles()), JSON.stringify([[7, 8, 1.3]]), 'no SA.solids loaded here: only the animal; decor children are no longer read per frame');
   const res = SA.habitat.place('arbol', -5, 14);
   stage.props.add();
   const list = obstacles();
-  assert.equal(list.length, 3);
-  assert.equal(JSON.stringify(list[1]), JSON.stringify([res.prop.x, res.prop.z, SA.data.get('props', 'arbol').radius]));
+  assert.equal(list.length, 2);
+  assert.equal(JSON.stringify(list[0]), JSON.stringify([res.prop.x, res.prop.z, SA.data.get('props', 'arbol').radius]));
 });

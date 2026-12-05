@@ -3,7 +3,9 @@
  * Sizes come from data and the plan modules (decor rows x SA.decorPlan, SA.junglePlan, SA.desertPlan, SA.mountainPlan, SA.fallenLogs, SA.station,
  * SA.lookouts, SA.surfaces, SA.grottoPlan, SA.forestStreams), never from an animal id. A module that is not loaded is simply skipped.
  *
- *   An entry is a plain object { kind, shape: 'circle', x, z, r }  or  { kind, shape: 'box', x0, x1, z0, z1 }  (+ id for the grid; do not mutate).
+ *   An entry is a plain object { kind, shape: 'circle', x, z, r(, h) }  or  { kind, shape: 'box', x0, x1, z0, z1 }  (+ id for the grid; do not mutate).
+ *   h (AS-0723) marks a LOW solid (rocks, logs, stream stones, flat boulders): its top, so the player can jump over it; no h = always blocks.
+ *   The walking player reads the circles through SA.blocking.scenery() (AS-0723); 'peak' (decor peaks) and 'pool' (oasis / waterfall pool) are for it.
  *   kinds: 'tree' (decor trees), 'giant' (selva giants), 'rock' (decor rocks, cacti, stream stones), 'boulder' (montaña field + cliffs), 'log',
  *          'desert' (arch pillars, palms), 'grotto', 'station' (walls, crates, bed, boards: boxes), 'lookout' (tower base box), 'bridge' (rail posts).
  *   SA.solids.list()                 -> every entry (built once, lazily)
@@ -20,14 +22,19 @@
 
   var CELL = 4, OFF = 4096, STRIDE = 16384;
   var TREE_TRUNK = 0.4, ROCK_FRAC = 0.8, CACTUS_FRAC = 0.6, GIANT_ROOT = 1.55;   // trunk base per unit of data radius / the giant's buttress flare (game/render/jungle-giants.js)
-  var MIN_R = 0.12;
+  var MIN_R = 0.12, TALL = 99;   // a plan's 4th number >= TALL means too tall to jump (stored with no h)
 
   var entries = [], grid = null, stamps = null, stamp = 0, out = [], built = false;
 
   function num(v) { return typeof v === 'number' && isFinite(v); }
-  function circle(kind, x, z, r) { if (num(x) && num(z) && num(r) && r > 0) entries.push({ kind: kind, shape: 'circle', x: x, z: z, r: r }); }
+  function circle(kind, x, z, r, h) {
+    if (!(num(x) && num(z) && num(r) && r > 0)) return;
+    var e = { kind: kind, shape: 'circle', x: x, z: z, r: r };
+    if (num(h) && h > 0 && h < TALL) e.h = h;   // a LOW solid (AS-0723): the player may jump over / land on it; no h = always blocks
+    entries.push(e);
+  }
   function box(kind, x0, x1, z0, z1) { if (num(x0) && num(x1) && num(z0) && num(z1) && x1 > x0 && z1 > z0) entries.push({ kind: kind, shape: 'box', x0: x0, x1: x1, z0: z0, z1: z1 }); }
-  function circles(kind, list) { (list || []).forEach(function (s) { circle(kind, s[0], s[1], s[2]); }); }
+  function circles(kind, list) { (list || []).forEach(function (s) { circle(kind, s[0], s[1], s[2], s[3]); }); }
   function safe(fn) { try { fn(); } catch (e) { if (root.SAT && root.SAT.error) root.SAT.error('solids.build', e); } }
 
   /** Exact overlap of the circle (x, z, r) with an entry. */
@@ -49,9 +56,8 @@
       if (!row || !row.solid) return;
       var s = num(d.size) && d.size > 0 ? d.size : 1;
       if (row.kind) circle('tree', d.x, d.z, Math.max(MIN_R, TREE_TRUNK * row.radius * s));
-      else if (typeof row.height === 'number') circle('rock', d.x, d.z, row.radius * s * ROCK_FRAC);
+      else if (typeof row.height === 'number') circle('rock', d.x, d.z, row.radius * s * ROCK_FRAC, row.height * s);
       else if (row.prick) circle('rock', d.x, d.z, row.radius * s * CACTUS_FRAC);
-      // a peak (no height, big radius) is terrain: SA.animalPlan.onPeak already keeps wanderers off it
     });
   }
 
@@ -63,12 +69,13 @@
       L.giants.forEach(function (g) { circle('giant', g.x, g.z, Math.max(g.solidR || 0, (g.trunkR || 0) * GIANT_ROOT)); });
       if (L.waterfall) circles('boulder', L.waterfall.cliffSolids);
     });
+    safe(function () { if (SA.peaks) SA.peaks.LIST.forEach(function (p) { circle('peak', p.x, p.z, SA.peaks.SOLID_R); }); });   // the climbable grey peaks: the walking player stops at their foot (AS-0723)
     safe(function () { if (SA.grottoPlan) circles('grotto', SA.grottoPlan.solids()); });
     safe(function () {
       if (!SA.mountainPlan) return;
       var L = SA.mountainPlan.get();
-      L.boulders.forEach(function (b) { circle('boulder', b.x, b.z, b.r); });
-      if (L.waterfall) circles('boulder', L.waterfall.cliffSolids);
+      L.boulders.forEach(function (b) { circle('boulder', b.x, b.z, b.r, b.h); });
+      if (L.waterfall) { circles('boulder', L.waterfall.cliffSolids); circles('pool', L.waterfall.poolSolid ? [L.waterfall.poolSolid] : []); }
     });
     safe(function () { if (SA.fallenLogs) circles('log', SA.fallenLogs.solids()); });
     safe(function () { if (SA.forestStreams && SA.forestStreams.stoneSolids) circles('rock', SA.forestStreams.stoneSolids()); });
@@ -76,7 +83,10 @@
       if (!SA.desertPlan) return;
       var L = SA.desertPlan.get();
       if (L.arch) L.arch.pillars.forEach(function (p) { circle('desert', p.x, p.z, L.arch.pillarR); });
-      if (L.oasis) L.oasis.palms.forEach(function (p) { circle('desert', p.x, p.z, 0.35); });   // the pool is water: SA.desertPlan.near keeps wanderers out
+      if (L.oasis) {
+        L.oasis.palms.forEach(function (p) { circle('desert', p.x, p.z, 0.35); });
+        circle('pool', L.oasis.x, L.oasis.z, L.oasis.poolR);   // water: the walking player stops at its rim (wanderers already keep out via SA.desertPlan.near)
+      }
     });
     safe(function () { if (SA.station && SA.station.collisionBoxes) SA.station.collisionBoxes().forEach(function (b) { box('station', b.x0, b.x1, b.z0, b.z1); }); });
     safe(function () {
@@ -108,7 +118,7 @@
 
   function build(src) {
     entries = [];
-    if (src && src.entries) src.entries.forEach(function (e) { entries.push(e.shape === 'box' ? { kind: e.kind, shape: 'box', x0: e.x0, x1: e.x1, z0: e.z0, z1: e.z1 } : { kind: e.kind, shape: 'circle', x: e.x, z: e.z, r: e.r }); });
+    if (src && src.entries) src.entries.forEach(function (e) { entries.push(e.shape === 'box' ? { kind: e.kind, shape: 'box', x0: e.x0, x1: e.x1, z0: e.z0, z1: e.z1 } : (e.h > 0 ? { kind: e.kind, shape: 'circle', x: e.x, z: e.z, r: e.r, h: e.h } : { kind: e.kind, shape: 'circle', x: e.x, z: e.z, r: e.r })); });
     else gatherWorld();
     index();
     built = true;

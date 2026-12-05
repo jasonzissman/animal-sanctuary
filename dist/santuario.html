@@ -14303,7 +14303,9 @@
  * Sizes come from data and the plan modules (decor rows x SA.decorPlan, SA.junglePlan, SA.desertPlan, SA.mountainPlan, SA.fallenLogs, SA.station,
  * SA.lookouts, SA.surfaces, SA.grottoPlan, SA.forestStreams), never from an animal id. A module that is not loaded is simply skipped.
  *
- *   An entry is a plain object { kind, shape: 'circle', x, z, r }  or  { kind, shape: 'box', x0, x1, z0, z1 }  (+ id for the grid; do not mutate).
+ *   An entry is a plain object { kind, shape: 'circle', x, z, r(, h) }  or  { kind, shape: 'box', x0, x1, z0, z1 }  (+ id for the grid; do not mutate).
+ *   h (AS-0723) marks a LOW solid (rocks, logs, stream stones, flat boulders): its top, so the player can jump over it; no h = always blocks.
+ *   The walking player reads the circles through SA.blocking.scenery() (AS-0723); 'peak' (decor peaks) and 'pool' (oasis / waterfall pool) are for it.
  *   kinds: 'tree' (decor trees), 'giant' (selva giants), 'rock' (decor rocks, cacti, stream stones), 'boulder' (montaña field + cliffs), 'log',
  *          'desert' (arch pillars, palms), 'grotto', 'station' (walls, crates, bed, boards: boxes), 'lookout' (tower base box), 'bridge' (rail posts).
  *   SA.solids.list()                 -> every entry (built once, lazily)
@@ -14320,14 +14322,19 @@
 
   var CELL = 4, OFF = 4096, STRIDE = 16384;
   var TREE_TRUNK = 0.4, ROCK_FRAC = 0.8, CACTUS_FRAC = 0.6, GIANT_ROOT = 1.55;   // trunk base per unit of data radius / the giant's buttress flare (game/render/jungle-giants.js)
-  var MIN_R = 0.12;
+  var MIN_R = 0.12, TALL = 99;   // a plan's 4th number >= TALL means too tall to jump (stored with no h)
 
   var entries = [], grid = null, stamps = null, stamp = 0, out = [], built = false;
 
   function num(v) { return typeof v === 'number' && isFinite(v); }
-  function circle(kind, x, z, r) { if (num(x) && num(z) && num(r) && r > 0) entries.push({ kind: kind, shape: 'circle', x: x, z: z, r: r }); }
+  function circle(kind, x, z, r, h) {
+    if (!(num(x) && num(z) && num(r) && r > 0)) return;
+    var e = { kind: kind, shape: 'circle', x: x, z: z, r: r };
+    if (num(h) && h > 0 && h < TALL) e.h = h;   // a LOW solid (AS-0723): the player may jump over / land on it; no h = always blocks
+    entries.push(e);
+  }
   function box(kind, x0, x1, z0, z1) { if (num(x0) && num(x1) && num(z0) && num(z1) && x1 > x0 && z1 > z0) entries.push({ kind: kind, shape: 'box', x0: x0, x1: x1, z0: z0, z1: z1 }); }
-  function circles(kind, list) { (list || []).forEach(function (s) { circle(kind, s[0], s[1], s[2]); }); }
+  function circles(kind, list) { (list || []).forEach(function (s) { circle(kind, s[0], s[1], s[2], s[3]); }); }
   function safe(fn) { try { fn(); } catch (e) { if (root.SAT && root.SAT.error) root.SAT.error('solids.build', e); } }
 
   /** Exact overlap of the circle (x, z, r) with an entry. */
@@ -14349,9 +14356,8 @@
       if (!row || !row.solid) return;
       var s = num(d.size) && d.size > 0 ? d.size : 1;
       if (row.kind) circle('tree', d.x, d.z, Math.max(MIN_R, TREE_TRUNK * row.radius * s));
-      else if (typeof row.height === 'number') circle('rock', d.x, d.z, row.radius * s * ROCK_FRAC);
+      else if (typeof row.height === 'number') circle('rock', d.x, d.z, row.radius * s * ROCK_FRAC, row.height * s);
       else if (row.prick) circle('rock', d.x, d.z, row.radius * s * CACTUS_FRAC);
-      // a peak (no height, big radius) is terrain: SA.animalPlan.onPeak already keeps wanderers off it
     });
   }
 
@@ -14363,12 +14369,13 @@
       L.giants.forEach(function (g) { circle('giant', g.x, g.z, Math.max(g.solidR || 0, (g.trunkR || 0) * GIANT_ROOT)); });
       if (L.waterfall) circles('boulder', L.waterfall.cliffSolids);
     });
+    safe(function () { if (SA.peaks) SA.peaks.LIST.forEach(function (p) { circle('peak', p.x, p.z, SA.peaks.SOLID_R); }); });   // the climbable grey peaks: the walking player stops at their foot (AS-0723)
     safe(function () { if (SA.grottoPlan) circles('grotto', SA.grottoPlan.solids()); });
     safe(function () {
       if (!SA.mountainPlan) return;
       var L = SA.mountainPlan.get();
-      L.boulders.forEach(function (b) { circle('boulder', b.x, b.z, b.r); });
-      if (L.waterfall) circles('boulder', L.waterfall.cliffSolids);
+      L.boulders.forEach(function (b) { circle('boulder', b.x, b.z, b.r, b.h); });
+      if (L.waterfall) { circles('boulder', L.waterfall.cliffSolids); circles('pool', L.waterfall.poolSolid ? [L.waterfall.poolSolid] : []); }
     });
     safe(function () { if (SA.fallenLogs) circles('log', SA.fallenLogs.solids()); });
     safe(function () { if (SA.forestStreams && SA.forestStreams.stoneSolids) circles('rock', SA.forestStreams.stoneSolids()); });
@@ -14376,7 +14383,10 @@
       if (!SA.desertPlan) return;
       var L = SA.desertPlan.get();
       if (L.arch) L.arch.pillars.forEach(function (p) { circle('desert', p.x, p.z, L.arch.pillarR); });
-      if (L.oasis) L.oasis.palms.forEach(function (p) { circle('desert', p.x, p.z, 0.35); });   // the pool is water: SA.desertPlan.near keeps wanderers out
+      if (L.oasis) {
+        L.oasis.palms.forEach(function (p) { circle('desert', p.x, p.z, 0.35); });
+        circle('pool', L.oasis.x, L.oasis.z, L.oasis.poolR);   // water: the walking player stops at its rim (wanderers already keep out via SA.desertPlan.near)
+      }
     });
     safe(function () { if (SA.station && SA.station.collisionBoxes) SA.station.collisionBoxes().forEach(function (b) { box('station', b.x0, b.x1, b.z0, b.z1); }); });
     safe(function () {
@@ -14408,7 +14418,7 @@
 
   function build(src) {
     entries = [];
-    if (src && src.entries) src.entries.forEach(function (e) { entries.push(e.shape === 'box' ? { kind: e.kind, shape: 'box', x0: e.x0, x1: e.x1, z0: e.z0, z1: e.z1 } : { kind: e.kind, shape: 'circle', x: e.x, z: e.z, r: e.r }); });
+    if (src && src.entries) src.entries.forEach(function (e) { entries.push(e.shape === 'box' ? { kind: e.kind, shape: 'box', x0: e.x0, x1: e.x1, z0: e.z0, z1: e.z1 } : (e.h > 0 ? { kind: e.kind, shape: 'circle', x: e.x, z: e.z, r: e.r, h: e.h } : { kind: e.kind, shape: 'circle', x: e.x, z: e.z, r: e.r })); });
     else gatherWorld();
     index();
     built = true;
@@ -20395,7 +20405,7 @@
  *   SA.pickups.layout({ trees, avoid?, seed? }) -> [{ id, rule, item, where, biome, x, y, z }]
  *       Deterministic for the same input. Rules come from game/data/pickups.js: 'tree' pickups hang on canopy branch spots
  *       (SA.perch.spots, y = canopy height, climb to reach), 'ground' ones lie on dry land, 'water' ones on the bank near
- *       the river/pond. `trees` = [{ x, z, y?, scale?, kind? }], `avoid` = [[x, z], ...] decor to keep clear of.
+ *       the river/pond; neither lies within SOLID_CLEAR of any SA.solids footprint (AS-0723). `trees` = [{ x, z, y?, scale?, kind? }], `avoid` = [[x, z], ...] decor to keep clear of.
  *   SA.pickups.create({ trees, avoid, seed }) -> world
  *       world.list()                       every spot, each with `available` (false while it is growing back)
  *       world.nearest(player, radius?)     nearest available spot the player can pick up, or null
@@ -20416,7 +20426,8 @@
   var REACH_VERTICAL = 2.5;
   var HOVER = 0.6;          // ground/water finds float this far above the terrain so they read and bob
   var GAP = 1.6;            // min distance between a find and decor
-  var MIN_SPACING = 6;      // min distance between two ground/water finds, so the 2x map reads as spread out, not clumped (AS-0283)
+  var SOLID_CLEAR = 0.6;    // a ground/water find keeps this far from every SA.solids footprint (trunks, rocks, walls, posts)
+  var MIN_SPACING = 6;     // min distance between two ground/water finds, so the 2x map reads as spread out, not clumped (AS-0283)
   var MAX_DT = 1;
 
   function hash(str, seed) {
@@ -20444,6 +20455,7 @@
     if (SA.station && SA.station.inFootprint(x, z, 1)) return false;  // and so does the research station's footprint
     if (SA.desertPlan && SA.desertPlan.near(x, z, 1)) return false;   // and the desierto's arch and oasis (AS-0308)
     if (SA.mountainPlan && SA.mountainPlan.inField(x, z, 0.5)) return false;   // and the montaña's boulder field (AS-0309)
+    if (SA.solids && SA.solids.blocked(x, z, SOLID_CLEAR)) return false;   // never inside (or hugging) a trunk, rock, log, wall or post (AS-0723)
     if (where === 'water') return y >= M.WATER_LEVEL + 0.15 && M.nearWater(x, z, 3.5);
     return y >= M.WATER_LEVEL + 0.45;
   }
@@ -32589,6 +32601,7 @@
  *   SA.blocking.decorHeight(id, scale?) -> top of a low decor item (data height x placed scale), or 0 = always blocks
  *   SA.blocking.pricklies(decor)        -> [[x, z, radius], ...] for decor items whose data says prick: true (cacti, AS-0156)
  *   SA.blocking.solidProps(records)    -> [[x, z, radius(, height)], ...] for the solid placed props only (needs SA.propAvoid)
+ *   SA.blocking.scenery()               -> [[x, z, r(, h)], ...] every circle footprint of SA.solids (AS-0723: scenery is defined there, once)
  *   SA.blocking.obstacles({ decor, animals, props }) -> the [[x, z, r(, h)], ...] list SA.player.step takes. A 4th number h
  *       (AS-0176) marks a low solid: a player whose jump lift is within a small margin of h passes over it and may land on top.
  *       Trees, cacti, peaks, ponds, bridges and animals have no h, so they always block.
@@ -32639,24 +32652,61 @@
     return out;
   }
 
-  function obstacles(src) {
-    var list = [];
-    (src.decor || []).forEach(function (d) {
+  var sceneryFrom = null, sceneryList = [];
+
+  /** Every static circle footprint in SA.solids as [x, z, r(, h)] (AS-0723). Built once per SA.solids build and SHARED: do not mutate. Boxes (the
+   *  station's walls, the towers' bases) are left to SA.station.obstacles() / SA.lookouts.solids(), their circle approximations of the same layout. */
+  function scenery() {
+    if (!SA.solids) return sceneryList;
+    var all = SA.solids.list();
+    if (all === sceneryFrom) return sceneryList;
+    sceneryFrom = all;
+    sceneryList = [];
+    all.forEach(function (e) { if (e.shape === 'circle') sceneryList.push(e.h > 0 ? [e.x, e.z, e.r, e.h] : [e.x, e.z, e.r]); });
+    return sceneryList;
+  }
+
+  /** Obstacles for SA.player.step. src: decor (per item, tests), scenery: true (the SA.solids circles, no per-frame work), extra: [list, ...] of
+   *  ready-made [x, z, r(, h)] lists to append, propPoints / props, animals (plain records) or animalNodes (three.js nodes, read in place).
+   *  out (optional): a list to clear and refill, so a per-frame caller allocates nothing. */
+  function obstacles(src, out) {
+    var list = out || [], i, j;
+    list.length = 0;
+    if (src.scenery) { var sc = scenery(); for (i = 0; i < sc.length; i++) list.push(sc[i]); }
+    if (src.extra) for (i = 0; i < src.extra.length; i++) { var ex = src.extra[i]; if (ex) for (j = 0; j < ex.length; j++) list.push(ex[j]); }
+    if (src.decor) src.decor.forEach(function (d) {
       var r = decorRadius(d.decor);
       if (r <= 0) return;
       var h = decorHeight(d.decor, d.scale);
       list.push(h > 0 ? [d.x, d.z, r, h] : [d.x, d.z, r]);
     });
-    (src.propPoints || solidProps(src.props)).forEach(function (p) { list.push(p); });
-    (src.animals || []).forEach(function (a) {
+    var pp = src.propPoints || solidProps(src.props);
+    for (i = 0; i < pp.length; i++) list.push(pp[i]);
+    if (src.animals) src.animals.forEach(function (a) {
       if (a.perched) return;
       var r = animalRadius(a.animalId);
       if (r > 0) list.push([a.x, a.z, r]);
     });
+    var nodes = src.animalNodes;
+    if (nodes) for (i = 0; i < nodes.length; i++) {
+      var u = nodes[i].userData || {};
+      if (u.perched) continue;
+      var nr = animalRadius(u.animalId);
+      if (nr > 0) list.push(nodeCircle(nodes[i], nr));
+    }
     return list;
   }
 
-  SA.blocking = { DEFAULT_RADIUS: DEFAULT_RADIUS, decorRadius: decorRadius, decorHeight: decorHeight, animalRadius: animalRadius, solidProps: solidProps, pricklies: pricklies, obstacles: obstacles };
+  // One reused [x, z, r] per animal node (looked up by node), so the per-frame list allocates nothing after the first frames.
+  var nodeCircles = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function nodeCircle(node, r) {
+    var c = nodeCircles && nodeCircles.get(node);
+    if (!c) { c = [0, 0, 0]; if (nodeCircles) nodeCircles.set(node, c); }
+    c[0] = node.position.x; c[1] = node.position.z; c[2] = r;
+    return c;
+  }
+
+  SA.blocking = { DEFAULT_RADIUS: DEFAULT_RADIUS, decorRadius: decorRadius, decorHeight: decorHeight, animalRadius: animalRadius, solidProps: solidProps, pricklies: pricklies, scenery: scenery, obstacles: obstacles };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -43793,17 +43843,16 @@
     var giantSolids = (SA.junglePlan ? SA.junglePlan.solids() : []).concat(SA.grottoPlan ? SA.grottoPlan.solids() : []);   // the selva's giant tree trunks (AS-0388) and the grotto walls behind the falls (AS-0174), static; too tall to jump
     var towerSolids =SA.lookouts ? SA.lookouts.solids() : [];   // the lookout towers' legs and sides on the ground (AS-0160), static
     var lookoutsView = null;   // the towers' merged mesh, built with the other static scenery below
+    // AS-0723: the static scenery (trees, rocks, peaks, giants, boulders, logs, stones, arch, pools, grotto, bridge posts) comes from SA.solids through
+    // SA.blocking.scenery(); the station walls (+ scientist), the towers' legs, live bridge rails and mission logs are the few extras. One reused list: no per-frame allocation.
+    var obsBuf = [], obsExtra = [stationWalls, towerSolids, null, null], obsSrc = { scenery: true, extra: obsExtra, propPoints: solidPropPoints, animalNodes: animals.children };
     function obstacles() {
       var pl = rig && rig.getPlayer ? rig.getPlayer() : null, rope = pl && SA.surfaces && SA.surfaces.ropeSolidsAt ? SA.surfaces.ropeSolidsAt(pl.x, pl.z, pl.y) : null;
       if (rope) return rope;   // up on the rope bridge (AS-0159) only its rails block: not the peak's ring or a boulder far below
-      return stationWalls.concat(streamStones, logSolids, desertSolids, boulderSolids, giantSolids, towerSolids, SA.surfaces ? SA.surfaces.solids() : [], SA.missionLog ? SA.missionLog.solids() : [], SA.blocking.obstacles({
-        decor: decor.children.map(function (o) { return { x: o.position.x, z: o.position.z, decor: o.userData && o.userData.decor, scale: o.scale ? o.scale.x : 1 }; }),
-        propPoints: solidPropPoints,
-        animals: animals.children.map(function (g) {
-          var u = g.userData || {};
-          return { x: g.position.x, z: g.position.z, animalId: u.animalId, perched: u.perched };
-        }),
-      }));
+      obsExtra[2] = SA.surfaces ? SA.surfaces.solids() : null;   // live: placed puentes add rails
+      obsExtra[3] = SA.missionLog ? SA.missionLog.solids() : null;
+      obsSrc.propPoints = solidPropPoints;   // rebuilt (new array) in refreshAvoid
+      return SA.blocking.obstacles(obsSrc, obsBuf);
     }
     // AS-0708: what hides an animal from the photo camera: real 3D volumes (tree trunks + canopies, rocks, logs, boulders, the station, the
     // towers; SA.photoOccluders), built once from the same data as the walk lists above, which stay untouched. The terrain is SA.map.groundHeight.

@@ -63,17 +63,16 @@
     var giantSolids = (SA.junglePlan ? SA.junglePlan.solids() : []).concat(SA.grottoPlan ? SA.grottoPlan.solids() : []);   // the selva's giant tree trunks (AS-0388) and the grotto walls behind the falls (AS-0174), static; too tall to jump
     var towerSolids =SA.lookouts ? SA.lookouts.solids() : [];   // the lookout towers' legs and sides on the ground (AS-0160), static
     var lookoutsView = null;   // the towers' merged mesh, built with the other static scenery below
+    // AS-0723: the static scenery (trees, rocks, peaks, giants, boulders, logs, stones, arch, pools, grotto, bridge posts) comes from SA.solids through
+    // SA.blocking.scenery(); the station walls (+ scientist), the towers' legs, live bridge rails and mission logs are the few extras. One reused list: no per-frame allocation.
+    var obsBuf = [], obsExtra = [stationWalls, towerSolids, null, null], obsSrc = { scenery: true, extra: obsExtra, propPoints: solidPropPoints, animalNodes: animals.children };
     function obstacles() {
       var pl = rig && rig.getPlayer ? rig.getPlayer() : null, rope = pl && SA.surfaces && SA.surfaces.ropeSolidsAt ? SA.surfaces.ropeSolidsAt(pl.x, pl.z, pl.y) : null;
       if (rope) return rope;   // up on the rope bridge (AS-0159) only its rails block: not the peak's ring or a boulder far below
-      return stationWalls.concat(streamStones, logSolids, desertSolids, boulderSolids, giantSolids, towerSolids, SA.surfaces ? SA.surfaces.solids() : [], SA.missionLog ? SA.missionLog.solids() : [], SA.blocking.obstacles({
-        decor: decor.children.map(function (o) { return { x: o.position.x, z: o.position.z, decor: o.userData && o.userData.decor, scale: o.scale ? o.scale.x : 1 }; }),
-        propPoints: solidPropPoints,
-        animals: animals.children.map(function (g) {
-          var u = g.userData || {};
-          return { x: g.position.x, z: g.position.z, animalId: u.animalId, perched: u.perched };
-        }),
-      }));
+      obsExtra[2] = SA.surfaces ? SA.surfaces.solids() : null;   // live: placed puentes add rails
+      obsExtra[3] = SA.missionLog ? SA.missionLog.solids() : null;
+      obsSrc.propPoints = solidPropPoints;   // rebuilt (new array) in refreshAvoid
+      return SA.blocking.obstacles(obsSrc, obsBuf);
     }
     // AS-0708: what hides an animal from the photo camera: real 3D volumes (tree trunks + canopies, rocks, logs, boulders, the station, the
     // towers; SA.photoOccluders), built once from the same data as the walk lists above, which stay untouched. The terrain is SA.map.groundHeight.

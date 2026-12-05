@@ -361,9 +361,9 @@
     // First-seconds movement hint (AS-0639): animated arrow keys (or a touch finger) until the first step; never returns this session.
     var moveHint = null;
     try { if (SA.moveHintView) moveHint = SA.moveHintView.create(root.document, root, {}); } catch (e) { report('moveHint.start', e); }
-    // Using the scientist (AS-0204): a one-line mission reminder plus the current mission (never starts a mission).
+    // Using the scientist (AS-0204 / AS-0713): she opens the mission list (the station card, which pauses picking itself).
     try {
-      if (SA.scientistView) SA.scientistView.create(root.document, { onToggle: function (on) { SA.picking.setPaused(on); }, getPlayer: function () { return stage.rig.getPlayer(); } });
+      if (SA.scientistView) SA.scientistView.create(root.document, {});
     } catch (e) { report('scientist.start', e); }
     // The scientist cheers once per proof photo sent to the station when the kid walks near her (AS-0206).
     var cheer = null;

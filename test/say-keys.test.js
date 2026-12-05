@@ -32,8 +32,6 @@ const KEY_CARRIERS = [
   { file: 'game/mission-nest.js', arg: 'cue', reason: 'nudge(cue): callers pass phrase keys' },
   { file: 'game/mission-trail.js', arg: 'cur.spec.say && cur.spec.say.start', reason: 'mission data .say.start is a key list' },
   { file: 'game/ui/scientist-cheer.js', arg: 'c', reason: 'c is a cheer line object; the wrapper speaks c.key (and c.point.key)' },
-  { file: 'game/ui/scientist-view.js', arg: 'talk.lines[i++]', reason: 'a talk line object; the wrapper speaks line.key' },
-  { file: 'game/ui/scientist-view.js', arg: "{ key: 'phrase:eligemision' }", reason: 'a line object carrying a vocab key' },
   { file: 'game/ui/care-flow.js', arg: "phrase ? res.say : 'phrase:muybien'", reason: 'care result .say is a vocab key, else phrase:muybien' },
   { file: 'game/mission-letter.js', arg: 'cur.spec.say && cur.spec.say.give', reason: 'mission data .say.give is a key' },
   { file: 'game/mission-letter.js', arg: 'cur.spec.say && cur.spec.say.photo', reason: 'mission data .say.photo is a key' },

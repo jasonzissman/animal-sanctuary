@@ -13,7 +13,7 @@
  *                                        separation so the kid's head never covers hers from the chase camera; the doorway stays clear, 1.7 m aside)
  *   SA.npc.useTarget() / useTargets() -> { id:'scientist', kind:'npc', x, z, reach } (stable; SA.spaceUse's npcs list takes it, E / Enter)
  *   SA.npc.canTap(player)             -> true within TAP_REACH of her (a tap on her generous pick volume may talk)
- *   SA.npc.talk(source) / onTalk(fn)  the hook: talk fires the listeners (game/ui/scientist-view.js shows the reminder card);
+ *   SA.npc.talk(source) / onTalk(fn)  the hook: talk fires the listeners (game/ui/scientist-view.js opens the mission list);
  *                                     it never starts a mission. Returns true when a listener handled it.
  * Rendering is game/render/scientist.js.
  */

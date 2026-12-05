@@ -1,5 +1,6 @@
 /* SA.scientistTalk: what the scientist says when the kid uses her (AS-0204; pure, no THREE, no DOM; unit-tested in node:vm).
- * Text generation only: the overlay is game/ui/scientist-view.js, the "use" hook is SA.npc.talk (game/npc.js).
+ * Text generation only; since AS-0713 only the startup greeting (ui/greeting-view.js) uses it: talking to her opens the mission list
+ * (game/ui/scientist-view.js, via SA.npc.talk in game/npc.js), not a card of these lines.
  *
  *   SA.scientistTalk.reminder({ missions? }) -> {
  *       state: 'active' | 'choose' | 'done',   an active mission / pick one at the board / every built mission finished

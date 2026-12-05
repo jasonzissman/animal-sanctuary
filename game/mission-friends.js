@@ -127,6 +127,14 @@
     }
     function isInvited(a, fr) { var i = a ? inviteIndex(a, fr.id) : -1; return i >= 0 && i < a.step; }
     function pos(fr) { return fr.f || fr; }
+    // AS-0747: each party friend's body capsule (SA.footprint.of(row)) keeps out of SA.solids while it follows (SA.follow reads f.fp).
+    function withFootprint(fl, id) {
+      try {
+        var row = SA.data && SA.data.get('animals', id);
+        fl.fp = row && SA.footprint && SA.animalPlan ? SA.footprint.of(row) : null;
+      } catch (e) { fl.fp = null; }
+      return fl;
+    }
     // From the 'party' step on (AS-0328) the invited friends stay at the tree and dance instead of following.
     function partying(a) { var s = a && a.stepData; return !!s && (s.kind === 'party' || s.kind === 'photo'); }
 
@@ -162,7 +170,7 @@
       if (!cur) return (last = null);
       var group = [], mine = [], party = partying(a) || grace.active(), t = cur.tree;
       cur.friends.forEach(function (fr, i) {
-        if (!fr.f && isInvited(a, fr)) fr.f = follower().create({ x: fr.x, z: fr.z, heading: fr.rotY });
+        if (!fr.f && isInvited(a, fr)) fr.f = withFootprint(follower().create({ x: fr.x, z: fr.z, heading: fr.rotY }), fr.id);
         if (fr.f && isInvited(a, fr) && !party) { group.push(fr.f); mine.push(fr); }
         if (fr.f && party) {          // the party (AS-0328): they stop following, gather in a ring round the tree and face it
           var ang = PARTY_ANGLE + i * PARTY_STEP, sx = t.x + Math.sin(ang) * PARTY_RING, sz = t.z + Math.cos(ang) * PARTY_RING, k = Math.min(1, (dt || 0) * 2.5);

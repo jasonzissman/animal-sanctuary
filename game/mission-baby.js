@@ -112,8 +112,17 @@
       return r.status === 'step' || r.status === 'complete';
     }
 
+    // AS-0747: the baby's body capsule (tail tip to head tip, SA.footprint.of(row)) keeps out of SA.solids while it follows (SA.follow reads f.fp).
+    function withFootprint(fl, id) {
+      try {
+        var row = SA.data && SA.data.get('animals', id);
+        fl.fp = row && SA.footprint && SA.animalPlan ? SA.footprint.of(row) : null;
+      } catch (e) { fl.fp = null; }
+      return fl;
+    }
+
     function begin(cur, announce) {
-      f = follower().create({ x: cur.baby.x, z: cur.baby.z, heading: cur.baby.rotY });
+      f = withFootprint(follower().create({ x: cur.baby.x, z: cur.baby.z, heading: cur.baby.rotY }), cur.baby.id);
       key = cur.key;
       if (announce) {
         pendingHop = true;
@@ -133,7 +142,7 @@
       if (!f && follow) begin(cur, sawWaiting);
       // A reload after the follow step: the baby was never built as a follower, so stand it beside mamá (not at its spawn spot).
       if (!f && !follow && pastFollow(cur)) {
-        f = follower().create({ x: cur.mama.x + BESIDE_MAMA, z: cur.mama.z, heading: -Math.PI / 2 });
+        f = withFootprint(follower().create({ x: cur.mama.x + BESIDE_MAMA, z: cur.mama.z, heading: -Math.PI / 2 }), cur.baby.id);
         key = cur.key;
       }
       if (!f) return (last = null);

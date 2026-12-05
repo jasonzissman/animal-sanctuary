@@ -123,6 +123,7 @@ globalThis.SA_MANIFEST = {
     'game/render/scientist.js',
     'game/render/scientist-cue.js',
     'game/render/hand-item.js',
+    'game/solids.js',
     'game/spacing.js',
     'game/wander.js',
     'game/gait.js',

@@ -15554,6 +15554,8 @@
     });
 
     function showChip(label) {
+      // AS-0711: during a care task there is no floating part pill: the tapped part's word shows inside the one care card instead.
+      if (SA.careCard && SA.careCard.shared.active()) { SA.careCard.shared.flashPart(label, CHIP_SECONDS * 1000); chipHit = null; chipLeft = 0; return; }
       if (slot && slot.active() && !slot.isTop(slot.post({ kind: 'instruction', channel: 'chip', text: label.es, ttl: CHIP_SECONDS * 1000 }))) return;
       if (!chip) {
         chip = root.document.createElement('div');
@@ -17547,13 +17549,13 @@
   // [width, height] per element and mode; width 0 = flexible (filled by the zone). Element sizes live only here.
   var SIZES = {
     regular: {
-      prompt: [0, 0], stepTop: [0, 0], stepCentre: [0, 0], stars: [110, 52],
+      prompt: [0, 0], stepTop: [0, 0], stepCentre: [0, 0], careCard: [0, 0], stars: [110, 52],
       snapshot: [130, 130], toast: [360, 56], pickupsToast: [300, 52], hotbarChip: [260, 44], pickingChip: [380, 64],
       reachCue: [300, 52], bedHint: [300, 52], hotbar: [792, 72], feedTray: [535, 152], joystick: [136, 136], orbitPad: [120, 120],
       use: [84, 84], jump: [84, 84], climb: [72, 72], hintArrow: [72, 72], clickFx: [64, 64],
     },
     compact: {
-      prompt: [0, 0], stepTop: [0, 0], stepCentre: [0, 0], stars: [90, 40],
+      prompt: [0, 0], stepTop: [0, 0], stepCentre: [0, 0], careCard: [0, 0], stars: [90, 40],
       snapshot: [84, 100], toast: [360, 36], pickupsToast: [300, 32], hotbarChip: [260, 28], pickingChip: [380, 36],
       reachCue: [300, 32], bedHint: [300, 32], hotbar: [792, 48], feedTray: [535, 100], joystick: [88, 88], orbitPad: [96, 96],
       use: [52, 52], jump: [52, 52], climb: [44, 44], hintArrow: [48, 48], clickFx: [44, 44],
@@ -17564,6 +17566,8 @@
   // AS-0621: never below minHeight px (a readable, tappable pill on a short landscape phone, where 6% of 375 px is only 22 px).
   var PILL = { height: 0.06, width: 0.45, maxWidth: 480, minHeight: 32 };
   function pill(W, H) { return [Math.min(Math.floor(W * PILL.width), PILL.maxWidth), Math.max(Math.floor(H * PILL.height), PILL.minHeight)]; }
+  // AS-0711: the merged care card (SA.careCard) is the pill's width and 1.5x its height (a line + a row for the part word / progress bar).
+  function cardH(W, H) { return Math.round(pill(W, H)[1] * 1.5); }
   var HOTBAR_SLOTS = 10, HOTBAR_MIN = 48, HOTBAR_GAP = 8;   // AS-0639: 48 (was 44)   // the hotbar's most slots, smallest tap target (px) and its gap (px)
   var STRIP_MIN = 180;   // narrowest a transient text box may be squeezed beside the touch buttons (AS-0475)
   var GAP = { regular: 8, compact: 6 };
@@ -17577,7 +17581,7 @@
     bottomCenter: ['hotbar', 'feedTray'],
     bottomLeft: ['joystick'],
     bottomRight: ['orbitPad', 'use', 'jump', 'climb'],
-    step: ['stepTop', 'stepCentre'],
+    step: ['stepTop', 'stepCentre', 'careCard'],
     floating: ['hintArrow', 'clickFx'],
   };
   var IDS = [];
@@ -17608,7 +17612,7 @@
     var phone = W < COMPACT_BELOW, ly = M;
     pick('topLeft', on).forEach(function (id) {
       var d = dim(id);
-      if (id === 'stars' && phone) ly = Math.max(ly, M + pill(W, H)[1] + G);
+      if (id === 'stars' && phone) ly = Math.max(ly, M + cardH(W, H) + G);
       out[id] = rect(M, ly, d[0], d[1]);
       ly += d[1] + G;
     });
@@ -17656,7 +17660,7 @@
     // landscape phone): any strip element that reaches down to the column stops short of it (left of the buttons).
     var colLeft = W - M - op[0] - G - bw - G, colTop = by;   // by is now one gap above the column's top button
     // (below STRIP_MIN px the text would not fit, as on a 320 px phone: the strip keeps its width; chips ignore pointer events)
-    var tw = Math.max(0, rightLimit - M), ty = Math.max(ly, M + pill(W, H)[1] + G), twNarrow = Math.max(0, Math.min(rightLimit, colLeft) - M);
+    var tw = Math.max(0, rightLimit - M), ty = Math.max(ly, M + cardH(W, H) + G), twNarrow = Math.max(0, Math.min(rightLimit, colLeft) - M);
     // AS-0610: on a short landscape phone (667x375, 812x375) the single stack of chips runs down into the feed tray's slot. When it
     // would, the chips wrap into two columns above the tray (left of the touch buttons, right of the joystick when they meet it).
     var chips = pick('transient', on), wrapped = null;
@@ -17717,6 +17721,8 @@
       cw2 = Math.max(1, Math.min(cw2, Math.floor(2 * edge)));
     });
     out.stepCentre = rect((W - cw2) / 2, cy2, cw2, ch2);
+    // AS-0711: the care card sits where stepTop does (top centre; on a phone the whole top row beside the snapshot), 1.5 pills tall.
+    out.careCard = phone ? rect(M, M, Math.max(rightLimit - M, 1), cardH(W, H)) : rect(W / 2 - tw2 / 2, M, tw2, cardH(W, H));
 
     // floating elements: park each at the free spot nearest the screen centre.
     var placed = Object.keys(out).filter(function (k) { return k !== 'stepCentre'; }).map(function (k) { return out[k]; });
@@ -17810,7 +17816,7 @@
   'use strict';
   var SA = root.SA = root.SA || {};
 
-  var IDS = ['prompt', 'stepTop', 'toast', 'pickingChip'];
+  var IDS = ['careCard', 'prompt', 'stepTop', 'toast', 'pickingChip'];
   var STEP = 24;          // a smaller move of the animal on screen does not re-lay-out the HUD (no flicker while it wiggles)
   var ESSENTIAL = ['hotbar', 'snapshot', 'stars'];      // never covered, whatever else gives way
   var NEVER_OBSTACLES = { stepCentre: 1, hintArrow: 1, clickFx: 1 };
@@ -17842,6 +17848,17 @@
     return { left: Math.round(x0), top: Math.round(y0), width: Math.round(x1 - x0), height: Math.round(y1 - y0) };
   }
 
+  // The bottom-centre spot of the care card: one gap above the hotbar (and the feed tray when it is showing), same size, centred.
+  function bottomCard(r, layout, size, visibleIds) {
+    var hb = layout.hotbar, ft = layout.feedTray;
+    if (!hb) return null;
+    var top = hb.top, G = 8;
+    if (ft && (!visibleIds || visibleIds.indexOf('feedTray') >= 0)) top = Math.min(top, ft.top);
+    var w = Math.min(r.width, size.width - 24);
+    var low = { left: Math.round((size.width - w) / 2), top: top - G - r.height, width: w, height: r.height };
+    return low.top >= 12 ? low : null;
+  }
+
   function apply(layout, size, visibleIds) {
     if (!current || !SA.hud) return layout;
     var explicit = Array.isArray(visibleIds), out = {};
@@ -17864,7 +17881,12 @@
       if (!layout[id] || (explicit && visibleIds.indexOf(id) < 0)) return;
       var r = layout[id], isPair = id === 'prompt' || id === 'stepTop';
       if (!isPair && pair.length) { var flush = pair; pair = []; tiers.forEach(function (t) { flush.forEach(function (p) { t.push(p); }); }); }
-      if (SA.hud.overlaps(r, current)) {      // else already clear: stays put
+      if (id === 'careCard') {
+        // AS-0711: the merged care card never wanders: it is at the top centre, or (when the animal is up there) at the bottom centre above the hotbar.
+        var low = bottomCard(r, layout, size, explicit ? visibleIds : null);
+        if (SA.hud.overlaps(r, current) && low && clear(low, tiers[1])) { r = low; out[id] = r; }
+        return;      // the card is the ONLY care message on screen (the slot hides the toast and part pill), so nothing else steers around it
+      } else if (SA.hud.overlaps(r, current)) {      // else already clear: stays put
         var pick = null;
         for (var i = 0; i < tiers.length && !pick; i++) {
           var cand = SA.hud.nudge(r, tiers[i], size.width, size.height);
@@ -17971,6 +17993,99 @@
   }
 
   SA.careHudSlot = { PRIORITY: PRIORITY, CHANNELS: CHANNELS, DEFAULT_TTL: DEFAULT_TTL, create: create, shared: create() };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* SA.careCard: the ONE merged care card (AS-0711, slice 2 of AS-0696). Pure model (no THREE, no DOM; loadable in node:vm).
+ *
+ * During a care task everything the child needs to read is ONE opaque card at a fixed screen spot (top centre; bottom centre when the animal is
+ * up there: SA.hudAvoid) instead of a task pill, a "🐾 las patas" part pill, a tool bubble and a bubble over the animal:
+ *     [tool icon] short instruction line                    🔊
+ *     [part icon] las patas                [▮▮▯] progress bar (multi-tap tasks only)
+ * This module only holds WHAT the card says; game/ui/care-card-view.js draws it.
+ *
+ *   SA.careCard.begin({ icon, text, part?: { icon, es }, total? }) -> state    a care task starts (total = taps needed; > 1 shows the bar)
+ *   SA.careCard.end()                 the task is over or put away: the card hides
+ *   SA.careCard.active() -> bool      SA.careCard.state() -> { icon, text, part, total, filled, line } | null      (text = the temporary line, else the task line)
+ *   SA.careCard.instruct(text, ms?)   a short line (a tool hint "Usa las pinzas", a nudge, a cheer) replaces the task line for ms (default 1800)
+ *   SA.careCard.flashPart(label, ms?) the tapped part's word ("las orejas") replaces the task's part for ms (default 1800)
+ *   SA.careCard.setProgress(n)        n taps done so far (the bar fills; never goes back)
+ *   SA.careCard.onChange(fn)          fn() after anything the card shows changed
+ *   SA.careCard.create({ now?, setTimeout?, clearTimeout? })   a separate instance (tests); SA.careCard.shared is the one the game uses
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA = root.SA || {};
+
+  var LINE_MS = 1800;
+
+  function create(o) {
+    o = o || {};
+    var now = o.now || function () { return Date.now(); };
+    var setT = o.setTimeout || (typeof root.setTimeout === 'function' ? function (fn, ms) { return root.setTimeout(fn, ms); } : null);
+    var clearT = o.clearTimeout || (typeof root.clearTimeout === 'function' ? function (t) { root.clearTimeout(t); } : function () {});
+    var st = null, line = null, flash = null, timer = null, listeners = [];
+
+    function emit() { listeners.slice().forEach(function (fn) { try { fn(); } catch (e) { /* a renderer never breaks play */ } }); }
+    function arm() {
+      if (timer !== null) { clearT(timer); timer = null; }
+      var soon = Infinity, t = now();
+      [line, flash].forEach(function (m) { if (m) soon = Math.min(soon, m.until - t); });
+      if (setT && soon < Infinity) timer = setT(function () { timer = null; tick(); }, Math.max(1, soon));
+    }
+    function tick() {
+      var t = now(), changed = false;
+      if (line && t >= line.until) { line = null; changed = true; }
+      if (flash && t >= flash.until) { flash = null; changed = true; }
+      arm();
+      if (changed && st) emit();
+    }
+
+    function begin(d) {
+      d = d || {};
+      line = null; flash = null;
+      st = { icon: d.icon || '✋', text: String(d.text || ''), part: d.part && d.part.es ? { icon: d.part.icon || '🐾', es: d.part.es } : null,
+        total: d.total > 1 ? Math.floor(d.total) : 0, filled: 0 };
+      arm(); emit();
+      return state();
+    }
+    function end() {
+      if (!st) return;
+      st = null; line = null; flash = null; arm(); emit();
+    }
+    function state() {
+      if (!st) return null;
+      tickQuiet();
+      return { icon: st.icon, text: line ? line.text : st.text, line: !!line, part: flash ? flash.part : st.part, total: st.total, filled: st.filled };
+    }
+    function tickQuiet() {
+      var t = now();
+      if (line && t >= line.until) line = null;
+      if (flash && t >= flash.until) flash = null;
+    }
+    function instruct(text, ms) {
+      if (!st || !text) return;
+      line = { text: String(text), until: now() + (ms > 0 ? ms : LINE_MS) };
+      arm(); emit();
+    }
+    function flashPart(label, ms) {
+      if (!st || !label || !label.es) return;
+      flash = { part: { icon: label.icon || '🐾', es: label.es }, until: now() + (ms > 0 ? ms : LINE_MS) };
+      arm(); emit();
+    }
+    function setProgress(n) {
+      if (!st || !st.total || typeof n !== 'number') return;
+      var next = Math.max(st.filled, Math.min(st.total, Math.floor(n)));
+      if (next === st.filled) return;
+      st.filled = next; line = null;      // a tug that counted: the bar is the message, an old hint line steps aside
+      arm(); emit();
+    }
+
+    return { begin: begin, end: end, active: function () { return !!st; }, state: state, instruct: instruct, flashPart: flashPart, setProgress: setProgress,
+      onChange: function (fn) { if (typeof fn === 'function') listeners.push(fn); } };
+  }
+
+  SA.careCard = { LINE_MS: LINE_MS, create: create, shared: create() };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -18267,6 +18382,112 @@
   }
 
   SA.levelCue = { cueFor: cueFor, sfxFor: sfxFor, burstPlan: burstPlan };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* SA.careCardView: draws the ONE merged care card (SA.careCard, AS-0711). Harmless without a DOM.
+ *
+ *   SA.careCardView.create(doc, { replay?, model? }) -> { el, refresh(), place() }
+ *       A fully OPAQUE, high-contrast box (no alpha anywhere) placed at SA.hud.layout(viewport).careCard (top centre, or bottom centre when the
+ *       animal is up there). Row 1: tool icon + short line + 🔊 (the whole card is the Replay button). Row 2: the part word ("🐾 las patas") and,
+ *       for a multi-tap task, a horizontal progress bar of segments that fill with a pop. Never over the hotbar, snapshot or stars (SA.hud).
+ *   SA.careCardView.CARD_BG   the card's background colour (opaque; tests check it)
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA = root.SA || {};
+  var CARD_BG = '#fffbe6', INK = '#24543a';
+
+  function create(doc, o) {
+    o = o || {};
+    if (!doc || typeof doc.createElement !== 'function' || !doc.body) return { el: null, refresh: function () {}, place: function () {} };
+    var model = o.model || SA.careCard.shared;
+    function el(tag, css, text) { var e = doc.createElement(tag); if (css) e.style.cssText = css; if (text !== undefined) e.textContent = text; return e; }
+
+    var card = el('div', 'position:fixed;box-sizing:border-box;z-index:5;display:none;flex-direction:column;justify-content:center;gap:.15em;' +
+      'padding:.12em .45em;background:' + CARD_BG + ';color:' + INK + ';border:.1em solid ' + INK + ';border-radius:.7em;cursor:pointer;opacity:1;' +
+      'box-shadow:0 .1em .4em rgba(0,0,0,.3);font:700 20px/1.1 system-ui,sans-serif;touch-action:manipulation;overflow:hidden;');
+    card.style.display = 'none';
+    card.setAttribute('data-sa-care-card', '1');
+    card.setAttribute('data-sa-message', '1');
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-label', 'Otra vez');
+    card.setAttribute('aria-live', 'polite');
+    var row1 = el('div', 'display:flex;align-items:center;gap:.35em;min-width:0;');
+    var icon = el('span', 'flex:none;font-size:1.5em;line-height:1;', '✋');
+    var text = el('span', 'flex:1;min-width:0;white-space:nowrap;overflow:hidden;');
+    var speaker = el('span', 'flex:none;font-size:1em;line-height:1;', '🔊');
+    speaker.setAttribute('aria-hidden', 'true');
+    row1.appendChild(icon); row1.appendChild(text); row1.appendChild(speaker);
+    var row2 = el('div', 'display:none;align-items:center;gap:.5em;min-width:0;');
+    var part = el('span', 'flex:none;white-space:nowrap;font-size:.85em;', '');
+    var bar = el('span', 'flex:1;min-width:2.5em;height:.8em;display:none;gap:.12em;');
+    row2.appendChild(part); row2.appendChild(bar);
+    card.appendChild(row1); card.appendChild(row2);
+    doc.body.appendChild(card);
+    card.addEventListener('click', function () { if (o.replay) o.replay(); });
+
+    var rect = null, shownFilled = 0, shownTotal = 0;
+    function setIcon(e, s) { if (SA.icons) SA.icons.set(e, s); else e.textContent = s; }
+
+    function fitText(t) {
+      if (!rect) return;
+      var maxFont = Math.max(10, rect.height * (row2.style.display === 'none' ? 0.46 : 0.34));
+      var f = maxFont, avail = Math.max(40, rect.width - 24);                // minus the box's padding and border
+      if (SA.textFit) while (f > 9 && SA.textFit.width(t, f) + f * (1.5 + 0.35 + 1 + 0.7) > avail) f -= 1;   // icon, speaker and gaps are em of the same font
+      card.style.fontSize = Math.round(f) + 'px';
+    }
+
+    function buildBar(total, filled) {
+      if (total !== shownTotal) {
+        bar.textContent = '';
+        for (var i = 0; i < total; i++) {
+          bar.appendChild(el('span', 'flex:1;border-radius:.4em;border:.08em solid ' + INK + ';background:#fff;transition:background .25s;'));
+        }
+        shownTotal = total; shownFilled = 0;
+      }
+      for (var k = 0; k < bar.children.length; k++) {
+        var seg = bar.children[k], on = k < filled;
+        seg.style.background = on ? '#ffd23f' : '#fff';
+        if (on && k >= shownFilled && typeof seg.animate === 'function') {
+          seg.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(1.9)' }, { transform: 'scaleY(1)' }], { duration: 380, easing: 'ease-out' });
+        }
+      }
+      shownFilled = filled;
+    }
+
+    function refresh() {
+      var s = model.state();
+      if (!s) { card.style.display = 'none'; shownTotal = 0; return; }
+      setIcon(icon, s.icon);
+      text.textContent = s.text;
+      var hasBar = s.total > 1;
+      row2.style.display = s.part || hasBar ? 'flex' : 'none';
+      part.style.display = s.part ? '' : 'none';
+      part.textContent = s.part ? s.part.icon + ' ' + s.part.es : '';
+      bar.style.display = hasBar ? 'flex' : 'none';
+      if (hasBar) buildBar(s.total, s.filled);
+      card.style.display = 'flex';
+      place();
+      fitText(s.text);
+    }
+
+    function place() {
+      if (!SA.hud) return;
+      var d = doc.documentElement || {}, vp = { width: root.innerWidth || d.clientWidth || 1280, height: root.innerHeight || d.clientHeight || 800 };
+      rect = SA.hud.layout(vp).careCard;
+      if (!rect) return;
+      var st = card.style;
+      st.left = rect.left + 'px'; st.top = rect.top + 'px'; st.width = rect.width + 'px'; st.height = rect.height + 'px';
+    }
+
+    model.onChange(refresh);
+    if (SA.hudAvoid) SA.hudAvoid.onChange(function () { if (model.active()) refresh(); });      // the animal moved on screen: top <-> bottom
+    if (typeof root.addEventListener === 'function') root.addEventListener('resize', function () { if (model.active()) refresh(); });
+    return { el: card, refresh: refresh, place: place };
+  }
+
+  SA.careCardView = { CARD_BG: CARD_BG, create: create };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -18581,8 +18802,12 @@
     // AS-0710: during a care task the card is one of the slot's channels (SA.careHudSlot): it shows only while it is the top message.
     function careSlot() { return SA.careHudSlot && SA.careHudSlot.shared; }
     function slotShows(ch) { var s = careSlot(); return !s || s.shows(ch); }
-    function applyPill() { bar.style.display = stepOn || (pillOn && slotShows('card')) ? 'flex' : 'none'; }
+    // AS-0711: during a care task the merged card (SA.careCardView) replaces this pill, so the pill hides while the card is up.
+    function cardUp() { return !!(SA.careCard && SA.careCard.shared.active()); }
+    function applyPill() { bar.style.display = !cardUp() && (stepOn || (pillOn && slotShows('card'))) ? 'flex' : 'none'; }
     applyPill();
+    if (SA.careCardView) SA.careCardView.create(doc, { replay: function () { if (handlers.replay) handlers.replay(); } });
+    if (SA.careCard) SA.careCard.shared.onChange(applyPill);
     if (careSlot()) careSlot().onChange(function () {
       applyPill();
       if (!slotShows('toast') && toastEl.style.display !== 'none') { toastEl.style.display = 'none'; if (SA.hudPlace) SA.hudPlace.refresh(); }
@@ -20844,10 +21069,11 @@
         hit = picker.update({ player: player, needs: list });
         if (hit) g = list.filter(function (n) { return n.instanceId === hit.instanceId; })[0].group;
       } else if (picker) picker.reset();
-      // AS-0710: during a care task this bubble is the task card: it steps aside while an instruction (tool hint, part word) is the top message.
+      // AS-0710/AS-0711: during a care task the merged HUD card (SA.careCard: icon + line + part word + progress bar) says everything this bubble
+      // did, so the bubble over the animal steps aside for the whole task (only the in-world part marker stays near the animal).
       // The answer is cached and refreshed on the slot's onChange (no per-frame filtering).
       var slot = SA.careHudSlot && SA.careHudSlot.shared;
-      if (slot && hooked !== slot) { hooked = slot; cardOn = slot.shows('card'); slot.onChange(function () { cardOn = slot.shows('card'); }); }
+      if (slot && hooked !== slot) { hooked = slot; cardOn = !slot.active(); slot.onChange(function () { cardOn = !slot.active(); }); }
       if (hit && slot && !cardOn) hit = null;
       // AS-0541: a hands task (✋ "Acaríciale la barriga") with a tool in hand: the ✋ pulses and the hotbar lights that slot.
       var hh = hit && hit.lines.hands && SA.needHelp ? SA.needHelp.handsHint(hit.needId) : null;
@@ -30443,7 +30669,23 @@
     function slot() { return o.slot || (SA.careHudSlot && SA.careHudSlot.shared) || null; }
 
     // An instruction line (the tool hint, a nudge, a wrong-pairing name): the view's instruct() (the slot's top priority), else a plain toast.
-    function instruct(text) { if (typeof view.instruct === 'function') view.instruct(text); else view.toast(text); }
+    // AS-0711: during a task the merged card (SA.careCard) IS the one message: an instruction replaces its line for ~1.8 s.
+    function card() { return o.card || (SA.careCard && SA.careCard.shared) || null; }
+    function instruct(text) {
+      var c = card();
+      if (c && c.active()) { c.instruct(text); return; }
+      if (typeof view.instruct === 'function') view.instruct(text); else view.toast(text);
+    }
+    // The part word shown in the card ("🐾 las patas"): the label SA.picking gives a tapped part, else the part's own Spanish label.
+    function partLabel(task) {
+      if (!task.part || task.kind === 'alimentar') return null;
+      try {
+        var l = SA.picking && SA.picking.labelFor ? SA.picking.labelFor(task.animalId, task.part, false) : null;
+        if (l && l.es) return { icon: l.icon || '🐾', es: l.es };
+        var def = SA.data.get('parts', task.part);
+        return def && def.label ? { icon: def.icon || '🐾', es: def.label.es } : null;
+      } catch (e) { return null; }
+    }
 
     function vcall(name, arg) { if (typeof view[name] === 'function') view[name](arg); }
     function food(id) { return SA.data.get('foods', id); }
@@ -30480,6 +30722,8 @@
       var sl = slot();
       if (sl) { sl.begin(); sl.post({ kind: 'title', channel: 'card', text: task.text }); }   // the task card: shown unless an instruction is up
       equipNeeded(task);               // AS-0700: las pinzas / el cepillo / la botella are already in hand when the task appears
+      var cd = card();                 // AS-0711: the ONE merged card: tool icon + the short line + the part word + the progress bar
+      if (cd) cd.begin({ icon: task.kind === 'alimentar' ? food(task.food).icon : toolIcon(task), text: task.text, part: partLabel(task), total: task.kind === 'alimentar' ? 0 : task.rubs });
       if (task.kind === 'alimentar') {
         view.showCare({ text: task.text, icon: food(task.food).icon, stars: stars() });
         vcall('showFeed', { count: task.count, given: 0, icon: food(task.food).icon,
@@ -30504,6 +30748,7 @@
       vcall('hideFeed');
       var sl = slot();
       if (sl) { sl.release('instruction'); sl.release('title'); }   // done: the card and any hint step aside for the celebration toast
+      if (card()) card().end();
       sfx(res.sfx || 'pop');
       react(res.animalId, res.reaction);
       view.celebrate({ icon: '✨', stars: res.stars });
@@ -30624,7 +30869,8 @@
         var sl = slot();
         if (sl) sl.release('instruction');
         var pr = SA.needHelp && SA.needHelp.progress ? SA.needHelp.progress.tap(res) : null;
-        if (pr && pr.cheer) { vcall('cheer', pr.cheer.es); say(pr.cheer.key); }
+        if (pr && card()) card().setProgress(pr.filled);      // AS-0711: the bar in the card fills
+        if (pr && pr.cheer) { vcall('cheer', pr.cheer.es); if (card()) card().instruct(pr.cheer.es); say(pr.cheer.key); }
       } else if (res.status === 'wrong') {
         if (!(res.reason === 'tool' && !res.item && res.part === cur.part && toolHint(cur))) {
           wrongPairing(cur.animalId, res.item, res.itemLabel, res.part);
@@ -30708,6 +30954,7 @@
       if (fx) { fx.scrub(0); fx.hide(); }
       vcall('hideFeed');
       if (slot()) slot().end();
+      if (card()) card().end();
       return true;
     }
 

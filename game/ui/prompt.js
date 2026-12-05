@@ -309,8 +309,12 @@
     // AS-0710: during a care task the card is one of the slot's channels (SA.careHudSlot): it shows only while it is the top message.
     function careSlot() { return SA.careHudSlot && SA.careHudSlot.shared; }
     function slotShows(ch) { var s = careSlot(); return !s || s.shows(ch); }
-    function applyPill() { bar.style.display = stepOn || (pillOn && slotShows('card')) ? 'flex' : 'none'; }
+    // AS-0711: during a care task the merged card (SA.careCardView) replaces this pill, so the pill hides while the card is up.
+    function cardUp() { return !!(SA.careCard && SA.careCard.shared.active()); }
+    function applyPill() { bar.style.display = !cardUp() && (stepOn || (pillOn && slotShows('card'))) ? 'flex' : 'none'; }
     applyPill();
+    if (SA.careCardView) SA.careCardView.create(doc, { replay: function () { if (handlers.replay) handlers.replay(); } });
+    if (SA.careCard) SA.careCard.shared.onChange(applyPill);
     if (careSlot()) careSlot().onChange(function () {
       applyPill();
       if (!slotShows('toast') && toastEl.style.display !== 'none') { toastEl.style.display = 'none'; if (SA.hudPlace) SA.hudPlace.refresh(); }

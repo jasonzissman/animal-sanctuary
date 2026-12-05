@@ -56,7 +56,23 @@
     function slot() { return o.slot || (SA.careHudSlot && SA.careHudSlot.shared) || null; }
 
     // An instruction line (the tool hint, a nudge, a wrong-pairing name): the view's instruct() (the slot's top priority), else a plain toast.
-    function instruct(text) { if (typeof view.instruct === 'function') view.instruct(text); else view.toast(text); }
+    // AS-0711: during a task the merged card (SA.careCard) IS the one message: an instruction replaces its line for ~1.8 s.
+    function card() { return o.card || (SA.careCard && SA.careCard.shared) || null; }
+    function instruct(text) {
+      var c = card();
+      if (c && c.active()) { c.instruct(text); return; }
+      if (typeof view.instruct === 'function') view.instruct(text); else view.toast(text);
+    }
+    // The part word shown in the card ("🐾 las patas"): the label SA.picking gives a tapped part, else the part's own Spanish label.
+    function partLabel(task) {
+      if (!task.part || task.kind === 'alimentar') return null;
+      try {
+        var l = SA.picking && SA.picking.labelFor ? SA.picking.labelFor(task.animalId, task.part, false) : null;
+        if (l && l.es) return { icon: l.icon || '🐾', es: l.es };
+        var def = SA.data.get('parts', task.part);
+        return def && def.label ? { icon: def.icon || '🐾', es: def.label.es } : null;
+      } catch (e) { return null; }
+    }
 
     function vcall(name, arg) { if (typeof view[name] === 'function') view[name](arg); }
     function food(id) { return SA.data.get('foods', id); }
@@ -93,6 +109,8 @@
       var sl = slot();
       if (sl) { sl.begin(); sl.post({ kind: 'title', channel: 'card', text: task.text }); }   // the task card: shown unless an instruction is up
       equipNeeded(task);               // AS-0700: las pinzas / el cepillo / la botella are already in hand when the task appears
+      var cd = card();                 // AS-0711: the ONE merged card: tool icon + the short line + the part word + the progress bar
+      if (cd) cd.begin({ icon: task.kind === 'alimentar' ? food(task.food).icon : toolIcon(task), text: task.text, part: partLabel(task), total: task.kind === 'alimentar' ? 0 : task.rubs });
       if (task.kind === 'alimentar') {
         view.showCare({ text: task.text, icon: food(task.food).icon, stars: stars() });
         vcall('showFeed', { count: task.count, given: 0, icon: food(task.food).icon,
@@ -117,6 +135,7 @@
       vcall('hideFeed');
       var sl = slot();
       if (sl) { sl.release('instruction'); sl.release('title'); }   // done: the card and any hint step aside for the celebration toast
+      if (card()) card().end();
       sfx(res.sfx || 'pop');
       react(res.animalId, res.reaction);
       view.celebrate({ icon: '✨', stars: res.stars });
@@ -237,7 +256,8 @@
         var sl = slot();
         if (sl) sl.release('instruction');
         var pr = SA.needHelp && SA.needHelp.progress ? SA.needHelp.progress.tap(res) : null;
-        if (pr && pr.cheer) { vcall('cheer', pr.cheer.es); say(pr.cheer.key); }
+        if (pr && card()) card().setProgress(pr.filled);      // AS-0711: the bar in the card fills
+        if (pr && pr.cheer) { vcall('cheer', pr.cheer.es); if (card()) card().instruct(pr.cheer.es); say(pr.cheer.key); }
       } else if (res.status === 'wrong') {
         if (!(res.reason === 'tool' && !res.item && res.part === cur.part && toolHint(cur))) {
           wrongPairing(cur.animalId, res.item, res.itemLabel, res.part);
@@ -321,6 +341,7 @@
       if (fx) { fx.scrub(0); fx.hide(); }
       vcall('hideFeed');
       if (slot()) slot().end();
+      if (card()) card().end();
       return true;
     }
 

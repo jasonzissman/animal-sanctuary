@@ -14,7 +14,7 @@
   'use strict';
   var SA = root.SA = root.SA || {};
 
-  var IDS = ['prompt', 'stepTop', 'toast', 'pickingChip'];
+  var IDS = ['careCard', 'prompt', 'stepTop', 'toast', 'pickingChip'];
   var STEP = 24;          // a smaller move of the animal on screen does not re-lay-out the HUD (no flicker while it wiggles)
   var ESSENTIAL = ['hotbar', 'snapshot', 'stars'];      // never covered, whatever else gives way
   var NEVER_OBSTACLES = { stepCentre: 1, hintArrow: 1, clickFx: 1 };
@@ -46,6 +46,17 @@
     return { left: Math.round(x0), top: Math.round(y0), width: Math.round(x1 - x0), height: Math.round(y1 - y0) };
   }
 
+  // The bottom-centre spot of the care card: one gap above the hotbar (and the feed tray when it is showing), same size, centred.
+  function bottomCard(r, layout, size, visibleIds) {
+    var hb = layout.hotbar, ft = layout.feedTray;
+    if (!hb) return null;
+    var top = hb.top, G = 8;
+    if (ft && (!visibleIds || visibleIds.indexOf('feedTray') >= 0)) top = Math.min(top, ft.top);
+    var w = Math.min(r.width, size.width - 24);
+    var low = { left: Math.round((size.width - w) / 2), top: top - G - r.height, width: w, height: r.height };
+    return low.top >= 12 ? low : null;
+  }
+
   function apply(layout, size, visibleIds) {
     if (!current || !SA.hud) return layout;
     var explicit = Array.isArray(visibleIds), out = {};
@@ -68,7 +79,12 @@
       if (!layout[id] || (explicit && visibleIds.indexOf(id) < 0)) return;
       var r = layout[id], isPair = id === 'prompt' || id === 'stepTop';
       if (!isPair && pair.length) { var flush = pair; pair = []; tiers.forEach(function (t) { flush.forEach(function (p) { t.push(p); }); }); }
-      if (SA.hud.overlaps(r, current)) {      // else already clear: stays put
+      if (id === 'careCard') {
+        // AS-0711: the merged care card never wanders: it is at the top centre, or (when the animal is up there) at the bottom centre above the hotbar.
+        var low = bottomCard(r, layout, size, explicit ? visibleIds : null);
+        if (SA.hud.overlaps(r, current) && low && clear(low, tiers[1])) { r = low; out[id] = r; }
+        return;      // the card is the ONLY care message on screen (the slot hides the toast and part pill), so nothing else steers around it
+      } else if (SA.hud.overlaps(r, current)) {      // else already clear: stays put
         var pick = null;
         for (var i = 0; i < tiers.length && !pick; i++) {
           var cand = SA.hud.nudge(r, tiers[i], size.width, size.height);

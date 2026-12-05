@@ -118,10 +118,11 @@
         hit = picker.update({ player: player, needs: list });
         if (hit) g = list.filter(function (n) { return n.instanceId === hit.instanceId; })[0].group;
       } else if (picker) picker.reset();
-      // AS-0710: during a care task this bubble is the task card: it steps aside while an instruction (tool hint, part word) is the top message.
+      // AS-0710/AS-0711: during a care task the merged HUD card (SA.careCard: icon + line + part word + progress bar) says everything this bubble
+      // did, so the bubble over the animal steps aside for the whole task (only the in-world part marker stays near the animal).
       // The answer is cached and refreshed on the slot's onChange (no per-frame filtering).
       var slot = SA.careHudSlot && SA.careHudSlot.shared;
-      if (slot && hooked !== slot) { hooked = slot; cardOn = slot.shows('card'); slot.onChange(function () { cardOn = slot.shows('card'); }); }
+      if (slot && hooked !== slot) { hooked = slot; cardOn = !slot.active(); slot.onChange(function () { cardOn = !slot.active(); }); }
       if (hit && slot && !cardOn) hit = null;
       // AS-0541: a hands task (✋ "Acaríciale la barriga") with a tool in hand: the ✋ pulses and the hotbar lights that slot.
       var hh = hit && hit.lines.hands && SA.needHelp ? SA.needHelp.handsHint(hit.needId) : null;

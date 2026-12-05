@@ -4,7 +4,7 @@
  * the platform edge). Built once; no per-frame work. The mesh casts a sun shadow. userData.climbId = the tower ids, so the Space-target outline can find a node.
  *
  *   lookouts.group  THREE.Group (already added to the scene)   lookouts.mesh  the merged mesh, named 'lookouts'
- *   lookouts.nodeFor(id) -> the group for an outline (the whole tower glows)   lookouts.stats() { towers, triangles }
+ *   lookouts.nodeFor(id) -> that ONE tower's invisible outline proxy mesh (AS-0705), or null   lookouts.stats() { towers, triangles }
  */
 (function (root) {
   'use strict';
@@ -89,7 +89,31 @@
     }
     group.userData.climbId = list.map(function (t) { return t.id; });
     opts.scene.add(group);
-    return { group: group, mesh: mesh, nodeFor: function (id) { return list.some(function (t) { return t.id === id; }) ? mesh : null; },
+    // AS-0705: the Space-target outline needs ONE tower, not the merged mesh of all of them (its shell would inflate about the middle of the map and
+    // show a yellow copy far from the real tower). A per-tower proxy mesh, built on first use: that tower's own boxes, world-positioned like the
+    // merged mesh, drawn with an invisible material so only its yellow shell child shows, scaled about the tower's own centre.
+    var proxies = {}, proxyMat = null;
+    function proxyFor(id) {
+      if (proxies[id]) return proxies[id];
+      var t = null;
+      list.forEach(function (x) { if (x.id === id) t = x; });
+      if (!t) return null;
+      var o = { pos: [], col: [], idx: [] }, g = new THREE.BufferGeometry();
+      tower(THREE, t, o);
+      g.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3));
+      g.setIndex(o.idx);
+      g.computeBoundingSphere();
+      g.computeBoundingBox();
+      proxyMat = proxyMat || new THREE.MeshBasicMaterial({ visible: false });
+      var p = new THREE.Mesh(g, proxyMat);
+      p.name = 'lookout-outline-' + id;
+      p.frustumCulled = false;
+      p.raycast = function () {};
+      group.add(p);
+      proxies[id] = p;
+      return p;
+    }
+    return { group: group, mesh: mesh, nodeFor: proxyFor,
       stats: function () { return { towers: list.length, triangles: out.idx.length / 3, telescopes: scopes }; } };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -22,6 +22,20 @@
 
   function noRaycast() {}
 
+  /** The point a shell inflates about (AS-0705): the bounding-BOX centre when known, so the scaled shell's box stays centred on the object's own
+   * box at every pulse phase; the bounding-sphere centre otherwise. Cached on the geometry (no per-frame allocation). */
+  function centreOf(g) {
+    if (g.userData && g.userData.outlineCentre) return g.userData.outlineCentre;
+    var c = g.boundingSphere.center;
+    if (g.boundingBox === null && g.computeBoundingBox) g.computeBoundingBox();
+    var b = g.boundingBox;
+    if (b && b.min && b.max) {
+      c = { x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2, z: (b.min.z + b.max.z) / 2 };
+      if (g.userData) g.userData.outlineCentre = c;
+    }
+    return c;
+  }
+
   SA.render.targetOutline = {
     COLOR: COLOR, PULSE_HZ: PULSE_HZ,
     /** Pulse level 0..1 at time t (seconds). */
@@ -44,7 +58,7 @@
       if (s) return s;
       var g = mesh.geometry, r = 0.5, c = null;
       if (g && g.boundingSphere === null && g.computeBoundingSphere) g.computeBoundingSphere();
-      if (g && g.boundingSphere) { r = g.boundingSphere.radius; c = g.boundingSphere.center; }
+      if (g && g.boundingSphere) { r = g.boundingSphere.radius; c = centreOf(g); }
       var k = SA.render.targetOutline.grow(r);
       s = new THREE.Mesh(g, mat);
       s.scale.set(k, k, k);
@@ -94,10 +108,10 @@
       mat.color.setRGB(COLOR[0] + (COLOR_BRIGHT[0] - COLOR[0]) * p, COLOR[1] + (COLOR_BRIGHT[1] - COLOR[1]) * p, COLOR[2] + (COLOR_BRIGHT[2] - COLOR[2]) * p);
       var k = 1 + 0.12 * p;   // the rim breathes a little
       for (var i = 0; i < shells.length; i++) {
-        var s = shells[i], b = s.userData.base, c = s.geometry && s.geometry.boundingSphere;
+        var s = shells[i], b = s.userData.base, c = s.geometry && s.geometry.boundingSphere && centreOf(s.geometry);
         var sc = 1 + (b - 1) * k;
         s.scale.set(sc, sc, sc);
-        if (c) s.position.set(c.center.x * (1 - sc), c.center.y * (1 - sc), c.center.z * (1 - sc));
+        if (c) s.position.set(c.x * (1 - sc), c.y * (1 - sc), c.z * (1 - sc));
       }
     }
 

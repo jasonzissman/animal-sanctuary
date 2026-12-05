@@ -143,13 +143,13 @@ test('map: four biome strips, dry dunes and snowy peaks, river and pond are wate
   assert.equal(M.biomeAt(90), 'desierto');
   assert.equal(M.biomeAt(-111.9), 'montana');
   assert.equal(M.biomeAt(500), 'desierto');
-  assert.equal(M.biomeRange('desierto').centerX, 84);
+  assert.equal(M.biomeRange('desierto').centerX, M.BOUNDS.maxX - (M.BOUNDS.maxX - M.BOUNDS.minX) / 8);
   assert.equal(M.biomeRange('luna'), null);
   // AS-0247: about 2x the area; four strips, each 56 wide, tile the bounds in x
   assert.deepEqual([M.BOUNDS.minX, M.BOUNDS.maxX, M.BOUNDS.minZ, M.BOUNDS.maxZ], [-112, 112, -36, 36]);
   assert.deepEqual(Array.from(M.STRIPS, (s) => s.id), ['montana', 'bosque', 'selva', 'desierto']);
   M.STRIPS.forEach((s, i) => {
-    assert.equal(s.hi - s.lo, 56);
+    assert.equal(s.hi - s.lo, (M.BOUNDS.maxX - M.BOUNDS.minX) / 4);
     if (i > 0) assert.equal(s.lo, M.STRIPS[i - 1].hi);
   });
   assert.equal(M.STRIPS[0].lo, M.BOUNDS.minX);
@@ -158,13 +158,14 @@ test('map: four biome strips, dry dunes and snowy peaks, river and pond are wate
   assert.equal(M.MOUNTAIN_EDGE, M.STRIPS[0].hi + 2);
   assert.equal(M.DUNE_EDGE, M.STRIPS[3].lo - 2);
   let peak = 0, dune = 0;
+  const westEdge = M.STRIPS[0].hi, eastEdge = M.STRIPS[3].lo;   // montaña | bosque and selva | desierto
   for (let x = M.BOUNDS.minX; x <= M.BOUNDS.maxX; x += 1) {
     for (let z = M.BOUNDS.minZ; z <= M.BOUNDS.maxZ; z += 1) {
       const h = M.groundHeight(x, z);
-      if (x < -61) peak = Math.max(peak, h);
-      if (x > 61) dune = Math.max(dune, h);
-      if (x > 64) { assert.ok(!M.isWater(x, z), `desert is dry at ${x},${z}`); }
-      if (x < -64) assert.ok(!M.isWater(x, z), `mountain is dry at ${x},${z}`);
+      if (x < westEdge - 5) peak = Math.max(peak, h);
+      if (x > eastEdge + 5) dune = Math.max(dune, h);
+      if (x > eastEdge + 8) { assert.ok(!M.isWater(x, z), `desert is dry at ${x},${z}`); }
+      if (x < westEdge - 8) assert.ok(!M.isWater(x, z), `mountain is dry at ${x},${z}`);
     }
   }
   assert.ok(peak > 4, 'montaña has tall peaks');
@@ -172,9 +173,10 @@ test('map: four biome strips, dry dunes and snowy peaks, river and pond are wate
   // river in the bosque, pond in the selva, ford across the river at the south end: biomeAt and isWater agree
   assert.equal(M.biomeAt(M.RIVER.centerX), 'bosque');
   assert.equal(M.biomeAt(M.POND.x), 'selva');
-  assert.ok(M.RIVER.centerX - M.RIVER.wiggle - M.RIVER.halfWidth > -56 && M.RIVER.centerX + M.RIVER.wiggle + M.RIVER.halfWidth < 0, 'river stays in the bosque');
-  assert.ok(M.POND.x - M.POND.radius > 0 && M.POND.x + M.POND.radius < 56 && M.POND.z + M.POND.radius < M.BOUNDS.maxZ, 'pond stays in the selva');
-  assert.ok(M.FORD.z + M.FORD.halfLen < M.BOUNDS.maxZ && M.FORD.z > 20);
+  const bosque = M.biomeRange('bosque'), selva = M.biomeRange('selva');
+  assert.ok(M.RIVER.centerX - M.RIVER.wiggle - M.RIVER.halfWidth > bosque.lo && M.RIVER.centerX + M.RIVER.wiggle + M.RIVER.halfWidth < bosque.hi, 'river stays in the bosque');
+  assert.ok(M.POND.x - M.POND.radius > selva.lo && M.POND.x + M.POND.radius < selva.hi && M.POND.z + M.POND.radius < M.BOUNDS.maxZ, 'pond stays in the selva');
+  assert.ok(M.FORD.z + M.FORD.halfLen < M.BOUNDS.maxZ && M.FORD.z > M.BOUNDS.maxZ / 2);
   assert.ok(M.isWater(M.riverX(0), 0));
   assert.ok(M.isWater(M.POND.x, M.POND.z));
   assert.ok(!M.isWater(M.riverX(M.FORD.z), M.FORD.z), 'the ford is dry');

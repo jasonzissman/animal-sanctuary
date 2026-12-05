@@ -53,7 +53,7 @@ test('herdPlacements: instances keep the body gap, pick clearance and MIN_CENTRE
 
 test('herdPlacements: clear of the spawn zone, the station footprint and opts.avoid', () => {
   const { SA, world } = load();
-  const avoid = [[-30, 5], [40, -8], [70, 12]];
+  const R = (id) => SA.map.biomeRange(id), avoid = [[R('bosque').centerX - 2, 5], [R('selva').lo + 40, -8], [R('desierto').lo + 14, 12]];
   const list = SA.animalPlan.herdPlacements(world, { avoid });
   for (const s of list) {
     assert.ok(!SA.player.inSpawnZone(s.x, s.z), s.instanceId + ' in spawn zone');

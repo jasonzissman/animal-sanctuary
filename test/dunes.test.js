@@ -22,7 +22,7 @@ function maxSlope(x0, x1, step = 0.25) {
 }
 
 test('dunes are deterministic (seeded) and fade in from DUNE_EDGE', () => {
-  for (const [x, z] of [[60, 3], [80, -20], [100, 30]]) assert.equal(M.duneHeight(x, z), M.duneHeight(x, z));
+  for (const [x, z] of [[M.DUNE_EDGE + 6, 3], [M.DUNE_EDGE + 26, B.minZ * 0.55], [B.maxX - 12, B.maxZ * 0.8]]) assert.equal(M.duneHeight(x, z), M.duneHeight(x, z));
   for (let z = B.minZ; z <= B.maxZ; z += 3) {
     assert.equal(M.duneHeight(M.DUNE_EDGE, z), 0, 'nothing at the edge');
     assert.equal(M.duneHeight(M.DUNE_EDGE - 30, z), 0, 'nothing west of the edge');
@@ -32,15 +32,16 @@ test('dunes are deterministic (seeded) and fade in from DUNE_EDGE', () => {
 
 test('the desierto has dunes of several heights plus small ripples', () => {
   const hs = [];
-  for (let x = 72; x <= B.maxX; x += 2) for (let z = B.minZ; z <= B.maxZ; z += 2) hs.push(M.duneHeight(x, z));
+  const x0 = M.DUNE_EDGE + 18;   // past the ramp-in
+  for (let x = x0; x <= B.maxX; x += 2) for (let z = B.minZ; z <= B.maxZ; z += 2) hs.push(M.duneHeight(x, z));
   const lo = Math.min(...hs), hi = Math.max(...hs);
   assert.ok(lo >= 0.85, 'always dry sand, got ' + lo);
   assert.ok(hi >= 3.5, 'big crests, got ' + hi);
   assert.ok(hi - lo >= 2.5, 'varied height');
   // Several distinct crest heights: local maxima along a few rows fall in more than two height bands.
   const bands = new Set();
-  for (const z of [-30, -15, 0, 15, 30]) {
-    for (let x = 72; x < B.maxX - 1; x += 0.5) {
+  for (const z of [-30, -15, 0, 15, 30].map((v) => v * B.maxZ / 36)) {
+    for (let x = x0; x < B.maxX - 1; x += 0.5) {
       const a = M.duneHeight(x - 0.5, z), b = M.duneHeight(x, z), c = M.duneHeight(x + 0.5, z);
       if (b > a && b > c && b > 2.2) bands.add(Math.round(b));
     }
@@ -48,7 +49,7 @@ test('the desierto has dunes of several heights plus small ripples', () => {
   assert.ok(bands.size >= 3, 'crests of several heights: ' + [...bands]);
   // Ripples: the height wiggles on a ~3 m scale (many tiny reversals along a 20 m run).
   let flips = 0, prev = 0;
-  for (let x = 90; x < 110; x += 0.25) {
+  for (let x = B.maxX - 22; x < B.maxX - 2; x += 0.25) {
     const d = M.duneHeight(x + 0.25, 5) - M.duneHeight(x, 5);
     if (prev && Math.sign(d) !== Math.sign(prev)) flips++;
     if (d) prev = d;

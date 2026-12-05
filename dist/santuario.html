@@ -4123,7 +4123,8 @@
   <!-- World layout and camera math (pure), then rendering (the only code touching THREE), then the entry point. -->
   <script>
 /* SA.mountainTrail: the montaña's switchback trail as a pure polyline (no THREE, no DOM, no dependencies; node:vm tested). AS-0309, slice 3/4 of AS-0136.
- * Load BEFORE game/map.js: SA.map.mountainHeight reads it to carve a smooth, gentle grade into the ground along the trail.
+ * SA.map.mountainHeight reads it to carve a smooth, gentle grade into the ground along the trail. The geometry is derived from SA.map's montaña
+ * strip and depth (AS-0737) the first time anything is read, so script order does not matter (SA.map must be loaded by then).
  *
  *   SA.mountainTrail.POINTS         [[x, z], ...] the centre line (~1 m apart), from the biome border (start) up to the summit (end)
  *   SA.mountainTrail.LENGTH         metres along the centre line;  SA.mountainTrail.START / END  the two end points [x, z]
@@ -4141,10 +4142,12 @@
   var WIDTH = 2.6, FADE = 2.2, COLOR_FADE = 0.7;
   // Waypoints: a walk in from the border, then three legs across the slope joined by hairpin turns 10 m apart (so a leg's shoulder, 3.5 m
   // from its centre line, never meets the next leg's, even inside the rounded hairpin), ending on the summit. Chaikin corner-cutting turns the corners into rounded bends.
-  var WAYPOINTS = [[-54, 12], [-70, 12], [-70, -12], [-80, -12], [-80, 12], [-90, 12], [-90, -8], [-98, -1]];
+  // AS-0737: [metres west of the mountain's inner border (SA.map.MOUNTAIN_EDGE), z], in baseline (224 x 72) metres; build() scales x by
+  // SA.map.scaleX() and z by SA.map.scaleZ() (both 1 today), so the trail follows the montaña strip when BOUNDS grow.
+  var WAYPOINTS = [[0, 12], [16, 12], [16, -12], [26, -12], [26, 12], [36, 12], [36, -8], [44, -1]];
   // The summit ridge the trail climbs (read by SA.map): a bell across x peaking on the crest line x = DOME.x, `h` metres high, flat for |z| <= zFlat
-  // (so each straight leg runs along a contour) and rounded off over the next zFade metres.
-  var DOME = { x: -100, half: 46, h: 7, zFlat: 17, zFade: 17 };
+  // (so each straight leg runs along a contour) and rounded off over the next zFade metres. Baseline: crest 12 m inside the map's west edge.
+  var DOME0 = { x: 12, half: 46, h: 7, zFlat: 17, zFade: 17 };
   var PASSES = 3;
 
   function chaikin(pts, passes) {
@@ -4173,20 +4176,30 @@
     return out;
   }
 
-  var POINTS = resample(chaikin(WAYPOINTS, PASSES), 1);
-  var N = POINTS.length, px = new Float64Array(N), pz = new Float64Array(N), cum = new Float64Array(N);
-  var minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-  POINTS.forEach(function (q, i) {
-    px[i] = q[0]; pz[i] = q[1];
-    cum[i] = i ? cum[i - 1] + Math.hypot(px[i] - px[i - 1], pz[i] - pz[i - 1]) : 0;
-    if (q[0] < minX) minX = q[0]; if (q[0] > maxX) maxX = q[0];
-    if (q[1] < minZ) minZ = q[1]; if (q[1] > maxZ) maxZ = q[1];
-  });
-  var LENGTH = cum[N - 1];
   var REACH = 12.5;   // beyond this many metres from the bounding box of the line the distance is reported as Infinity (SA.map smooths the lumps within 12 m)
   var scratch = { d: Infinity, s: 0 };
 
+  // Built on first use (AS-0737) because the geometry comes from SA.map's strips, and SA.map reads this module's DOME, so neither can need the
+  // other at load time (any script order works).
+  var built = false, POINTS, N, px, pz, cum, minX, maxX, minZ, maxZ, LENGTH, DOME;
+  function build() {
+    var M = SA.map, sx = M.scaleX(), sz = M.scaleZ(), lo = M.biomeRange('montana').lo;
+    DOME = { x: lo + DOME0.x * sx, half: DOME0.half * sx, h: DOME0.h, zFlat: DOME0.zFlat * sz, zFade: DOME0.zFade * sz };
+    POINTS = resample(chaikin(WAYPOINTS.map(function (w) { return [M.MOUNTAIN_EDGE - w[0] * sx, w[1] * sz]; }), PASSES), 1);
+    N = POINTS.length; px = new Float64Array(N); pz = new Float64Array(N); cum = new Float64Array(N);
+    minX = Infinity; maxX = -Infinity; minZ = Infinity; maxZ = -Infinity;
+    POINTS.forEach(function (q, i) {
+      px[i] = q[0]; pz[i] = q[1];
+      cum[i] = i ? cum[i - 1] + Math.hypot(px[i] - px[i - 1], pz[i] - pz[i - 1]) : 0;
+      if (q[0] < minX) minX = q[0]; if (q[0] > maxX) maxX = q[0];
+      if (q[1] < minZ) minZ = q[1]; if (q[1] > maxZ) maxZ = q[1];
+    });
+    LENGTH = cum[N - 1];
+    built = true;
+  }
+
   function sample(x, z, out) {
+    if (!built) build();
     out = out || scratch;
     out.d = Infinity; out.s = 0;
     if (x < minX - REACH || x > maxX + REACH || z < minZ - REACH || z > maxZ + REACH) return out;
@@ -4214,6 +4227,7 @@
   }
 
   function pointAt(s, out) {
+    if (!built) build();
     s = s < 0 ? 0 : s > LENGTH ? LENGTH : s;
     var k = 0;
     while (k < N - 2 && cum[k + 1] < s) k++;
@@ -4222,10 +4236,14 @@
     return out;
   }
 
-  SA.mountainTrail = {
-    DOME: DOME, WIDTH: WIDTH, FADE: FADE, POINTS: POINTS, LENGTH: LENGTH, START: POINTS[0], END: POINTS[N - 1],
+  function lazy(read) { return { enumerable: true, get: function () { if (!built) build(); return read(); } }; }
+  SA.mountainTrail = Object.defineProperties({
+    WIDTH: WIDTH, FADE: FADE,
     sample: sample, distance: distance, onTrail: onTrail, strength: strength, pointAt: pointAt,
-  };
+  }, {
+    DOME: lazy(function () { return DOME; }), POINTS: lazy(function () { return POINTS; }), LENGTH: lazy(function () { return LENGTH; }),
+    START: lazy(function () { return POINTS[0]; }), END: lazy(function () { return POINTS[N - 1]; }),
+  });
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -4240,17 +4258,27 @@
   var SA = root.SA;
 
   var BOUNDS = { minX: -112, maxX: 112, minZ: -36, maxZ: 36 };   // 224 x 72, about 2x the area of the original 160 x 50 map (AS-0247)
-  // Biome strips by x, west to east; each is 56 wide (`lo`/`hi` = world x range) and together they tile BOUNDS in x.
-  var STRIPS = [
-    { id: 'montana', lo: -112, hi: -56 }, { id: 'bosque', lo: -56, hi: 0 },
-    { id: 'selva', lo: 0, hi: 56 }, { id: 'desierto', lo: 56, hi: 112 },
-  ];
+  // AS-0737: nothing below hard-codes a world extent. Biome strips by x, west to east: equal widths that tile BOUNDS in x (`lo`/`hi` = world x
+  // range; 56 each today). Every terrain feature (river, pond, ford, peaks, trail, forest paths...) is an offset from a strip edge or a fraction of
+  // the depth, scaled by scaleX()/scaleZ() (1 at the 224 x 72 baseline, so today's world is unchanged), so growing BOUNDS regrows the whole world.
+  var STRIP_IDS = ['montana', 'bosque', 'selva', 'desierto'];
+  var STRIPS = STRIP_IDS.map(function (id, i) {
+    var w = (BOUNDS.maxX - BOUNDS.minX) / STRIP_IDS.length;
+    return { id: id, lo: BOUNDS.minX + i * w, hi: i === STRIP_IDS.length - 1 ? BOUNDS.maxX : BOUNDS.minX + (i + 1) * w };
+  });
   // The mountain and dune ramps start just inside their strip's inner border, so they follow STRIPS and are never hardcoded.
   var MOUNTAIN_EDGE = STRIPS[0].hi + 2, DUNE_EDGE = STRIPS[3].lo - 2;
   var WATER_LEVEL = -0.3;
-  var RIVER = { centerX: -28, wiggle: 3, freq: 0.14, halfWidth: 2.6 };   // middle of the bosque strip
-  var POND = { x: 31, z: 14, radius: 5 };                                // inside the selva strip
-  var FORD = { z: 27, halfLen: 2.5, level: 0.15 };   // river crossing (dry ground at this height across the river)
+  // Baseline (224 x 72) metres: x offsets are from a strip's west edge, z values are world z at the baseline depth (scaled by scaleZ()).
+  var SCALE0 = { stripWidth: 56, depth: 72 };
+  /** How many times wider a biome strip is than the 56 m baseline, and how many times deeper the map is than the 72 m baseline: 1 and 1 today. */
+  function scaleX() { return (BOUNDS.maxX - BOUNDS.minX) / STRIP_IDS.length / SCALE0.stripWidth; }
+  function scaleZ() { return (BOUNDS.maxZ - BOUNDS.minZ) / SCALE0.depth; }
+  /** World x of a baseline offset `dx` metres east of biome `id`'s west edge (scaled with the strip); null for an unknown biome. */
+  function stripX(id, dx) { var r = biomeRange(id); return r ? r.lo + dx * scaleX() : null; }
+  var RIVER = { centerX: stripX('bosque', 28), wiggle: 3, freq: 0.14, halfWidth: 2.6 };   // middle of the bosque strip
+  var POND = { x: stripX('selva', 31), z: 14 * scaleZ(), radius: 5 };                      // inside the selva strip
+  var FORD = { z: 27 * scaleZ(), halfLen: 2.5, level: 0.15 };   // river crossing (dry ground at this height across the river)
 
   // AS-0736: placement counts are densities x area, so growing BOUNDS grows the population at the same density. BASE is the 224 x 72 map the
   // counts in the placement modules were tuned on (four 56 x 72 strips): at that size scaleCount() returns its argument unchanged.
@@ -4293,8 +4321,10 @@
 
   // The summit ridge (AS-0309): a broad bell across x (SA.mountainTrail.DOME), flat along z over the trail's legs so they run along contours.
   // Without the trail module there is no ridge (h = 0) and the mountain is just the lumpy slope.
-  var DOME = SA.mountainTrail ? SA.mountainTrail.DOME : { x: -100, half: 46, h: 0, zFlat: 17, zFade: 17 };
-  function domeWeight(x, z) { return smooth(1 - Math.abs(x - DOME.x) / DOME.half) * smooth((DOME.zFlat + DOME.zFade - Math.abs(z)) / DOME.zFade); }
+  // SA.mountainTrail derives it from this module's strips on first use (AS-0737), so it is read lazily and never cached before the trail loads.
+  var NO_DOME = { x: 0, half: 1, h: 0, zFlat: 0, zFade: 1 }, domeCache = null;
+  function dome() { return domeCache || (SA.mountainTrail ? (domeCache = SA.mountainTrail.DOME) : NO_DOME); }
+  function domeWeight(x, z) { var D = dome(); return smooth(1 - Math.abs(x - D.x) / D.half) * smooth((D.zFlat + D.zFade - Math.abs(z)) / D.zFade); }
 
   /** The mountain strip without the trail: it rises from just inside the montaña border (MOUNTAIN_EDGE) to bumpy peaks up to ~5.5 high,
    *  plus the summit ridge, where the lumps are mostly smoothed away, and entirely within 3 m of the trail (fading back in by 12 m, `d` = the
@@ -4302,8 +4332,8 @@
   function mountainBase(x, z, d) {
     var ramp = smooth((MOUNTAIN_EDGE - x) / 10);
     if (ramp <= 0) return 0;
-    var bump = Math.max(0, Math.sin(x * 0.19) * Math.sin(z * 0.23 + 1.3)), dw = DOME.h > 0 ? domeWeight(x, z) : 0;
-    return ramp * (1 + 4.5 * bump * bump * (1 - 0.85 * smooth(2 * dw)) * smooth((d - 3) / 9)) + DOME.h * dw;
+    var bump = Math.max(0, Math.sin(x * 0.19) * Math.sin(z * 0.23 + 1.3)), dw = dome().h > 0 ? domeWeight(x, z) : 0;
+    return ramp * (1 + 4.5 * bump * bump * (1 - 0.85 * smooth(2 * dw)) * smooth((d - 3) / 9)) + dome().h * dw;
   }
 
   var trailProfile = null, trailHit = { d: 0, s: 0 };
@@ -4435,7 +4465,8 @@
   }
 
   SA.map = {
-    BOUNDS: BOUNDS, STRIPS: STRIPS, biomeRange: biomeRange, WATER_LEVEL: WATER_LEVEL, RIVER: RIVER, POND: POND, FORD: FORD, MOUNTAIN_EDGE: MOUNTAIN_EDGE, DUNE_EDGE: DUNE_EDGE, MAX_WALK_SLOPE: MAX_WALK_SLOPE, duneHeight: duneHeight, mountainHeight: mountainHeight, DOME: DOME,
+    BOUNDS: BOUNDS, STRIPS: STRIPS, biomeRange: biomeRange, WATER_LEVEL: WATER_LEVEL, RIVER: RIVER, POND: POND, FORD: FORD, MOUNTAIN_EDGE: MOUNTAIN_EDGE, DUNE_EDGE: DUNE_EDGE, MAX_WALK_SLOPE: MAX_WALK_SLOPE, duneHeight: duneHeight, mountainHeight: mountainHeight,
+    scaleX: scaleX, scaleZ: scaleZ, stripX: stripX,
     BASE: BASE, area: area, areaScale: areaScale, scaleCount: scaleCount,
     clamp: clamp, biomeAt: biomeAt, riverX: riverX, baseHeight: baseHeight, groundHeight: groundHeight, followHeight: followHeight, cameraHeight: cameraHeight, cameraFloor: cameraFloor, isWater: isWater, nearWater: nearWater, rng: rng,
   };
@@ -4467,10 +4498,13 @@
   var SEGMENTS = 8;       // radial sides of the drawn cone (CylinderGeometry): the surface follows its flat faces, not a smooth circle
   var HALF_SIDE = Math.PI / SEGMENTS;
 
-  var LIST = [
-    { id: 'pico-n1', x: -98, z: -26, height: 6.5 }, { id: 'pico-n2', x: -84, z: -22, height: 7.5 }, { id: 'pico-n3', x: -70, z: -28, height: 6 },
-    { id: 'pico-s1', x: -100, z: 26, height: 7 }, { id: 'pico-s2', x: -86, z: 29, height: 6 }, { id: 'pico-s3', x: -72, z: 24, height: 7.5 },
+  // AS-0737: positions are baseline (224 x 72) metres, `dx` east of the montaña's west edge and `z` at the baseline depth; SA.map scales them to
+  // the strip and depth, so the peaks stay on the mountain when BOUNDS grow (1x today: the same spots as before).
+  var SPEC = [
+    { id: 'pico-n1', dx: 14, z: -26, height: 6.5 }, { id: 'pico-n2', dx: 28, z: -22, height: 7.5 }, { id: 'pico-n3', dx: 42, z: -28, height: 6 },
+    { id: 'pico-s1', dx: 12, z: 26, height: 7 }, { id: 'pico-s2', dx: 26, z: 29, height: 6 }, { id: 'pico-s3', dx: 40, z: 24, height: 7.5 },
   ];
+  var LIST = SPEC.map(function (p) { return { id: p.id, x: SA.map.stripX('montana', p.dx), z: p.z * SA.map.scaleZ(), height: p.height }; });
 
   var bases = {};   // peak id -> ground height at its centre before any mound (computed once)
   function baseY(p) {
@@ -4624,10 +4658,16 @@
   }
 
   // Forest path dirt (AS-0300): light tan in two tones blended by noise, lighter than the grass around it.
-  var FOREST_LO = -56, FOREST_HI = 0, DIRT_A = hex('#e2c797'), DIRT_B = hex('#d0b080');
+  // The bosque's x range and the trail's far end come from SA.map on first use (AS-0737), not literals.
+  var FOREST_LO = 0, FOREST_HI = 0, TRAIL_HI = 0, DIRT_A = hex('#e2c797'), DIRT_B = hex('#d0b080'), ranged = false;
+  function ranges() {
+    var M = SA.map, b = M.biomeRange('bosque');
+    FOREST_LO = b.lo; FOREST_HI = b.hi; TRAIL_HI = M.MOUNTAIN_EDGE + 4;   // the trail starts at the mountain's edge; 4 m of margin beyond it
+    ranged = true;
+  }
 
   // Mountain trail (AS-0309): sandy gravel in two tones, lighter than the scree, still darker than the snow so it shows all the way up.
-  var TRAIL_HI = -50, TRAIL_A = hex('#d9c9a0'), TRAIL_B = hex('#c9b88d');
+  var TRAIL_A = hex('#d9c9a0'), TRAIL_B = hex('#c9b88d');
 
   // Wet bank (AS-0304): the ground beside a forest stream is darker and a little browner. Full strength inside WET_FULL metres of the
   // stream's centre line (the water is at most ~0.95 wide), fading smoothly to nothing at WET_REACH.
@@ -4656,6 +4696,7 @@
 
   function groundColor(x, z, height, seed, out) {
     var o = out || { r: 0, g: 0, b: 0 };
+    if (!ranged) ranges();
     var strips = SA.map.STRIPS, n = strips.length, i, last = n - 1;
     var jitter = (noise(z * 0.2, 7.5, (seed | 0) + 9) - 0.5) * 2;   // the border wiggles +-1 m along z
     var done = false;
@@ -6556,13 +6597,18 @@
   var FADE = 0.7;       // soft colour edge beyond the strip
   var CELL = 2;         // route grid size
   var TRIES = 30;       // start/goal pairs tried per path until a route exists
-  // Where each path starts and ends (x, z ranges, world metres): a western walk, a north-east walk and a southern one over the river ford.
+  // Where each path starts and ends (x, z ranges): a western walk, a north-east walk and a southern one over the river ford.
   // The low ground (pools and the river) splits the forest into dry regions; each pair lies inside one region (a pair with no route is retried).
+  // AS-0737: baseline (224 x 72) metres, x measured east from the bosque's west edge; rect() scales them to the strip and depth (1x today).
   var ENDS = [
-    { a: [-54, -46, 0, 6], b: [-42, -32, -26, -18] },
-    { a: [-20, -14, -33, -28], b: [-14, -8, -14, -12] },
-    { a: [-44, -34, 22, 32], b: [-14, -4, 26, 32] },
+    { a: [2, 10, 0, 6], b: [14, 24, -26, -18] },
+    { a: [36, 42, -33, -28], b: [42, 48, -14, -12] },
+    { a: [12, 22, 22, 32], b: [42, 52, 26, 32] },
   ];
+  function rect(r) {
+    var M = SA.map, sz = M.scaleZ();
+    return [M.stripX('bosque', r[0]), M.stripX('bosque', r[1]), r[2] * sz, r[3] * sz];
+  }
   var cached = null, cachedBox = null;
 
   function bosque() { return SA.map.biomeRange('bosque'); }
@@ -6641,7 +6687,7 @@
     var rand = SA.map.rng(seed === undefined ? SEED : seed), g = makeGrid(rand), out = [];
     ENDS.forEach(function (e, idx) {
       for (var t = 0; t < TRIES; t++) {
-        var a = pickCell(g, e.a, rand), b = pickCell(g, e.b, rand);
+        var a = pickCell(g, rect(e.a), rand), b = pickCell(g, rect(e.b), rand);
         var cells = a >= 0 && b >= 0 ? route(g, a, b) : null;
         if (!cells || cells.length < 8) continue;
         var pts = smooth(cells.map(function (c) { return [g.x0 + Math.floor(c / g.nz) * CELL, g.z0 + (c % g.nz) * CELL]; }), 2);

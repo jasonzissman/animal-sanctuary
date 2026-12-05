@@ -78,8 +78,12 @@
     pick.userData = { scientist: true, pick: true };
     av.group.add(pick);
 
+    // AS-0715: a small bobbing "!" over her head while a mission waits (thin view: render/scientist-cue.js).
+    var cue = SA.render.createScientistCue ? SA.render.createScientistCue(THREE, av.group) : null;
+
     function update(dt, player) {
       var s = tracker.update(dt, player), w = s.wave, t = s.t, read = 1 - w;
+      if (cue) cue.update();
       av.update(dt, { x: post.x, y: SA.map ? SA.map.groundHeight(post.x, post.z) : 0, z: post.z, heading: post.heading, moving: false });
       // Idle: the clipboard raised in front, the head bowed over it, the pen hand scribbling, a slow nod.
       p.armL.rotation.x = -1.15 * read - 0.4 * w;

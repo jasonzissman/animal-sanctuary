@@ -10,7 +10,10 @@
  *   SA.boardCue.glow(nowMs?)        -> 0..1 soft pulse of the board (base 0.35..0.75; a ping adds up to 1 for PING_S seconds)
  *   SA.boardCue.ping(nowMs?)        the scientist was used: the board glow beats strongly for PING_S seconds
  *   SA.boardCue.isClose(player, opts?) -> true when the player is within AUTO_REACH of the board (the scientist then opens it straight away)
- * The views: ui/compass-view.js (arrow, falls back to this target when no mission step has one) and render/station-board.js (glow + floating 📋).
+ *   SA.boardCue.scientistMark(opts?) -> { show, icon, lift } AS-0715: the small bobbing "!" over the scientist. show only while active() (a
+ *                                      mission waits to be started); no text. lift = metres it bobs (opts.now in ms for tests).
+ * The views: ui/compass-view.js (arrow, falls back to this target when no mission step has one), render/station-board.js (glow + floating 📋)
+ * and render/scientist-cue.js (the "!" over the scientist).
  */
 (function (root) {
   'use strict';
@@ -54,11 +57,17 @@
     return { active: on, target: on ? target(o) : null, glow: on ? glow(o && o.now) : 0, icon: on ? ICON : '' };
   }
 
+  // AS-0715: the scientist is the mission board, so she wears the cue: a "!" while a mission waits, nothing otherwise.
+  function scientistMark(o) {
+    var on = active(o);
+    return { show: on, icon: on ? '!' : '', lift: on ? 0.1 * Math.sin(now(o && o.now) / 1000 * 3.5) : 0 };
+  }
+
   function isClose(player, o) {
     var B = board(o);
     if (!B || !player || !isFinite(player.x) || !isFinite(player.z)) return false;
     return Math.hypot(player.x - B.x, player.z - B.z) <= AUTO_REACH;
   }
 
-  SA.boardCue = { active: active, target: target, state: state, glow: glow, ping: ping, isClose: isClose, STAND: STAND, AUTO_REACH: AUTO_REACH, PING_S: PING_S, ICON: ICON };
+  SA.boardCue = { active: active, target: target, state: state, glow: glow, ping: ping, scientistMark: scientistMark, isClose: isClose, STAND: STAND, AUTO_REACH: AUTO_REACH, PING_S: PING_S, ICON: ICON };
 })(typeof window !== 'undefined' ? window : globalThis);

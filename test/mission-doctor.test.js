@@ -315,6 +315,7 @@ test('the step kinds have a spoken line (STEPS table, moved from the retired SA.
     assert.ok(l.es.split(/\s+/).length <= 6, l.es);
     assert.equal(SA.vocab.get(l.key).es, l.es, 'spoken text equals the subtitle: ' + l.key);
   });
+  Object.keys(STEPS).forEach((kind) => assert.ok(SA.data.get('stepKinds', kind), 'STEPS kind is a registered step kind: ' + kind));
   assert.equal(STEPS['go-to'], undefined, 'the runner says goTo');
   assert.equal(STEPS.goTo.key, 'phrase:pasove');
   assert.equal(SA.vocab.get(STEPS.recover.key).en, 'Better tomorrow!');

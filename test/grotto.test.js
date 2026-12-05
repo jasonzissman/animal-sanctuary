@@ -228,7 +228,7 @@ test('the secret stickers stay hidden in the board until found, then show with t
   assert.ok(ids().includes('buscador-de-tesoros') && !ids().includes('dos-cofres'), 'one found, the second still secret');
 });
 
-test('the scientist whispers the riddle after 10 rescues, until both chests are open (no other hint anywhere)', () => {
+test('the treasure riddle line appears after 10 rescues, until both chests are open (no other hint anywhere)', () => {
   let rescues = 9;
   const k = SA.treasure.create({ save: memStore(), rescues: () => rescues, badges: { check: () => [] }, track() {} });
   assert.equal(k.riddle(), null);

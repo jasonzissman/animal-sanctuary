@@ -5,7 +5,7 @@
  *       tappable, silhouette, waiting, note, action, label, busy }
  *       done   -> glyph ✓, action 'restart', label "Otra vez ↻" (same rules as starting; if another mission runs the view asks first).
  *       active -> note "En curso"; action 'active': the row shows Continuar and Abandonar inline.
- *       next   -> action 'start', label "Empezar" (the scientist's intro, then ¡Vamos!). busy = another mission is running.
+ *       next   -> action 'start', label "¡Vamos!" (one tap starts it, AS-0714). busy = another mission is running.
  *       locked -> glyph 🔒, no icon and NO title text (es is ''), speak "Misión N": nothing is spoiled.
  *       waiting (AS-0371): a `night: true` mission that is open while opts.isNight === false (day): 🌙, tapping says ESPERA_NOCHE.
  *   SA.missionsBoard.restartPlan(list, id) -> 'start' | 'confirm' | 'none'   restarting a done row: 'confirm' when ANOTHER mission runs.
@@ -14,14 +14,14 @@
  *       maxH (half the screen, inside the station card's 90vh) the list scrolls inside the board (AS-0376, AS-0445).
  *   SA.missionsBoard.pointAndStartFirst() -> { ok, id?, reason? }   see below; the scientist's intro/celebration logic is SA.missionsDialogue.
  *       row.key (AS-0586) is the vocab 'phrase:' key of the spoken name (mission names have keys in game/data/vocab.js; a locked "Misión N" has phrase:mision-numero-N
- *       (AS-0612)). SA.missionsBoard.keyFor(es) maps CONTINUAR / CAMBIAR / ESPERA_NOCHE / Empezar / Otra vez ↻ / Próximamente the same way; the view
+ *       (AS-0612)). SA.missionsBoard.keyFor(es) maps CONTINUAR / CAMBIAR / ESPERA_NOCHE / ¡Vamos! / Otra vez ↻ / Próximamente the same way; the view
  *       speaks keys, not text. SA.missionsBoard.labels() lists those fixed labels (test/missions-board.test.js checks each has a key).
- *   SA.missionsBoard.EN_CURSO / CONTINUAR / ABANDONAR / EMPEZAR / OTRA_VEZ / CAMBIAR   the short Spanish phrases.
+ *   SA.missionsBoard.EN_CURSO / CONTINUAR / ABANDONAR / VAMOS / OTRA_VEZ / CAMBIAR   the short Spanish phrases.
  */
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var EN_CURSO = 'En curso', OTRA_VEZ = 'Otra vez ↻', EMPEZAR = 'Empezar';
+  var EN_CURSO = 'En curso', OTRA_VEZ = 'Otra vez ↻', VAMOS = '¡Vamos!';   // AS-0714: the next card's button is ¡Vamos! (one tap starts it)
 
   var STATE_OF = { done: 'done', available: 'next', active: 'active', locked: 'locked' };
   var GLYPH = { done: '✓', next: '⭐', active: '▶️', locked: '🔒' };
@@ -37,7 +37,7 @@
 
   // Every fixed Spanish string the board can speak or show as a label (AS-0612); a test checks each resolves to a vocab key.
   function labels() {
-    return ['Continuar', EMPEZAR, OTRA_VEZ, '¿Cambiar de misión?', 'Próximamente', 'Espera a la noche'];
+    return ['Continuar', VAMOS, OTRA_VEZ, '¿Cambiar de misión?', 'Próximamente', 'Espera a la noche'];
   }
 
   function cards(list, opts) {
@@ -57,7 +57,7 @@
         waiting: m.night === true && (state === 'next' || state === 'done') && !!opts && opts.isNight === false,
         note: state === 'active' ? EN_CURSO : '',
         action: state === 'done' ? 'restart' : state === 'next' ? 'start' : state === 'active' ? 'active' : null,
-        label: state === 'done' ? OTRA_VEZ : state === 'next' ? EMPEZAR : '',
+        label: state === 'done' ? OTRA_VEZ : state === 'next' ? VAMOS : '',
         busy: busy && state !== 'active'
       };
     });
@@ -86,11 +86,11 @@
   }
 
   // The hook the intro conversation (AS-0142) ends with: open the station on the Misiones board, point at the next row (mission 1 on
-  // a fresh save) and run the scientist's intro for it, whose "¡Vamos!" starts it. Returns { ok, id?, reason? }. The board view
+  // a fresh save); its "¡Vamos!" starts it in one tap. Returns { ok, id?, reason? }. The board view
   // (ui/missions-board-view.js) replaces this no-op once it is mounted; without a DOM it stays { ok: false, reason: 'no-board' }.
   function pointAndStartFirst() { return { ok: false, reason: 'no-board' }; }
 
   SA.missionsBoard = { cards: cards, keyFor: keyFor, labels: labels, restartPlan: restartPlan, layout: layout, pointAndStartFirst: pointAndStartFirst, EN_CURSO: EN_CURSO,
-    CONTINUAR: 'Continuar', ABANDONAR: 'Abandonar', EMPEZAR: EMPEZAR, OTRA_VEZ: OTRA_VEZ, CAMBIAR: '¿Cambiar de misión?',
+    CONTINUAR: 'Continuar', ABANDONAR: 'Abandonar', VAMOS: VAMOS, OTRA_VEZ: OTRA_VEZ, CAMBIAR: '¿Cambiar de misión?',
     PROXIMAMENTE: 'Próximamente', ESPERA_NOCHE: 'Espera a la noche', ESPERA_NOCHE_EN: 'Wait for night' };
 })(typeof window !== 'undefined' ? window : globalThis);

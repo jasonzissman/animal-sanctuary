@@ -1,11 +1,13 @@
-/* SA.missionsBoardView.create(doc, o) -> { render(), element }: the Misiones board inside the station menu (DOM only).
+/* SA.missionsBoardView.create(doc, o) -> { render(), element }: the Misiones list inside the station menu card (DOM only; AS-0714).
  *   o.body        the station menu's room (SA.stationMenuView.create(...).body). No-op without it or a DOM.
  *   o.onClose()   closes the menu (default: SA.station.close). Called after a mission starts and on Continuar.
- * Logic: SA.missions (state, start, abandon) and SA.missionsBoard (row mapping, restart plan, layout). ONE list (AS-0445), one row per
- * mission in order, each with its number, icon and title: done = green ✓ + "Otra vez ↻" (restarts it; asks first when another mission is
- * running), running = highlighted, "En curso" with Continuar / Abandonar inline, next = "Empezar" (the scientist's intro, then ¡Vamos!),
- * locked = dimmed 🔒 with no title; once every mission is done, a trailing locked "Próximamente" card (no button, no tap action, AS-0265). Every row speaks its name (SA.audio.say: speechSynthesis / text fallback). Re-rendered each time
- * SA.station opens; the list is the only part that scrolls, inside the station card (AS-0376), at any screen size.
+ * Logic: SA.missions (state, start, abandon) and SA.missionsBoard (row mapping, restart plan, layout). ONE simple list, one card per mission:
+ * number, state glyph, icon and short Spanish title. Tapping or focusing a card speaks its title (SA.audio.say with the vocab key).
+ * done = green ✓ + "Otra vez ↻" (restarts it; asks first when another mission runs), next = "¡Vamos!" (ONE tap starts it and closes the card),
+ * running = highlighted, "En curso" with Continuar / Abandonar, locked = dimmed 🔒 with no title; once every mission is done, a trailing locked
+ * "Próximamente" card (AS-0265). The ONLY close control is the station card's corner ✕ (ui/station-menu-view.js; plus Escape and a tap
+ * outside): no second ✕, no scientist emoji, no separate 🔊 button, no intro card. Re-rendered each time SA.station opens; the list is the
+ * only part that scrolls, inside the station card (AS-0376), at any screen size.
  */
 (function (root) {
   'use strict';
@@ -46,14 +48,11 @@
 
     var D = SA.missionsDialogue;
     var strip = el('div', 'display:none;');      // the scientist's celebration (board mode only)
-    var talkBox = el('div', 'display:none;');    // the scientist's intro lines (instead of the grid: one panel at a time)
     var confirmBox = el('div', 'display:none;'); // "¿Cambiar de misión?": asked before restarting a done mission while another one runs
     var grid = el('div', '');                    // the list of rows: the only part that scrolls
     o.body.appendChild(strip);
-    o.body.appendChild(talkBox);
     o.body.appendChild(confirmBox);
     o.body.appendChild(grid);
-    var talk = null;       // SA.missionsDialogue state while the intro plays, else null
     var ask = null;        // the done mission id waiting for the switch confirm, else null
     var pointId = null;    // the newly unlocked card the scientist points at (until the station opens again)
     var party = null;      // the celebration being shown
@@ -63,18 +62,16 @@
 
     function startNow(id) {
       var r = SA.missions.start(id);
-      talk = null;   // the start card is done either way: a later E / Enter in the world must never reach it
       if (r && r.ok) closeMenu(); else render();   // busy (another one is running): just refresh, nothing breaks
     }
 
     function nightNow() { try { return SA.daynight && SA.daynight.instance ? !!SA.daynight.instance().isNight() : true; } catch (e) { return true; } }
 
-    // The row's button: Empezar (the scientist's intro, then ¡Vamos!) or Otra vez ↻ (restart; asks first if another mission runs).
+    // The row's button: ¡Vamos! (starts the next mission at once) or Otra vez ↻ (restart; asks first if another mission runs).
     function tapAction(c) {
       if (c.waiting) { say(SA.missionsBoard.keyFor(SA.missionsBoard.ESPERA_NOCHE)); return; }   // AS-0371: gentle, no punishment: just a spoken hint, the row stays
       if (c.action === 'start') {
-        if (D && !SA.missions.active()) { beginTalk(c.id); return; }
-        say(c.key);
+        if (c.busy) say(c.key); else say(SA.missionsBoard.keyFor(SA.missionsBoard.VAMOS));
         if (!SA.missions.active()) startNow(c.id);                      // (busy: the running row's buttons come first, nothing breaks)
         return;
       }
@@ -96,15 +93,6 @@
       if (r && !r.ok && r.reason === 'busy') { SA.missions.abandon(); freeSmall(); r = SA.missions.start(id); }
       if (r && r.ok) closeMenu(); else render();
     }
-
-    function beginTalk(id) {
-      var row = SA.missions.list().filter(function (m) { return m.id === id; })[0];
-      talk = D && row ? D.begin(row) : null;
-      if (!talk) { startNow(id); return; }
-      render();
-      sayLine();
-    }
-    function sayLine() { var v = D.view(talk); if (v) say(v.key); }   // the vocab key (AS-0496): the recorded clip, else the text
 
     function button(text, fn) {
       var b = el('button', BTN + 'box-sizing:border-box;flex:1 1 auto;min-width:0;max-width:100%;overflow-wrap:anywhere;', text);
@@ -139,14 +127,25 @@
         // below its text width and wrap the text, so nothing is ever clipped by the list's overflow-x:hidden.
         var acts = el('span', 'display:flex;flex-wrap:wrap;gap:8px;flex:1 1 auto;min-width:0;max-width:100%;box-sizing:border-box;');
         acts.appendChild(button('▶️ ' + SA.missionsBoard.CONTINUAR, function () { say(SA.missionsBoard.keyFor(SA.missionsBoard.CONTINUAR)); closeMenu(); }));
-        acts.appendChild(button('✖️ ' + SA.missionsBoard.ABANDONAR, function () { SA.missions.abandon(); freeSmall(); render(); }));
+        acts.appendChild(button('↩️ ' + SA.missionsBoard.ABANDONAR, function () { SA.missions.abandon(); freeSmall(); render(); }));
         node.appendChild(acts);
       } else if (c.action) {
         var b = button(c.waiting ? '🌙' : c.action === 'start' ? '⭐ ' + c.label : c.label, function () { tapAction(c); });
         if (c.busy) b.style.cssText += 'opacity:.55;';   // another mission is running: the button only says the name
         node.appendChild(b);
       }
-      node.addEventListener('click', function () { say(c.key); });
+      // AS-0714: tapping or focusing (Tab) a card speaks its title; a mouse click focuses then clicks, so the same key never repeats within 400 ms
+      var lastAt = 0;
+      function speakCard() {
+        var now = Date.now();
+        if (now - lastAt < 400) return;
+        lastAt = now;
+        say(c.key);
+      }
+      node.setAttribute('tabindex', '0');
+      node.setAttribute('role', 'listitem');
+      node.addEventListener('click', speakCard);
+      node.addEventListener('focus', speakCard);
       return node;
     }
 
@@ -161,7 +160,7 @@
       return node;
     }
 
-    // "¿Cambiar de misión?": one short question, two big buttons (✕ keeps the running one; ✔ switches). Never punishing.
+    // "¿Cambiar de misión?": one short question, two big buttons (✋ No keeps the running one; ✔ switches). Never punishing.
     function renderConfirm() {
       var row = SA.missions.list().filter(function (m) { return m.id === ask; })[0];
       clear(confirmBox);
@@ -169,44 +168,12 @@
       confirmBox.appendChild(el('div', 'font-size:3rem;line-height:1;', '🔄 ' + (row ? row.icon : '')));
       confirmBox.appendChild(el('div', 'text-align:center;overflow-wrap:anywhere;', SA.missionsBoard.CAMBIAR));
       var acts = el('div', 'display:flex;flex-wrap:wrap;gap:12px;justify-content:center;');
-      acts.appendChild(button('✕', function () { ask = null; render(); }));
+      acts.appendChild(button('✋ No', function () { ask = null; render(); }));
       acts.appendChild(button('✔️ Sí', confirmSwitch));
       confirmBox.appendChild(acts);
     }
 
-    // The scientist's intro: ONE picture card (mission icon, title, one short line) and one big button: ¡Vamos! starts at once.
-    // 🔊 replays the line; ✕ goes back to the board. Enter / E press the button too (capture phase, only while the card shows).
-    function renderTalk() {
-      var v = D.view(talk);
-      clear(talkBox);
-      talkBox.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:.5em;padding:6px;max-width:100%;';
-      talkBox.appendChild(el('div', 'font-size:2.4rem;line-height:1;', '🧑‍🔬'));
-      var pic = el('div', 'display:flex;flex-direction:column;align-items:center;gap:.2em;padding:.5em 1em;background:#fff;' +
-        'border:.12em solid #24543a;border-radius:.8em;min-width:min(60vw,260px);max-width:100%;text-align:center;');
-      pic.appendChild(el('div', 'font-size:4.5rem;line-height:1;', v.icon || v.line.icon));
-      pic.appendChild(el('div', 'font-size:1.1rem;overflow-wrap:anywhere;', v.title));
-      pic.appendChild(el('div', 'font-size:1.6rem;overflow-wrap:anywhere;', v.line.es));
-      if (v.line.en && english()) pic.appendChild(el('div', 'font-size:.9rem;font-weight:400;', v.line.en));
-      talkBox.appendChild(pic);
-      var row = el('div', 'display:flex;flex-wrap:wrap;gap:12px;justify-content:center;');
-      row.appendChild(button('🔊 Otra vez', sayLine));
-      row.appendChild(button('✕', function () { talk = null; render(); }));
-      row.appendChild(button('▶️ ' + v.label, startTalk));
-      talkBox.appendChild(row);
-    }
-    function startTalk() { if (!talk) return; var id = talk.id; say(D.keyFor(D.VAMOS)); startNow(id); }
-
-    if (doc.addEventListener) {
-      doc.addEventListener('keydown', function (e) {
-        if (!talk || !e || (e.key !== 'Enter' && e.key !== 'e' && e.key !== 'E')) return;
-        if (SA.station && SA.station.isOpen && !SA.station.isOpen()) { talk = null; return; }   // card not on screen: leave the key to the world
-        if (e.preventDefault) e.preventDefault();
-        if (e.stopPropagation) e.stopPropagation();
-        startTalk();
-      }, true);
-    }
-
-    // The celebration: once after a mission is finished, the scientist cheers (SFX + short phrase) and points at the new card.
+    // The celebration: once after a mission is finished, a cheer (SFX + short phrase) and the new card is highlighted.
     function showParty(p) {
       party = p;
       pointId = p.unlockedId;
@@ -221,29 +188,19 @@
       if (!party) { strip.style.cssText = 'display:none;'; return; }
       strip.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:.4em;padding:.3em .6em;margin-bottom:6px;' +
         'background:#d9f5c9;border:.12em solid #2f9e44;border-radius:.8em;font:700 1.3rem system-ui,sans-serif;';
-      strip.appendChild(el('span', 'font-size:2rem;', '🧑‍🔬'));
       strip.appendChild(el('span', 'font-size:2rem;', '🎉'));
       strip.appendChild(el('span', '', party.lines.join(' ')));
     }
 
     function render(celebrate) {
       if (celebrate) {
-        talk = null; party = null; pointId = null;
+        party = null; pointId = null;
         var p = D && D.celebration();
         if (p) showParty(p);
       }
       clear(grid);
       renderStrip();
-      if (talk) ask = null;
       if (ask && !SA.missions.active()) ask = null;   // nothing runs any more: no need to ask
-      if (talk) {
-        strip.style.cssText = 'display:none;';
-        grid.style.cssText = 'display:none;';
-        confirmBox.style.cssText = 'display:none;';
-        renderTalk();
-        return;
-      }
-      talkBox.style.cssText = 'display:none;';
       if (ask) {
         strip.style.cssText = 'display:none;';
         grid.style.cssText = 'display:none;';
@@ -262,28 +219,28 @@
       if (soon) grid.appendChild(soonEl(L));
     }
 
-    // Hook for the intro conversation (AS-0142): open the board, point at the next row and run its intro card; ¡Vamos! starts it.
+    // Hook for the intro conversation (AS-0142): open the list and point at the next card (👇); its ¡Vamos! starts it in one tap.
     SA.missionsBoard.pointAndStartFirst = function () {
       if (SA.missions.active()) return { ok: false, reason: 'busy' };
       var next = SA.missions.next();
       if (!next) return { ok: false, reason: 'none' };
       if (SA.station && SA.station.open) SA.station.open('intro');
       pointId = next.id;
-      beginTalk(next.id);
+      render();
       return { ok: true, id: next.id };
     };
 
     render(false);
     if (SA.station && SA.station.onOpen) SA.station.onOpen(function (source) {
       if (source === 'badges') {   // the Insignias card (ui/badges-board-view.js, AS-0239) owns the room: hide this one, keep any celebration for next time
-        talk = null; ask = null; strip.style.cssText = 'display:none;'; talkBox.style.cssText = 'display:none;'; grid.style.cssText = 'display:none;'; confirmBox.style.cssText = 'display:none;';
+        ask = null; strip.style.cssText = 'display:none;'; grid.style.cssText = 'display:none;'; confirmBox.style.cssText = 'display:none;';
         return;
       }
       if (o.setTitle) o.setTitle('Misiones');   // the small title on the ✕ row (AS-0444)
       ask = null;
       render(true);
     });
-    if (SA.station && SA.station.onClose) SA.station.onClose(function () { talk = null; ask = null; });   // closing the station (Esc, ✕, start) drops the start card
+    if (SA.station && SA.station.onClose) SA.station.onClose(function () { ask = null; });   // closing the station (Esc, ✕, tap outside, start) drops a pending question
     return { render: function () { render(false); }, element: grid, confirm: confirmBox };
   }
 

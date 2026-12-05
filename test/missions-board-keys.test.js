@@ -31,11 +31,11 @@ test('CONTINUAR, CAMBIAR and ESPERA_NOCHE have vocab keys; unknown text and a lo
 });
 
 // AS-0612: every label the board can speak resolves to an existing vocab key.
-test('every board label has a vocab key: locked Misión N, Empezar, Otra vez ↻, Próximamente and the rest', () => {
+test('every board label has a vocab key: locked Misión N, ¡Vamos!, Otra vez ↻, Próximamente and the rest', () => {
   const SA = loadGame(FILES);
   const B = SA.missionsBoard;
   const labels = B.labels();
-  for (const t of ['Empezar', 'Otra vez ↻', 'Próximamente']) assert.ok(labels.includes(t), t + ' is a board label');
+  for (const t of ['¡Vamos!', 'Otra vez ↻', 'Próximamente']) assert.ok(labels.includes(t), t + ' is a board label');
   for (const t of labels) {
     const k = B.keyFor(t);
     assert.match(k, /^phrase:/, 'no vocab key for board label: ' + t);

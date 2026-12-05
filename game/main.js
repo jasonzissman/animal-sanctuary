@@ -186,7 +186,7 @@
     // spoken Spanish phrase (SA.guide). It yields to a running mission, an open card and the care task itself.
     var guide = null, guideRes = null, guideSay = false, guideNeeds = [], pathView = null, pathClock = 0;
     try { if (SA.guide) guide = SA.guide.create(); } catch (e) { report('guide.start', e); }
-    // AS-0684: on a fresh save, pulsing ground arrows lead from the kid to the Misiones board (or the animal in need) until a mission starts.
+    // AS-0684: on a fresh save, pulsing ground arrows lead from the kid to the scientist (or the animal in need) until a mission starts.
     try { if (SA.render && SA.render.createGuidePath && root.THREE) pathView = SA.render.createGuidePath(root.THREE, { scene: stage.scene }); } catch (e) { report('guidePath.start', e); }
     function updateGuide(dt) {
       var list = ctl && ctl.encounterNeeds ? ctl.encounterNeeds() : [], n = 0;
@@ -197,9 +197,9 @@
       guideNeeds.length = n;
       var sv = SA.save.get(), busy = !!(SA.missions && SA.missions.active && SA.missions.active()) || SA.picking.isPaused() || !!(SA.station && SA.station.isOpen && SA.station.isOpen());
       var finished = ((sv.rounds && sv.rounds.completed) || 0) + ((sv.missions && sv.missions.completions) || 0);
-      var boardOn = !!(SA.boardCue && SA.boardCue.active());
+      var boardOn = !!(SA.missionCue && SA.missionCue.active());
       guideRes = guide.update(dt, { player: stage.rig.getPlayer(), needs: guideNeeds, busy: busy, board: boardOn, done: finished,
-        fresh: finished === 0, boardTarget: boardOn ? SA.boardCue.target() : null, said: null });
+        fresh: finished === 0, boardTarget: boardOn ? SA.missionCue.target() : null, said: null });
       if (pathView) { try { pathView.update(guideRes.path ?SA.guide.path(stage.rig.getPlayer(), guideRes.path, pathClock += dt) : []); } catch (e) { pathView = null; report('guidePath.update', e); } }
       if (guideRes.speak) guideSay = true;
       if (guideSay && guideRes.active && !(SA.audio && SA.audio.speaking && SA.audio.speaking())) {      // wait for a spoken line to end

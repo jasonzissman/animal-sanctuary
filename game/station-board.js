@@ -1,11 +1,10 @@
-/* SA.station missions-board target and menu hook (pure, no THREE or DOM; node:vm tested). Extends SA.station (game/station.js).
- * The "Lista de misiones" board inside the research station (layout().board, AS-0210) is the "Use" target that opens the missions
- * (AS-0211): SA.spaceTarget kind 'board', outlined like every other target. E / Enter (SA.spaceUse) or a tap on the board calls
- * SA.station.open(); ui/missions-board-view.js (and the customizer) attach to that hook, so nothing here knows what the menu shows.
+/* SA.station board targets and menu hook (pure, no THREE or DOM; node:vm tested). Extends SA.station (game/station.js).
+ * Each board inside the research station is a "Use" target: SA.spaceTarget kind 'board', outlined like every other target. E / Enter
+ * (SA.spaceUse) or a tap on it calls SA.station.open(source) or the board's own view. The missions list is NOT a board any more
+ * (AS-0716): the scientist opens it (SA.npc.talk, ui/missions-board-view.js attaches to the open() hook).
  * The door frame is NOT a target: walking through the doorway just enters.
  *
- *   SA.station.boardTarget()           -> { id: 'station-board', kind: 'board', x, y, z, reach } (the board's centre; one stable object)
- *   SA.station.badgesTarget()          -> { id: 'station-badges', kind: 'board', source: 'badges', x, y, z, reach }: the "Insignias" board
+ *   SA.station.badgesTarget()         -> { id: 'station-badges', kind: 'board', source: 'badges', x, y, z, reach }: the "Insignias" board
  *                                         on the front wall (AS-0239). Same Use pattern; it opens the card with source 'badges'
  *   SA.station.bedTarget()             -> { id: 'station-bed', kind: 'board', source: 'bed', x, y, z, reach }: the bed (AS-0170); it sleeps, it opens no card
  *   SA.station.armarioTarget()         -> { id: 'station-armario', kind: 'board', source: 'armario', x, y, z, reach }: the wardrobe cabinet (AS-0431).
@@ -22,8 +21,8 @@
  *   SA.station.amigosTarget()        -> { id: 'station-amigos', kind: 'board', source: 'amigos', x, y, z, reach }: the "Mis amigos 🐾" board on the 'amigos' wall
  *                                         spot (AS-0468, SA.station.amigosSpot()). It opens the friends board (SA.friendsBoardView), not the station card
  *   SA.station.photoBoardTarget()      -> { id: 'station-photoboard', kind: 'board', source: 'fotosboard', ... }: the photo-proof board (AS-0564); Use opens a card's picture big
- *   SA.station.boardTargets()        -> [boardTarget(), badgesTarget(), bedTarget(), armarioTarget(), fotosTarget(), vistosTarget(), amigosTarget(), grownupTarget()] (the list SA.spaceUse feeds the chooser; stable array, nothing allocated)
- *   SA.station.canTapBoard(player, target?) -> true when a tap on a board (default: the missions one) may open it (within TAP_REACH of it)
+ *   SA.station.boardTargets()        -> [badgesTarget(), bedTarget(), armarioTarget(), fotosTarget(), vistosTarget(), amigosTarget(), grownupTarget(), photoBoardTarget()] (the list SA.spaceUse feeds the chooser; stable array, nothing allocated)
+ *   SA.station.canTapBoard(player, target) -> true when a tap on that board may open it (within TAP_REACH of it); false without a target
  *   SA.station.openSource()            -> the source the card was opened with ('board' | 'tap' | 'badges' | ...), null while closed
  *   SA.station.open(source?)           -> true when it newly opened, false when it already was open. Fires onOpen listeners and
  *                                         SAT.track('station.open', { source: 'board' | 'tap' | ... }) once per opening
@@ -40,15 +39,8 @@
 
   var BOARD_REACH = 3.0;  // the board is the Use target when the player is this close to it (SA.spaceTarget.BOARD_REACH)
   var TAP_REACH = 8;      // a tap on the board opens it from this far (generous: little hands, small screens; the room is ~11 deep, ~14 wide)
-  var board = null, badges = null, bed = null, armario = null, fotos = null, vistos = null, grownup = null, amigos = null, photoB = null, list = null, opened = false, openSource = null, openers = [], closers = [];
+  var badges = null, bed = null, armario = null, fotos = null, vistos = null, grownup = null, amigos = null, photoB = null, list = null, opened = false, openSource = null, openers = [], closers = [];
 
-  function boardTarget() {
-    if (!board) {
-      var B = SA.station.layout().board;
-      board = { id: 'station-board', kind: 'board', x: B.x, y: B.y, z: B.z, reach: BOARD_REACH };
-    }
-    return board;
-  }
   function badgesTarget() {
     if (!badges) {
       var K = SA.station.layout().badgesBoard;
@@ -116,11 +108,13 @@
     }
     return photoB;
   }
-  function boardTargets() { return list || (list = [boardTarget(), badgesTarget(), bedTarget(), armarioTarget(), fotosTarget(), vistosTarget(), amigosTarget(), grownupTarget(), photoBoardTarget()].filter(Boolean)); }
+  function boardTargets() { return list || (list = [badgesTarget(), bedTarget(), armarioTarget(), fotosTarget(), vistosTarget(), amigosTarget(), grownupTarget(), photoBoardTarget()].filter(Boolean)); }
 
   function canTapBoard(p, target) {
     if (!p || typeof p.x !== 'number' || typeof p.z !== 'number' || !isFinite(p.x) || !isFinite(p.z)) return false;
-    var b = target || boardTarget(), dx = p.x - b.x, dz = p.z - b.z;
+    var b = target;
+    if (!b || !isFinite(b.x) || !isFinite(b.z)) return false;
+    var dx = p.x - b.x, dz = p.z - b.z;
     return dx * dx + dz * dz <= TAP_REACH * TAP_REACH;
   }
 
@@ -148,7 +142,6 @@
   }
   function toggle(source) { if (opened) close(); else open(source); return opened; }
 
-  SA.station.boardTarget = boardTarget;
   SA.station.badgesTarget = badgesTarget;
   SA.station.bedTarget = bedTarget;
   SA.station.armarioTarget = armarioTarget;

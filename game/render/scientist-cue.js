@@ -1,5 +1,5 @@
 /* SA.render.createScientistCue(THREE, parent) -> { sprite, update() } (AS-0715): a small bold yellow "!" that bobs over the scientist's head
- * while SA.boardCue.scientistMark().show is true (a mission is waiting). No text: just the mark. Thin view; the rule is in game/board-cue.js.
+ * while SA.missionCue.scientistMark().show is true (a mission is waiting). No text: just the mark. Thin view; the rule is in game/mission-cue.js.
  * parent = her avatar group (so it follows her). Without a canvas it builds nothing (sprite stays null). */
 (function (root) {
   'use strict';
@@ -26,7 +26,7 @@
       parent.add(sprite);
     }
     function update() {
-      var m = SA.boardCue && SA.boardCue.scientistMark ? SA.boardCue.scientistMark() : { show: false, lift: 0 };
+      var m = SA.missionCue && SA.missionCue.scientistMark ? SA.missionCue.scientistMark() : { show: false, lift: 0 };
       if (m.show) build();
       if (!sprite) return;
       sprite.visible = !!m.show;

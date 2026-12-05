@@ -7,9 +7,9 @@ import { loadGame } from './helpers/vm.js';
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/save.js',
   'game/map.js', 'game/peaks.js', 'game/station.js', 'game/station-board.js', 'game/npc.js', 'game/player.js', 'game/photo.js', 'game/data/step-kinds.js',
   'game/mission-run.js', 'game/data/missions.js', 'game/missions.js', 'game/camera.js', 'game/hud.js', 'game/hint-pointer.js', 'game/mission-spawn.js',
-  'game/mission-runtime.js', 'game/compass.js', 'game/board-cue.js', 'game/render/scientist-cue.js'];
+  'game/mission-runtime.js', 'game/compass.js', 'game/mission-cue.js', 'game/render/scientist-cue.js'];
 const load = () => { const SA = loadGame(FILES); SA.save.reset(); return SA; };
-const stubs = (act, next, open = false) => ({ missions: { active: () => act, next: () => next }, station: { layout: () => ({ board: { x: 3, z: 10, facing: { x: 0, z: -1 } } }), isOpen: () => open } });
+const stubs = (act, next, open = false) => ({ missions: { active: () => act, next: () => next }, station: { isOpen: () => open } });
 
 test('no greeting module, view, script tag or manifest entry is left', () => {
   const manifest = fs.readFileSync('game/manifest.js', 'utf8'), html = fs.readFileSync('index.html', 'utf8'), main = fs.readFileSync('game/main.js', 'utf8');
@@ -19,6 +19,17 @@ test('no greeting module, view, script tag or manifest entry is left', () => {
   const SA = load();
   assert.equal(SA.greeting, undefined);
   assert.equal(SA.greetingView, undefined);
+});
+
+test('AS-0716: board-cue and the station mission board are gone (no module, script tag, manifest entry, target or layout box)', () => {
+  const manifest = fs.readFileSync('game/manifest.js', 'utf8'), html = fs.readFileSync('index.html', 'utf8');
+  assert.ok(!fs.existsSync('game/board-cue.js'));
+  for (const text of [manifest, html]) assert.ok(!/board-cue/.test(text), 'board-cue is not loaded');
+  const SA = load();
+  assert.equal(SA.boardCue, undefined);
+  assert.equal(SA.station.boardTarget, undefined);
+  assert.equal(SA.station.layout().board, undefined);
+  assert.ok(SA.station.boardTargets().every((t) => t.id !== 'station-board'));
 });
 
 test('the scientist waits in front of the station (outside the front wall, beside the door) on a new game and on load', () => {
@@ -33,7 +44,7 @@ test('the scientist waits in front of the station (outside the front wall, besid
 });
 
 test('scientistMark: a "!" only while a mission is waiting, bobbing, never text', () => {
-  const SA = load(), C = SA.boardCue;
+  const SA = load(), C = SA.missionCue;
   const on = C.scientistMark({ ...stubs(null, { id: 'm1' }), now: 1000 });
   assert.equal(on.show, true);
   assert.equal(on.icon, '!');
@@ -47,9 +58,9 @@ test('scientistMark: a "!" only while a mission is waiting, bobbing, never text'
 
 test('the real first mission waiting shows the cue; starting it hides it', () => {
   const SA = load();
-  assert.equal(SA.boardCue.scientistMark().show, true);
+  assert.equal(SA.missionCue.scientistMark().show, true);
   assert.ok(SA.missions.start(SA.missions.next().id));
-  assert.equal(SA.boardCue.scientistMark().show, false);
+  assert.equal(SA.missionCue.scientistMark().show, false);
 });
 
 test('scientist cue view: builds a sprite only when shown, then shows/hides it', () => {

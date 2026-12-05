@@ -96,9 +96,6 @@
     vistos: { titles: { es: 'Animales vistos', en: 'Seen animals' }, px: 0.036, icon: { w: 0.5, h: 0.45, band: 'footer' }, previews: { count: 8, cols: 4, cellW: 0.5, cellH: 0.45, gap: 0.04 }, counts: { w: 0.9, h: 0.4 } },
     // AS-0521 (slice 4 of AS-0517): the rest of the station's wall items. `host` is the size (w x h, metres) of the thing the sheet hangs on or in
     // (a SA.station.layout() board's panel, or a poster/amigos spot), and `old` the size it had before (the tests check ~1.5-2x and that the sheet fits).
-    // Lista de misiones: two title lines and a doodle band (scribbles, star, tick, ring, paw), inside the 4.8 x 2.9 board (a 0.1 frame all round).
-    misiones: { lines: { es: ['Lista de', 'misiones'], en: ['Mission', 'list'] }, titles: { es: 'Lista de misiones', en: 'Mission list' }, px: 0.1, icon: { w: 3.2, h: 0.9, band: 'top' },
-      host: { w: 4.6, h: 2.7 }, old: { w: 3.2, h: 1.8 } },
     // Insignias: one title line and the three medals + star, inside the 2.4 x 2.2 board.
     insignias: { titles: { es: 'Insignias', en: 'Badges' }, px: 0.05, margin: 0.14, gap: 0.1, icon: { w: 1.5, h: 1.1, band: 'top' }, host: { w: 2.2, h: 2.0 }, old: { w: 1.6, h: 1.4 } },
     // Photo board: the title between two page arrows, then the 4 x 2 grid of cards, inside the 5.4 x 3.4 board.

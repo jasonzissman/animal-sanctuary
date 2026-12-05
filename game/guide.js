@@ -1,7 +1,7 @@
 /* SA.guide (AS-0661): the gentle "what do I do next?" guide for a new session (pure, no THREE, no DOM; unit-tested in node:vm).
  * For the first minute of a session, and for a short while after each finished task, it picks the NEAREST animal that needs help as a
  * target for the HUD compass arrow (role 'help', a 🐾 badge on the arrow) and says one short Spanish phrase with its voice clip, once.
- * With no open need in range it offers nothing, so the arrow falls back to the Misiones board cue (SA.boardCue) as before. No timers
+ * With no open need in range it offers nothing, so the arrow falls back to the scientist cue (SA.missionCue) as before. No timers
  * that fail anything, no punishment, no text beyond the one phrase (the view toasts it and speaks it).
  *
  *   var g = SA.guide.create({ track? })
@@ -13,12 +13,12 @@
  *       target { x, z, role: 'help', id: 'need:<instance>', animalId } | null; it keeps the same animal until another is clearly nearer.
  *       speak  true on the frame the guide points at a new animal (at most once per SPEAK_GAP_S): say `key` and show `es`.
  *   SA.guide.KEY 'phrase:ayudaanimales' ("¡Ayuda a los animales!", 4 words, has a voice clip); SA.guide.ICON '🐾'
- * AS-0675: with no open need in range but `input.board` true (SA.boardCue.active(): no mission running and one left to start), the guide
+ * AS-0675: with no open need in range but `input.board` true (SA.missionCue.active(): no mission running and one left to start), the guide
  * still speaks, once per window, BOARD_KEY "Elige una misión en la estación" (5 words, has a clip) and returns { active, board: true, target: null }:
- * the compass arrow already points at the Misiones board (SA.boardCue), so the next round is offered at once after a round, with no menu.
+ * the compass arrow already points at the scientist (SA.missionCue), so the next round is offered at once after a round, with no menu.
  * AS-0684 (first-play goal): input.fresh (nothing finished yet, no mission started) keeps the board guide on past FIRST_S until a mission
  * starts (busy / board false), prefers the board over far animals once the window is over, and sets out.fresh + out.path ({ x, z, role }:
- * the animal or input.boardTarget) so the view draws pulsing ground arrows (SA.guide.path) and a bigger compass arrow. input.said = the
+ * the animal or input.boardTarget = the scientist's post) so the view draws pulsing ground arrows (SA.guide.path) and a bigger compass arrow. input.said = the
  * vocab key the start card just spoke: the first board phrase is then not spoken twice.
  * SA.guide.path(player, target, t) -> [{ x, z, yaw, alpha, scale }]: ground arrow markers every STEP m from the player toward the target,
  * a light wave running along them; none within NEAR_STOP m of it (the board's own glow takes over there).
@@ -98,7 +98,7 @@
           if (!(input && input.board)) { if (boardSaid) boardSaid = false; return out; }
           out.active = true; out.board = true; out.key = BOARD_KEY; out.es = boardPhrase();
           var bt = input.boardTarget;
-          if (fresh) { out.fresh = true; out.path = bt && finite(bt.x) && finite(bt.z) ? { x: bt.x, z: bt.z, role: 'board' } : null; }
+          if (fresh) { out.fresh = true; out.path = bt && finite(bt.x) && finite(bt.z) ? { x: bt.x, z: bt.z, role: 'scientist' } : null; }
           if (!boardSaid) {                                // once per window: the first minute, and again after each finished round
             boardSaid = true; pointedId = null;
             if (kind === 'first' && input.said === BOARD_KEY) spokenAt = clock;   // the start card just said it: not twice

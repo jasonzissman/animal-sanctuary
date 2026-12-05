@@ -140,12 +140,6 @@
     icon.position.set(s.x + bw / 2 - 0.4, s.y, s.z - 0.12);
     g.add(word.group, icon);
 
-    // The "Lista de misiones" board on the inside of the back wall, facing the doorway (AS-0210).
-    if (SA.render.createStationBoard && L.board) {
-      var board = SA.render.createStationBoard(THREE);
-      g.add(board.group);
-      g.userData.board = board;
-    }
     // The "Insignias" board on the front wall, left of the doorway, facing into the room (AS-0239).
     if (SA.render.createStationBoard && L.badgesBoard) {
       var badges = SA.render.createStationBoard(THREE, { key: 'badgesBoard', badges: true, id: 'station-badges' });
@@ -242,7 +236,7 @@
       var hide = !!SA.wallFade.hideInside && SA.wallFade.hideInside(player, eye, L);   // AS-0688: camera inside the walls, avatar outside: boards would block
       if (hide !== fade.hidden) {
         fade.hidden = hide;
-        ['board', 'badgesBoard', 'armario', 'fotosPoster', 'vistosPoster', 'grownupPoster', 'amigosBoard', 'photoBoard'].forEach(function (key) {
+        ['badgesBoard', 'armario', 'fotosPoster', 'vistosPoster', 'grownupPoster', 'amigosBoard', 'photoBoard'].forEach(function (key) {
           var part = g.userData[key];
           if (part && part.group) part.group.visible = !hide;
         });

@@ -91,7 +91,7 @@ test('the station layout has a photo board on the inside of the west wall, solid
   const bx = { x0: B.x - B.depth / 2, x1: B.x + B.depth / 2, z0: B.z - B.width / 2, z1: B.z + B.width / 2 };
   const flat = (o) => ({ x0: o.x - o.width / 2, x1: o.x + o.width / 2, z0: o.z - o.depth / 2, z1: o.z + o.depth / 2 });
   const over = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0;
-  assert.ok(!over(bx, flat(L.badgesBoard)) && !over(bx, flat(L.board)));
+  assert.ok(!over(bx, flat(L.badgesBoard)));
   assert.ok(SA.station.collisionBoxes().some((c) => Math.abs(c.x0 - bx.x0) < 1e-9 && Math.abs(c.z1 - bx.z1) < 1e-9), 'solid');
 });
 

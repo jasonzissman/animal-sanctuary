@@ -9,7 +9,7 @@ const S = SA.station, L = S.layout();
 function bounds() {   // every wall-mounted thing as { id, x0..z1 }
   const out = [], t = L.wallT / 2;
   const slab = (id, o) => out.push({ id, x0: o.x - o.width / 2, x1: o.x + o.width / 2, y0: o.y - o.height / 2, y1: o.y + o.height / 2, z0: o.z - o.depth / 2, z1: o.z + o.depth / 2 });
-  for (const k of ['board', 'badgesBoard']) slab(k, L[k]);
+  slab('badgesBoard', L.badgesBoard);
   const P = L.photoBoard;
   out.push({ id: 'photoBoard', x0: P.x - P.depth / 2, x1: P.x + P.depth / 2, y0: P.y - P.height / 2, y1: P.y + P.height / 2, z0: P.z - P.width / 2, z1: P.z + P.width / 2 });
   for (const s of S.spots()) {

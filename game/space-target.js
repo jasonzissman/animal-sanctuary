@@ -5,7 +5,7 @@
  *     part     the AS-0081 aim target (an in-reach body part hit, or null/undefined)
  *     trees    [{ x, z, ... }]: climbable when within SA.climb.RANGE and the player is not already up a tree
  *     pickups  [{ x, z, ... }]: finds already in collect reach (SA.pickups world.reachable(player, SPACE_RADIUS, out))
- *     boards   [{ x, z, reach? }]: the "Lista de misiones" board inside the station (AS-0211); in reach within `reach` (default BOARD_REACH).
+ *     boards   [{ x, z, reach? }]: a board inside the station (AS-0211: Insignias, posters, bed, wardrobe); in reach within `reach` (default BOARD_REACH).
  *     npcs     [{ x, z, reach? }]: the scientist (AS-0204); in reach within `reach` (default NPC_REACH). The door frame is no target.
  *              Both score like everything else (distance, penalty for behind), so they hand off to a tree/pickup by proximity.
  *   Priority: the aim-target part first; otherwise the best trees/pickups, scored by distance with a penalty for being

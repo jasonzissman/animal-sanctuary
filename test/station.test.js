@@ -140,74 +140,27 @@ test('buildStation makes a flat-shaded model of primitives (no textures) from th
   const box = new ctx.THREE.Box3().setFromObject(g), c = ctx.SA.station.layout();
   assert.ok(box.min.x > c.cx - c.halfW - 3 && box.max.x < c.cx + c.halfW + 3);
   assert.ok(box.max.y > c.roof.y && box.max.y < c.roof.y + 4);
-  assert.ok(g.userData.board && g.userData.board.group.parent === g, 'the missions board is part of the station model');
+  assert.equal(g.userData.board, undefined, 'no missions board in the station model (AS-0716)');
+  assert.ok(g.userData.badgesBoard && g.userData.badgesBoard.group.parent === g, 'the Insignias board is part of the station model');
 });
 
 const overlaps = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0;
 const boardBox = (B) => ({ x0: B.x - B.width / 2, x1: B.x + B.width / 2, z0: B.z - B.depth / 2, z1: B.z + B.depth / 2 });
 
-test('the missions board is inside the station, faces the doorway and keeps clear of door, bench, crates and the doorway noClimb strip (AS-0210)', () => {
-  const B = L.board, bb = boardBox(B);
-  assert.ok(B && B.width > 2 && B.height > 1 && B.depth > 0);
-  // Inside the walls (the back wall's inner face is its limit) and under the wall top, above the floor.
-  assert.ok(bb.x0 >= L.cx - L.halfW + L.wallT / 2 && bb.x1 <= L.cx + L.halfW - L.wallT / 2, 'inside the side walls');
-  assert.ok(bb.z0 > L.door.z && bb.z1 <= L.cz + L.halfD - L.wallT / 2 + 1e-9, 'inside the room, against the back wall');
-  assert.ok(B.y - B.height / 2 > L.floorY && B.y + B.height / 2 < L.floorY + L.wallH);
-  // Faces the doorway: the front normal points at the front wall, and the door's centre line crosses the board.
-  assert.ok(B.facing.x === 0 && B.facing.z === -1);
-  assert.equal(B.facing.z, L.facing.z);
-  assert.ok(Math.abs(B.x - L.door.x) <= B.width / 2, 'seen straight on from the doorway');
-  // Clear of the doorway, bench, crates (those are all outside the room) and the doorway strip of noClimb.
+test('the back wall has no board (AS-0716): the Insignias board stands clear of door, bench, crates and the doorway noClimb strip', () => {
+  assert.equal(L.board, undefined);
+  const bb = boardBox(L.badgesBoard);
   const d = L.door, doorBox = { x0: d.x - d.width / 2, x1: d.x + d.width / 2, z0: d.z - L.wallT / 2, z1: d.z + L.wallT / 2 };
   assert.ok(!overlaps(bb, doorBox));
   const b = L.bench;
   assert.ok(!overlaps(bb, { x0: b.x - b.w / 2, x1: b.x + b.w / 2, z0: b.z - b.d / 2, z1: b.z + b.d / 2 }));
   for (const c of L.crates) assert.ok(!overlaps(bb, { x0: c.x - c.size / 2, x1: c.x + c.size / 2, z0: c.z - c.size / 2, z1: c.z + c.size / 2 }));
-  const strip = S.climbTarget().noClimb[0];
-  assert.ok(!overlaps(bb, strip), 'the doorway strip of noClimb stays clear of the board');
+  assert.ok(!overlaps(bb, S.climbTarget().noClimb[0]), 'the doorway strip of noClimb stays clear of the board');
   // The board stands out from the wall, so it is an obstacle.
   assert.ok(S.collisionBoxes().some((c) => Math.abs(c.z0 - bb.z0) < 1e-9 && Math.abs(c.x1 - bb.x1) < 1e-9));
-  assert.ok(S.obstacles().some(([x, z]) => Math.abs(z - B.z) < 1e-9 && Math.abs(x - B.x) <= B.width / 2));
-});
-
-test('the missions board model has a title that switches Spanish <-> English with the scaffold toggle (AS-0210)', () => {
-  const ctx = vm.createContext({ console });
-  ctx.window = ctx; ctx.self = ctx;
-  for (const f of ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/map.js', 'game/station.js', 'game/poster-layout.js', 'game/render/block-text.js', 'game/render/station-board.js']) {
-    vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
-  }
-  let english = false;
-  ctx.SA.save = { get: () => ({ settings: { english } }) };
-  const board = ctx.SA.render.createStationBoard(ctx.THREE), B = ctx.SA.station.layout().board;
-  const meshes = (o) => { let n = 0; o.traverse((x) => { if (x.isMesh) n++; }); return n; };
-  assert.equal(board.english, false);
-  const es = board.title, esBlocks = meshes(es);
-  assert.ok(esBlocks > 40 && es.parent === board.group, 'a block-letter title is on the board');
-  assert.ok(meshes(board.group) > esBlocks + 15, 'frame, panel, scribble lines and doodles besides the title');
-  board.update();
-  assert.equal(board.title, es, 'unchanged toggle keeps the same title group');
-  english = true;
-  board.update();
-  assert.equal(board.english, true);
-  assert.notEqual(board.title, es);
-  assert.equal(es.parent, null, 'the Spanish title is removed');
-  assert.notEqual(meshes(board.title), esBlocks, 'a different word');
-  english = false;
-  board.update();
-  assert.equal(meshes(board.title), esBlocks, 'back to "Lista de misiones"');
-  // One invisible, enlarged tap volume in front of the board (AS-0211).
-  const picks = []; board.group.traverse((o) => { if (o.userData && o.userData.stationBoardPick) picks.push(o); });
-  assert.equal(picks.length, 1);
-  assert.equal(picks[0].visible, false);
-  assert.ok(picks[0].geometry.parameters.width > B.width && picks[0].geometry.parameters.height > B.height);
-  // Flat colours only, placed at the layout's board.
-  board.group.traverse((o) => { if (o.isMesh) assert.ok(o.material.flatShading && !o.material.map); });
-  assert.equal(board.group.position.x, B.x);
-  assert.equal(board.group.position.z, B.z);
-  // Missing save (no storage) is fine: Spanish.
-  delete ctx.SA.save;
-  assert.doesNotThrow(() => board.update());
-  assert.equal(board.english, false);
+  // Nothing hangs on the back wall's inner face but posters and the wardrobe.
+  const back = L.cz + L.halfD - L.wallT / 2;
+  assert.ok(S.collisionBoxes().filter((c) => c.z1 >= back - 0.2 && c.z0 > L.cz).every((c) => c.x1 - c.x0 > 6 || c.x0 < L.cx - 1 || c.x1 > L.cx + 1), 'no board slab on the back wall');
 });
 
 test('the Insignias board model: medal doodles, a one-line title (Insignias <-> Badges), turned to face into the room (AS-0239)', () => {
@@ -218,7 +171,7 @@ test('the Insignias board model: medal doodles, a one-line title (Insignias <-> 
   }
   let english = false;
   ctx.SA.save = { get: () => ({ settings: { english } }) };
-  const board = ctx.SA.render.createStationBoard(ctx.THREE, { key: 'badgesBoard', badges: true, id: 'station-badges', titles: { es: ['Insignias'], en: ['Badges'] } });
+  const board = ctx.SA.render.createStationBoard(ctx.THREE, { id: 'station-badges' });
   const K = ctx.SA.station.layout().badgesBoard;
   const meshes = (o) => { let n = 0; o.traverse((x) => { if (x.isMesh) n++; }); return n; };
   assert.equal(board.group.position.x, K.x);
@@ -233,13 +186,11 @@ test('the Insignias board model: medal doodles, a one-line title (Insignias <-> 
   board.group.traverse((o) => { if (o.isMesh) assert.ok(o.material.flatShading && !o.material.map); });
   const picks = []; board.group.traverse((o) => { if (o.userData && o.userData.stationBoardPick) picks.push(o); });
   assert.equal(picks.length, 1);
-  // The default (missions) board is not turned.
-  assert.equal(ctx.SA.render.createStationBoard(ctx.THREE).group.rotation.y, 0);
 });
 
 test('block-text knows every letter of both board titles', () => {
   const SA2 = loadGame(['game/sa.js', 'game/render/block-text.js']);
-  for (const word of ['Lista de misiones', 'Mission list', 'Estación', 'Insignias', 'Badges']) {
+  for (const word of ['Estación', 'Insignias', 'Badges']) {
     for (const ch of word.toUpperCase().replace('Ó', 'O')) if (ch !== ' ') assert.ok(SA2.render.blockTextFont[ch], `glyph ${ch}`);
     assert.ok(SA2.render.blockTextBlocks(word) > 0);
   }

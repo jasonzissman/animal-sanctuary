@@ -96,13 +96,12 @@ test('posterSpots: the first two (Mis fotos, Animales vistos) are big, the rest 
 // AS-0521 (slice 4 of AS-0517): every other station poster and board uses the same layout function. host = the board panel / poster spot it hangs on.
 const L = SA.station.layout(), spotOf = (id) => SA.station.spots().find((s) => s.id === id), poster3 = () => SA.station.posterSpots()[2];
 const HOSTS = {
-  misiones: () => ({ w: L.board.width - 0.2, h: L.board.height - 0.2, old: [3.2, 1.8] }),
   insignias: () => ({ w: L.badgesBoard.width - 0.2, h: L.badgesBoard.height - 0.2, old: [1.6, 1.4] }),
   fotosBoard: () => ({ w: L.photoBoard.width - 0.2, h: L.photoBoard.height - 0.2, old: [3.6, 2.2] }),
   amigos: () => ({ w: spotOf('amigos').width - 0.08, h: spotOf('amigos').height - 0.08, old: [1.6, 1.2] }),
   grownup: () => ({ w: poster3().width - 0.08, h: poster3().height - 0.08, old: [1.5, 1.1] }),
 };
-const MORE = ['misiones', 'insignias', 'fotosBoard', 'amigos', 'grownup'];
+const MORE = ['insignias', 'fotosBoard', 'amigos', 'grownup'];
 
 for (const name of MORE) {
   test(`${name}: every part is inside the sheet with a margin and no two overlap, in Spanish and in English; the sheet fits its board or spot`, () => {
@@ -147,10 +146,10 @@ test('the photo board slots and arrows come from the layout: 8 cards, two arrows
 });
 
 test('Use from the floor still works for every board: bottom edges are unchanged and each target is within reach of a spot 2 m in front', () => {
-  const S = SA.station, bottoms = { board: 0.7, badgesBoard: 0.8, photoBoard: 0.4 };
+  const S = SA.station, bottoms = { badgesBoard: 0.8, photoBoard: 0.4 };
   for (const [k, b] of Object.entries(bottoms)) assert.ok(Math.abs(L[k].y - L[k].height / 2 - L.floorY - b) < 1e-9, `${k}: bottom edge is where it was`);
   const front = (t, f) => ({ x: t.x + f.x * 2, z: t.z + f.z * 2 });
-  for (const [t, f] of [[S.boardTarget(), L.board.facing], [S.badgesTarget(), L.badgesBoard.facing]]) assert.equal(S.canTapBoard(front(t, f), t), true);
+  for (const [t, f] of [[S.badgesTarget(), L.badgesBoard.facing]]) assert.equal(S.canTapBoard(front(t, f), t), true);
   for (const t of [S.fotosTarget(), S.vistosTarget(), S.amigosTarget(), S.grownupTarget()]) {
     const sp = SA.station.spots().concat(SA.station.posterSpots()).find((s) => s.x === t.x && s.z === t.z);
     assert.ok(sp, `${t.id} is on a valid anchor`);

@@ -16,7 +16,7 @@ const overlap = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.
 const box = (x, z, w, d) => ({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 });
 const others = () => [
   { n: 'door', ...box(L.door.x, L.door.z, L.door.width, L.wallT) }, { n: 'window', ...box(L.window.x, L.window.z, L.window.width, L.wallT) },
-  { n: 'board', ...box(L.board.x, L.board.z, L.board.width, L.board.depth) }, { n: 'badges', ...box(L.badgesBoard.x, L.badgesBoard.z, L.badgesBoard.width, L.badgesBoard.depth) },
+  { n: 'badges', ...box(L.badgesBoard.x, L.badgesBoard.z, L.badgesBoard.width, L.badgesBoard.depth) },
   { n: 'photo', ...box(L.photoBoard.x, L.photoBoard.z, L.photoBoard.depth, L.photoBoard.width) }, { n: 'bed', ...box(L.bed.x, L.bed.z, L.bed.w, L.bed.d) },
 ];
 const onWall = (s) => Math.abs(s.x - X0) < 0.1 || Math.abs(s.x - X1) < 0.1 || Math.abs(s.z - Z0) < 0.1 || Math.abs(s.z - Z1) < 0.1;

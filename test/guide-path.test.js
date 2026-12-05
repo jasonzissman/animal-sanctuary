@@ -16,10 +16,10 @@ test('a fresh save keeps the board guide (with a path to the board) past the fir
   const SA = load(), g = SA.guide.create({ track: () => {} });
   const r = g.update(0.1, fresh());
   assert.deepEqual([r.active, r.board, r.fresh, r.speak], [true, true, true, true]);
-  assert.deepEqual({ ...r.path }, { x: 40, z: 0, role: 'board' });
+  assert.deepEqual({ ...r.path }, { x: 40, z: 0, role: 'scientist' });
   const late = g.update(SA.guide.FIRST_S + 60, fresh());
   assert.deepEqual([late.active, late.fresh, late.speak], [true, true, false], 'still on, but the phrase is not repeated');
-  assert.equal(late.path.role, 'board');
+  assert.equal(late.path.role, 'scientist');
   assert.equal(g.update(0.1, fresh({ busy: true })).active, false, 'a mission or card is open: no guide');
   assert.equal(g.update(0.1, fresh({ board: false })).active, false, 'a mission started: the guide is gone');
 });

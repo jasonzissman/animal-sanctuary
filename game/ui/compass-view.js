@@ -55,8 +55,8 @@
         } catch (e) { target = null; }
         // AS-0661: the first minute (and just after a finished task): the arrow points at the nearest animal that needs help (SA.guide), 🐾 on it.
         if (!target && !o.faint && typeof o.guide === 'function') { try { target = o.guide(); } catch (e) { target = null; } }
-        // AS-0636: no mission running and one left to start -> the arrow points at the Misiones board (SA.boardCue; gone once a mission starts).
-        if (!target && !o.faint) { try { if (SA.boardCue && SA.boardCue.active()) target = SA.boardCue.target(); } catch (e) { target = null; } }
+        // AS-0636/AS-0716: no mission running and one left to start -> the arrow points at the scientist (SA.missionCue; gone once a mission starts).
+        if (!target && !o.faint) { try { if (SA.missionCue && SA.missionCue.active()) target = SA.missionCue.target(); } catch (e) { target = null; } }
         // AS-0638: nothing else to point at and the player is far from the station -> the arrow points home, with a 🏠 badge (SA.homeCue).
         if (!target && !o.faint) { try { if (SA.homeCue) target = SA.homeCue.target(o.rig.getPlayer()); } catch (e) { target = null; } }
         var res = tracker.update(dt, { target: target, player: o.rig.getPlayer(), cam: o.rig.getState(), aspect: o.camera && o.camera.aspect });
@@ -74,7 +74,7 @@
         el.style.transform = 'rotate(' + (-res.angle) + 'rad) scale(' + (res.scale * pulse * (big ? 1.35 : 1)).toFixed(3) + ')';
         el.style.display = 'block';
         shown = true;
-        var icon = target && target.role === 'home' ? (SA.homeCue ? SA.homeCue.ICON : '🏠') : target && target.role === 'help' ? (SA.guide ? SA.guide.ICON : '🐾') : big && target && target.role === 'board' && SA.boardCue ? SA.boardCue.ICON : '';
+        var icon = target && target.role === 'home' ? (SA.homeCue ? SA.homeCue.ICON : '🏠') : target && target.role === 'help' ? (SA.guide ? SA.guide.ICON : '🐾') : big && target && target.role === 'scientist' && SA.missionCue ? SA.missionCue.ICON : '';
         var home = !!icon;
         if (home) {
           if (!badge) makeBadge();

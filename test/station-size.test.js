@@ -43,10 +43,9 @@ test('the site is a flat, dry, levelled pad on the bosque side of the border, bl
   }
 });
 
-test('the missions, Insignias and photo boards, the bed, door, bench and roof gear sit on the new walls', () => {
-  const B = L.board, K = L.badgesBoard, P = L.photoBoard, bd = L.bed;
-  assert.ok(Math.abs(B.z - (L.cz + L.halfD - L.wallT / 2 - B.depth / 2)) < 1e-9 && B.x === L.cx, 'missions board on the back wall, facing the door');
-  assert.ok(B.facing.x === 0 && B.facing.z === -1);
+test('the Insignias and photo boards, the bed, door, bench and roof gear sit on the new walls', () => {
+  const K = L.badgesBoard, P = L.photoBoard, bd = L.bed;
+  assert.equal(L.board, undefined, 'no missions board on the back wall (AS-0716)');
   assert.ok(Math.abs(K.z - (L.cz - L.halfD + L.wallT / 2 + K.depth / 2)) < 1e-9, 'Insignias on the front wall inner face');
   assert.ok(K.x + K.width / 2 < L.door.x - L.door.width / 2, 'left of the doorway');
   assert.ok(K.x - K.width / 2 > L.cx - L.halfW + L.wallT / 2, 'inside the west wall');
@@ -66,10 +65,10 @@ test('the missions, Insignias and photo boards, the bed, door, bench and roof ge
 });
 
 test('every board and the bed keep their Use reach: a player standing in front of each can use it, and the room is walkable', () => {
-  const targets = [S.boardTarget(), S.badgesTarget(), S.bedTarget()];
+  const targets = [S.badgesTarget(), S.bedTarget()];
   for (const t of targets) {
     assert.ok(inRoom(t.x, t.z, 0), `${t.id} is inside the room`);
-    const spot = { x: t.x + (t.id === 'station-bed' ? -1.2 : 0), z: t.z + (t.id === 'station-board' ? -1.2 : t.id === 'station-badges' ? 1.2 : 0) };
+    const spot = { x: t.x + (t.id === 'station-bed' ? -1.2 : 0), z: t.z + (t.id === 'station-badges' ? 1.2 : 0) };
     assert.ok(Math.hypot(spot.x - t.x, spot.z - t.z) <= t.reach, `${t.id} within reach of the spot in front of it`);
     assert.ok(inRoom(spot.x, spot.z, 0.3) && !boxHit(spot.x, spot.z), `${t.id}: the spot in front is free floor`);
     assert.ok(S.canTapBoard(spot, t), `${t.id} can be tapped from there`);
@@ -80,7 +79,7 @@ test('every board and the bed keep their Use reach: a player standing in front o
   const solid = (x, z) => boxes.some((bx) => x > bx.x0 - margin && x < bx.x1 + margin && z > bx.z0 - margin && z < bx.z1 + margin);
   for (const t of targets) {
     const from = { x: L.door.x, z: L.door.z + 1.5 };
-    const to = { x: t.x + (t.id === 'station-bed' ? -1.2 : 0), z: t.z + (t.id === 'station-board' ? -1.2 : t.id === 'station-badges' ? 1.2 : 0) };
+    const to = { x: t.x + (t.id === 'station-bed' ? -1.2 : 0), z: t.z + (t.id === 'station-badges' ? 1.2 : 0) };
     const mid = { x: to.x, z: from.z };
     for (const [p, q] of [[from, mid], [mid, to]]) {
       for (let k = 0; k <= 40; k++) {
@@ -137,7 +136,7 @@ test('climbing: the roof is reachable from outside the walls, never from the doo
   const [door, room] = T.noClimb;
   assert.ok(door.x0 < L.door.x - L.door.width / 2 && door.x1 > L.door.x + L.door.width / 2);
   assert.ok(room.x0 === L.cx - L.halfW && room.x1 === L.cx + L.halfW && room.z1 === L.cz + L.halfD, 'the room box matches the new walls');
-  for (const t of [S.boardTarget(), S.badgesTarget(), S.bedTarget()]) assert.ok(t.x > room.x0 && t.x < room.x1 && t.z > room.z0 && t.z < room.z1);
+  for (const t of [S.badgesTarget(), S.bedTarget()]) assert.ok(t.x > room.x0 && t.x < room.x1 && t.z > room.z0 && t.z < room.z1);
   // The roof gear is solid on top and inside the (bigger) roof.
   assert.equal(T.top.solids.length, 3);
   for (const [x, z] of T.top.solids) assert.ok(Math.abs(x - L.cx) < T.top.size.w / 2 && Math.abs(z - L.cz) < T.top.size.d / 2);
@@ -146,7 +145,7 @@ test('climbing: the roof is reachable from outside the walls, never from the doo
 
 test('placement keeps out of the bigger footprint: inFootprint and avoidPoints cover the whole building, spawn and post stay outside', () => {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) assert.ok(S.inFootprint(L.cx + sx * (L.halfW - 0.3), L.cz + sz * (L.halfD - 0.3)), 'every corner');
-  assert.ok(S.inFootprint(L.cx, L.cz) && S.inFootprint(L.bed.x, L.bed.z) && S.inFootprint(L.board.x, L.board.z));
+  assert.ok(S.inFootprint(L.cx, L.cz) && S.inFootprint(L.bed.x, L.bed.z) && S.inFootprint(L.badgesBoard.x, L.badgesBoard.z));
   const pts = S.avoidPoints();
   assert.ok(pts.length >= 35, `sparse points across the whole footprint (${pts.length})`);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {

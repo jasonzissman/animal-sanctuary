@@ -13,19 +13,21 @@ function boot() {
 }
 const P = (x, z, heading = 0, extra = {}) => ({ x, z, heading, ...extra });   // heading 0 faces +z
 
-test('the board target is the board centre, one stable object with a reach', () => {
+// A stand-in board (the chooser and tap rules do not care which board it is): a wall board at the back of the room, facing -z.
+const fakeBoard = () => ({ id: 'station-fake', kind: 'board', x: 10, y: 2, z: 20, reach: 3.0 });
+
+test('the missions board is gone (AS-0716): no target, no layout entry; the other boards are one stable list with a reach', () => {
   const { SA } = boot();
-  const L = SA.station.layout(), b = SA.station.boardTarget();
-  assert.equal(b.id, 'station-board');
+  const L = SA.station.layout(), b = SA.station.badgesTarget();
+  assert.equal(SA.station.boardTarget, undefined, 'the scientist opens the mission list, not a board');
+  assert.equal(L.board, undefined);
+  assert.equal(b.id, 'station-badges');
   assert.equal(b.kind, 'board');
-  assert.equal(b.x, L.board.x);
-  assert.equal(b.y, L.board.y);
-  assert.equal(b.z, L.board.z);
   assert.equal(b.reach, SA.spaceTarget.BOARD_REACH);
   assert.equal(SA.station.BOARD_REACH, SA.spaceTarget.BOARD_REACH);
-  assert.equal(SA.station.boardTarget(), b);
-  assert.equal(SA.station.boardTargets().length, 9, 'the missions board, the Insignias board (AS-0239), the bed (AS-0170), the wardrobe (AS-0431), the Mis fotos (AS-0439), Animales vistos (AS-0440), Mis amigos (AS-0468) and Para grandes (AS-0441) posters, the photo board (AS-0564)');
+  assert.equal(SA.station.boardTargets().length, 8, 'the Insignias board (AS-0239), the bed (AS-0170), the wardrobe (AS-0431), the Mis fotos (AS-0439), Animales vistos (AS-0440), Mis amigos (AS-0468) and Para grandes (AS-0441) posters, the photo board (AS-0564)');
   assert.equal(SA.station.boardTargets()[0], b);
+  assert.ok(SA.station.boardTargets().every((t) => t.id !== 'station-board'));
   assert.equal(SA.station.boardTargets(), SA.station.boardTargets(), 'a stable list: nothing allocated per frame');
   assert.equal(SA.station.doorTarget, undefined, 'the door frame is no target any more');
   assert.equal(SA.station.canTapDoor, undefined);
@@ -33,7 +35,7 @@ test('the board target is the board centre, one stable object with a reach', () 
 
 test('the door frame never becomes a target: at the spawn, in front of the door and walking in nothing is chosen', () => {
   const { SA } = boot();
-  const L = SA.station.layout(), b = SA.station.boardTarget(), c = SA.spaceTarget.create();
+  const L = SA.station.layout(), b = fakeBoard(), c = SA.spaceTarget.create();
   assert.equal(c.choose({ player: SA.station.spawn(), boards: [b] }), null);
   assert.equal(c.choose({ player: P(L.door.x, L.door.z - 1.5, 0), boards: [b] }), null, 'facing the doorway from outside');
   assert.equal(c.choose({ player: P(L.door.x, L.door.z + 0.3, 0), boards: [b] }), null, 'standing in the doorway');
@@ -43,7 +45,7 @@ test('the door frame never becomes a target: at the spawn, in front of the door 
 
 test('facing the board within reach makes it the target (kind board); beyond reach no (any direction)', () => {
   const { SA } = boot();
-  const b = SA.station.boardTarget(), c = SA.spaceTarget.create(), R = SA.spaceTarget.BOARD_REACH;
+  const b = fakeBoard(), c = SA.spaceTarget.create(), R = SA.spaceTarget.BOARD_REACH;
   const t = c.choose({ player: P(b.x, b.z - (R - 0.1), 0), boards: [b] });
   assert.deepEqual([t.kind, t.ref], ['board', b]);
   c.reset();
@@ -70,14 +72,14 @@ test('the scientist is her own kind (npc) with her own reach', () => {
 
 test('the aim part still beats the board', () => {
   const { SA } = boot();
-  const b = SA.station.boardTarget(), part = { part: 'cola' };
+  const b = fakeBoard(), part = { part: 'cola' };
   const t = SA.spaceTarget.create().choose({ player: P(b.x, b.z - 1, 0), part, boards: [b] });
   assert.deepEqual([t.kind, t.ref], ['part', part]);
 });
 
 test('hands off against a nearby find, by proximity and facing', () => {
   const { SA } = boot();
-  const b = SA.station.boardTarget(), c = SA.spaceTarget.create();
+  const b = fakeBoard(), c = SA.spaceTarget.create();
   const find = { x: b.x + 0.4, z: b.z - 2.2, id: 'f' };
   assert.equal(c.choose({ player: P(b.x + 0.4, b.z - 2.1, Math.PI), pickups: [find], boards: [b] }).kind, 'pickup');
   c.reset();
@@ -86,7 +88,7 @@ test('hands off against a nearby find, by proximity and facing', () => {
 
 test('hysteresis: a board that is the target stays it against a similar rival (no flicker)', () => {
   const { SA } = boot();
-  const b = SA.station.boardTarget(), c = SA.spaceTarget.create();
+  const b = fakeBoard(), c = SA.spaceTarget.create();
   const first = c.choose({ player: P(b.x, b.z - 1.8, 0), boards: [b] });
   assert.equal(first.kind, 'board');
   const rival = { x: b.x + 0.5, z: b.z - 0.4, id: 'r' };   // a little closer to the player than the board, but not clearly
@@ -97,11 +99,13 @@ test('hysteresis: a board that is the target stays it against a similar rival (n
 
 test('tap reach: generous, bad players refused', () => {
   const { SA } = boot();
-  const b = SA.station.boardTarget();
-  assert.ok(SA.station.canTapBoard(P(b.x, b.z - 4)));
-  assert.equal(SA.station.canTapBoard(P(b.x, b.z - SA.station.TAP_REACH - 1)), false);
-  assert.equal(SA.station.canTapBoard(null), false);
-  assert.equal(SA.station.canTapBoard({ x: NaN, z: 0 }), false);
+  const b = fakeBoard();
+  assert.ok(SA.station.canTapBoard(P(b.x, b.z - 4), b));
+  assert.equal(SA.station.canTapBoard(P(b.x, b.z - SA.station.TAP_REACH - 1), b), false);
+  assert.equal(SA.station.canTapBoard(null, b), false);
+  assert.equal(SA.station.canTapBoard({ x: NaN, z: 0 }, b), false);
+  assert.equal(SA.station.canTapBoard(P(b.x, b.z), null), false, 'no target (the missions board is gone): no default');
+  assert.equal(SA.station.canTapBoard(P(b.x, b.z)), false);
 });
 
 test('open and close: hook state, listeners, one station.open event per opening', () => {
@@ -134,9 +138,9 @@ test('E and Enter on the outlined board open the missions; Space does not; away 
   const { SA, events } = boot();
   let player = P(0, 0), keydown = null;
   const root = { addEventListener: (t, f) => { if (t === 'keydown') keydown = f; } };
-  const use = SA.spaceUse.create({ getPlayer: () => player, trees: () => [], boards: SA.station.boardTargets, root,
+  const b = fakeBoard();
+  const use = SA.spaceUse.create({ getPlayer: () => player, trees: () => [], boards: () => [b], root,
     openBoard: () => { SA.station.toggle('board'); return true; } });
-  const b = SA.station.boardTarget();
   const key = (k, extra = {}) => { let prevented = false; keydown({ key: k, preventDefault: () => { prevented = true; }, ...extra }); return prevented; };
   assert.equal(use.update(), null);
   assert.equal(key('e'), false, 'no target: the key is left alone');
@@ -158,8 +162,8 @@ test('E and Enter on the outlined board open the missions; Space does not; away 
 
 test('spaceUse routes the npc kind to talk, and does nothing without the handlers', () => {
   const { SA } = boot();
-  const b = SA.station.boardTarget();
-  const bare = SA.spaceUse.create({ getPlayer: () => P(b.x, b.z - 1, 0), boards: SA.station.boardTargets, root: {} });
+  const b = fakeBoard();
+  const bare = SA.spaceUse.create({ getPlayer: () => P(b.x, b.z - 1, 0), boards: () => [b], root: {} });
   assert.equal(bare.use(), false, 'a board target without an openBoard handler');
   const npc = { x: 3, z: 3 }, talked = [];
   const use = SA.spaceUse.create({ getPlayer: () => P(3, 2, 0), npcs: () => [npc], talk: (n) => { talked.push(n); return true; }, root: {} });
@@ -235,13 +239,13 @@ test('placeholder menu is a no-op without a DOM', () => {
 
 test('tapping the board pick volume opens the missions; misses, far taps, animals in front and paused taps do not', () => {
   const { SA, events } = boot();
-  const b = SA.station.boardTarget();
+  const b = fakeBoard();
   let hit = true, player = P(b.x, b.z - 2, 0), animalHit = false;
   const canvasL = {};
   const canvas = { addEventListener: (t, f) => { canvasL[t] = f; }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) };
   const THREE = { Raycaster: function () { this.setFromCamera = () => {}; this.intersectObject = () => (hit ? [{ object: { userData: { stationBoardPick: true, pick: true } } }] : []); },
     Vector2: function () { this.set = () => {}; } };
-  const tap = SA.render.createStationBoardTap(THREE, { canvas, camera: {}, node: {}, getPlayer: () => player, hitsAnimal: () => animalHit });
+  const tap = SA.render.createStationBoardTap(THREE, { canvas, camera: {}, node: {}, target: b, getPlayer: () => player, hitsAnimal: () => animalHit });
   assert.equal(tap.tapAt(50, 50), true);
   assert.equal(SA.station.isOpen(), true);
   assert.equal(events[0][0], 'station.open');

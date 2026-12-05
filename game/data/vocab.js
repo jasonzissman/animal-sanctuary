@@ -248,7 +248,9 @@
   // What the scientist used to say (SA.scientistTalk, retired AS-0717; no startup greeting since AS-0715): the one-line mission and what the current step asks. The keys and their clips stay (step-kind lines).
   add('phrase', 'recuerdo', 'Ayuda a los animales: busca, ayuda, foto', 'Help the animals: find, help, photo');
   add('phrase', 'ayudaanimales', '¡Ayuda a los animales!', 'Help the animals!');   // AS-0639: the short intro (4 words), replaced 'recuerdo'
-  add('phrase', 'eligemision', 'Elige una misión en la estación', 'Pick a mission at the station');
+  // AS-0719: the station board is gone; the scientist is the mission board. Both keys are clipless until the next hand Piper render.
+  add('phrase', 'hablacientifica', 'Habla con la científica', 'Talk to the scientist');   // first-play guide (SA.guide) points at her
+  add('phrase', 'eligeunamision', 'Elige una misión', 'Pick a mission');                   // said when her mission list opens
   add('phrase', 'masmisiones', '¡Muy bien! Pronto, más misiones.', 'Well done! More missions soon.');
   add('phrase', 'pasoayuda', '¡Ayuda!', 'Help!');
   add('phrase', 'pasosigue', '¡Sigue!', 'Follow!');

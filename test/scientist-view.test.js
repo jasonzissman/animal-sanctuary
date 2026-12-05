@@ -36,8 +36,9 @@ test('talking to her opens the mission list (source scientist); she has no remin
   assert.deepEqual(Array.from(log.opens), ['scientist']);
   assert.equal(view.isOpen(), true);
   assert.deepEqual(Array.from(log.sfx), ['pop']);
-  assert.deepEqual(Array.from(log.said), ['phrase:eligemision']);
-  assert.ok(SA.vocab.get('phrase:eligemision'), 'the spoken key is registered');
+  assert.deepEqual(Array.from(log.said), ['phrase:eligeunamision']);
+  assert.ok(SA.vocab.get('phrase:eligeunamision'), 'the spoken key is registered');
+  assert.ok(!/estaci/i.test(SA.vocab.get('phrase:eligeunamision').es), 'AS-0719: no station in the phrase');
   assert.equal(SA.npc.talk('tap'), false, 'a card is already open: nothing else happens');
   assert.deepEqual(Array.from(log.opens), ['scientist']);
   view.close();

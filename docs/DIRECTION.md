@@ -10,9 +10,9 @@ current; when your change sets or changes something future tickets must follow, 
   (`SA.farPath`, `game/far-path.js`, pure; view `game/render/far-cue.js`). A ground animal: a free spot 2.2 m from it on the kid's side. A treetop / peak /
   roof animal: the foot of the nearest climb target (1.5 m beyond its base edge, where Space can start the climb), never inside an obstacle or water. No text.
   A tap on empty ground with a far animal on screen (AS-0689, `SA.clickOutcome.nearestFar`) does the same toward the nearest such animal; none on screen: no arrows.
-- **First play points at the station board (AS-0684).** The start card is icon-led: a big 📋 and ONE short phrase ("Elige una misión en la estación", spoken once;
+- **First play points at the scientist (AS-0684, reworded AS-0719; the station board is gone).** The start card is icon-led: a big 📋 and ONE short phrase ("Habla con la científica", spoken once;
   `SA.greeting.cardLines()`; a running mission still shows its lines). On a fresh save (nothing finished yet) `SA.guide` (`input.fresh`) keeps guiding past the first
-  minute until a mission starts: bigger compass arrow with a 📋 badge, plus pulsing ground arrows from the kid toward the board (`SA.guide.path`,
+  minute until a mission starts: bigger compass arrow with a 📋 badge, plus pulsing ground arrows from the kid toward the scientist (`SA.guide.path`,
   `game/render/guide-path.js`). The guide does not repeat the phrase the start card already spoke (`input.said`).
 
 - **Art pillar: living things are friendly, smooth, rounded cartoon shapes (AS-0523 / AS-0533 / AS-0593).** Still procedural from `THREE` in `game/vendor`: no downloaded models or textures. The player, the scientist and every animal
@@ -246,7 +246,7 @@ current; when your change sets or changes something future tickets must follow, 
   spoken by a dialog when the game starts, on a new game or on load: the kid starts in front of the station beside the scientist (her post is
   `SA.station.layout().scientist`, 1.7 m from the spawn, outside the front wall). `SA.greeting`, `ui/greeting-view.js` and their tests are gone.
   A small bobbing yellow "!" over her head (`render/scientist-cue.js`, rule `SA.missionCue.scientistMark()`) shows only while a mission waits (no mission
-  running, one left to start, list closed); no text. First-play guidance (`SA.guide`) still speaks `phrase:eligemision` once and points at the station.
+  running, one left to start, list closed); no text. First-play guidance (`SA.guide`) speaks `phrase:hablacientifica` ("Habla con la científica", AS-0719, clipless until the next hand Piper render) once and points at the scientist (`SA.missionCue.target()`).
   `SA.scientistTalk` was retired in AS-0717 (its vocab keys and clips stay; the step-kind line table lives in `test/helpers/step-lines.js`). Old text: the long intro that started Mission 1 by itself is retired (`SA.introDialogue`, `intro-view.js`, `data/intro.js` are gone).
   No mission starts by itself: missions are chosen at the board. A fresh save still has la cámara (the starting kit). `introSeen` in
   the save is retired: new saves do not get it, existing saves keep it untouched (nothing reads it; no version bump).
@@ -256,7 +256,7 @@ current; when your change sets or changes something future tickets must follow, 
   `SA.npc.useTarget()`) or a tap on her invisible pick volume (`userData.scientist`, `render/scientist-tap.js`) calls `SA.npc.talk(source)`.
   **The scientist IS the mission board (AS-0699 slice 1, AS-0713):** `ui/scientist-view.js` no longer has a talk/reminder card. Talking to her calls
   `SA.station.open('scientist')`, which opens the existing mission list (`ui/missions-board-view.js`, rows from `SA.missionsBoard.cards`), plays a pop and
-  says `phrase:eligemision`, and tracks `mission.list.open { from: 'scientist' }`. She never starts a mission herself (the list does). The station board
+  says `phrase:eligeunamision` ("Elige una misión", AS-0719, clipless), and tracks `mission.list.open { from: 'scientist' }`. She never starts a mission herself (the list does). The station board
   still works for now; a later slice removes it. The startup greeting is already gone (AS-0715).
   **The mission modal is one simple list (AS-0714, slice 2/4):** one card per mission (number, state glyph, icon, short title). The ONLY close control
   is the station card's corner ✕ (plus Escape and a tap outside); no scientist emoji, no 🔊 button, no intro/talk card. Tapping or focusing a card speaks

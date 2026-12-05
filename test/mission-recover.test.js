@@ -10,7 +10,7 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/data/vocab.js', 'game/data/props.js', 'game/data/foods.js', 'game/data/items.js', 'game/data/badges.js', 'game/save.js', 'game/map.js', 'game/peaks.js',
   'game/station.js', 'game/player.js', 'game/jump.js', 'game/npc.js', 'game/inventory.js', 'game/photo.js', 'game/album.js', 'game/badges.js', 'game/rescue-log.js',
   'game/desert-plan.js', 'game/data/step-kinds.js', 'game/mission-run.js', 'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js',
-  'game/carry.js', 'game/mission-doctor.js', 'game/mission-runtime.js', 'game/scientist-talk.js', 'game/photo-frame.js', 'game/photo-missions.js'];
+  'game/carry.js', 'game/mission-doctor.js', 'game/mission-runtime.js', 'game/photo-frame.js', 'game/photo-missions.js'];
 
 FILES.push('game/data/names.js', 'game/names.js');   // AS-0369: the photo step offers the name card
 

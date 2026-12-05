@@ -414,7 +414,7 @@
       if (SA.friendCard && SA.friend) {
         SA.friendCard.create(root.document, { nameCard: nameCard });
         if (SA.names) SA.names.onRescued(function () { SA.friend.celebrate(); });
-        // After the 3rd rescue the scientist only points at the Mis amigos board (scientist-talk); she offers no buttons.
+        // After the 3rd rescue the scientist only points at the Mis amigos board; she offers no buttons.
       }
     } catch (e) { report('friend.start', e); }
     // No 🎒 menu, ⚙️ drawer or 🔊 button (AS-0438). The saved graphics choice is still applied (pin a level, or Auto = fps-driven).

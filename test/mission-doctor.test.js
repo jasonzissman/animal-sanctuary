@@ -4,12 +4,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
 import { seededRng } from './helpers/rng.js';
+import { STEPS } from './helpers/step-lines.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js','game/data/animals.js',
   'game/data/vocab.js', 'game/data/props.js','game/data/foods.js', 'game/data/items.js', 'game/save.js', 'game/map.js', 'game/peaks.js', 'game/station.js', 'game/player.js',
   'game/jump.js', 'game/npc.js', 'game/inventory.js', 'game/photo.js', 'game/desert-plan.js', 'game/data/step-kinds.js', 'game/mission-run.js',
   'game/data/missions.js', 'game/missions.js', 'game/focus.js', 'game/mission-pill.js', 'game/carry.js', 'game/mission-doctor.js', 'game/mission-runtime.js',
-  'game/scientist-talk.js', 'game/space-target.js'];
+  'game/space-target.js'];
 
 function setup() {
   const SA = loadGame(FILES);
@@ -303,11 +304,21 @@ test('touch outside the touch step is ignored', () => {
   assert.equal(r.reason, 'step');
 });
 
-test('the scientist has a spoken line for the new step kinds', () => {
+test('the step kinds have a spoken line (STEPS table, moved from the retired SA.scientistTalk, AS-0717)', () => {
   const { SA } = setup();
-  assert.equal(SA.scientistTalk.STEPS.touch.key, 'phrase:pasotoca');
-  assert.equal(SA.scientistTalk.STEPS.fill.key, 'phrase:pasollena');
+  assert.equal(STEPS.touch.key, 'phrase:pasotoca');
+  assert.equal(STEPS.fill.key, 'phrase:pasollena');
   assert.ok(SA.vocab.get('phrase:pasotoca') && SA.vocab.get('phrase:pasollena'));
+  // every step line is short, has a picture and speaks exactly its subtitle (kept from the old scientist-talk tests)
+  Object.entries(STEPS).forEach(([kind, l]) => {
+    assert.ok(l.icon, kind);
+    assert.ok(l.es.split(/\s+/).length <= 6, l.es);
+    assert.equal(SA.vocab.get(l.key).es, l.es, 'spoken text equals the subtitle: ' + l.key);
+  });
+  Object.keys(STEPS).forEach((kind) => assert.ok(SA.data.get('stepKinds', kind), 'STEPS kind is a registered step kind: ' + kind));
+  assert.equal(STEPS['go-to'], undefined, 'the runner says goTo');
+  assert.equal(STEPS.goTo.key, 'phrase:pasove');
+  assert.equal(SA.vocab.get(STEPS.recover.key).en, 'Better tomorrow!');
 });
 
 // AS-0334: E / Enter on the sick camel's forehead, the same action as a tap, for keyboard players.

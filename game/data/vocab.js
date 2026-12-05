@@ -245,9 +245,9 @@
   add('phrase', 'graciasbien', '¡Gracias! Está bien.', 'Thank you! It is OK.');   // the scientist's cheer for a proof sent to the station (SA.proofs)
   add('phrase', 'nuevamision', '¡Nueva misión!', 'New mission!');   // she points at the unlocked mission (SA.proofs)
   add('phrase', 'ay','¡Ay! ¡Pica!', 'Ouch! Prickly!');   // the cactus prick (SA.prick)
-  // What the scientist says (SA.scientistTalk), (no startup greeting since AS-0715; the keys stay until SA.scientistTalk is retired) and when you use her: the one-line mission and what the current step asks.
+  // What the scientist used to say (SA.scientistTalk, retired AS-0717; no startup greeting since AS-0715): the one-line mission and what the current step asks. The keys and their clips stay (step-kind lines).
   add('phrase', 'recuerdo', 'Ayuda a los animales: busca, ayuda, foto', 'Help the animals: find, help, photo');
-  add('phrase', 'ayudaanimales', '¡Ayuda a los animales!', 'Help the animals!');   // AS-0639: the short intro (4 words) SA.scientistTalk now says instead of 'recuerdo'
+  add('phrase', 'ayudaanimales', '¡Ayuda a los animales!', 'Help the animals!');   // AS-0639: the short intro (4 words), replaced 'recuerdo'
   add('phrase', 'eligemision', 'Elige una misión en la estación', 'Pick a mission at the station');
   add('phrase', 'masmisiones', '¡Muy bien! Pronto, más misiones.', 'Well done! More missions soon.');
   add('phrase', 'pasoayuda', '¡Ayuda!', 'Help!');

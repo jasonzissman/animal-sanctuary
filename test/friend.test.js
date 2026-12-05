@@ -6,7 +6,7 @@ import { loadGame } from './helpers/vm.js';
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
   'game/save.js', 'game/map.js', 'game/follow-unstick.js', 'game/follow.js', 'game/sleep.js', 'game/data/names.js', 'game/names.js', 'game/data/badges.js', 'game/badges.js',
   'game/rescue-log.js', 'game/friend.js', 'game/data/foods.js', 'game/data/items.js', 'game/inventory.js', 'game/station.js', 'game/npc.js',
-  'game/data/missions.js', 'game/missions.js', 'game/scientist-talk.js'];
+  'game/data/missions.js', 'game/missions.js'];
 const DT = 1 / 30;
 
 function fakeStorage(initial = {}) {
@@ -173,21 +173,17 @@ test('onChange fires on choose and clear; the scientist offers the friend after 
   const { SA } = setup();
   const seen = [];
   const off = SA.friend.onChange((c) => seen.push(c && c.animalId));
-  const roles = () => Array.from(SA.scientistTalk.reminder().lines, (l) => l.role);
-  const NO_CHOICE = ['friend', 'choice', 'button', 'option'];
-  assert.equal(roles().includes('amigos'), false);
+  assert.equal(SA.friend.pending(), false);
   rescue(SA, 'conejo', 'tortuga', 'pato');
-  // AS-0469: one short pointer at the Mis amigos board; no line of hers ever has a choice/button role
-  const lines = SA.scientistTalk.reminder().lines;
-  assert.equal(lines.filter((l) => l.role === 'amigos').length, 1);
-  const line = lines.filter((l) => l.role === 'amigos')[0];
+  // AS-0469: one short pointer at the Mis amigos board; no choice/button
+  const line = SA.friend.POINT;
   assert.equal(line.es, '¡Elige un amigo en el tablero!');
   assert.equal(line.key, 'phrase:eligeamigo');
   assert.ok(line.es.split(/\s+/).length <= 6);
   assert.ok(SA.vocab.get('phrase:eligeamigo'));
-  assert.equal(roles().some((r) => NO_CHOICE.includes(r)), false);
+  assert.equal(SA.friend.pending(), true);
   SA.friend.choose('pato');
-  assert.equal(roles().includes('amigos'), false);
+  assert.equal(SA.friend.pending(), false);
   SA.friend.clear();
   off();
   SA.friend.choose('pato');

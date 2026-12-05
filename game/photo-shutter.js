@@ -12,7 +12,9 @@
  *                                       mission's own sticker / log / say run. On the census step `many` is on: every listed animal in range ticks.
  *   SA.photoShutter.obstacles(solids)   [[x, z, r(, h)]] walk list -> SA.photo.subjects obstacles (boxes when tall, else a ball)
  *   SA.photoShutter.create({ camera(), animals(), obstacles?(), flash?(subject), sfx?(name), cue?(), emit?, targets? }) -> { shoot(), onKey(e) }
- *       camera() { position, forward, fov, aspect }   animals() [{ id, position: { x, y, z } }]   obstacles() the walk list
+ *       camera() { position, forward, fov, aspect, player? }   animals() [{ id, size?, position: { x, y, z } }]   obstacles() the walk list
+ *       AS-0707: `player` { x, y, z } is the avatar: a photo counts only when the animal is within its size tier's range of the PLAYER
+ *       (3D) and big enough on screen (SA.photo.SIZE_TIERS / MIN_SCREEN_HEIGHT); otherwise "¡Acércate!" and no photo is announced.
  *       shoot(): shutter sound + flash, SA.photo.subjects of the view, then SA.photo.shoot; "¡Acércate!" (cue) when the subject is too far.
  *       onKey(e): while the camera is equipped and picking is not paused, takes the photo and returns true (caller stops the event).
  */

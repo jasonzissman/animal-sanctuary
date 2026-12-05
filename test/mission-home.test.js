@@ -300,7 +300,7 @@ test('shutter: the family at the new home framed in range completes the photo', 
   assert.ok(Array.from(pm.ids()).includes('conejo'));
   assert.equal(shutterShot(SA, pm, { back: 40 }).result.status, 'far');
   assert.equal(missions.active().id, 'hogar', 'too far loses nothing');
-  assert.equal(shutterShot(SA, pm, { back: 6 }).result.status, 'hit');
+  assert.equal(shutterShot(SA, pm, { back: 3.5 }).result.status, 'hit');
   assert.equal(missions.active(), null, 'the mission is complete');
   assert.equal(ctx.cheers.length, 1);
   assert.equal(ctx.sticker.badges[ctx.sticker.badges.length - 1].id, 'hogar-nuevo');

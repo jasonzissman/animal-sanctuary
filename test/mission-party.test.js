@@ -231,7 +231,7 @@ test('shutter: the monkey framed in range completes the party photo (sticker, al
   assert.equal(far.result.status, 'far');
   assert.equal(far.cues.length, 1);
   assert.equal(kind(ctx), 'photo');
-  const shot = shutterShot(ctx.SA, pm, { back: 8 });
+  const shot = shutterShot(ctx.SA, pm, { back: 3.5 });
   assert.equal(shot.result.status, 'hit');
   assert.equal(ctx.missions.active(), null, 'the mission is complete');
   assert.equal(ctx.cheers.length, 1);

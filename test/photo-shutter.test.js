@@ -26,7 +26,7 @@ function setup() {
   });
   // the camera stands `back` metres south of `at`, looking at it
   const lookAt = (at, back) => ({ position: { x: at.x, y: 1.5, z: at.z - back }, forward: { x: 0, y: 0, z: 1 }, fov: 60, aspect: 16 / 9 });
-  const stand = (id, p) => ({ id, position: { x: p.x, y: 0.6, z: p.z } });
+  const stand = (id, p) => ({ id, size: SA.photo.sizeOf(id), position: { x: p.x, y: 0.6, z: p.z } });   // AS-0707: the camera stands within ~4 m (pretty close)
   return { SA, missions, spawn, rt, reunion, shutter, world, celebrated, cues, flashes, sounds, lookAt, stand };
 }
 const key = (key, extra = {}) => ({ key, ...extra });
@@ -46,7 +46,7 @@ test('Mission 1 end to end: find, follow, then the shutter key photographs mamá
   for (const k of [key('Enter'), key('e'), key('E'), key('Enter', { code: 'NumpadEnter' })]) {
     const t = setup();
     const cur = toPhotoStep(t);
-    t.world.cam = t.lookAt(cur.mama, 6);
+    t.world.cam = t.lookAt(cur.mama, 4);
     t.world.animals = [t.stand(cur.mama.id, cur.mama), t.stand(cur.baby.id, { x: cur.mama.x + 1.5, z: cur.mama.z })];
     assert.equal(t.shutter.onKey(k), true, 'the key is taken by the shutter');
     assert.equal(t.missions.active(), null, 'the mission is complete');
@@ -61,7 +61,7 @@ test('Mission 1 end to end: find, follow, then the shutter key photographs mamá
 test('the cerdito alone in the shot counts too', () => {
   const t = setup();
   const cur = toPhotoStep(t);
-  t.world.cam = t.lookAt(cur.mama, 5);
+  t.world.cam = t.lookAt(cur.mama, 4);
   t.world.animals = [t.stand(cur.baby.id, cur.mama)];
   assert.equal(t.shutter.shoot().status, 'hit');
   assert.equal(t.missions.active(), null);
@@ -100,9 +100,9 @@ test('nothing useful in view: the photo is kept with no scolding and the step st
 test('a bush between the camera and mamá hides her; the shot is only saved', () => {
   const t = setup();
   const cur = toPhotoStep(t);
-  t.world.cam = t.lookAt(cur.mama, 8);
+  t.world.cam = t.lookAt(cur.mama, 5);
   t.world.animals = [t.stand(cur.mama.id, cur.mama)];
-  t.world.solids = [[cur.mama.x, cur.mama.z - 4, 1.5, 3]];
+  t.world.solids = [[cur.mama.x, cur.mama.z - 2.5, 1.5, 3]];
   assert.equal(t.shutter.shoot().status, 'saved');
   assert.equal(t.missions.active().stepData.kind, 'photo');
 });
@@ -110,7 +110,7 @@ test('a bush between the camera and mamá hides her; the shot is only saved', ()
 test('keys: only while the camera is in hand; modifiers, text fields, paused picking and key repeat are left alone', () => {
   const t = setup();
   const cur = toPhotoStep(t);
-  t.world.cam = t.lookAt(cur.mama, 6);
+  t.world.cam = t.lookAt(cur.mama, 4);
   t.world.animals = [t.stand(cur.mama.id, cur.mama)];
   t.SA.inventory.equip('cepillo');
   assert.equal(t.shutter.onKey(key('Enter')), false, 'a brush in hand: E / Enter stay "use"');

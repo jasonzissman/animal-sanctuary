@@ -179,7 +179,7 @@ test('shutter: one photo of two listed animals ticks both; one far away or off t
   assert.ok(a1 && a2 && a3);
   // the camera at the origin looks along +z: a1 dead ahead, a2 beside it, a3 far beyond the photo range
   const cam = { position: { x: 0, y: 0.6, z: 0 }, forward: { x: 0, y: 0, z: 1 }, fov: 60, aspect: 16 / 9 };
-  const world = [{ id: a2.id, position: { x: 2, y: 0.6, z: 9 } }, { id: a1.id, position: { x: 0, y: 0.6, z: 8 } }, { id: a3.id, position: { x: 0, y: 0.6, z: 60 } }];
+  const world = [{ id: a2.id, position: { x: 1.5, y: 0.6, z: 4 } }, { id: a1.id, position: { x: 0, y: 0.6, z: 3 } }, { id: a3.id, position: { x: 0, y: 0.6, z: 60 } }];
   const emitted = [];
   const res = SA.photo.shoot({ many: true, record: () => {}, emit: (p) => { emitted.push(p.animalId); census.photo(p.animalId, { recorded: p.recorded === true }); } },
     SA.photo.subjects(cam, world));

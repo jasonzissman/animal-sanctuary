@@ -365,7 +365,7 @@ test('shutter: the dry puppy framed in range completes the finale photo (sticker
   assert.deepEqual(Array.from(pm.ids()), ['perrito']);
   assert.equal(shutterShot(SA, pm, { back: 40 }).result.status, 'far');
   assert.equal(missions.active().stepData.kind, 'photo', 'too far loses nothing');
-  assert.equal(shutterShot(SA, pm, { back: 7, realRecord: true }).result.status, 'hit');
+  assert.equal(shutterShot(SA, pm, { back: 3.5, realRecord: true }).result.status, 'hit');
   assert.equal(missions.active(), null, 'the mission is complete');
   assert.equal(cheers.length, 1);
   assert.equal(SA.save.get().photos.perrito, 1, 'one album photo (SA.photo.shoot records it; the mission does not record it again)');

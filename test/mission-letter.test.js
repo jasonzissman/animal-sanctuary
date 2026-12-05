@@ -248,7 +248,7 @@ test('shutter: the lookout mailbox framed in range completes the photo after the
   assert.deepEqual(Array.from(pm.ids()), ['place:' + cur.spec.place]);
   assert.equal(shutterShot(SA, pm, { back: 40 }).result.status, 'far');
   assert.equal(missions.active().id, 'mensaje', 'too far loses nothing');
-  assert.equal(shutterShot(SA, pm, { back: 8 }).result.status, 'hit');
+  assert.equal(shutterShot(SA, pm, { back: 3.5 }).result.status, 'hit');
   assert.equal(missions.active(), null, 'the mission is complete');
   assert.ok(json(ctx.sticker.badges.map((b) => b.id)).includes('cartero-valiente'));
   assert.equal(pm.ids().length, 0);

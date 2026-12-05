@@ -72,6 +72,10 @@ current; when your change sets or changes something future tickets must follow, 
   sound + flash, saves the album photo, and emits a camera pick for a subject in range so the mission hears it as before. A `photo`
   step completes only when its subject is in the shot (Mission 1: mamá cerda or the cerdito); in view but too far shows "¡Acércate!"
   and the step stays; nothing in view is a plain saved photo, never a scolding.
+  **"Pretty close" (AS-0707):** a photo counts only when the animal is within its size tier's range of the PLAYER (3D distance from the
+  avatar, not the trailing chase camera: about 6 m by default, 4 m `diminuto` (frogs, lizards, mice), 5 m `pequeño`, 9 m `grande`; the table
+  is `SA.photo.SIZE_TIERS`, the tier is the animal's optional `photoSize` else `traits.size`) AND it is at least 12% of the frame height on
+  screen (`SA.photo.MIN_SCREEN_HEIGHT`). Mission subjects carry a size too, so they follow the same rule. Hidden-behind-a-tree is slice 2 of AS-0695.
   **Every photo mission follows that rule (AS-0417):** each story module with a `photo` step (`SA.missionHatch`, `Party`, `Doctor`,
   `Log` (puppy), `Nest`, `Pantry`, `Home`, `Race`, `Letter`) exposes `photoSubjects()` (`[{ id, x, z, y? }]`, empty unless that step is
   current): animal ids, or `'place:<place>'` for the big tree / the lookout mailbox. `SA.photoMissions` (`game/photo-missions.js`) joins

@@ -163,6 +163,7 @@
     if (a.active !== undefined) oneOf(a.active, ['day', 'night'], 'active');
     if (a.nightWeight !== undefined && !(typeof a.nightWeight === 'number' && a.nightWeight >= 1 && a.nightWeight <= 20)) fail('nightWeight', 'must be a number from 1 to 20');
     if (a.feet !== undefined) oneOf(a.feet, FEET, 'feet');
+    if (a.photoSize !== undefined) oneOf(a.photoSize, PHOTO_SIZES, 'photoSize');   // AS-0707: photo range / on-screen size tier (default = traits.size)
     if (a.markings !== undefined) validateMarkings(a.markings, seen);
     if (a.sleepPose !== undefined) oneOf(a.sleepPose, ['curl', 'hang'], 'sleepPose');
     if (a.herd !== undefined && (!Number.isInteger(a.herd) || a.herd < 1 || a.herd > 5)) fail('herd', 'must be an integer from 1 to 5 (got ' + JSON.stringify(a.herd) + ')');
@@ -208,7 +209,9 @@
   // rana, ratón) are 0: the player walks through them. Medium and big ones push the player aside.
   var BLOCK_RADIUS = { 'pequeño': 0, 'mediano': 1, 'grande': 1.3 };
 
-  SA.animals = { SIZES: SIZES, COLORS: COLORS, MOVEMENTS: MOVEMENTS, DIETS: DIETS, PERCHES: PERCHES, FEET: FEET, MARKING_TYPES: MARKING_TYPES, MAX_MARKINGS: MAX_MARKINGS, BLOCK_RADIUS: BLOCK_RADIUS };
+  var PHOTO_SIZES = ['diminuto', 'pequeño', 'mediano', 'grande'];   // AS-0707: the keys of SA.photo.SIZE_TIERS (game/photo-frame.js)
+
+  SA.animals = { PHOTO_SIZES: PHOTO_SIZES, SIZES: SIZES, COLORS: COLORS, MOVEMENTS: MOVEMENTS, DIETS: DIETS, PERCHES: PERCHES, FEET: FEET, MARKING_TYPES: MARKING_TYPES, MAX_MARKINGS: MAX_MARKINGS, BLOCK_RADIUS: BLOCK_RADIUS };
   SA.data.defineKind('animals', validateAnimal);
 
   function p(part, color, scale, count, offset) {
@@ -385,7 +388,7 @@
         tail('leaf', '#2b2b34', [0.3, 0.75, 0.1], [0, 0.7, -0.8], LEVEL), p('patas', '#4aa3c7', [0.1, 0.5, 0.1], 2, [0.15, 0.25, 0]),
         eyes(0.17, [0.15, 1.48, 0.47])
       ], easterEgg: false },
-    { id: 'rana', feet: 'paw', name: { es: 'rana', en: 'frog', gender: 'f' }, icon: '🐸', biome: 'selva', herd: 5,
+    { id: 'rana', photoSize: 'diminuto', feet: 'paw', name: { es: 'rana', en: 'frog', gender: 'f' }, icon: '🐸', biome: 'selva', herd: 5,
       markings: { type: 'spots', color: '#237a2c', count: 7 },   // AS-0408: darker green spots; paw = broad flat webbed feet
       traits: { size: 'pequeño', color: 'verde', movement: 'salta', alsoMoves: ['nada'], diet: 'insectívoro', legs: 4 },   // AS-0264: frogs swim too
       parts: [
@@ -457,10 +460,10 @@
       parts: puppyParts(), easterEgg: false },
     // The mouse family of Mission 8 (AS-0346): mamá and papá are el ratón de campo, the three babies los ratoncitos; story animals,
     // placed by the mission in the hollow tree (game/mission-pantry.js). Not the yellow easter-egg mouse below.
-    { id: 'ratoncampo', feet: 'paw', name: { es: 'ratón de campo', en: 'field mouse', gender: 'm' }, icon: '🐭', biome: 'bosque', story: true,
+    { id: 'ratoncampo', photoSize: 'diminuto', feet: 'paw', name: { es: 'ratón de campo', en: 'field mouse', gender: 'm' }, icon: '🐭', biome: 'bosque', story: true,
       traits: { size: 'pequeño', color: 'gris', movement: 'corre', diet: 'omnívoro', legs: 4 },
       parts: fieldMouseParts(), easterEgg: false },
-    { id: 'ratoncito', feet: 'paw', name: { es: 'ratoncito', en: 'baby mouse', gender: 'm' }, icon: '🐭', biome: 'bosque', story: true,
+    { id: 'ratoncito', photoSize: 'diminuto', feet: 'paw', name: { es: 'ratoncito', en: 'baby mouse', gender: 'm' }, icon: '🐭', biome: 'bosque', story: true,
       baby: MOUSE_BABY, traits: { size: 'pequeño', color: 'gris', movement: 'camina lento', diet: 'omnívoro', legs: 4 },
       parts: babyParts(fieldMouseParts(), MOUSE_BABY), easterEgg: false },
     // The kits of Mission 9's rabbit family (AS-0350): a story animal (not in the world population), placed beside the build spot by game/mission-home.js.
@@ -497,7 +500,7 @@
         tail('ellipsoid', '#e0be84', [0.34, 0.34, 0.95], [0, 0.65, -0.95]),   // one big bushy puff
         p('pelo', '#f2e0b8', [0.5, 0.14, 0.55], 1, [0, 0.88, 0.05]), p('barriga', '#f4e6c4', [0.5, 0.2, 0.8], 1, [0, 0.4, 0.05])
       ], easterEgg: false },
-    { id: 'lagartija', feet: 'claw', name: { es: 'lagartija', en: 'lizard', gender: 'f' }, icon: '🦎', biome: 'desierto', herd: 5,
+    { id: 'lagartija', photoSize: 'diminuto', feet: 'claw', name: { es: 'lagartija', en: 'lizard', gender: 'f' }, icon: '🦎', biome: 'desierto', herd: 5,
       markings: { type: 'bands', color: '#2d6aa0', count: 6 },   // AS-0408: darker cross-bands down the back
       traits: { size: 'pequeño', color: 'azul', movement: 'corre', diet: 'insectívoro', legs: 4 },
       parts: [

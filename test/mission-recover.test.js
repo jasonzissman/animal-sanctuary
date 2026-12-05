@@ -183,7 +183,7 @@ test('shutter: the healthy camel framed in range completes the photo (sticker, a
   assert.deepEqual(Array.from(pm.ids()), ['camello']);
   assert.equal(shutterShot(SA, pm, { back: 40 }).result.status, 'far');
   assert.equal(step(next), 'photo', 'too far loses nothing');
-  assert.equal(shutterShot(SA, pm, { back: 8 }).result.status, 'hit');
+  assert.equal(shutterShot(SA, pm, { back: 3.5 }).result.status, 'hit');
   assert.equal(next.missions.status('doctor'), 'done');
   assert.equal(next.sticker.badges[next.sticker.badges.length - 1].id, 'camello-sano');
   assert.deepEqual(next.photos, ['camello']);

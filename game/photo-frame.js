@@ -1,25 +1,54 @@
 /* SA.photo.subjects / frameVerdict: pure "what is in the photo?" logic (AS-0415, slice 1 of AS-0374). No THREE, no DOM.
  * Load after game/photo.js (it adds to SA.photo). No input or UI uses it yet.
  *
- *   SA.photo.PHOTO_RANGE   14   metres: an animal farther than this is "in view but too far"
+ * AS-0707: a photo counts only when the animal is PRETTY CLOSE TO THE PLAYER (3D distance, so standing on a tree counts the height) and
+ * BIG ENOUGH ON SCREEN. The range and the real-world height come from a size tier (data, below), not magic numbers.
+ *
+ *   SA.photo.SIZE_TIERS    { diminuto: { range: 4, height: 0.9 }, pequeño: { 5, 1.0 }, mediano: { 6, 1.4 }, grande: { 9, 2.4 } }  metres
+ *                          range = how close the player must be; height = about how tall it stands (for the on-screen size)
+ *   SA.photo.DEFAULT_TIER  'mediano' (about 6 m) for a subject with no / an unknown size
+ *   SA.photo.MIN_SCREEN_HEIGHT 0.12  its projected height must be at least this fraction of the frame height (a speck never counts)
+ *   SA.photo.PHOTO_RANGE   6    the default (mediano) range, in metres
  *   SA.photo.FRAME_FRACTION 0.7 the central part of the frame (each axis) where an animal's centre counts
- *   SA.photo.subjects(cam, animals, obstacles?) -> [{ id, dist, offCentre, inRange }] sorted by offCentre, then dist
- *       cam { position: {x,y,z}, forward: {x,y,z}, fov (vertical degrees), aspect (width / height) }
- *       animals [{ id, position: {x,y,z} }]   (flat { x, y, z } also works; y defaults to 0)
+ *   SA.photo.sizeOf(id)    the tier of an animal id from SA.data ('photoSize', else traits.size; 'place:*' = 'grande'; default 'mediano')
+ *   SA.photo.subjects(cam, animals, obstacles?) -> [{ id, dist, offCentre, inRange, screen }] sorted by offCentre, then dist
+ *       cam { position: {x,y,z}, forward: {x,y,z}, fov (vertical degrees), aspect (width / height), player?: {x,y,z} }
+ *           `player` = the avatar's position: dist is measured from it, NOT from the camera (the chase camera trails behind). Without
+ *           `player` the camera is used. Occlusion and the frame still use the camera.
+ *       animals [{ id, position: {x,y,z}, size?, height?, range? }]   (flat { x, y, z } also works; y defaults to 0)
+ *           size = a SIZE_TIERS key, or a trait size ('pequeño' | 'mediano' | 'grande'); the animal data's `photoSize` ('diminuto' for
+ *           frogs, lizards, mice) is what the game passes. `height` / `range` override the tier.
  *       obstacles [{ centre: {x,y,z}, radius }]  spheres, or  [{ centre: {x,y,z}, half: {x,y,z} }]  axis-aligned boxes
  *           (`position`/`center` are accepted for `centre`). One that contains the camera or the animal's centre never blocks
  *           (an animal standing in a bush is still seen).
- *       dist = distance camera -> animal; offCentre = 0 at the frame centre, 1 at the frame edge (max of the two axes);
- *       inRange = dist <= PHOTO_RANGE. Animals behind the camera, outside the central frame, or hidden behind an obstacle
- *       are left out. Never throws; junk entries are skipped.
- *   SA.photo.frameVerdict(subjects, subjectIds) -> 'hit' (a listed subject is in range) | 'far' (listed, in view, all too far)
- *       | 'none'
+ *       dist = distance player (else camera) -> animal; offCentre = 0 at the frame centre, 1 at the frame edge (max of the two axes);
+ *       screen = projected height / frame height, judged from the PLAYER's spot (the chase camera trails ~8.6 m behind and would make a
+ *       frog 3 m ahead a speck); without a `player` the camera depth is used; inRange = dist <= its own range AND screen >= MIN_SCREEN_HEIGHT. Animals behind the
+ *       camera, outside the central frame, or hidden behind an obstacle are left out. Never throws; junk entries are skipped.
+ *   SA.photo.frameVerdict(subjects, subjectIds) -> 'hit' (a listed subject is in range) | 'far' (listed, in view, all too far or too
+ *       small: the gentle "¡Acércate!" cue, never a photo announcement) | 'none'
  */
 (function (root) {
   'use strict';
   var SA = root.SA = root.SA || {};
   var P = SA.photo = SA.photo || {};
-  var PHOTO_RANGE = 14, FRAME_FRACTION = 0.7, RAD = Math.PI / 180;
+  var SIZE_TIERS = {
+    'diminuto': { range: 4, height: 0.9 }, 'pequeño': { range: 5, height: 1.0 },
+    'mediano': { range: 6, height: 1.4 }, 'grande': { range: 9, height: 2.4 }
+  };
+  var DEFAULT_TIER = 'mediano', MIN_SCREEN_HEIGHT = 0.12, FRAME_FRACTION = 0.7, RAD = Math.PI / 180;
+  var PHOTO_RANGE = SIZE_TIERS[DEFAULT_TIER].range;
+
+  function tierOf(an) { return SIZE_TIERS[an && an.size] || SIZE_TIERS[DEFAULT_TIER]; }
+
+  /** The size tier of an animal id from the data (`photoSize`, else traits.size); 'place:*' subjects (a big tree, a mailbox) are 'grande'. */
+  function sizeOf(id) {
+    if (typeof id === 'string' && id.indexOf('place:') === 0) return 'grande';
+    var a = null;
+    try { a = SA.data && SA.data.get('animals', id); } catch (e) { a = null; }
+    var s = a && (a.photoSize || (a.traits && a.traits.size));
+    return SIZE_TIERS[s] ? s : DEFAULT_TIER;
+  }
 
   function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
   function vec(o) { return o && typeof o === 'object' ? { x: num(o.x, 0), y: num(o.y, 0), z: num(o.z, 0) } : null; }
@@ -67,6 +96,7 @@
     var tanH = tanV * Math.max(0.1, num(cam.aspect, 1));
     var right = norm(cross(fwd, { x: 0, y: 1, z: 0 })) || { x: 1, y: 0, z: 0 };   // looking straight up/down: any right will do
     var up = cross(right, fwd);
+    var who = vec(cam.player) || eye;                              // distance is from the PLAYER; the camera only frames and occludes
     var obs = Array.isArray(obstacles) ? obstacles : [];
     var out = [];
     animals.forEach(function (an) {
@@ -78,8 +108,13 @@
       var nx = Math.abs(dot(d, right) / (depth * tanH)), ny = Math.abs(dot(d, up) / (depth * tanV));
       if (nx > FRAME_FRACTION || ny > FRAME_FRACTION) return;      // outside the central frame
       if (obs.some(function (ob) { return blocks(ob, eye, p); })) return;
-      var dist = Math.sqrt(dot(d, d));
-      out.push({ id: an.id, dist: dist, offCentre: Math.max(nx, ny), inRange: dist <= PHOTO_RANGE });
+      var dp = { x: p.x - who.x, y: p.y - who.y, z: p.z - who.z };
+      var dist = Math.sqrt(dot(dp, dp));
+      var tier = tierOf(an), range = num(an.range, tier.range) > 0 ? num(an.range, tier.range) : tier.range;
+      var h = num(an.height, tier.height) > 0 ? num(an.height, tier.height) : tier.height;
+      var seen = cam.player ? Math.max(0.5, dist) : depth;         // size is judged from the PLAYER's spot: the chase camera trails ~8.6 m behind and would shrink every frog
+      var screen = h / (2 * seen * tanV);                          // projected height as a fraction of the frame height
+      out.push({ id: an.id, dist: dist, offCentre: Math.max(nx, ny), screen: screen, inRange: dist <= range && screen >= MIN_SCREEN_HEIGHT });
     });
     out.sort(function (a, b) { return a.offCentre - b.offCentre || a.dist - b.dist; });
     return out;
@@ -97,6 +132,10 @@
     return seen ? 'far' : 'none';
   }
 
+  P.SIZE_TIERS = SIZE_TIERS;
+  P.DEFAULT_TIER = DEFAULT_TIER;
+  P.MIN_SCREEN_HEIGHT = MIN_SCREEN_HEIGHT;
+  P.sizeOf = sizeOf;
   P.PHOTO_RANGE = PHOTO_RANGE;
   P.FRAME_FRACTION = FRAME_FRACTION;
   P.subjects = subjects;

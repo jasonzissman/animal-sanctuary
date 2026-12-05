@@ -7,7 +7,8 @@
  *   mod.snap(player, shot?)                     the step's own finish (sound, album, rescue log, sticker, mission complete). `shot` = { recorded?, silent? }
  *                                               from the shutter: `silent` skips snap's own 'shutter' SFX (the shutter already clicked, AS-0421)
  * SA.photoMissions joins them for the camera's shutter:
- *   SA.photoMissions.subjects()     [{ id, position: { x, y, z } }]  what SA.photo.subjects frames (y defaults to the ground + a little, or + `high`)
+ *   SA.photoMissions.subjects()     [{ id, size, position: { x, y, z } }]  what SA.photo.subjects frames (y defaults to the ground + a little, or + `high`);
+ *                                   `size` = SA.photo.sizeOf(id), so a mission subject follows the same range / on-screen-size rule (AS-0707)
  *   SA.photoMissions.ids()          the subject ids of the current photo step, [] when there is none
  *   SA.photoMissions.merge(animals) the world's animals with these subjects replacing same-id ones (a wild rabbit never stands in for the family)
  *   SA.photoMissions.take(pick)     a shutter hit on one of the subjects finishes the step through its module (snap at the subject's own spot: the
@@ -36,7 +37,9 @@
       });
       return out;
     }
-    function subjects() { return entries().map(function (e) { return { id: e.id, position: { x: e.x, y: e.y + e.high, z: e.z } }; }); }
+    // AS-0707: each subject carries its size tier (SA.photo.sizeOf) so the same range / on-screen-size rule applies as for the wild animals.
+    function sizeOf(id) { try { return SA.photo && SA.photo.sizeOf ? SA.photo.sizeOf(id) : undefined; } catch (e) { return undefined; } }
+    function subjects() { return entries().map(function (e) { return { id: e.id, size: sizeOf(e.id), position: { x: e.x, y: e.y + e.high, z: e.z } }; }); }
     function ids() { return entries().map(function (e) { return e.id; }); }
     function merge(animals) {
       var mine = subjects(), taken = mine.map(function (s) { return s.id; });

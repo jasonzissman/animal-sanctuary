@@ -232,6 +232,10 @@
         var removed = fx ? fx.scrub(res.spotsLeft) : 0;
         if (fx && !removed && fx.sparkle) fx.sparkle();      // AS-0542: a sparkle on the part even when no bit comes off (a pet or brush)
         // AS-0542: a short cheer replaces the instruction (never repeated after a success): "¡Bien! ¡Otra vez!", "¡Casi!" before the last.
+        // AS-0710: a right tug means the instruction (the part pill render/picking.js just posted, the tool hint) has done its job: it steps
+        // aside so the card with its progress dots is the one message on screen while the dot fills.
+        var sl = slot();
+        if (sl) sl.release('instruction');
         var pr = SA.needHelp && SA.needHelp.progress ? SA.needHelp.progress.tap(res) : null;
         if (pr && pr.cheer) { vcall('cheer', pr.cheer.es); say(pr.cheer.key); }
       } else if (res.status === 'wrong') {

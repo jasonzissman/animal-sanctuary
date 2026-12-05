@@ -142,11 +142,16 @@ test('thorn flow: title -> tool hint -> part -> progress -> done shows zero or o
   check(['card'], 'back to the title');
 
   // progress: a good tug keeps the card (the cheer replaces its text), still one message
+  // picking.js posts the part pill (an instruction) BEFORE it hands the tap to care-flow, on every tap: the progress card must still win
   SA.inventory.add('pinzas', 1);
+  slot.post({ kind: 'instruction', channel: 'chip', text: 'las patas', ttl: 2600 });
+  check(['chip'], 'part word on the tap');
   assert.equal(flow.onPick({ animalId: id, part: 'patas', item: 'pinzas' }).status, 'scrub');
   check(['card'], 'progress');
+  assert.equal(slot.shows('chip'), false, 'the part pill steps aside for the progress dots');
 
   // done: the card steps aside for the celebration toast; after NEXT_MS the slot ends
+  slot.post({ kind: 'instruction', channel: 'chip', text: 'las patas', ttl: 2600 });
   assert.equal(flow.onPick({ animalId: id, part: 'patas', item: 'pinzas' }).status, 'done');
   assert.equal(slot.top().kind, 'toast');
   assert.match(slot.top().text, /Muy bien|Ya camina/);

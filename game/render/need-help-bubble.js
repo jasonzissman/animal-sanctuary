@@ -103,6 +103,7 @@
       sprite.scale.set(WORLD_W, WORLD_W * h / W, 1);
     }
 
+    var hooked = null, cardOn = true;
     function update(dt, player, needs) {
       var d = dt > 0 ? dt : 0, hit = null, g = null;
       if (picker && player && opts.animals) {
@@ -118,8 +119,10 @@
         if (hit) g = list.filter(function (n) { return n.instanceId === hit.instanceId; })[0].group;
       } else if (picker) picker.reset();
       // AS-0710: during a care task this bubble is the task card: it steps aside while an instruction (tool hint, part word) is the top message.
+      // The answer is cached and refreshed on the slot's onChange (no per-frame filtering).
       var slot = SA.careHudSlot && SA.careHudSlot.shared;
-      if (hit && slot && slot.active() && !slot.shows('card')) hit = null;
+      if (slot && hooked !== slot) { hooked = slot; cardOn = slot.shows('card'); slot.onChange(function () { cardOn = slot.shows('card'); }); }
+      if (hit && slot && !cardOn) hit = null;
       // AS-0541: a hands task (✋ "Acaríciale la barriga") with a tool in hand: the ✋ pulses and the hotbar lights that slot.
       var hh = hit && hit.lines.hands && SA.needHelp ? SA.needHelp.handsHint(hit.needId) : null;
       if (SA.needHelp && SA.needHelp.setFocus) SA.needHelp.setFocus(hh && hh.holding ? hit.needId : null);

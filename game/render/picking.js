@@ -196,6 +196,8 @@
     });
 
     function showChip(label) {
+      // AS-0711: during a care task there is no floating part pill: the tapped part's word shows inside the one care card instead.
+      if (SA.careCard && SA.careCard.shared.active()) { SA.careCard.shared.flashPart(label, CHIP_SECONDS * 1000); chipHit = null; chipLeft = 0; return; }
       if (slot && slot.active() && !slot.isTop(slot.post({ kind: 'instruction', channel: 'chip', text: label.es, ttl: CHIP_SECONDS * 1000 }))) return;
       if (!chip) {
         chip = root.document.createElement('div');

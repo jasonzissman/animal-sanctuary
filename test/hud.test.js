@@ -44,7 +44,7 @@ test('no two visible rects overlap and all are on-screen, everything visible, at
 
 test('the step pill: stepTop is a small top-centre pill clear of everything but the prompt it replaces; stepCentre is a bigger centred rect', () => {
   for (const [w, h] of SIZES) {
-    check(w, h, hud.IDS.filter((id) => id !== 'prompt' && id !== 'stepCentre'), `${w}x${h} with stepTop`);
+    check(w, h, hud.IDS.filter((id) => id !== 'prompt' && id !== 'stepCentre' && id !== 'careCard'), `${w}x${h} with stepTop`);
     const r = hud.layout({ width: w, height: h });
     const top = r.stepTop, centre = r.stepCentre;
     assert.equal(top.top, 12);
@@ -70,7 +70,7 @@ test('AS-0424: on a phone the step pill takes the whole top row left of the snap
     assert.equal(r.stepTop.left + r.stepTop.width, r.snapshot.left - 12, `${w}x${h}: spans up to the snapshot column`);
     assert.ok(r.stepTop.width >= 190, `${w}x${h}: stepTop is wide enough for a 6-word line (${r.stepTop.width}px)`);
     // with the prompt hidden (a mission step is showing) the stars still clear the pill, and transients clear both
-    const vis = hud.IDS.filter((id) => id !== 'prompt' && id !== 'stepCentre');
+    const vis = hud.IDS.filter((id) => id !== 'prompt' && id !== 'stepCentre' && id !== 'careCard');
     const v = check(w, h, vis, `${w}x${h} step + stars + transients`);
     assert.ok(v.stars.top >= v.stepTop.top + v.stepTop.height, `${w}x${h}: stars below stepTop`);
     // the free-roam prompt keeps its place and the stars stay under it

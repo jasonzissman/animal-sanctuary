@@ -30,13 +30,13 @@
   // [width, height] per element and mode; width 0 = flexible (filled by the zone). Element sizes live only here.
   var SIZES = {
     regular: {
-      prompt: [0, 0], stepTop: [0, 0], stepCentre: [0, 0], stars: [110, 52],
+      prompt: [0, 0], stepTop: [0, 0], stepCentre: [0, 0], careCard: [0, 0], stars: [110, 52],
       snapshot: [130, 130], toast: [360, 56], pickupsToast: [300, 52], hotbarChip: [260, 44], pickingChip: [380, 64],
       reachCue: [300, 52], bedHint: [300, 52], hotbar: [792, 72], feedTray: [535, 152], joystick: [136, 136], orbitPad: [120, 120],
       use: [84, 84], jump: [84, 84], climb: [72, 72], hintArrow: [72, 72], clickFx: [64, 64],
     },
     compact: {
-      prompt: [0, 0], stepTop: [0, 0], stepCentre: [0, 0], stars: [90, 40],
+      prompt: [0, 0], stepTop: [0, 0], stepCentre: [0, 0], careCard: [0, 0], stars: [90, 40],
       snapshot: [84, 100], toast: [360, 36], pickupsToast: [300, 32], hotbarChip: [260, 28], pickingChip: [380, 36],
       reachCue: [300, 32], bedHint: [300, 32], hotbar: [792, 48], feedTray: [535, 100], joystick: [88, 88], orbitPad: [96, 96],
       use: [52, 52], jump: [52, 52], climb: [44, 44], hintArrow: [48, 48], clickFx: [44, 44],
@@ -47,6 +47,8 @@
   // AS-0621: never below minHeight px (a readable, tappable pill on a short landscape phone, where 6% of 375 px is only 22 px).
   var PILL = { height: 0.06, width: 0.45, maxWidth: 480, minHeight: 32 };
   function pill(W, H) { return [Math.min(Math.floor(W * PILL.width), PILL.maxWidth), Math.max(Math.floor(H * PILL.height), PILL.minHeight)]; }
+  // AS-0711: the merged care card (SA.careCard) is the pill's width and 1.5x its height (a line + a row for the part word / progress bar).
+  function cardH(W, H) { return Math.round(pill(W, H)[1] * 1.5); }
   var HOTBAR_SLOTS = 10, HOTBAR_MIN = 48, HOTBAR_GAP = 8;   // AS-0639: 48 (was 44)   // the hotbar's most slots, smallest tap target (px) and its gap (px)
   var STRIP_MIN = 180;   // narrowest a transient text box may be squeezed beside the touch buttons (AS-0475)
   var GAP = { regular: 8, compact: 6 };
@@ -60,7 +62,7 @@
     bottomCenter: ['hotbar', 'feedTray'],
     bottomLeft: ['joystick'],
     bottomRight: ['orbitPad', 'use', 'jump', 'climb'],
-    step: ['stepTop', 'stepCentre'],
+    step: ['stepTop', 'stepCentre', 'careCard'],
     floating: ['hintArrow', 'clickFx'],
   };
   var IDS = [];
@@ -91,7 +93,7 @@
     var phone = W < COMPACT_BELOW, ly = M;
     pick('topLeft', on).forEach(function (id) {
       var d = dim(id);
-      if (id === 'stars' && phone) ly = Math.max(ly, M + pill(W, H)[1] + G);
+      if (id === 'stars' && phone) ly = Math.max(ly, M + cardH(W, H) + G);
       out[id] = rect(M, ly, d[0], d[1]);
       ly += d[1] + G;
     });
@@ -139,7 +141,7 @@
     // landscape phone): any strip element that reaches down to the column stops short of it (left of the buttons).
     var colLeft = W - M - op[0] - G - bw - G, colTop = by;   // by is now one gap above the column's top button
     // (below STRIP_MIN px the text would not fit, as on a 320 px phone: the strip keeps its width; chips ignore pointer events)
-    var tw = Math.max(0, rightLimit - M), ty = Math.max(ly, M + pill(W, H)[1] + G), twNarrow = Math.max(0, Math.min(rightLimit, colLeft) - M);
+    var tw = Math.max(0, rightLimit - M), ty = Math.max(ly, M + cardH(W, H) + G), twNarrow = Math.max(0, Math.min(rightLimit, colLeft) - M);
     // AS-0610: on a short landscape phone (667x375, 812x375) the single stack of chips runs down into the feed tray's slot. When it
     // would, the chips wrap into two columns above the tray (left of the touch buttons, right of the joystick when they meet it).
     var chips = pick('transient', on), wrapped = null;
@@ -200,6 +202,8 @@
       cw2 = Math.max(1, Math.min(cw2, Math.floor(2 * edge)));
     });
     out.stepCentre = rect((W - cw2) / 2, cy2, cw2, ch2);
+    // AS-0711: the care card sits where stepTop does (top centre; on a phone the whole top row beside the snapshot), 1.5 pills tall.
+    out.careCard = phone ? rect(M, M, Math.max(rightLimit - M, 1), cardH(W, H)) : rect(W / 2 - tw2 / 2, M, tw2, cardH(W, H));
 
     // floating elements: park each at the free spot nearest the screen centre.
     var placed = Object.keys(out).filter(function (k) { return k !== 'stepCentre'; }).map(function (k) { return out[k]; });

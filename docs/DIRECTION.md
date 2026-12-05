@@ -378,6 +378,12 @@ current; when your change sets or changes something future tickets must follow, 
   A newer message of the same priority replaces the older; a lower one waits and is dropped when its ttl passes. Renderers show only while `slot.shows(channel)`:
   the card (`ui/prompt.js` pill + `render/need-help-bubble.js`), the part pill (`render/picking.js`) and the toast (`view.toast` = lowest, `view.instruct` = instruction).
   Outside a care task the slot is off and nothing changes. Test: `test/care-hud-slot.test.js`.
+- **One merged care card (AS-0711, slice 2 of AS-0696).** During a care task everything readable is ONE fully opaque card (`SA.careCard` model `game/care-card.js`,
+  drawn by `game/ui/care-card-view.js`): tool icon + short line + 🔊 on row 1; the part word ("🐾 las patas") and, for multi-tap tasks, a horizontal segmented progress bar
+  on row 2. Hints (`Usa las pinzas`, the thorn nudge, cheers) and a tapped part's word replace the line/part inside the card for ~1.8 s (`care-flow.instruct`, `picking.showChip`);
+  there is no floating part pill, tool toast or need-help bubble over the animal any more (only the in-world part marker stays). The card has a fixed HUD rect `careCard`
+  (`SA.hud`, step zone: top centre, the stepTop row on a phone, 1.5 pills tall); `SA.hudAvoid` moves it to the bottom centre above the hotbar only when the animal is up
+  there. Tap = Replay. Test: `test/care-card.test.js`.
 - **Messages always win (AS-0121).** No HUD element may cover a message, animal name or part label. The equipped-item
   name chip only flashes for ~1.5 s on equip and hides while a message shows; the highlighted hotbar slot is the lasting cue.
 - **No modes: keys always move the player.** Arrow keys/WASD only ever walk the player; nothing (finding an animal,

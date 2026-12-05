@@ -17861,7 +17861,8 @@
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var NEXT_MS = 2200;      // celebration time before the next clue
+  var TAP_MIN = 44;        // smallest tap target (px) of the prompt pill
+  var NEXT_MS = 2200;     // celebration time before the next clue
   var AUTO_HINT_MS = SA.hintStage ? SA.hintStage.DELAY_SECONDS * 1000 : 0;  // one source of truth: SA.hintStage.DELAY_SECONDS (0 = no hint stages loaded)
 
   // The icon lives in the animal's data (validated `icon` field); '🐾' only covers an id that is not registered.
@@ -18017,7 +18018,7 @@
 
   // No screen offsets here: every position comes from SA.hud.layout (see place() below).
   // The mission pill (a small button: tap = replay the audio). Its size comes from SA.hud (<= 6% of the height, <= 45% of the width).
-  var BAR_CSS = 'position:fixed;box-sizing:border-box;z-index:4;display:flex;align-items:center;gap:.35em;overflow:hidden;' +
+  var BAR_CSS = 'position:fixed;box-sizing:border-box;z-index:4;display:flex;align-items:center;gap:.35em;overflow:visible;' +
     'padding:0 .5em;background:#fff8d6;color:#24543a;border:.1em solid #24543a;border-radius:1em;cursor:pointer;' +
     'box-shadow:0 .1em .4em rgba(0,0,0,.3);font:700 2rem/1.05 system-ui,sans-serif;touch-action:manipulation;';
 
@@ -18058,7 +18059,13 @@
       'justify-content:center;overflow:hidden;padding:.1em .3em;background:#fff;border:.1em solid #24543a;border-radius:.3em;box-shadow:0 .15em .6em rgba(0,0,0,.4);' +
       'font:700 1.3rem system-ui,sans-serif;color:#24543a;transform:translateX(140%) rotate(4deg);pointer-events:none;');
     var snapTimer = null;
-    bar.appendChild(icon); bar.appendChild(camEl); bar.appendChild(text); bar.appendChild(keyEl);
+    // AS-0690: a small 🔊 at the end of the pill says "tap to hear it again" (the pill itself is the replay button, >= 44 px high).
+    var speakerEl = el('span', 'font-size:1.2em;line-height:1;flex:none;display:none;', '🔊');
+    speakerEl.setAttribute('aria-hidden', 'true');
+    // An invisible hit area (a child of the pill, so a tap on it replays too) grows the tap target to >= 44 px high when the pill is shorter.
+    var hitEl = el('span', 'position:absolute;left:0;right:0;top:0;bottom:0;');
+    bar.appendChild(hitEl);
+    bar.appendChild(icon); bar.appendChild(camEl); bar.appendChild(text); bar.appendChild(keyEl); bar.appendChild(speakerEl);
     doc.body.appendChild(bar); doc.body.appendChild(starsEl); doc.body.appendChild(toastEl);
     doc.body.appendChild(flashEl); doc.body.appendChild(snapEl);
     // Feed tray: big food buttons along the bottom plus a row of counting dots (filled as food is given).
@@ -18088,9 +18095,15 @@
     // AS-0474: the pill's text size and wrapping come from SA.textFit.place (icon, camera badge and key hint counted as fixed em widths),
     // so a long clue or step line shrinks / wraps instead of clipping. Icon sizes are em of the bar's font, so they glide with it.
     var barText = '', barRect = null;
+    function speakEl_show(on) { speakerEl.style.display = on ? '' : 'none'; }
     function fitBar(r) {
       barRect = r;
+      var grow = Math.max(0, Math.ceil((TAP_MIN - r.height) / 2));            // AS-0690: the tap target is at least TAP_MIN px high
+      hitEl.style.top = hitEl.style.bottom = '-' + (grow + 2) + 'px';        // (+2 covers the pill's border)
       var extra = 1.76 + 0.35;                                                  // the icon and its gap
+      var speak = !!barText;                                                    // 🔊 shows only while a prompt line is up
+      speakEl_show(speak);
+      if (speak) extra += 1.2 + 0.35;
       if (camEl.style.display !== 'none') extra += 1.47 + 0.35;
       if (keyEl.style.display !== 'none') extra += SA.textFit ? SA.textFit.em(keyEl.textContent) * 0.6 + 0.7 + 0.35 : 3;
       var fit = SA.textFit && SA.textFit.place(bar, r, { text: barText, maxFont: r.height * 0.34, padEm: 0.5, borderEm: 0.1, gapEm: 0.35, extraEm: extra, lineHeight: 1.05 });
@@ -18173,7 +18186,7 @@
       showChecklist: function (rows, bounced) {
         stepOn = true; applyPill();
         if (stepView && !stepView.active()) stepView.begin();      // the chips ride the same pill (and its move) as the step line
-        text.textContent = ''; barText = '';
+        text.textContent = ''; barText = ''; speakEl_show(false);
         text.style.cssText = TEXT_CSS + 'display:flex;align-items:center;gap:.4em;white-space:nowrap;';
         rows.forEach(function (r, i) {
           var chip = el('span', 'flex:none;padding:0 .3em;border-radius:.6em;border:.08em solid #24543a;background:' + (r.done ? '#c9f0d2' : '#fff') + ';', r.text);
@@ -18292,7 +18305,7 @@
       celebrate: function (r) { setIcon(r.icon, false); starsEl.textContent = '⭐ ' + r.stars; },
       // AS-0542: a good tug/rub of a multi-tap care task: the cheer ("¡Bien! ¡Otra vez!", "¡Casi!") replaces the instruction in the pill
       cheer: function (msg) { text.textContent = String(msg); barText = String(msg); refit(); },
-      clear: function () { text.textContent = ''; barText = ''; stepOn = false; endStep(); applyPill(); },
+      clear: function () { text.textContent = ''; barText = ''; speakEl_show(false); stepOn = false; endStep(); applyPill(); },
       // Proximity (AS-0225, SA.taskGate): a small task's pill shows only near its animal. Hiding keeps its content for when you return.
       setPill: function (on) { pillOn = !!on; applyPill(); },
       toast: function (msg) {

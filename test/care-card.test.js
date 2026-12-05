@@ -78,7 +78,7 @@ function fakeDom() {
   const mk = (tag) => {
     const e = { tag, style: {}, children: [], textContent: '', attrs: {}, listeners: {},
       setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(t, fn) { this.listeners[t] = fn; },
-      appendChild(c) { this.children.push(c); return c; }, animate() {} };
+      appendChild(c) { this.children.push(c); return c; }, animate(f, o) { this.anims = (this.anims || []).concat([[f, o]]); } };
     made.push(e);
     return e;
   };
@@ -102,11 +102,23 @@ test('view: an opaque card; part word + progress bar live inside it; Replay is t
   const texts = made.map((e) => e.textContent).filter(Boolean);
   assert.ok(texts.includes('Quita la espina'));
   assert.ok(texts.includes('🐾 las patas'), 'the part word is inside the card');
-  assert.equal(made.filter((e) => e.style.cssText && /height:\.8em/.test(e.style.cssText)).length, 1, 'one progress bar');
-  const segs = made.filter((e) => /transition:background/.test(e.style.cssText || ''));
-  assert.equal(segs.length, 3);
+  const bars = made.filter((e) => /flex:1 0 60%/.test(e.style.cssText || ''));
+  assert.equal(bars.length, 1, 'one horizontal progress bar, at least 60% of the row');
+  const fill = made.find((e) => e.style.width === '0%'), spark = made.find((e) => e.textContent === '✨' && /opacity:0/.test(e.style.cssText));
+  assert.ok(fill && spark);
+  assert.equal(bars[0].attrs['data-sa-filled'], '0/3');
+  assert.match(fill.style.transition, /none/, 'a new task starts empty at once');
+  card.setProgress(1);
+  assert.equal(fill.style.width, '33%');
+  assert.match(fill.style.transition, /width 2[0-9]{2}ms/, 'an eased fill of ~200-300 ms');
+  assert.ok(spark.anims && spark.anims.length === 1, 'a sparkle pops at the fill edge');
   card.setProgress(2);
-  assert.deepEqual(segs.map((s) => s.style.background), ['#ffd23f', '#ffd23f', '#fff']);
+  assert.equal(fill.style.width, '67%');
+  assert.equal(bars[0].attrs['data-sa-filled'], '2/3');
+  card.setProgress(3);
+  assert.equal(fill.style.width, '100%');
+  assert.equal(fill.style.background, '#3fae6b', 'full bar turns green');
+  assert.ok(fill.anims && fill.anims.length === 1, 'the full bar flashes');
   card.instruct('Usa las pinzas');
   assert.ok(made.some((e) => e.textContent === 'Usa las pinzas'));
   v.el.listeners.click();
@@ -114,6 +126,27 @@ test('view: an opaque card; part word + progress bar live inside it; Replay is t
   advance(0);
   card.end();
   assert.equal(v.el.style.display, 'none');
+});
+
+test('view: reduced motion fills instantly with no animation; the goal icon sits at the full end; a single-tap task has no bar', () => {
+  const SA = loadGame(FILES);
+  const { card } = clockCard(SA);
+  const { doc, made } = fakeDom();
+  const v = SA.careCardView.create(doc, { model: card, reducedMotion: () => true });
+  card.begin({ icon: '🫗', text: 'Dale agua', part: { icon: '🐾', es: 'la cabeza' }, total: 3, goal: '💧' });
+  assert.ok(made.some((e) => e.textContent === '💧'), 'the goal icon at the end of the bar');
+  const fill = made.find((e) => e.style.width === '0%');
+  card.setProgress(1);
+  assert.equal(fill.style.width, '33%');
+  assert.match(fill.style.transition, /none/, 'reduced motion: instant');
+  card.setProgress(3);
+  assert.equal(fill.style.width, '100%');
+  assert.ok(made.every((e) => !e.anims), 'nothing animates');
+  card.end();
+  card.begin({ icon: '🫗', text: 'Dale agua', total: 1 });
+  const barRow = made.filter((e) => /flex:1 0 60%/.test(e.style.cssText || ''))[0];
+  assert.equal(barRow.style.display, 'none', 'one tap: no bar');
+  assert.equal(v.el.style.display, 'flex');
 });
 
 test('care-flow: a thorn task shows ONE card with the tool icon and the part word; no part pill or tool toast', () => {

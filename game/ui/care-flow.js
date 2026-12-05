@@ -25,7 +25,7 @@
  *   (desenredar: "Quita la hoja de las alas"; each tug pulls a leaf bit off; the last one calls fx.fly(animalId), gives nothing
  *   (the leaf just falls and fades; an action's optional `gives` item still goes to the inventory) and speaks the action's `say` ("¡Ya puede volar!"))
  *   SA.careFlow.logRescue(task, deps?) the rescue-log entry for a finished task (AS-0276); prompt.js calls it from onDone (not for encounters)
- *   (AS-0542: a multi-tap task (rubs > 1) keeps SA.needHelp.progress: each right tap fills a dot, sparkles, calls view.cheer(text) (optional)
+ *   (AS-0542: a multi-tap task (rubs > 1) keeps SA.needHelp.progress: each right tap fills the card's progress bar (AS-0694), sparkles, calls view.cheer(text) (optional)
  *   and speaks "¡Bien! ¡Otra vez!" / "¡Casi!" instead of the instruction; a miss changes nothing. fx.scrub's result = bits removed;
  *   with none, fx.sparkle() (optional) bursts on the part)
  *   flow.cancel()               a story mission started (SA.focus): the task on screen is put away quietly (no star, no miss)
@@ -48,7 +48,10 @@
       } catch (e) { /* silent */ }
       if (done) done();
     }
-    function sfx(name) { try { if (audio && audio.sfx) audio.sfx(name); } catch (e) { /* silent */ } }
+    function sfx(name, vol, rate) { try { if (audio && audio.sfx) { if (vol === undefined) audio.sfx(name); else audio.sfx(name, vol, rate); } } catch (e) { /* silent */ } }
+    // AS-0694: each filled step of the progress bar pops one step higher (1.0, 1.15, 1.3 ... capped at 1.9; SA.audio.sfx rate)
+    function stepPop(n) { sfx('pop', 0.7, Math.min(1.9, 1 + 0.15 * (n - 1))); }
+    var FLASH_MS = 650;      // the full bar flashes this long before the card goes away (the celebration shows meanwhile)
     function stars() { return SA.save.get().stars; }
 
     // AS-0710: the one care-message slot (SA.careHudSlot). A task begins it, posts its title; the tool hint, nudges and wrong-pairing lines are
@@ -78,6 +81,14 @@
     function food(id) { return SA.data.get('foods', id); }
 
     // The icon of the tool that fits the task (🪮, the drawn botella), or an open hand: the prompt shows what to hold.
+    // AS-0694: the icon at the full end of the card's progress bar: a feed task's food, else the task data's goalIcon (game/data/care.js).
+    function goalIcon(task) {
+      try {
+        if (task.kind === 'alimentar') return food(task.food).icon;
+        var def = SA.data.get('careTasks', task.taskId);
+        return def && def.goalIcon ? def.goalIcon : '✨';
+      } catch (e) { return '✨'; }
+    }
     function itemDef(id) { try { return id ? SA.data.get('items', id) : null; } catch (e) { return null; } }
     function toolIcon(task) {
       if (SA.missionCard) return SA.missionCard.helpIcon(task);      // the one step -> icon mapping (game/mission-card.js)
@@ -104,13 +115,13 @@
       var task = care.maybeStart(animalId, force, kind);
       if (!task) return false;
       if (SA.picking && SA.picking.setActiveTask) SA.picking.setActiveTask(task);   // its animal's parts become aimable (AS-0128)
-      if (SA.needHelp && SA.needHelp.progress) SA.needHelp.progress.start(task);    // AS-0542: dots for a multi-tap task
+      if (SA.needHelp && SA.needHelp.progress) SA.needHelp.progress.start(task);    // AS-0542: the card's bar for a multi-tap task
       if (fx) fx.show(task);
       var sl = slot();
       if (sl) { sl.begin(); sl.post({ kind: 'title', channel: 'card', text: task.text }); }   // the task card: shown unless an instruction is up
       equipNeeded(task);               // AS-0700: las pinzas / el cepillo / la botella are already in hand when the task appears
       var cd = card();                 // AS-0711: the ONE merged card: tool icon + the short line + the part word + the progress bar
-      if (cd) cd.begin({ icon: task.kind === 'alimentar' ? food(task.food).icon : toolIcon(task), text: task.text, part: partLabel(task), total: task.kind === 'alimentar' ? 0 : task.rubs });
+      if (cd) cd.begin({ icon: task.kind === 'alimentar' ? food(task.food).icon : toolIcon(task), text: task.text, part: partLabel(task), total: task.kind === 'alimentar' ? task.count : task.rubs, goal: goalIcon(task) });
       if (task.kind === 'alimentar') {
         view.showCare({ text: task.text, icon: food(task.food).icon, stars: stars() });
         vcall('showFeed', { count: task.count, given: 0, icon: food(task.food).icon,
@@ -128,14 +139,16 @@
     function finish(res) {
       var finished = care.current();      // handed to onDone: a rescue mission needs to know which task ended
       stopSeq();
-      if (SA.needHelp && SA.needHelp.progress) SA.needHelp.progress.tap(res);       // all dots full for the celebration; ended when the task is put away
+      if (SA.needHelp && SA.needHelp.progress) SA.needHelp.progress.tap(res);       // bar full for the celebration; ended when the task is put away
       if (SA.picking && SA.picking.setActiveTask) SA.picking.setActiveTask(null);
       if (SA.picking && SA.picking.setRubTarget) SA.picking.setRubTarget(null);
       if (fx) fx.scrub(0);
       vcall('hideFeed');
       var sl = slot();
       if (sl) { sl.release('instruction'); sl.release('title'); }   // done: the card and any hint step aside for the celebration toast
-      if (card()) card().end();
+      var cd = card(), cs = cd && cd.state ? cd.state() : null, flash = !!(cs && cs.total > 1);
+      if (flash) { cd.setProgress(cs.total); stepPop(cs.total); }      // AS-0694: the last step fills to full and flashes, then the card goes
+      else if (cd) cd.end();
       sfx(res.sfx || 'pop');
       react(res.animalId, res.reaction);
       view.celebrate({ icon: '✨', stars: res.stars });
@@ -156,6 +169,7 @@
         if (fx) fx.hide();
         if (o.onDone) o.onDone(finished);
       }, NEXT_MS);
+      if (flash) later(function () { if (!care.active() && card()) card().end(); }, FLASH_MS);
     }
 
     function react(animalId, name) { try { if (o.react && animalId && name) o.react(animalId, name); } catch (e) { /* silent */ } }
@@ -252,11 +266,11 @@
         if (fx && !removed && fx.sparkle) fx.sparkle();      // AS-0542: a sparkle on the part even when no bit comes off (a pet or brush)
         // AS-0542: a short cheer replaces the instruction (never repeated after a success): "¡Bien! ¡Otra vez!", "¡Casi!" before the last.
         // AS-0710: a right tug means the instruction (the part pill render/picking.js just posted, the tool hint) has done its job: it steps
-        // aside so the card with its progress dots is the one message on screen while the dot fills.
+        // aside so the card with its progress bar is the one message on screen while the dot fills.
         var sl = slot();
         if (sl) sl.release('instruction');
         var pr = SA.needHelp && SA.needHelp.progress ? SA.needHelp.progress.tap(res) : null;
-        if (pr && card()) card().setProgress(pr.filled);      // AS-0711: the bar in the card fills
+        if (pr && card()) { card().setProgress(pr.filled); stepPop(pr.filled); }      // AS-0711/AS-0694: the bar in the card fills, each step a higher pop
         if (pr && pr.cheer) { vcall('cheer', pr.cheer.es); if (card()) card().instruct(pr.cheer.es); say(pr.cheer.key); }
       } else if (res.status === 'wrong') {
         if (!(res.reason === 'tool' && !res.item && res.part === cur.part && toolHint(cur))) {
@@ -295,6 +309,7 @@
         sfx('pop');
         var item = t.items.filter(function (it) { return it.food === foodId; })[0];
         say('number:' + item.given);        // counts each asked food on its own: "uno, dos" fresas, then "uno" zanahoria
+        if (card() && res.status === 'fed') { card().setProgress(t.given); stepPop(t.given); }      // AS-0694: the feed count fills the bar too
         vcall('updateFeed', { given: t.given, items: t.items.map(function (it) { return { given: it.given }; }) });
         if (res.status === 'done') finish(res);
       } else if (res.status === 'wrong') {

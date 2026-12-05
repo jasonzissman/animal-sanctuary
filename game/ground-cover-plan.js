@@ -110,6 +110,7 @@
     var M = SA.map, B = M.BOUNDS, range = M.biomeRange(biome);
     if (!range) return;
     var x0 = Math.max(range.lo, B.minX) + EDGE, x1 = Math.min(range.hi, B.maxX) - EDGE, z0 = B.minZ + EDGE, z1 = B.maxZ - EDGE;
+    count = M.scaleCount(count, biome);   // AS-0736: `count` is for a baseline 56 x 72 strip; a bigger strip gets proportionally more cells
     var w = x1 - x0, h = z1 - z0, cols = Math.max(1, Math.round(Math.sqrt(count * w / h))), rows = Math.max(1, Math.round(count / cols));
     var cw = w / cols, ch = h / rows;
     for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) add(x0 + (c + rand()) * cw, z0 + (r + rand()) * ch);

@@ -87,7 +87,8 @@
         if (rule.where === 'tree') canopy[biome].forEach(function (c) {
           if (c.fruit === true) out.push({ id: rule.id + '#' + biome + '#g' + out.length, rule: rule.id, item: rule.item, where: rule.where, biome: biome, x: c.x, y: c.y, z: c.z });
         });
-        for (var n = 0, made = 0; made < rule.count && n < rule.count * 60; n++) {
+        var wanted = M.scaleCount(rule.count, biome);   // AS-0736: rule.count is per baseline 56 x 72 strip; a bigger strip holds proportionally more
+        for (var n = 0, made = 0; made < wanted && n < wanted * 60; n++) {
           var x, y, z;
           if (free) {
             if (!free.length) break;

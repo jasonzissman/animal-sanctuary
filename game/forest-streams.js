@@ -18,6 +18,7 @@
   var SA = root.SA;
 
   var SEED = 5;
+  var STREAMS = 2;         // streams on a baseline bosque strip (56 x 72 m); SA.map.scaleCount grows it with the strip's area (AS-0736)
   var TRIES = 60;          // candidate crossings tried per stream
   var STEP = 1;            // metres between points
   var HALF_MIN = 0.45, HALF_MAX = 0.95, GROW = 8;   // half width: thin at the source, full after GROW metres
@@ -100,7 +101,7 @@
 
   function layout(seed) {
     var rand = SA.map.rng(seed === undefined ? SEED : seed), list = SA.forestPaths ? SA.forestPaths.paths() : [], out = [], used = {};
-    for (var s = 0; s < 2 && list.length; s++) {
+    for (var s = 0; s < SA.map.scaleCount(STREAMS, 'bosque') && list.length; s++) {   // AS-0736: STREAMS is for a baseline bosque strip
       for (var t = 0; t < TRIES; t++) {
         var pi = Math.floor(rand() * list.length), p = list[pi], pp = p.points;
         if (pp.length < 12 || (used[pi] && t < TRIES / 2)) continue;     // the second stream prefers a different path

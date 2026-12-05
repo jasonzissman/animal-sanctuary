@@ -115,8 +115,8 @@
 
   /** Sunny clearings (AS-0391): round open patches of the selva, at most CLEAR_COUNT, clear of everything the selva already holds. */
   function makeClearings(rand, giants, falls) {
-    var M = SA.map, range = M.biomeRange('selva'), B = M.BOUNDS, P = M.POND, out = [];
-    for (var t = 0; t < CLEAR_TRIES && out.length < CLEAR_COUNT; t++) {
+    var M = SA.map, range = M.biomeRange('selva'), B = M.BOUNDS, P = M.POND, out = [], wantClear = M.scaleCount(CLEAR_COUNT, 'selva');
+    for (var t = 0; t < CLEAR_TRIES && out.length < wantClear; t++) {
       var r = CLEAR_R + (rand() - 0.5) * 2, pad = r + 2;
       var x = range.lo + BORDER + pad + rand() * (range.hi - range.lo - 2 * (BORDER + pad)), z = B.minZ + BORDER + pad + rand() * (B.maxZ - B.minZ - 2 * (BORDER + pad));
       if (Math.hypot(x - P.x, z - P.z) < P.radius + pad + 2 || M.groundHeight(x, z) < M.WATER_LEVEL + 0.6) continue;
@@ -136,7 +136,8 @@
 
   function layout(seed) {
     var M = SA.map, rand = M.rng(seed === undefined ? SEED : seed), range = M.biomeRange('selva'), B = M.BOUNDS, giants = [];
-    for (var t = 0; t < TRIES && giants.length < COUNT; t++) {
+    var want = M.scaleCount(COUNT, 'selva');   // AS-0736: COUNT is for a baseline selva strip; a bigger one grows more giants
+    for (var t = 0; t < TRIES && giants.length < want; t++) {
       var x = range.lo + BORDER + rand() * (range.hi - range.lo - 2 * BORDER), z = B.minZ + BORDER + rand() * (B.maxZ - B.minZ - 2 * BORDER);
       if (!siteOk(x, z, 2.2)) continue;
       if (giants.some(function (g) { return Math.hypot(x - g.x, z - g.z) < SPACING; })) continue;

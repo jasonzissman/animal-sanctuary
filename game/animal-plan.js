@@ -43,7 +43,8 @@
  * placements(animals, opts) -> { <animalId>: { x, z, y, rotY } } deterministic spots on dry ground in each
  * animal's biome (uses SA.map). opts.avoid = [[x,z],...] points (e.g. trees) to keep clear of.
  *
- * herdPlacements(animals, opts) -> [ { instanceId: '<animalId>#<n>', animalId, x, z, y, rotY, radius } ] `animal.herd` (1-5)
+ * herdPlacements(animals, opts) -> [ { instanceId: '<animalId>#<n>', animalId, x, z, y, rotY, radius } ] `animal.herd` (1-5, per baseline
+ * 56 x 72 strip; scaled by the biome strip's area through SA.map.scaleCount, AS-0736; species with no `herd` stay single)
  * spread-out instances per species, each with its own wander home (see below). Pure planning only: nothing renders them yet.
  */
 (function (root) {
@@ -357,7 +358,8 @@
     animals.slice().sort(function (p, q) { return p.id < q.id ? -1 : p.id > q.id ? 1 : 0; }).forEach(function (a) {
       var cells = subAreas(a.biome), k = hashId(a.id), rows = byId[a.id] = [];
       var me = { r: SA.spacing ? SA.spacing.bodyRadius(a) : 0, pick: pickRadius(a) };
-      for (var n = 0; n < (a.herd || 1); n++) {
+      var instances = a.herd ? M.scaleCount(a.herd, a.biome) : 1;   // AS-0736: `herd` is the count on a baseline strip; species without one (story, easter eggs) stay single
+      for (var n = 0; n < instances; n++) {
         // Its own sub-area first; only when that one is too crowded to hold it (a busy biome, AS-0171) does it try the biome's others.
         var rand = M.rng(hashId(a.id + '#' + n)), home = (k + n) % (cells.length || 1);
         var tryCells = cells.length ? [cells[home]].concat(cells.filter(function (_, j) { return j !== home; })) : [{ x0: -14, x1: 14, z0: -18, z1: 18 }];

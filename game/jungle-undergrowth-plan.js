@@ -98,7 +98,8 @@
   function undergrowth(seed) {
     var M = SA.map, rand = M.rng(seed === undefined ? SEED : seed), L = JP.get(), range = M.biomeRange('selva'), B = M.BOUNDS;
     var anchors = anchorsOf(L), corridors = corridorsOf(anchors), plants = [], patches = 0;
-    for (var t = 0; t < TRIES && patches < PATCHES; t++) {
+    var wantPatches = M.scaleCount(PATCHES, 'selva'), maxTries = M.scaleCount(TRIES, 'selva');   // AS-0736: both are for a baseline selva strip
+    for (var t = 0; t < maxTries && patches < wantPatches; t++) {
       var cx = range.lo + EDGE + rand() * (range.hi - range.lo - 2 * EDGE), cz = B.minZ + EDGE + rand() * (B.maxZ - B.minZ - 2 * EDGE);
       var pr = 3 + rand() * 3, n = 14 + Math.floor(rand() * 14), bigMix = 0.35 + rand() * 0.4, made = [];   // bigMix: how much of this patch is elephant-ear
       for (var k = 0; k < n; k++) {

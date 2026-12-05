@@ -9,6 +9,8 @@
  *   ambient.setTangled(id, on)  alias of setCue(id, 'tangled' | null)
  *   ambient.flyLoop(id)         freed: one spinning circle in the air with wide wing beats, then normal again
  *   ambient.setAvoid(points)   replace the [[x, z, r?],...] points wanderers keep clear of (decor + placed props)
+ * opts.getPlayer() -> { x, z } and opts.priority(key, group) (AS-0732, SA.simLod): animals far from the player update every 3rd / 6th frame
+ * with their accumulated dt; pinned, cued, looping and priority animals (the friend, animals with a need) always every frame. No getPlayer = all every frame.
  * opts.trees = [{ x, z, y?, scale?, kind? }] are the canopies tree-dwellers (animal data perch: "tree") perch in.
  * Wandering comes from SA.wander (driven by traits.movement). Idle animation: breathing (group scale), ear and tail
  * wiggle, blinking (eye scale). Animals keep breathing and blinking while held, only their travel stops.
@@ -18,7 +20,8 @@
   var SA = root.SA;
   SA.render = SA.render || {};
 
-  var PART_HOLD = 5;   // seconds an animal stays put after a tap
+  var WALK_STEP = 0.1;   // SA.wander's largest dt per call
+  var PART_HOLD = 5;  // seconds an animal stays put after a tap
   var HOP_RATE = 7, HOP_HEIGHT = 0.18, DROOP = 0.6;            // tangled wing: hop speed (rad/s), height, wing droop (rad)
   var TREMBLE_RATE = 47, TREMBLE_AMP = 0.035, TREMBLE_ROLL = 0.04;   // cue 'tremble': jitter speed (rad/s), sideways shake (world units) and roll (rad)
   var LOOP_SECONDS = 1.9, LOOP_RADIUS = 1.1, LOOP_LIFT = 1.3;   // freed bird's happy loop (shorter than care-flow NEXT_MS)
@@ -155,12 +158,32 @@
       }
     }
 
-    function update(dt) {
-      t += Math.min(dt, 0.1);
+    // AS-0732: advance a walker by an accumulated far-rate dt in steps SA.wander accepts (it clamps one call to 0.1 s).
+    function walkFor(w, dt) {
+      var p = w.update(Math.min(dt, WALK_STEP));
+      for (dt -= WALK_STEP; dt > 0; dt -= WALK_STEP) p = w.update(Math.min(dt, WALK_STEP));
+      return p;
+    }
+
+    // Whether a rig must update every frame whatever its distance: a pinned mission target, a care cue or loop, the following friend,
+    // an animal with a need (opts.priority(key, g) says so for the last two). Everything else far from the player updates at a lower rate.
+    function fullRate(r, key) { return !!(r.pinned || r.cue || r.loop || (opts.priority && opts.priority(key, r.g, frame))); }
+
+    var frame = 0;
+    function update(rawDt) {
+      var LOD = SA.simLod, pl = LOD && opts.getPlayer ? opts.getPlayer() : null, nearR = pl ? LOD.near() : 0;
+      frame++;
+      t += Math.min(rawDt, 0.1);
       for (var ri = 0; ri < rigList.length; ri++) {
-        var r = rigList[ri], id = rigKeys[ri], g = r.g;
+        var r = rigList[ri], id = rigKeys[ri], g = r.g, dt = rawDt, far = false;
+        if (pl && rawDt > 0) {   // AS-0732: far animals run every Nth frame with the dt they collected (near ones and priority ones: every frame)
+          var dist = Math.sqrt((r.wx - pl.x) * (r.wx - pl.x) + (r.wz - pl.z) * (r.wz - pl.z));
+          far = dist > nearR && !fullRate(r, id);
+          dt = LOD.step(r.lod || (r.lod = LOD.create(ri)), frame, dist, nearR, !far, rawDt);
+          if (dt <= 0) continue;
+        }
         bedtime(id, r, dt);
-        var p = r.w.update(dt), idle = SA.wander.idle(t, r.phase), z = r.sleepAmt;
+        var p = far ? walkFor(r.w, dt) : r.w.update(dt), idle = SA.wander.idle(t, r.phase), z = r.sleepAmt;
         var spin = 0, loopLift = 0, moving = p.moving;
         r.wx = p.x; r.wz = p.z;
         g.position.x = p.x;

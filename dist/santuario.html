@@ -3650,6 +3650,71 @@
   SA.qualityDetail = { HIGH_FAR: HIGH_FAR, count: count, radius: radius, order: order, fogScale: fogScale, cameraFar: cameraFar, subscribe: subscribe };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
+  <script>
+/* SA.simLod (AS-0732, slice 3/5 of AS-0698): pure per-entity update-rate policy. The world is twice as big, so per-frame logic (animal
+ * wander and idle animation) only runs every frame NEAR the player; far entities update every Nth frame with the dt they collected, so
+ * they still move at the right speed. No THREE, no DOM, no allocation per call (node:vm tested).
+ *
+ *   SA.simLod.near(params?)           near radius (m) = the day fog start (70 m) scaled by SA.qualityDetail.fogScale: inside it everything is full rate
+ *   SA.simLod.period(dist, near)      frames between updates: 1 inside `near`, MID_PERIOD out to 2 x near, FAR_PERIOD beyond
+ *   SA.simLod.create(index)           per-entity state { acc, phase }; `index` spreads the entities over different frames
+ *   SA.simLod.step(state, frame, dist, near, full, dt) -> dt to simulate now (0 = skip this frame). `full` (follower, mission target,
+ *                                     animal with a need or a care cue, anything the caller must not slow down) always returns dt
+ *                                     plus anything collected while it was far. The returned dt never exceeds MAX_ACC.
+ *   SA.simLod.isPriority(key, animalId, needs, friendId)   the friend or an animal with a need: full rate
+ *   SA.simLod.stats                  { ran, skipped } counters (debug / tests); SA.simLod.resetStats()
+ * It never sleeps an entity for good: far animals still wander and sleep on schedule, just in bigger, rarer steps.
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA;
+
+  var BASE_NEAR = 70;       // m: where the day fog starts (daynight.js: 70 - 15 * night), at high quality
+  var MID_PERIOD = 3;       // 20 updates a second at 60 fps
+  var FAR_PERIOD = 6;       // 10 a second; 6 frames at 60 fps is 0.1 s, the largest step SA.wander takes in one go
+  var MAX_ACC = 0.3;        // s: never hand back more than this (a long frame hitch must not teleport a far animal)
+  var stats = { ran: 0, skipped: 0 };
+
+  function near(params) {
+    var qd = SA.qualityDetail, q = SA.quality;
+    var p = params || (q && q.params ? q.params() : null);
+    return BASE_NEAR * (qd && qd.fogScale ? qd.fogScale(p) : 1);
+  }
+
+  function period(dist, nearR) {
+    if (!(dist > nearR)) return 1;
+    return dist > nearR * 2 ? FAR_PERIOD : MID_PERIOD;
+  }
+
+  function create(index) { return { acc: 0, phase: index > 0 ? index | 0 : 0 }; }
+
+  function step(state, frame, dist, nearR, full, dt) {
+    state.acc += dt > 0 ? dt : 0;
+    var p = full ? 1 : period(dist, nearR);
+    if (p > 1 && (frame + state.phase) % p !== 0) { stats.skipped++; return 0; }
+    var out = state.acc > MAX_ACC ? MAX_ACC : state.acc;
+    state.acc = 0;
+    stats.ran++;
+    return out;
+  }
+
+  // True when the herd instance `key` (animal species `animalId`) must keep full rate: it is the following friend (`friendId`, an
+  // instance or species id) or it has a need in `needs` ([{ animalId, instanceId? }], SA.encounterFlow.needs(): a species id means every instance).
+  function isPriority(key, animalId, needs, friendId) {
+    if (friendId && (friendId === key || friendId === animalId)) return true;
+    if (!needs) return false;
+    for (var i = 0; i < needs.length; i++) {
+      var n = needs[i];
+      if (n && (n.instanceId ? n.instanceId === key : n.animalId === animalId)) return true;
+    }
+    return false;
+  }
+
+  function resetStats() { stats.ran = 0; stats.skipped = 0; }
+
+  SA.simLod = { BASE_NEAR: BASE_NEAR, MID_PERIOD: MID_PERIOD, FAR_PERIOD: FAR_PERIOD, MAX_ACC: MAX_ACC, near: near, period: period, create: create, step: step, isPriority: isPriority, stats: stats, resetStats: resetStats };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
   <!-- Audio (SA.audio): procedural Web Audio SFX, unlocked on first gesture, persistent mute (the 'm' key; no HUD icon). -->
   <script>
 /* SA.audio: procedural Web Audio sound effects + persistent mute (see CLAUDE.md "Audio").
@@ -15102,6 +15167,8 @@
  *   ambient.setTangled(id, on)  alias of setCue(id, 'tangled' | null)
  *   ambient.flyLoop(id)         freed: one spinning circle in the air with wide wing beats, then normal again
  *   ambient.setAvoid(points)   replace the [[x, z, r?],...] points wanderers keep clear of (decor + placed props)
+ * opts.getPlayer() -> { x, z } and opts.priority(key, group) (AS-0732, SA.simLod): animals far from the player update every 3rd / 6th frame
+ * with their accumulated dt; pinned, cued, looping and priority animals (the friend, animals with a need) always every frame. No getPlayer = all every frame.
  * opts.trees = [{ x, z, y?, scale?, kind? }] are the canopies tree-dwellers (animal data perch: "tree") perch in.
  * Wandering comes from SA.wander (driven by traits.movement). Idle animation: breathing (group scale), ear and tail
  * wiggle, blinking (eye scale). Animals keep breathing and blinking while held, only their travel stops.
@@ -15111,7 +15178,8 @@
   var SA = root.SA;
   SA.render = SA.render || {};
 
-  var PART_HOLD = 5;   // seconds an animal stays put after a tap
+  var WALK_STEP = 0.1;   // SA.wander's largest dt per call
+  var PART_HOLD = 5;  // seconds an animal stays put after a tap
   var HOP_RATE = 7, HOP_HEIGHT = 0.18, DROOP = 0.6;            // tangled wing: hop speed (rad/s), height, wing droop (rad)
   var TREMBLE_RATE = 47, TREMBLE_AMP = 0.035, TREMBLE_ROLL = 0.04;   // cue 'tremble': jitter speed (rad/s), sideways shake (world units) and roll (rad)
   var LOOP_SECONDS = 1.9, LOOP_RADIUS = 1.1, LOOP_LIFT = 1.3;   // freed bird's happy loop (shorter than care-flow NEXT_MS)
@@ -15248,12 +15316,32 @@
       }
     }
 
-    function update(dt) {
-      t += Math.min(dt, 0.1);
+    // AS-0732: advance a walker by an accumulated far-rate dt in steps SA.wander accepts (it clamps one call to 0.1 s).
+    function walkFor(w, dt) {
+      var p = w.update(Math.min(dt, WALK_STEP));
+      for (dt -= WALK_STEP; dt > 0; dt -= WALK_STEP) p = w.update(Math.min(dt, WALK_STEP));
+      return p;
+    }
+
+    // Whether a rig must update every frame whatever its distance: a pinned mission target, a care cue or loop, the following friend,
+    // an animal with a need (opts.priority(key, g) says so for the last two). Everything else far from the player updates at a lower rate.
+    function fullRate(r, key) { return !!(r.pinned || r.cue || r.loop || (opts.priority && opts.priority(key, r.g, frame))); }
+
+    var frame = 0;
+    function update(rawDt) {
+      var LOD = SA.simLod, pl = LOD && opts.getPlayer ? opts.getPlayer() : null, nearR = pl ? LOD.near() : 0;
+      frame++;
+      t += Math.min(rawDt, 0.1);
       for (var ri = 0; ri < rigList.length; ri++) {
-        var r = rigList[ri], id = rigKeys[ri], g = r.g;
+        var r = rigList[ri], id = rigKeys[ri], g = r.g, dt = rawDt, far = false;
+        if (pl && rawDt > 0) {   // AS-0732: far animals run every Nth frame with the dt they collected (near ones and priority ones: every frame)
+          var dist = Math.sqrt((r.wx - pl.x) * (r.wx - pl.x) + (r.wz - pl.z) * (r.wz - pl.z));
+          far = dist > nearR && !fullRate(r, id);
+          dt = LOD.step(r.lod || (r.lod = LOD.create(ri)), frame, dist, nearR, !far, rawDt);
+          if (dt <= 0) continue;
+        }
         bedtime(id, r, dt);
-        var p = r.w.update(dt), idle = SA.wander.idle(t, r.phase), z = r.sleepAmt;
+        var p = far ? walkFor(r.w, dt) : r.w.update(dt), idle = SA.wander.idle(t, r.phase), z = r.sleepAmt;
         var spin = 0, loopLift = 0, moving = p.moving;
         r.wx = p.x; r.wz = p.z;
         g.position.x = p.x;
@@ -44297,7 +44385,16 @@
     var autoRing = SA.render.createAutoClimbRing ? SA.render.createAutoClimbRing(THREE, { scene: scene, getAutoClimb: rig.autoClimb }) : null;
     // Wanderers also keep out of the spawn circle, so the player never starts beside (or has to wait for) an animal.
     var spawnZone = SA.player && SA.player.spawnZone ? [SA.player.spawnZone()] : [];
-    var ambient = SA.render.createAmbient({ animals: animals, avoid: avoid.concat(spawnZone), trees: canopyTrees });
+    // AS-0732 (SA.simLod): far animals update at a low rate; the following friend and animals with a need always run every frame.
+    var lodFrame = -1, lodNeeds = null, lodFriend = null;   // needs + friend are read once per frame, not once per far animal
+    var ambient = SA.render.createAmbient({ animals: animals, avoid: avoid.concat(spawnZone), getPlayer: rig.getPlayer,
+      priority: function (key, g, frame) {
+        if (frame !== lodFrame) {
+          var cur = SA.friend && SA.friend.current ? SA.friend.current() : null;
+          lodFrame = frame; lodFriend = cur ? cur.id : null; lodNeeds = stageApi.getNeeds ? stageApi.getNeeds() : null;
+        }
+        return SA.simLod.isPriority(key, g.userData.animalId, lodNeeds, lodFriend);
+      }, trees: canopyTrees });
     // Tree animals give a tell from the ground (AS-0117): a shadow below them, now and then rustling leaves and a soft call.
     // Built after the ambient system, which marks the tree dwellers (userData.perched).
     // AS-0293 / AS-0501: every placed animal (missions, friends, your friend) is passed here when built; safe before sunShadow exists or without it.

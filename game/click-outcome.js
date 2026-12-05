@@ -13,6 +13,8 @@
  *     Never a wrong answer: no kind ever counts as a miss.
  *   SA.clickOutcome.farVisible(player, animals) -> boolean: any animal { x, y?, z, onScreen, ignoreHeight? } that is on
  *       screen and not reachable by SA.reach.canReach.
+ *   SA.clickOutcome.nearestFar(player, animals) -> the nearest such animal object (carries its animalId / instanceId) or null (AS-0689:
+ *       a 'ripple' outcome with cue true also points the SA.farPath guide arrows at it).
  *   SA.clickOutcome.ripplePose(t) -> { scale, opacity }|null: the ripple ring over RIPPLE_SECONDS (null when finished).
  */
 (function (root) {
@@ -31,14 +33,20 @@
     return { kind: 'ripple', ripple: true, cue: !!c.farVisible };
   }
 
-  function farVisible(player, animals) {
-    if (!player || !animals || !SA.reach) return false;
-    var p = { x: player.x, y: player.y || 0, z: player.z };
-    return animals.some(function (a) {
-      if (!a || !a.onScreen) return false;
-      return !SA.reach.canReach(p, { x: a.x, y: a.y || 0, z: a.z }, null, { ignoreHeight: !!a.ignoreHeight });
+  // The on-screen, out-of-reach animal nearest the player on the ground plane (the first one on a tie), or null. (AS-0689)
+  function nearestFar(player, animals) {
+    if (!player || !animals || !SA.reach) return null;
+    var p = { x: player.x, y: player.y || 0, z: player.z }, best = null, bestD = Infinity;
+    animals.forEach(function (a) {
+      if (!a || !a.onScreen) return;
+      if (SA.reach.canReach(p, { x: a.x, y: a.y || 0, z: a.z }, null, { ignoreHeight: !!a.ignoreHeight })) return;
+      var d = (a.x - p.x) * (a.x - p.x) + (a.z - p.z) * (a.z - p.z);
+      if (d < bestD) { bestD = d; best = a; }
     });
+    return best;
   }
+
+  function farVisible(player, animals) { return !!nearestFar(player, animals); }
 
   function ripplePose(t) {
     if (!(t >= 0) || t >= RIPPLE_SECONDS) return null;
@@ -46,5 +54,5 @@
     return { scale: 0.4 + 1.1 * k, opacity: 0.7 * (1 - k) };
   }
 
-  SA.clickOutcome = { RIPPLE_SECONDS: RIPPLE_SECONDS, decide: decide, farVisible: farVisible, ripplePose: ripplePose };
+  SA.clickOutcome = { RIPPLE_SECONDS: RIPPLE_SECONDS, decide: decide, farVisible: farVisible, nearestFar: nearestFar, ripplePose: ripplePose };
 })(typeof window !== 'undefined' ? window : globalThis);

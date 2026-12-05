@@ -40,6 +40,19 @@ test('farVisible: only on-screen animals that are out of reach count', () => {
   assert.equal(C.farVisible(player, [{ x: 3, y: 9, z: 0, onScreen: true, ignoreHeight: true }]), false, 'canopy perchers ignore height');
 });
 
+test('nearestFar (AS-0689): the closest on-screen out-of-reach animal, with its ids; null when none', () => {
+  const player = { x: 0, z: 0 };
+  const a = { animalId: 'a', instanceId: 'a#1', x: 30, z: 0, onScreen: true };
+  const b = { animalId: 'b', instanceId: 'b#1', x: 12, z: 5, onScreen: true };
+  const near = { animalId: 'n', x: 2, z: 0, onScreen: true };         // in reach: never the target
+  const hidden = { animalId: 'h', x: 8, z: 0, onScreen: false };     // off screen: never the target
+  assert.equal(C.nearestFar(player, [a, near, hidden, null, b]), b);
+  assert.equal(C.nearestFar(player, [a]), a);
+  assert.equal(C.nearestFar(player, [near, hidden]), null, 'no far animal visible: no arrows');
+  assert.equal(C.nearestFar(player, []), null);
+  assert.equal(C.nearestFar(null, [a]), null);
+});
+
 test('ripplePose shrinks in opacity over its lifetime and ends', () => {
   const a = C.ripplePose(0), b = C.ripplePose(C.RIPPLE_SECONDS / 2);
   assert.ok(a.opacity > b.opacity && b.opacity > 0);
@@ -121,6 +134,18 @@ test('a click on empty ground with an out-of-reach animal in view shows the cue'
   click(s, spot[0], spot[1]);
   assert.equal(s.ripples.length, 1);
   assert.equal(s.cues.length, 1, 'an animal is visible but out of reach: ¡Acércate!');
+});
+
+test('AS-0689: an empty-ground tap with a far animal in view notifies SA.reach.onFar with that animal (none far: decide gives no cue)', () => {
+  assert.equal(C.decide({ hit: null, farVisible: !!C.nearestFar({ x: 0, z: 0 }, [{ x: 1, z: 0, onScreen: true }]) }).cue, false);
+  const s = stage((g) => ({ x: g.position.x + 40, y: 0, z: g.position.z }));
+  const far = [];
+  s.S.reach.onFar((i) => far.push(i));
+  let spot = null;
+  for (let x = 4; x < 800 && !spot; x += 40) if (!s.picking.pickAt(x, 580)) spot = [x, 580];
+  click(s, spot[0], spot[1]);
+  assert.equal(far.length, 1);
+  assert.ok(far[0].animalId && far[0].instanceId, 'carries the animal to point at');
 });
 
 test('an in-reach part pick gives no ripple or cue', () => {

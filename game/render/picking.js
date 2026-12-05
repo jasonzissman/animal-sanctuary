@@ -240,10 +240,15 @@
       if (!SA.clickOutcome) { select(hit); return; }
       // SA.clickOutcome decides the feedback; a click that picks nothing (ground, sky, the avatar) gets a ripple and,
       // with an animal in view but out of reach, the friendly ¡Acércate! (never a wrong pick, nothing is emitted).
+      var farOne = !hit && !paused ? SA.clickOutcome.nearestFar(opts.getPlayer && opts.getPlayer(), onScreenAnimals()) : null;
       var o = SA.clickOutcome.decide({ hit: hit && hit.mesh ? hit : null, inReach: !!(hit && hit.mesh && inReach(hit)), paused: paused,
-        farVisible: !hit && !paused && SA.clickOutcome.farVisible(opts.getPlayer && opts.getPlayer(), onScreenAnimals()) });
+        farVisible: !!farOne });
       if (o.kind === 'pick' || o.kind === 'far') select(hit);
-      else if (o.cue && opts.reachCue) opts.reachCue.show();
+      else if (o.cue) {
+        if (opts.reachCue) opts.reachCue.show();
+        // AS-0689: the same guide arrows + halo as a far-part tap, toward the nearest visible far animal.
+        if (farOne && SA.reach) SA.reach.notifyFar({ animalId: farOne.animalId, instanceId: farOne.instanceId });
+      }
       if (o.ripple && opts.clickFx) opts.clickFx.ripple(x, y);
     }
 
@@ -255,6 +260,7 @@
         if (g.visible === false || (g.userData && g.userData.avatar)) return;
         pv.set(g.position.x, g.position.y + 0.6, g.position.z).project(camera);
         out.push({ x: g.position.x, y: g.position.y, z: g.position.z,
+          animalId: g.userData && g.userData.animalId, instanceId: g.userData && g.userData.instanceId,
           onScreen: pv.z > -1 && pv.z < 1 && Math.abs(pv.x) <= 1 && Math.abs(pv.y) <= 1,
           ignoreHeight: !!(g.userData && g.userData.perched && !SA.climb) });
       });

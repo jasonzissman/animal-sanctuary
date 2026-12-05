@@ -14588,7 +14588,8 @@
  *                                       do not keep it; allocates nothing after the first calls)
  *   SA.solids.blocked(x, z, r, skip?) -> true when any entry overlaps; skip(entry) -> true ignores that entry
  *   SA.solids.depth(x, z, r, skip?)  -> deepest overlap (0 = clear): a body already inside may walk out when this shrinks
- *   SA.solids.build(src?)            -> rebuild from the plans (src is for tests: { entries: [...] } replaces the world); returns the list
+ *   SA.solids.setPlaced(records)     -> AS-0726: the player's solid placed props (kind 'prop', radius from data) join the grid; not in list() (see below)
+ *   SA.solids.build(src?)           -> rebuild from the plans (src is for tests: { entries: [...] } replaces the world); returns the list
  *   SA.solids.overlaps(entry, x, z, r)  the exact test; SA.solids.CELL the grid cell size
  */
 (function (root) {
@@ -14599,7 +14600,7 @@
   var TREE_TRUNK = 0.4, ROCK_FRAC = 0.8, CACTUS_FRAC = 0.6, GIANT_ROOT = 1.55;   // trunk base per unit of data radius / the giant's buttress flare (game/render/jungle-giants.js)
   var MIN_R = 0.12, TALL = 99;   // a plan's 4th number >= TALL means too tall to jump (stored with no h)
 
-  var entries = [], grid = null, stamps = null, stamp = 0, out = [], built = false;
+  var entries = [], placed = [], grid = null, stamps = null, stamp = 0, out = [], built = false;
 
   function num(v) { return typeof v === 'number' && isFinite(v); }
   function circle(kind, x, z, r, h) {
@@ -14675,8 +14676,9 @@
 
   function index() {
     grid = new Map();
-    stamps = new Int32Array(entries.length);
-    entries.forEach(function (e, i) {
+    var all = placed.length ? entries.concat(placed) : entries;
+    stamps = new Int32Array(all.length);
+    all.forEach(function (e, i) {
       e.id = i;
       var x0, x1, z0, z1;
       if (e.shape === 'circle') { x0 = e.x - e.r; x1 = e.x + e.r; z0 = e.z - e.r; z1 = e.z + e.r; } else { x0 = e.x0; x1 = e.x1; z0 = e.z0; z1 = e.z1; }
@@ -14703,10 +14705,30 @@
   function ensure() { if (!built) build(); }
   function list() { ensure(); return entries; }
 
+  /** AS-0726: the solid habitat props the player placed (records { prop, x, z }; SA.data 'props' rows with solid: true; flowers etc. are skipped).
+   *  Replaces the previous placed set and re-indexes (only when something changed). They are queried like any other entry but are NOT in list():
+   *  the walking player already gets them from SA.blocking.solidProps. A world rebuild (build) keeps them. */
+  function setPlaced(records) {
+    var next = [];
+    (records || []).forEach(function (r) {
+      var def = null;
+      try { def = r && typeof r.prop === 'string' && SA.data ? SA.data.get('props', r.prop) : null; } catch (e) { def = null; }
+      if (!def || !def.solid || !num(r.x) || !num(r.z) || !num(def.radius) || def.radius <= 0) return;
+      var e = { kind: 'prop', shape: 'circle', x: r.x, z: r.z, r: def.radius };
+      if (num(def.height) && def.height > 0) e.h = def.height;
+      next.push(e);
+    });
+    var same = next.length === placed.length && next.every(function (e, i) { var p = placed[i]; return p.x === e.x && p.z === e.z && p.r === e.r; });
+    if (same) return placed;
+    placed = next;
+    if (built) index();
+    return placed;
+  }
+
   function query(x, z, r) {
     ensure();
     out.length = 0;
-    if (!entries.length) return out;
+    if (!entries.length && !placed.length) return out;
     if (++stamp > 2147483000) { stamps.fill(0); stamp = 1; }
     var ix0 = Math.floor((x - r) / CELL), ix1 = Math.floor((x + r) / CELL), iz0 = Math.floor((z - r) / CELL), iz1 = Math.floor((z + r) / CELL);
     for (var ix = ix0; ix <= ix1; ix++) {
@@ -14740,7 +14762,7 @@
     return worst;
   }
 
-  SA.solids = { CELL: CELL, build: build, list: list, query: query, blocked: blocked, depth: depth, overlaps: overlaps, penetration: penetration };
+  SA.solids = { CELL: CELL, build: build, list: list, setPlaced: setPlaced, query: query, blocked: blocked, depth: depth, overlaps: overlaps, penetration: penetration };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -32857,7 +32879,8 @@
  *   SA.habitat.remove(placedId)              refunds the stars: { status: 'removed', refund, stars, prop } | { status: 'missing' }
  *   SA.habitat.cleanup()                     on load: removes saved props that break the building rule and refunds their stars:
  *                                            { removed: [record], refund, stars } (never throws; junk records are kept as they are)
- *   SA.habitat.list()                      valid placed records from the save (corrupt entries are skipped)
+ *   SA.habitat.syncSolids()                  AS-0726: puts the solid placed props into SA.solids (place/remove/cleanup call it; restore on load)
+ *   SA.habitat.list()                    valid placed records from the save (corrupt entries are skipped)
  *   SA.habitat.rayToGround(origin, dir)      -> { x, z } where a camera ray meets the terrain, or null
  */
 (function (root) {
@@ -32875,6 +32898,11 @@
   }
 
   function list() { return (SA.save.get().placedProps || []).filter(isRecord); }
+
+  // AS-0726: keep SA.solids (the wanderers' / followers' body footprints) in step with the saved props. Only solid props count (setPlaced skips flowers).
+  function syncSolids() {
+    try { if (SA.solids && SA.solids.setPlaced) SA.solids.setPlaced(list()); } catch (e) { /* never block placing */ }
+  }
 
   function onLand(x, z) { return SA.map.groundHeight(x, z) >= SA.map.WATER_LEVEL + 0.3; }
 
@@ -32922,6 +32950,7 @@
     var rec = { id: nextId(placed), prop: propId, x: c.x, z: c.z };
     var stars = SA.save.get().stars - def.cost;
     SA.save.update({ stars: stars, placedProps: placed.concat([rec]) });
+    syncSolids();
     return { status: 'placed', prop: rec, stars: stars };
   }
 
@@ -32932,6 +32961,7 @@
     var refund = SA.data.get('props', rec.prop).cost;
     var stars = SA.save.get().stars + refund;
     SA.save.update({ stars: stars, placedProps: placed.filter(function (r) { return r !== rec; }) });
+    syncSolids();
     return { status: 'removed', refund: refund, stars: stars, prop: rec };
   }
 
@@ -32942,15 +32972,16 @@
     var out = { removed: [], refund: 0, stars: 0 };
     var s = SA.save.get(), all = Array.isArray(s.placedProps) ? s.placedProps : [];
     out.stars = typeof s.stars === 'number' ? s.stars : 0;
-    if (!SA.habitatClearance) return out;
+    if (!SA.habitatClearance) { syncSolids(); return out; }
     var drop = all.filter(function (r) {
       return isRecord(r) && SA.habitatClearance.blocked(SA.data.get('props', r.prop).radius, r.x, r.z);
     });
-    if (!drop.length) return out;
+    if (!drop.length) { syncSolids(); return out; }
     drop.forEach(function (r) { out.refund += SA.data.get('props', r.prop).cost || 0; });
     out.removed = drop;
     out.stars += out.refund;
     SA.save.update({ stars: out.stars, placedProps: all.filter(function (r) { return drop.indexOf(r) < 0; }) });
+    syncSolids();
     return out;
   }
 
@@ -32966,7 +32997,7 @@
     return isFinite(x) && isFinite(z) ? { x: x, z: z } : null;
   }
 
-  SA.habitat = { GRID: GRID, MAX_PROPS: MAX_PROPS, snap: snap, check: check, place: place, remove: remove, cleanup: cleanup, list: list, preview: preview, rayToGround: rayToGround };
+  SA.habitat = { GRID: GRID, MAX_PROPS: MAX_PROPS, snap: snap, check: check, place: place, remove: remove, cleanup: cleanup, list: list, syncSolids: syncSolids, preview: preview, rayToGround: rayToGround };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -34529,6 +34560,7 @@
         var c = SA.habitat.cleanup();
         if (c.removed.length) stars(c.stars);
       } catch (e) { /* never block the load */ }
+      if (SA.habitat.syncSolids) SA.habitat.syncSolids();   // AS-0726: restored solid props join SA.solids (wanderers' footprints keep clear)
       SA.habitat.list().forEach(function (r) { scene.add(r); });
     }
 

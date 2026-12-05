@@ -53,6 +53,7 @@
         var c = SA.habitat.cleanup();
         if (c.removed.length) stars(c.stars);
       } catch (e) { /* never block the load */ }
+      if (SA.habitat.syncSolids) SA.habitat.syncSolids();   // AS-0726: restored solid props join SA.solids (wanderers' footprints keep clear)
       SA.habitat.list().forEach(function (r) { scene.add(r); });
     }
 

@@ -30,31 +30,23 @@
 
   SA.render.createJungleUndergrowth = function (THREE, opts) {
     var plants = SA.junglePlan.undergrowthGet().plants, S = SA.render.plantShapes, group = new THREE.Group(), meshes = [], uTime = { value: 0 };
-    var mat = windMaterial(THREE, uTime), o = new THREE.Object3D(), c = new THREE.Color(), total = 0;
+    var mat = windMaterial(THREE, uTime), total = 0;
     group.name = 'jungle-undergrowth';
     ['fern', 'bigleaf'].forEach(function (kind) {
       var list = plants.filter(function (p) { return p.kind === kind; });
       if (!list.length || !S.SHAPES[kind]) return;
       var QD = SA.qualityDetail, ord = QD ? QD.order(list.length, 7 + kind.length) : null;
-      var mesh = new THREE.InstancedMesh(S.SHAPES[kind](THREE), mat, list.length), cols = TINTS[kind].map(function (h) { return new THREE.Color(h); });
-      mesh.name = 'jungle-undergrowth-' + kind;
-      mesh.frustumCulled = false;   // spread over the whole selva: the unit geometry's own bounding sphere would cull it wrongly
-      list.forEach(function (_, i) {
-        var p = list[ord ? ord[i] : i];   // shuffled once, so a prefix of the instances is an even random subset (AS-0413)
-        o.position.set(p.x, p.y - 0.05, p.z);
-        o.rotation.set(0, p.rot, 0);
-        o.scale.set(p.scale, p.scale * (0.9 + p.lean * 0.3), p.scale);
-        o.updateMatrix();
-        mesh.setMatrixAt(i, o.matrix);
-        var lo = p.tone < 0.5 ? 0 : 1;   // dark -> mid -> light across `tone`
-        mesh.setColorAt(i, c.lerpColors(cols[lo], cols[lo + 1], (p.tone - lo * 0.5) * 2));
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      group.add(mesh);
-      meshes.push(mesh);
+      var cols = TINTS[kind].map(function (h) { return new THREE.Color(h); });
+      var items = list.map(function (_, i) { return list[ord ? ord[i] : i]; });   // shuffled once, so a prefix of each cell is an even random subset (AS-0413)
+      // One mesh per ~32 m cell (AS-0730) so frustum culling works; pad covers the vertex-shader sway.
+      var cells = SA.render.chunkedInstances.build(THREE, { group: group, items: items, pad: 0.6, layers: [{
+        name: 'jungle-undergrowth-' + kind, geometry: S.SHAPES[kind](THREE), material: mat,
+        place: function (p, i, ob) { ob.position.set(p.x, p.y - 0.05, p.z); ob.rotation.set(0, p.rot, 0); ob.scale.set(p.scale, p.scale * (0.9 + p.lean * 0.3), p.scale); },
+        color: function (p, i, col) { var lo = p.tone < 0.5 ? 0 : 1; col.lerpColors(cols[lo], cols[lo + 1], (p.tone - lo * 0.5) * 2); },   // dark -> mid -> light across `tone`
+      }] }).meshes;
+      cells.forEach(function (m) { meshes.push(m); });
       total += list.length;
-      if (QD) QD.subscribe(function (q) { mesh.count = QD.count(list.length, q.grass); });   // reveal a prefix: no rebuild
+      if (QD) QD.subscribe(function (q) { cells.forEach(function (m) { m.count = QD.count(m.userData.chunk.total, q.grass); }); });   // reveal a prefix: no rebuild
     });
     if (opts && opts.scene) opts.scene.add(group);
     return {

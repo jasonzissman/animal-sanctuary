@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { loadGame } from './helpers/vm.js';
+import { ChunkObj, UnitGeom, BufferGeom, Sphere, Vec3 } from './helpers/chunk-stubs.js';
 
 const BASE = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/mountain-trail.js', 'game/map.js',
   'game/peaks.js', 'game/save.js', 'game/station.js', 'game/player.js', 'game/forest-streams.js', 'game/forest-paths.js', 'game/fallen-logs.js', 'game/surfaces.js',
@@ -76,24 +77,27 @@ test('the clearing is walkable: the player crosses it with the real obstacle lis
 
 test('renderers: InstancedMesh flowers with shared materials and one shaft material, nothing allocated per frame (stub THREE)', () => {
   const log = { inst: [], meshes: [], allocs: 0 };
-  class V { set() { return this; } }
-  class Obj { constructor() { log.allocs++; this.position = new V(); this.rotation = new V(); this.scale = new V(); this.matrix = {}; this.children = []; } updateMatrix() {} add(o) { this.children.push(o); } }
+  class Obj extends ChunkObj { constructor() { super(); log.allocs++; } }
   class Color { set() { return this; } }
   class Inst extends Obj { constructor(g, m, n) { super(); Object.assign(this, { count: n, geometry: g, material: m, instanceMatrix: {} }); log.inst.push(this); } setMatrixAt() {} setColorAt() { this.instanceColor = {}; } }
   class Mesh extends Obj { constructor(g, m) { super(); Object.assign(this, { geometry: g, material: m }); log.meshes.push(this); } }
-  const geo = class { constructor() { log.allocs++; } };
+  const geo = class extends UnitGeom { constructor() { super(); log.allocs++; } };
+  class BufGeo extends BufferGeom { constructor() { super(); this.attrs = this.attributes; } computeBoundingSphere() { this.boundingSphere = new Sphere(new Vec3(), 5); } }
   const T = { Group: Obj, Object3D: Obj, Color, InstancedMesh: Inst, Mesh, MeshPhongMaterial: class { constructor(o) { Object.assign(this, o); } },
     MeshBasicMaterial: class { constructor(o) { Object.assign(this, o); } }, CylinderGeometry: geo, SphereGeometry: geo, DoubleSide: 2, AdditiveBlending: 2,
-    BufferGeometry: class { constructor() { this.attrs = {}; } setAttribute(k, a) { this.attrs[k] = a; } setIndex(i) { this.index = i; } }, BufferAttribute: class { constructor(a, n) { this.array = a; this.itemSize = n; } } };
-  const R = loadGame([...BASE, 'game/render/jungle-flowers.js', 'game/render/jungle-clearing.js', 'game/daynight.js']);
+    Vector3: Vec3, Sphere, BufferGeometry: BufGeo, BufferAttribute: class { constructor(a, n) { this.array = a; this.itemSize = n; } } };
+  const R = loadGame([...BASE, 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/jungle-flowers.js', 'game/render/jungle-clearing.js', 'game/daynight.js']);
   const scene = new Obj(), fv = R.render.createJungleFlowers(T, { scene }), cv = R.render.createJungleClearings(T, { scene });
   assert.equal(scene.children.length, 2);
-  assert.equal(log.inst.length, 3);
-  assert.ok(log.inst.every((m) => m.count === R.junglePlan.flowersGet().length && m.frustumCulled === false));
+  assert.ok(log.inst.length >= 3 && log.inst.length % 3 === 0, 'three looks per ground cell');
+  const nFlowers = R.junglePlan.flowersGet().length;
+  assert.equal(log.inst.filter((m) => m.name.startsWith('jungle-flower-stems')).reduce((s, m) => s + m.count, 0), nFlowers, 'every flower in exactly one cell');
+  assert.ok(log.inst.every((m) => m.frustumCulled !== false && m.geometry.boundingSphere.radius > 0), 'culled by a real sphere');
   assert.equal(new Set(log.inst.map((m) => m.material)).size, 3, 'one shared material per look');
-  assert.ok(log.inst[1].instanceColor, 'bloom colours per instance');
+  assert.ok(log.inst.find((m) => m.name.startsWith('jungle-flower-blooms')).instanceColor, 'bloom colours per instance');
   const st = fv.stats();
-  assert.equal(st.drawCalls, 3);
+  assert.equal(st.drawCalls, log.inst.length);
+  assert.ok(log.meshes.every((m) => m.frustumCulled !== false && m.geometry.boundingSphere), 'shafts are culled by their own sphere');
   assert.ok(st.colors >= 5);
   assert.equal(log.meshes.length, clearings.length);
   assert.equal(new Set(log.meshes.map((m) => m.material)).size, 1, 'one shaft material');

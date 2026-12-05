@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { loadGame } from './helpers/vm.js';
+import { ChunkObj, UnitGeom, chunkStubs } from './helpers/chunk-stubs.js';
 
 const BASE = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/mountain-trail.js', 'game/map.js',
   'game/peaks.js', 'game/save.js', 'game/station.js', 'game/player.js', 'game/forest-streams.js', 'game/surfaces.js', 'game/lookouts.js', 'game/perch.js',
@@ -109,26 +110,28 @@ test('index.html and the manifest load the plan and the renderer in order; scene
 
 test('the renderer builds shared InstancedMeshes (stub THREE) and allocates nothing per frame', () => {
   const calls = { inst: [], group: 0 };
-  class V3 { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; } set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } copy(v) { return this.set(v.x, v.y, v.z); } }
-  class Obj { constructor() { this.position = new V3(); this.rotation = { set() {} }; this.scale = new V3(1, 1, 1); this.quaternion = { setFromUnitVectors() {} }; this.children = []; this.matrix = {}; }
-    updateMatrix() {} add(o) { this.children.push(o); } }
+  const Obj = ChunkObj;
   const T = {
-    Group: Obj, Object3D: Obj, Vector3: V3, Color: class { set() { return this; } offsetHSL() { return this; } },
-    CylinderGeometry: class { constructor(...a) { this.args = a; } }, ConeGeometry: class { constructor(...a) { this.args = a; } },
+    ...chunkStubs(), Group: Obj, Object3D: Obj, Color: class { set() { return this; } offsetHSL() { return this; } },
+    CylinderGeometry: class extends UnitGeom { constructor(...a) { super(); this.args = a; } },
     MeshPhongMaterial: class { constructor(o) { Object.assign(this, o); } },
-    InstancedMesh: class extends Obj { constructor(g, m, n) { super(); this.count = n; this.geometry = g; calls.inst.push(n); this.instanceMatrix = {}; }
+    InstancedMesh: class extends Obj { constructor(g, m, n) { super(); this.count = n; this.geometry = g; calls.inst.push({ n, name: '' }); this.instanceMatrix = {}; }
       setMatrixAt() {} setColorAt() { this.instanceColor = {}; } },
   };
-  loadGame([...BASE, 'game/render/jungle-giants.js']);   // loads cleanly without THREE
-  const SA2 = loadGame([...BASE, 'game/render/jungle-giants.js']);
+  loadGame([...BASE, 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/jungle-giants.js']);   // loads cleanly without THREE
+  const SA2 = loadGame([...BASE, 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/jungle-giants.js']);
   const scene = new Obj();
   const view = SA2.render.createJungleGiants(T, { scene });
   assert.equal(scene.children.length, 1);
   const st = view.stats();
   assert.equal(st.giants, SA2.junglePlan.get().giants.length);
-  assert.ok(st.drawCalls <= 8, 'a handful of draw calls: ' + st.drawCalls);
+  assert.equal(st.drawCalls, view.group.children.length);
+  assert.ok(view.group.children.every((m) => m.frustumCulled !== false && m.geometry.boundingSphere.radius > 0), 'every cell mesh is culled by a real sphere');
   assert.ok(st.vineSegments >= st.giants * 8);
-  assert.ok(calls.inst.includes(st.vineSegments), 'one instanced mesh holds every vine segment');
+  const vines = view.group.children.filter((m) => m.name.startsWith('jungle-giant-vines'));
+  assert.equal(vines.reduce((s, m) => s + m.count, 0), st.vineSegments, 'every vine segment lands in exactly one cell mesh');
+  const trunks = view.group.children.filter((m) => m.name.startsWith('jungle-giant-trunks'));
+  assert.equal(trunks.reduce((s, m) => s + m.count, 0), st.giants, 'every giant lands in exactly one cell mesh');
   assert.equal(view.update, undefined, 'static: no per-frame work');
 });
 

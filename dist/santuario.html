@@ -113,6 +113,70 @@
   SA.data = { defineKind: defineKind, register: register, get: get, all: all, fail: fail };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
+  <script>
+/* SA.chunks: pure spatial-cell maths for chunked instancing (AS-0730, slice 1/5 of AS-0698). No THREE, no DOM.
+ * A world-spanning InstancedMesh cannot be frustum culled (its geometry's bounding sphere is the unit shape), so the render helper
+ * (game/render/chunked-instances.js) splits the instances into square cells on the ground (CELL metres, 64) and builds one mesh per cell, each with a
+ * bounding sphere that really contains its instances.
+ *
+ *   SA.chunks.CELL                          default cell size (m)
+ *   SA.chunks.assign(points, size?)         -> [{ key, ix, iz, indices }]  every point index lands in exactly one cell, in input order within a cell;
+ *                                             cells sorted by (ix, iz) so the result is deterministic. points are {x, z}.
+ *   SA.chunks.boxSphere(min, max, e)        -> { x, y, z, r }  sphere containing the box [min,max] (3-arrays) after the column-major 4x4 matrix `e`
+ *   SA.chunks.union(spheres, pad?)          -> { x, y, z, r }  one sphere containing every sphere ({x,y,z,r}), grown by `pad`; null when empty
+ *   SA.chunks.contains(outer, inner, eps?)  true when `inner` lies wholly inside `outer`
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA;
+  // Cell size (m). AS-0730 asked for ~32; measured on today's 224 x 72 map (test/chunks-draw-budget.test.js) 32 m adds draw calls (22 -> 26-27 in the selva) because
+  // each extra cell repeats every look, while 64 m keeps draw calls <= the unchunked count at every viewpoint and still culls whole biomes (montaña: 22 -> 5).
+  // Retune when the world doubles (AS-0698): the break-even is where a view sees clearly fewer cells than the map holds.
+  var CELL = 64;
+
+  function assign(points, size) {
+    var s = size > 0 ? size : CELL, byKey = {}, cells = [];
+    for (var i = 0; i < points.length; i++) {
+      var ix = Math.floor(points[i].x / s), iz = Math.floor(points[i].z / s), key = ix + ',' + iz;
+      if (!byKey[key]) { byKey[key] = { key: key, ix: ix, iz: iz, indices: [] }; cells.push(byKey[key]); }
+      byKey[key].indices.push(i);
+    }
+    cells.sort(function (a, b) { return a.ix - b.ix || a.iz - b.iz; });
+    return cells;
+  }
+
+  function boxSphere(min, max, e) {
+    var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], pts = [], k, a, b, c;
+    for (a = 0; a < 2; a++) for (b = 0; b < 2; b++) for (c = 0; c < 2; c++) {
+      var x = a ? max[0] : min[0], y = b ? max[1] : min[1], z = c ? max[2] : min[2];
+      var p = [e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]];
+      pts.push(p);
+      for (k = 0; k < 3; k++) { if (p[k] < lo[k]) lo[k] = p[k]; if (p[k] > hi[k]) hi[k] = p[k]; }
+    }
+    var cx = (lo[0] + hi[0]) / 2, cy = (lo[1] + hi[1]) / 2, cz = (lo[2] + hi[2]) / 2, r = 0;
+    pts.forEach(function (p) { r = Math.max(r, Math.hypot(p[0] - cx, p[1] - cy, p[2] - cz)); });
+    return { x: cx, y: cy, z: cz, r: r };
+  }
+
+  function union(spheres, pad) {
+    if (!spheres.length) return null;
+    var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    spheres.forEach(function (s) {
+      var c = [s.x, s.y, s.z];
+      for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], c[k] - s.r); hi[k] = Math.max(hi[k], c[k] + s.r); }
+    });
+    var cx = (lo[0] + hi[0]) / 2, cy = (lo[1] + hi[1]) / 2, cz = (lo[2] + hi[2]) / 2, r = 0;
+    spheres.forEach(function (s) { r = Math.max(r, Math.hypot(s.x - cx, s.y - cy, s.z - cz) + s.r); });
+    return { x: cx, y: cy, z: cz, r: r + (pad || 0) };
+  }
+
+  function contains(outer, inner, eps) {
+    return Math.hypot(inner.x - outer.x, inner.y - outer.y, inner.z - outer.z) + inner.r <= outer.r + (eps || 1e-9);
+  }
+
+  SA.chunks = { CELL: CELL, assign: assign, boxSphere: boxSphere, union: union, contains: contains };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
   <!-- Drawn icons (no emoji exists for them): SA.icons.set / draw (AS-0461). -->
   <script>
 /* SA.icons: icons that have no emoji, drawn procedurally (AS-0461). Pure strings in, DOM / canvas out; no THREE, no image files.
@@ -42170,6 +42234,80 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
+/* SA.render.chunkedInstances (AS-0730, slice 1/5 of AS-0698): builds world-spanning instanced scenery as one InstancedMesh per ground cell
+ * (SA.chunks, ~32 m), each with a real bounding sphere, so three.js frustum culling works and frustumCulled stays true.
+ * r128 culls an InstancedMesh by its GEOMETRY's bounding sphere, so every cell gets its own BufferGeometry that SHARES the source geometry's
+ * attribute buffers (no extra GPU memory) and carries the sphere of that cell's instances.
+ *
+ *   SA.render.chunkedInstances.build(THREE, { group, items, layers, cellSize?, pad? }) -> { meshes, cells }
+ *     items   [{ x, z, ... }]  one per instance; the cell is chosen by (x, z). Their order is kept inside each cell (so a shuffled list stays an even random subset).
+ *     layers  [{ name, geometry, material, castShadow?, place(item, i, obj3d), color?(item, i, color) }]  one mesh per layer per cell, all over the same items;
+ *             place() sets position / rotation / scale on the Object3D it is handed (the helper calls updateMatrix()).
+ *     pad     metres added to every sphere (vertex-shader sway moves vertices outside the geometry's box).
+ *   mesh.userData.chunk = { ix, iz, total }   total = instances in the cell (mesh.count may be lowered later by SA.qualityDetail).
+ *   SA.render.chunkedInstances.setSphere(THREE, mesh, sphere)   give a mesh its own geometry (shared attributes) with this bounding sphere.
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA;
+  SA.render = SA.render || {};
+
+  /** A new BufferGeometry sharing `src`'s attribute buffers and index, with the given bounding sphere {x,y,z,r}. */
+  function ownGeometry(THREE, src, sphere) {
+    var g = new THREE.BufferGeometry(), a;
+    for (a in src.attributes) g.setAttribute(a, src.attributes[a]);
+    if (src.index) g.setIndex(src.index);
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(sphere.x, sphere.y, sphere.z), sphere.r);
+    return g;
+  }
+
+  function setSphere(THREE, mesh, sphere) {
+    if (!mesh.userData.chunkSource) mesh.userData.chunkSource = mesh.geometry;
+    mesh.geometry = ownGeometry(THREE, mesh.userData.chunkSource, sphere);
+    mesh.frustumCulled = true;
+  }
+
+  function boxOf(geometry) {
+    if (!geometry.boundingBox && geometry.computeBoundingBox) geometry.computeBoundingBox();
+    var b = geometry.boundingBox;
+    return { min: [b.min.x, b.min.y, b.min.z], max: [b.max.x, b.max.y, b.max.z] };
+  }
+
+  function build(THREE, opts) {
+    var C = SA.chunks, items = opts.items, layers = opts.layers, o = new THREE.Object3D(), c = new THREE.Color(), meshes = [];
+    if (!items.length) return { meshes: meshes, cells: [] };
+    var cells = C.assign(items, opts.cellSize || C.CELL), boxes = layers.map(function (l) { return boxOf(l.geometry); });
+    cells.forEach(function (cell) {
+      layers.forEach(function (layer, li) {
+        var spheres = cell.indices.map(function (idx) {
+          layer.place(items[idx], idx, o);
+          o.updateMatrix();
+          return C.boxSphere(boxes[li].min, boxes[li].max, o.matrix.elements);
+        });
+        var mesh = new THREE.InstancedMesh(layer.geometry, layer.material, cell.indices.length);
+        cell.indices.forEach(function (idx, j) {
+          layer.place(items[idx], idx, o);
+          o.updateMatrix();
+          mesh.setMatrixAt(j, o.matrix);
+          if (layer.color) { layer.color(items[idx], idx, c); mesh.setColorAt(j, c); }
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.name = layer.name + '@' + cell.ix + ',' + cell.iz;
+        mesh.castShadow = !!layer.castShadow;
+        mesh.userData.chunk = { ix: cell.ix, iz: cell.iz, total: cell.indices.length };
+        setSphere(THREE, mesh, C.union(spheres, opts.pad || 0));
+        if (opts.group) opts.group.add(mesh);
+        meshes.push(mesh);
+      });
+    });
+    return { meshes: meshes, cells: cells };
+  }
+
+  SA.render.chunkedInstances = { build: build, setSphere: setSphere };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
 /* SA.render.plantShapes: procedural low-poly geometry for the ground plants (AS-0294, AS-0295). Only touches THREE; load before ground-cover.js.
  * Every shape is ONE merged BufferGeometry (position, normal, colour) so a whole plant is a single instance of an InstancedMesh.
  * The vertex colour is a grey ramp (dark base, light tip) times an optional part tint `rgb`; the per-instance colour from the plant's
@@ -42407,13 +42545,16 @@
       mesh.setColorAt(0, new THREE.Color(1, 1, 1));   // creates instanceColor; the pool writes its array directly
       mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
       mesh.count = 0;
-      mesh.frustumCulled = false;   // instances are anywhere around the player; the geometry's own sphere would cull them wrongly
+      // Culling (AS-0730): the pool follows the player, so its own geometry's sphere is re-fitted to the instances written at every refill (fill()).
+      var geo = geoFor(shape), box = geo.boundingBox || (geo.computeBoundingBox(), geo.boundingBox), top = Math.max(0, box.max.y);
+      var reach = Math.hypot(Math.max(Math.abs(box.min.x), Math.abs(box.max.x)), Math.max(Math.abs(box.min.y), Math.abs(box.max.y)), Math.max(Math.abs(box.min.z), Math.abs(box.max.z))) + top * top * sway;   // + the vertex sway bend
+      SA.render.chunkedInstances.setSphere(THREE, mesh, { x: 0, y: 0, z: 0, r: 0 });
       mesh.name = name;
       mesh.userData.groundCover = true;
       if (plantId) mesh.userData.plant = plantId;
       group.add(mesh);
       meshes.push(mesh);
-      pools.push({ mesh: mesh, entries: entries, grid: P.makeGrid(entries), colors: colorsFor(THREE, entries, tints), picked: new Int32Array(size) });
+      pools.push({ mesh: mesh, entries: entries, grid: P.makeGrid(entries), colors: colorsFor(THREE, entries, tints), picked: new Int32Array(size), reach: reach });
     }
 
     var plan = P.plan();
@@ -42434,6 +42575,7 @@
 
     function fill(pool, px, pz, cx, cz) {
       var got = P.select(pool.grid, px, pz, radius, pool.picked), m = pool.mesh.instanceMatrix.array, c = pool.mesh.instanceColor.array, n = 0;
+      var lx = Infinity, ly = Infinity, lz = Infinity, hx = -Infinity, hy = -Infinity, hz = -Infinity;   // bounds of what gets written (no allocation)
       for (var k = 0; k < got; k++) {
         var i = pool.picked[k], e = pool.entries[i];
         var f = P.fadeAt ? P.fadeAt(e.x, e.z, px, pz, cx, cz) : 1;   // AS-0575: hidden / shrunk near the avatar and the camera, so it never covers the legs
@@ -42443,9 +42585,15 @@
         m[o + 4] = 0; m[o + 5] = e.scale * f; m[o + 6] = 0; m[o + 7] = 0;
         m[o + 8] = sn; m[o + 9] = 0; m[o + 10] = cs; m[o + 11] = 0;
         m[o + 12] = e.x; m[o + 13] = e.y - 0.03; m[o + 14] = e.z; m[o + 15] = 1;
+        var rr = e.scale * f * pool.reach, ey = e.y - 0.03;
+        if (e.x - rr < lx) lx = e.x - rr; if (e.x + rr > hx) hx = e.x + rr;
+        if (ey - rr < ly) ly = ey - rr; if (ey + rr > hy) hy = ey + rr;
+        if (e.z - rr < lz) lz = e.z - rr; if (e.z + rr > hz) hz = e.z + rr;
         c[j * 3] = pool.colors[i * 3]; c[j * 3 + 1] = pool.colors[i * 3 + 1]; c[j * 3 + 2] = pool.colors[i * 3 + 2];
       }
       pool.mesh.count = n;
+      var sph = pool.mesh.geometry.boundingSphere;
+      if (n) { sph.center.set((lx + hx) / 2, (ly + hy) / 2, (lz + hz) / 2); sph.radius = Math.hypot(hx - lx, hy - ly, hz - lz) / 2; } else sph.radius = 0;
       pool.mesh.instanceMatrix.needsUpdate = true;
       pool.mesh.instanceColor.needsUpdate = true;
     }
@@ -42871,8 +43019,8 @@
 /* SA.render.createJungleGiants(THREE, { scene }): draws the selva's giant trees (SA.junglePlan, AS-0388, slice 1/4 of AS-0137), built once.
  * Each giant is a tall wide trunk with a root flare, a broad canopy of three stacked tiers (the top tier is the flat top you stand on, at
  * SA.junglePlan topY) and hanging vines. Everything is shared geometry in a few InstancedMeshes (trunks, root flares, one per canopy tier, and ONE
- * for every vine segment, each vine a chain of slightly bent cylinders), so the whole stand costs ~6 draw calls. Static: no update(), nothing
- * allocated per frame. Flat-shaded Phong like game/render/trees.js; no textures.
+ * for every vine segment, each vine a chain of slightly bent cylinders), split into ~32 m ground cells (AS-0730, SA.render.chunkedInstances) so
+ * frustum culling works. Static: no update(), nothing allocated per frame. Flat-shaded Phong like game/render/trees.js; no textures.
  *   view.group  THREE.Group (already added to the scene)   view.stats() { giants, drawCalls, vineSegments }
  */
 (function (root) {
@@ -42886,68 +43034,58 @@
   var TIERS = [{ rf: 0, h: 0.9, drop: 0, color: '#2f9e4a' }, { rf: 0.78, h: 1.2, drop: 1, color: '#2a8a44' }, { rf: 1, h: 1.3, drop: 2.2, color: '#237a3c' }];
 
   SA.render.createJungleGiants = function (THREE, opts) {
-    var giants = SA.junglePlan.get().giants, group = new THREE.Group(), meshes = [], o = new THREE.Object3D(), c = new THREE.Color();
+    var giants = SA.junglePlan.get().giants, group = new THREE.Group(), CI = SA.render.chunkedInstances;
     var up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
     group.name = 'jungle-giants';
 
     function flat() { return new THREE.MeshPhongMaterial({ color: 0xffffff, flatShading: true, specular: 0x000000 }); }
-    function make(geo, n, name, shadow) {
-      var m = new THREE.InstancedMesh(geo, flat(), n);
-      m.name = name;
-      m.castShadow = !!shadow;
-      m.frustumCulled = false;   // the instances are spread over the whole selva: the unit geometry's bounding sphere would cull them wrongly
-      group.add(m);
-      meshes.push(m);
-      return m;
-    }
-    function done(m) {
-      m.instanceMatrix.needsUpdate = true;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
-    }
+    function layer(geo, name, shadow, place, color) { return { name: name, geometry: geo, material: flat(), castShadow: shadow, place: place, color: color }; }
 
-    var n = giants.length;
-    var trunk = make(new THREE.CylinderGeometry(0.72, 1, 1, SEG), n, 'jungle-giant-trunks', true);
-    var flare = make(new THREE.CylinderGeometry(0.8, 1, 1, SEG), n, 'jungle-giant-roots', true);   // a wider, short base: the buttress roots
-    var tiers = TIERS.map(function (t, i) { return make(new THREE.CylinderGeometry(0.82, 1, 1, SEG + 1), n, 'jungle-giant-canopy-' + i, true); });
-    var segCount = 0;
-    giants.forEach(function (g) { segCount += g.vines.length * VINE_SEGS; });
-    var vines = make(new THREE.CylinderGeometry(1, 1, 1, 5), segCount, 'jungle-giant-vines', false);
-
-    var vi = 0;
-    giants.forEach(function (g, i) {
-      // Trunk: sunk a little into the ground, up to just under the top tier. Roots: a short wide flare at its foot.
-      o.rotation.set(0, g.yaw, 0);
-      o.position.set(g.x, g.y - 1 + (g.height - 1) / 2, g.z);
-      o.scale.set(g.trunkR, g.height - 0.5 + 1, g.trunkR);
-      o.updateMatrix(); trunk.setMatrixAt(i, o.matrix); trunk.setColorAt(i, c.set('#7a5a3a'));
-      o.position.set(g.x, g.y + 1.2, g.z);
-      o.scale.set(g.trunkR * 1.55, 3.4, g.trunkR * 1.55);
-      o.updateMatrix(); flare.setMatrixAt(i, o.matrix); flare.setColorAt(i, c.set('#6a4c30'));
-      TIERS.forEach(function (t, k) {
+    // One layer per part, over the giants; one cell mesh each per ~32 m cell.
+    var layers = [
+      layer(new THREE.CylinderGeometry(0.72, 1, 1, SEG), 'jungle-giant-trunks', true, function (g, i, o) {
+        // Trunk: sunk a little into the ground, up to just under the top tier.
+        o.rotation.set(0, g.yaw, 0);
+        o.position.set(g.x, g.y - 1 + (g.height - 1) / 2, g.z);
+        o.scale.set(g.trunkR, g.height - 0.5 + 1, g.trunkR);
+      }, function (g, i, c) { c.set('#7a5a3a'); }),
+      layer(new THREE.CylinderGeometry(0.8, 1, 1, SEG), 'jungle-giant-roots', true, function (g, i, o) {   // a wider, short base: the buttress roots
+        o.rotation.set(0, g.yaw, 0);
+        o.position.set(g.x, g.y + 1.2, g.z);
+        o.scale.set(g.trunkR * 1.55, 3.4, g.trunkR * 1.55);
+      }, function (g, i, c) { c.set('#6a4c30'); }),
+    ].concat(TIERS.map(function (t, k) {
+      return layer(new THREE.CylinderGeometry(0.82, 1, 1, SEG + 1), 'jungle-giant-canopy-' + k, true, function (g, i, o) {
         var r = t.rf ? g.canopyR * t.rf : g.topR;
+        o.rotation.set(0, g.yaw, 0);
         o.position.set(g.x, g.topY - t.drop - t.h / 2, g.z);
         o.scale.set(r, t.h, r);
-        o.updateMatrix(); tiers[k].setMatrixAt(i, o.matrix);
-        tiers[k].setColorAt(i, c.set(t.color).offsetHSL((g.tint - 0.5) * 0.04, 0, (g.tint - 0.5) * 0.06));
-      });
-      // Vines: each a short chain of cylinders that bends sideways as it hangs, from the canopy rim down towards the ground.
+      }, function (g, i, c) { c.set(t.color).offsetHSL((g.tint - 0.5) * 0.04, 0, (g.tint - 0.5) * 0.06); });
+    }));
+    var made = CI.build(THREE, { group: group, items: giants, layers: layers }).meshes.length;
+
+    // Vines: each a short chain of cylinders that bends sideways as it hangs, from the canopy rim down towards the ground. One item per segment.
+    var segs = [];
+    giants.forEach(function (g) {
       g.vines.forEach(function (v) {
         var sx = g.x + Math.cos(v.a) * v.r, sz = g.z + Math.sin(v.a) * v.r, px = sx, py = v.y, pz = sz, seg = v.len / VINE_SEGS;
         for (var s = 0; s < VINE_SEGS; s++) {
           var k = (s + 1) / VINE_SEGS, nx = sx + Math.cos(v.a + Math.PI / 2) * v.sway * Math.sin(k * Math.PI) * 0.7, nz = sz + Math.sin(v.a + Math.PI / 2) * v.sway * Math.sin(k * Math.PI) * 0.7;
           var ny = py - seg, dx = nx - px, dz = nz - pz, len = Math.sqrt(dx * dx + seg * seg + dz * dz);
-          dir.set(dx / len, -seg / len, dz / len);
-          o.quaternion.setFromUnitVectors(up, dir);
-          o.position.set((px + nx) / 2, (py + ny) / 2, (pz + nz) / 2);
-          o.scale.set(VINE_R * (1 - 0.25 * k), len, VINE_R * (1 - 0.25 * k));
-          o.updateMatrix(); vines.setMatrixAt(vi, o.matrix); vines.setColorAt(vi, c.set(s % 2 ? '#2e7d3a' : '#3d9447'));
-          vi++; px = nx; py = ny; pz = nz;
+          segs.push({ x: (px + nx) / 2, y: (py + ny) / 2, z: (pz + nz) / 2, dx: dx / len, dy: -seg / len, dz: dz / len, len: len, k: k, s: s });
+          px = nx; py = ny; pz = nz;
         }
       });
     });
-    meshes.forEach(done);
+    made += CI.build(THREE, { group: group, items: segs, layers: [layer(new THREE.CylinderGeometry(1, 1, 1, 5), 'jungle-giant-vines', false, function (q, i, o) {
+      dir.set(q.dx, q.dy, q.dz);
+      o.quaternion.setFromUnitVectors(up, dir);
+      o.position.set(q.x, q.y, q.z);
+      o.scale.set(VINE_R * (1 - 0.25 * q.k), q.len, VINE_R * (1 - 0.25 * q.k));
+    }, function (q, i, c) { c.set(q.s % 2 ? '#2e7d3a' : '#3d9447'); })] }).meshes.length;
+
     if (opts && opts.scene) opts.scene.add(group);
-    return { group: group, stats: function () { return { giants: n, drawCalls: meshes.length, vineSegments: segCount }; } };
+    return { group: group, stats: function () { return { giants: giants.length, drawCalls: made, vineSegments: segs.length }; } };
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -42984,31 +43122,23 @@
 
   SA.render.createJungleUndergrowth = function (THREE, opts) {
     var plants = SA.junglePlan.undergrowthGet().plants, S = SA.render.plantShapes, group = new THREE.Group(), meshes = [], uTime = { value: 0 };
-    var mat = windMaterial(THREE, uTime), o = new THREE.Object3D(), c = new THREE.Color(), total = 0;
+    var mat = windMaterial(THREE, uTime), total = 0;
     group.name = 'jungle-undergrowth';
     ['fern', 'bigleaf'].forEach(function (kind) {
       var list = plants.filter(function (p) { return p.kind === kind; });
       if (!list.length || !S.SHAPES[kind]) return;
       var QD = SA.qualityDetail, ord = QD ? QD.order(list.length, 7 + kind.length) : null;
-      var mesh = new THREE.InstancedMesh(S.SHAPES[kind](THREE), mat, list.length), cols = TINTS[kind].map(function (h) { return new THREE.Color(h); });
-      mesh.name = 'jungle-undergrowth-' + kind;
-      mesh.frustumCulled = false;   // spread over the whole selva: the unit geometry's own bounding sphere would cull it wrongly
-      list.forEach(function (_, i) {
-        var p = list[ord ? ord[i] : i];   // shuffled once, so a prefix of the instances is an even random subset (AS-0413)
-        o.position.set(p.x, p.y - 0.05, p.z);
-        o.rotation.set(0, p.rot, 0);
-        o.scale.set(p.scale, p.scale * (0.9 + p.lean * 0.3), p.scale);
-        o.updateMatrix();
-        mesh.setMatrixAt(i, o.matrix);
-        var lo = p.tone < 0.5 ? 0 : 1;   // dark -> mid -> light across `tone`
-        mesh.setColorAt(i, c.lerpColors(cols[lo], cols[lo + 1], (p.tone - lo * 0.5) * 2));
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      group.add(mesh);
-      meshes.push(mesh);
+      var cols = TINTS[kind].map(function (h) { return new THREE.Color(h); });
+      var items = list.map(function (_, i) { return list[ord ? ord[i] : i]; });   // shuffled once, so a prefix of each cell is an even random subset (AS-0413)
+      // One mesh per ~32 m cell (AS-0730) so frustum culling works; pad covers the vertex-shader sway.
+      var cells = SA.render.chunkedInstances.build(THREE, { group: group, items: items, pad: 0.6, layers: [{
+        name: 'jungle-undergrowth-' + kind, geometry: S.SHAPES[kind](THREE), material: mat,
+        place: function (p, i, ob) { ob.position.set(p.x, p.y - 0.05, p.z); ob.rotation.set(0, p.rot, 0); ob.scale.set(p.scale, p.scale * (0.9 + p.lean * 0.3), p.scale); },
+        color: function (p, i, col) { var lo = p.tone < 0.5 ? 0 : 1; col.lerpColors(cols[lo], cols[lo + 1], (p.tone - lo * 0.5) * 2); },   // dark -> mid -> light across `tone`
+      }] }).meshes;
+      cells.forEach(function (m) { meshes.push(m); });
       total += list.length;
-      if (QD) QD.subscribe(function (q) { mesh.count = QD.count(list.length, q.grass); });   // reveal a prefix: no rebuild
+      if (QD) QD.subscribe(function (q) { cells.forEach(function (m) { m.count = QD.count(m.userData.chunk.total, q.grass); }); });   // reveal a prefix: no rebuild
     });
     if (opts && opts.scene) opts.scene.add(group);
     return {
@@ -43031,43 +43161,24 @@
   SA.render = SA.render || {};
 
   SA.render.createJungleFlowers = function (THREE, opts) {
-    var list = SA.junglePlan.flowersGet(), group = new THREE.Group(), meshes = [], o = new THREE.Object3D(), c = new THREE.Color(), n = list.length;
+    var list = SA.junglePlan.flowersGet(), group = new THREE.Group(), meshes = [], n = list.length;
     var palette = SA.junglePlan.FLOWER_COLORS, used = {};
     group.name = 'jungle-flowers';
     function mat(hex) { return new THREE.MeshPhongMaterial({ color: hex, flatShading: true, specular: 0x000000 }); }
-    function mesh(name, geo, material) {
-      var m = new THREE.InstancedMesh(geo, material, n);
-      m.name = name;
-      m.frustumCulled = false;   // spread over the whole selva
-      group.add(m);
-      meshes.push(m);
-      return m;
-    }
     if (n) {
-      var stems = mesh('jungle-flower-stems', new THREE.CylinderGeometry(0.025, 0.035, 1, 4), mat(0x3f9a45));
-      var blooms = mesh('jungle-flower-blooms', new THREE.CylinderGeometry(0.2, 0.07, 0.12, 7), mat(0xffffff));   // a petal cup: colour per instance
-      var hearts = mesh('jungle-flower-hearts', new THREE.SphereGeometry(0.075, 5, 4), mat(0xffc531));
       var QD = SA.qualityDetail, ord = QD ? QD.order(n, 11) : null;
-      list.forEach(function (_, i) {
-        var f = list[ord ? ord[i] : i];   // shuffled once, so a prefix of the instances is an even random subset (AS-0413)
-        used[f.color] = true;
-        o.rotation.set(0, f.rot, 0);
-        o.scale.set(1, f.h, 1);
-        o.position.set(f.x, f.y + f.h / 2 - 0.03, f.z);
-        o.updateMatrix();
-        stems.setMatrixAt(i, o.matrix);
-        o.scale.set(1, 1, 1);
-        o.position.set(f.x, f.y + f.h, f.z);
-        o.updateMatrix();
-        blooms.setMatrixAt(i, o.matrix);
-        blooms.setColorAt(i, c.set(palette[f.color]));
-        o.position.set(f.x, f.y + f.h + 0.07, f.z);
-        o.updateMatrix();
-        hearts.setMatrixAt(i, o.matrix);
-      });
-      meshes.forEach(function (m) { m.instanceMatrix.needsUpdate = true; });
-      if (blooms.instanceColor) blooms.instanceColor.needsUpdate = true;
-      if (QD) QD.subscribe(function (q) { var k = QD.count(n, q.grass); meshes.forEach(function (m) { m.count = k; }); });   // reveal a prefix: no rebuild
+      var items = list.map(function (_, i) { return list[ord ? ord[i] : i]; });   // shuffled once, so a prefix of each cell is an even random subset (AS-0413)
+      items.forEach(function (f) { used[f.color] = true; });
+      // One mesh per ~32 m cell per look (AS-0730): frustum culling works, so flowers behind the camera cost nothing.
+      meshes = SA.render.chunkedInstances.build(THREE, { group: group, items: items, layers: [
+        { name: 'jungle-flower-stems', geometry: new THREE.CylinderGeometry(0.025, 0.035, 1, 4), material: mat(0x3f9a45), place: function (f, i, ob) {
+          ob.rotation.set(0, f.rot, 0); ob.scale.set(1, f.h, 1); ob.position.set(f.x, f.y + f.h / 2 - 0.03, f.z); } },
+        { name: 'jungle-flower-blooms', geometry: new THREE.CylinderGeometry(0.2, 0.07, 0.12, 7), material: mat(0xffffff), place: function (f, i, ob) {   // a petal cup: colour per instance
+          ob.rotation.set(0, f.rot, 0); ob.scale.set(1, 1, 1); ob.position.set(f.x, f.y + f.h, f.z); }, color: function (f, i, col) { col.set(palette[f.color]); } },
+        { name: 'jungle-flower-hearts', geometry: new THREE.SphereGeometry(0.075, 5, 4), material: mat(0xffc531), place: function (f, i, ob) {
+          ob.rotation.set(0, f.rot, 0); ob.scale.set(1, 1, 1); ob.position.set(f.x, f.y + f.h + 0.07, f.z); } },
+      ] }).meshes;
+      if (QD) QD.subscribe(function (q) { meshes.forEach(function (m) { m.count = QD.count(m.userData.chunk.total, q.grass); }); });   // reveal a prefix: no rebuild
     }
     if (opts && opts.scene) opts.scene.add(group);
     return { group: group, meshes: meshes, stats: function () { return { flowers: n, colors: Object.keys(used).length, drawCalls: meshes.length }; } };
@@ -43132,7 +43243,7 @@
       g.setIndex(d.indices);
       var m = new THREE.Mesh(g, mat);
       m.name = 'jungle-shaft-' + cl.id;
-      m.frustumCulled = false;
+      g.computeBoundingSphere();   // AS-0730: the ribbons' own bounds (one mesh per clearing, already a cell), so frustum culling works
       m.raycast = function () {};   // never picked
       group.add(m);
       meshes.push(m);
@@ -43170,26 +43281,21 @@
       buckets[k].push(b);
     });
     var mat = new THREE.MeshPhongMaterial({ color: 0xffffff, flatShading: true, specular: 0x000000 });
-    var o = new THREE.Object3D(), c = new THREE.Color();
+    var drawCalls = 0;
     keys.forEach(function (k) {
-      var bs = buckets[k], mesh = new THREE.InstancedMesh(R.geometry(bs[0].kind, bs[0].variant), mat, bs.length);
-      bs.forEach(function (b, i) {
-        o.position.set(b.x, b.y, b.z);
-        o.rotation.set(b.tilt[0], b.yaw, b.tilt[1]);
-        o.scale.set(b.size * b.scale[0], b.size * b.scale[1], b.size * b.scale[2]);
-        o.updateMatrix();
-        mesh.setMatrixAt(i, o.matrix);
-        mesh.setColorAt(i, c.set(b.color));
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.name = 'mountain-boulders-' + k;
-      mesh.frustumCulled = false;   // the instances are spread over the whole mountain; the bounding sphere would be the unit rock
-      mesh.castShadow = true;
-      group.add(mesh);
+      // One mesh per ~32 m cell per rock kind (AS-0730) so frustum culling works.
+      drawCalls += SA.render.chunkedInstances.build(THREE, { group: group, items: buckets[k], layers: [{
+        name: 'mountain-boulders-' + k, geometry: R.geometry(buckets[k][0].kind, buckets[k][0].variant), material: mat, castShadow: true,
+        place: function (b, i, o) {
+          o.position.set(b.x, b.y, b.z);
+          o.rotation.set(b.tilt[0], b.yaw, b.tilt[1]);
+          o.scale.set(b.size * b.scale[0], b.size * b.scale[1], b.size * b.scale[2]);
+        },
+        color: function (b, i, c) { c.set(b.color); },
+      }] }).meshes.length;
     });
     if (opts && opts.scene) opts.scene.add(group);
-    return { group: group, stats: function () { return { boulders: list.length, drawCalls: keys.length }; } };
+    return { group: group, stats: function () { return { boulders: list.length, drawCalls: drawCalls }; } };
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>

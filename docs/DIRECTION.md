@@ -1222,6 +1222,15 @@ night and station gates (a first, real debug write: no hash, no change). Like `#
 rock pair (unless `#at=` is given) and `SA.missionFriends.debugGather` puts the friends the chosen step already invited beside
 that wall. No UI or network calls.
 
+## Chunked instancing (AS-0730, slice 1/5 of AS-0698)
+
+World-spanning InstancedMeshes must not set `frustumCulled = false`: r128 culls by the GEOMETRY's bounding sphere, which for an instanced unit
+shape is wrong. Build them with `SA.render.chunkedInstances.build(THREE, { group, items, layers })` (game/render/chunked-instances.js): the pure
+`SA.chunks` (game/chunks.js) splits the items into square ground cells (`SA.chunks.CELL`, 64 m: measured on today's 224 x 72 map, 32 m added
+draw calls) and one InstancedMesh per cell per layer is made, each with its own geometry (shared attribute buffers) carrying the bounding sphere
+of its instances. Pools that follow the player (ground cover) re-fit one sphere per refill with `chunkedInstances.setSphere`. Retune `CELL`
+when the world doubles (`test/chunks-draw-budget.test.js` prints draw calls and triangles at fixed viewpoints).
+
 ## Unchanged from the spec
 
 Visual-first and low-reading, correct Spanish grammar agreement, never punish, original Easter-egg creatures (no

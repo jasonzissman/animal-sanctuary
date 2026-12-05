@@ -55,7 +55,7 @@
       g.setIndex(d.indices);
       var m = new THREE.Mesh(g, mat);
       m.name = 'jungle-shaft-' + cl.id;
-      m.frustumCulled = false;
+      g.computeBoundingSphere();   // AS-0730: the ribbons' own bounds (one mesh per clearing, already a cell), so frustum culling works
       m.raycast = function () {};   // never picked
       group.add(m);
       meshes.push(m);

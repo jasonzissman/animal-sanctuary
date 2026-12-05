@@ -63,13 +63,16 @@
       mesh.setColorAt(0, new THREE.Color(1, 1, 1));   // creates instanceColor; the pool writes its array directly
       mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
       mesh.count = 0;
-      mesh.frustumCulled = false;   // instances are anywhere around the player; the geometry's own sphere would cull them wrongly
+      // Culling (AS-0730): the pool follows the player, so its own geometry's sphere is re-fitted to the instances written at every refill (fill()).
+      var geo = geoFor(shape), box = geo.boundingBox || (geo.computeBoundingBox(), geo.boundingBox), top = Math.max(0, box.max.y);
+      var reach = Math.hypot(Math.max(Math.abs(box.min.x), Math.abs(box.max.x)), Math.max(Math.abs(box.min.y), Math.abs(box.max.y)), Math.max(Math.abs(box.min.z), Math.abs(box.max.z))) + top * top * sway;   // + the vertex sway bend
+      SA.render.chunkedInstances.setSphere(THREE, mesh, { x: 0, y: 0, z: 0, r: 0 });
       mesh.name = name;
       mesh.userData.groundCover = true;
       if (plantId) mesh.userData.plant = plantId;
       group.add(mesh);
       meshes.push(mesh);
-      pools.push({ mesh: mesh, entries: entries, grid: P.makeGrid(entries), colors: colorsFor(THREE, entries, tints), picked: new Int32Array(size) });
+      pools.push({ mesh: mesh, entries: entries, grid: P.makeGrid(entries), colors: colorsFor(THREE, entries, tints), picked: new Int32Array(size), reach: reach });
     }
 
     var plan = P.plan();
@@ -90,6 +93,7 @@
 
     function fill(pool, px, pz, cx, cz) {
       var got = P.select(pool.grid, px, pz, radius, pool.picked), m = pool.mesh.instanceMatrix.array, c = pool.mesh.instanceColor.array, n = 0;
+      var lx = Infinity, ly = Infinity, lz = Infinity, hx = -Infinity, hy = -Infinity, hz = -Infinity;   // bounds of what gets written (no allocation)
       for (var k = 0; k < got; k++) {
         var i = pool.picked[k], e = pool.entries[i];
         var f = P.fadeAt ? P.fadeAt(e.x, e.z, px, pz, cx, cz) : 1;   // AS-0575: hidden / shrunk near the avatar and the camera, so it never covers the legs
@@ -99,9 +103,15 @@
         m[o + 4] = 0; m[o + 5] = e.scale * f; m[o + 6] = 0; m[o + 7] = 0;
         m[o + 8] = sn; m[o + 9] = 0; m[o + 10] = cs; m[o + 11] = 0;
         m[o + 12] = e.x; m[o + 13] = e.y - 0.03; m[o + 14] = e.z; m[o + 15] = 1;
+        var rr = e.scale * f * pool.reach, ey = e.y - 0.03;
+        if (e.x - rr < lx) lx = e.x - rr; if (e.x + rr > hx) hx = e.x + rr;
+        if (ey - rr < ly) ly = ey - rr; if (ey + rr > hy) hy = ey + rr;
+        if (e.z - rr < lz) lz = e.z - rr; if (e.z + rr > hz) hz = e.z + rr;
         c[j * 3] = pool.colors[i * 3]; c[j * 3 + 1] = pool.colors[i * 3 + 1]; c[j * 3 + 2] = pool.colors[i * 3 + 2];
       }
       pool.mesh.count = n;
+      var sph = pool.mesh.geometry.boundingSphere;
+      if (n) { sph.center.set((lx + hx) / 2, (ly + hy) / 2, (lz + hz) / 2); sph.radius = Math.hypot(hx - lx, hy - ly, hz - lz) / 2; } else sph.radius = 0;
       pool.mesh.instanceMatrix.needsUpdate = true;
       pool.mesh.instanceColor.needsUpdate = true;
     }

@@ -7230,7 +7230,7 @@
   var DECK_ABOVE = 0.35;      // the deck sits this far above the highest bank it joins
   var MIN_ABOVE_WATER = 0.9;  // and never lower than this above the water level
   var MIN_GAP = 16;           // metres between the two bridges
-  var FORD_CLEAR = 8;
+  var FORD_CLEAR = 8, FORD_CLEAR_BIG = 5;
   var PROP_HALF_LEN = 1.925, PROP_HALF_WID = 1.3, PROP_TOP = 0.27;   // the sandbox puente: seven 0.55 planks, deck top 0.27 above the ground/water
   var ROPE_REACH = 1.2;   // a rope deck counts for a player whose feet are within this of its planks
   var cached = null, placed = [], placedSolids = [], cachedSolids = null, allSolids = null, fixed = [], ropeRails = null;
@@ -7298,16 +7298,19 @@
 
   function layout(seed) {
     var M = SA.map, rand = M.rng(seed === undefined ? SEED : seed), out = [], lo = M.BOUNDS.minZ + 6, hi = M.BOUNDS.maxZ - 6;
+    var want = M.scaleCount(COUNT, 'bosque');   // AS-0734: COUNT is for a baseline bosque strip; a bigger forest has a longer river and more bridges
+    // The river's dry banks are rare (pools split the forest), so on the bigger map a bridge may stand closer to the ford (the baseline keeps 8 m).
+    var fordClear = want > COUNT ? FORD_CLEAR_BIG : FORD_CLEAR;
     function ok(z) {
-      if (Math.abs(z - M.FORD.z) < FORD_CLEAR) return false;
+      if (Math.abs(z - M.FORD.z) < fordClear) return false;
       for (var i = 0; i < out.length; i++) if (Math.abs(out[i].z - z) < MIN_GAP) return false;
       return dryEnds(riverDeck(z, ''), 2);
     }
-    for (var t = 0; t < 200 && out.length < COUNT; t++) {
+    for (var t = 0; t < 200 && out.length < want; t++) {
       var z = lo + rand() * (hi - lo);
       if (ok(z)) out.push(riverDeck(z, ''));
     }
-    for (var zz = lo; out.length < COUNT && zz <= hi; zz += 1) if (ok(zz)) out.push(riverDeck(zz, ''));   // seeded picks fell short: scan
+    for (var zz = lo; out.length < want && zz <= hi; zz += 1) if (ok(zz)) out.push(riverDeck(zz, ''));   // seeded picks fell short: scan
     out.sort(function (a, b) { return a.z - b.z; });
     out.forEach(function (d, i) { d.id = 'puente' + (i + 1); });
     return out;
@@ -7602,7 +7605,8 @@
     BIOMES.forEach(function (biome) {
       var r = M.biomeRange(biome);
       if (!r) return;
-      for (var t = 0; t < 300; t++) {
+      var want = M.scaleCount(1, biome);   // AS-0734: one tower per baseline strip; a bigger strip gets more at the same density
+      for (var n = 0, t = 0; n < want && t < 300 * want; t++) {
         var x = r.lo + 10 + rand() * (r.hi - r.lo - 20), z = M.BOUNDS.minZ + 8 + rand() * (M.BOUNDS.maxZ - M.BOUNDS.minZ - 16);
         var face = FACES[Math.floor(rand() * FACES.length) % FACES.length];
         if (M.biomeAt(x) !== biome || !siteOk(x, z, face)) continue;
@@ -7610,7 +7614,7 @@
         var sp = spread(x, z, BASE / 2);
         out.push({ id: 'torre' + (out.length + 1), biome: biome, x: x, z: z, face: { x: face.x, z: face.z }, groundY: sp.hi, topY: sp.hi + HEIGHT,
           base: BASE, platform: PLATFORM, railH: RAIL_H });
-        break;
+        n++;
       }
     });
     return out;
@@ -7774,13 +7778,16 @@
    *  pond; the cliff stands on the outside (local +x points back across the pond), clear of every giant, the station, the spawn, lookouts, bridges and
    *  streams, with dry rising ground behind it. Coordinates: x, z = the foot of the sheet (a hair inside the pond's water edge); cliff blocks and fx are
    *  LOCAL offsets (x toward the pond, z along the face); the renderer turns the group by `yaw`. cliffSolids are world [x, z, r, 99]. */
-  function makeFalls(rand, giants) {
+  function makeFalls(rand, giants, taken, avoid) {
     var M = SA.map, P = M.POND, range = M.biomeRange('selva'), B = M.BOUNDS, zs = [-1.65, 0, 1.65];
+    taken = taken || [];
     for (var t = 0; t < FALL_TRIES; t++) {
       var ang = rand() * Math.PI * 2, ca = Math.cos(ang), sa = Math.sin(ang), d = P.radius + 0.6 - FALL_FACE;   // the sheet falls just inside the water edge
       var x = P.x + ca * d, z = P.z + sa * d, cx = P.x + ca * (d + 2.2), cz = P.z + sa * (d + 2.2);
       if (cx < range.lo + BORDER || cx > range.hi - BORDER || cz < B.minZ + BORDER || cz > B.maxZ - BORDER) continue;
       if (giants.some(function (g) { return Math.hypot(cx - g.x, cz - g.z) < g.canopyR + FALL_R; })) continue;
+      if (taken.some(function (w) { return Math.hypot(cx - w.cx, cz - w.cz) < 2 * FALL_R + 1; })) continue;   // AS-0734: extra falls round the same pond keep clear of each other
+      if (avoid && avoid.some(function (c) { return Math.hypot(cx - c.x, cz - c.z) < c.r + FALL_R; })) continue;
       if (SA.player && SA.player.inSpawnZone(cx, cz, FALL_R)) continue;
       if (SA.station && SA.station.inFootprint(cx, cz, FALL_R + 1)) continue;
       if (SA.lookouts && SA.lookouts.near(cx, cz, FALL_R + 2)) continue;
@@ -7798,8 +7805,9 @@
       var cliff = zs.map(function (dz, i) {   // left, middle (a notch for the water), right
         return { x: i === 1 ? -1.2 : -1.0, z: dz, w: i === 1 ? 1.6 : 1.7, d: i === 1 ? 2.4 : 2.8, y: baseY, h: topY - (i === 1 ? 0.5 : i * 0.2) - baseY };
       });
-      return { x: x, z: z, ang: ang, yaw: yaw, local: true, moss: true, cx: cx, cz: cz, r: FALL_R, poolY: M.WATER_LEVEL, lowY: low, topY: topY, fx: 0, sheetW: 1.5, cliff: cliff,
-        cliffSolids: [-2.0, 2.0].map(function (dz) { return [x + (-1.2) * cy + dz * sy, z - (-1.2) * sy + dz * cy, 1.0, 99]; }) };   // two side walls: the middle block is the grotto's tunnel (AS-0174)
+      var extra = taken.length > 0;   // AS-0734: a scenic fall (no grotto behind it): its middle block is solid too
+      return { id: extra ? 'selva-' + (taken.length + 1) : 'selva', extra: extra, x: x, z: z, ang: ang, yaw: yaw, local: true, moss: true, cx: cx, cz: cz, r: FALL_R, poolY: M.WATER_LEVEL, lowY: low, topY: topY, fx: 0, sheetW: 1.5, cliff: cliff,
+        cliffSolids: (extra ? [-2.0, 0, 2.0] : [-2.0, 2.0]).map(function (dz) { return [x + (-1.2) * cy + dz * sy, z - (-1.2) * sy + dz * cy, 1.0, 99]; }) };   // two side walls: the middle block is the grotto's tunnel (AS-0174)
     }
     return null;
   }
@@ -7835,7 +7843,11 @@
       giants.push(makeGiant(rand, x, z, giants.length));
     }
     var falls = makeFalls(rand, giants);   // after the giants, so the same seed keeps the same trees
-    return { giants: giants, waterfall: falls, clearings: makeClearings(rand, giants, falls) };
+    var clearings = makeClearings(rand, giants, falls);
+    // AS-0734: a bigger selva has more falls at the same density; the extras come after the clearings (own seed), so nothing already placed moves.
+    var all = falls ? [falls] : [], more = M.scaleCount(1, 'selva'), r2 = M.rng((seed === undefined ? SEED : seed) + 1);
+    for (var k = 1; k < more && all.length; k++) { var f = makeFalls(r2, giants, all, clearings); if (f) all.push(f); }
+    return { giants: giants, waterfall: falls, waterfalls: all, clearings: clearings };
   }
 
   function get() { return cached || (cached = layout()); }
@@ -7843,13 +7855,13 @@
   function solids() {
     if (cachedSolids) return cachedSolids;
     var L = get(), out = L.giants.map(function (g) { return [g.x, g.z, g.solidR, 99]; });
-    if (L.waterfall) Array.prototype.push.apply(out, L.waterfall.cliffSolids);   // the cliff is rock: it cannot be jumped
+    L.waterfalls.forEach(function (w) { Array.prototype.push.apply(out, w.cliffSolids); });   // the cliff is rock: it cannot be jumped
     return (cachedSolids = out);
   }
 
   function avoidPoints() {
     var L = get(), out = L.giants.map(function (g) { return [g.x, g.z]; });
-    if (L.waterfall) out.push([L.waterfall.cx, L.waterfall.cz]);
+    L.waterfalls.forEach(function (w) { out.push([w.cx, w.cz]); });
     return out;
   }
 
@@ -7858,7 +7870,8 @@
     var L = get(), G = L.giants, p = pad || 0, w = L.waterfall;
     for (var i = 0; i < G.length; i++) if (Math.hypot(x - G[i].x, z - G[i].z) < G[i].solidR + p) return true;
     if (w && SA.grottoPlan && SA.grottoPlan.near(x, z, p)) return true;   // the grotto behind the fall (AS-0174)
-    return !!w && Math.hypot(x - w.cx, z - w.cz) < w.r + p;
+    for (var j = 0; j < L.waterfalls.length; j++) if (Math.hypot(x - L.waterfalls[j].cx, z - L.waterfalls[j].cz) < L.waterfalls[j].r + p) return true;
+    return false;
   }
 
   /** True within pad of a clearing's open circle. */
@@ -7948,7 +7961,7 @@
     L.giants.forEach(function (g) { out.push({ id: g.id, x: g.x, z: g.z }); });
     var ang = Math.atan2(ez - P.z, range.lo + ENTRANCE_INSET - P.x);   // the pond's shore that faces the entrance
     out.push({ id: 'estanque', x: P.x + Math.cos(ang) * (P.radius + 2.8), z: P.z + Math.sin(ang) * (P.radius + 2.8) });
-    if (L.waterfall) out.push({ id: 'cascada', x: L.waterfall.cx, z: L.waterfall.cz });
+    L.waterfalls.forEach(function (w, i) { out.push({ id: i ? 'cascada' + (i + 1) : 'cascada', x: w.cx, z: w.cz }); });
     return out;
   }
 
@@ -9851,12 +9864,14 @@
   }
 
   /** The waterfall: the flattest seeded site that stands clear of everything else on the mountain. */
-  function makeFalls(rand, clusters, boulders) {
+  function makeFalls(rand, clusters, boulders, taken) {
     var M = SA.map, range = M.biomeRange('montana'), B = M.BOUNDS, best = null, bestScore = Infinity, found = 0;
+    taken = taken || [];
     for (var t = 0; t < FALL_TRIES && found < 10; t++) {
       var x = range.lo + rand() * (range.hi - range.lo), z = B.minZ + rand() * (B.maxZ - B.minZ);
       if (!siteOk(x, z, FALL_R, FALL_BORDER)) continue;
       if (M.groundHeight(x - 4, z) - M.groundHeight(x + 2, z) < 0.4) continue;   // the cliff backs into a slope that rises uphill (-x)
+      if (taken.some(function (w) { return Math.hypot(x - w.x, z - w.z) < 2 * FALL_R + 6; })) continue;   // AS-0734: the extra falls keep clear of each other
       if (clusters.some(function (c) { return Math.hypot(x - c.x, z - c.z) < c.r + FALL_R + 1; })) continue;
       if (boulders.some(function (b) { return Math.hypot(x - b.x, z - b.z) < b.r + FALL_R + 0.5; })) continue;
       var s = spread(x, z, FALL_R - 0.6);
@@ -9869,10 +9884,11 @@
     var cliff = zs.map(function (dz, i) {   // left, middle (a notch for the water), right
       return { x: fx - (i === 1 ? 1.2 : 1.0), z: best.z + dz, w: i === 1 ? 1.6 : 1.7, d: i === 1 ? 2.4 : 2.8, y: baseY, h: topY - (i === 1 ? 0.5 : i * 0.2) - baseY };
     });
-    return { x: best.x, z: best.z, poolR: POOL_R, poolY: pool.hi + 0.05, lowY: pool.lo, topY: topY, fx: fx, sheetW: 1.5, r: FALL_R, cliff: cliff,
+    var extra = taken.length > 0;   // AS-0734: a scenic fall (no grotto behind it): its middle block is solid too
+    return { id: extra ? 'montana-' + (taken.length + 1) : 'montana', extra: extra, x: best.x, z: best.z, poolR: POOL_R, poolY: pool.hi + 0.05, lowY: pool.lo, topY: topY, fx: fx, sheetW: 1.5, r: FALL_R, cliff: cliff,
       // The pool's deep middle is solid; its shallow west rim is a wading lane to the curtain and the grotto behind it (AS-0174). The cliff has two side walls: the middle block is the tunnel.
       poolSolid: [best.x + 1.4, best.z, POOL_R - 1.4, 99],
-      cliffSolids: [-2.0, 2.0].map(function (dz) { return [fx - 1.2, best.z + dz, 1.0, 99]; }) };
+      cliffSolids: (extra ? [-2.0, 0, 2.0] : [-2.0, 2.0]).map(function (dz) { return [fx - 1.2, best.z + dz, 1.0, 99]; }) };
   }
 
   function layout(seed) {
@@ -9891,7 +9907,11 @@
         if (b) boulders.push(b);
       }
     });
-    return { clusters: clusters, boulders: boulders, waterfall: makeFalls(rand, clusters, boulders) };
+    var falls = [makeFalls(rand, clusters, boulders)].filter(Boolean);
+    // AS-0734: the bigger montaña holds more waterfalls at the same density (scaleCount); the extras use their own seed so the first fall and the rest never move.
+    var more = M.scaleCount(1, 'montana'), r2 = M.rng((seed === undefined ? SEED : seed) + 1);
+    for (var k = 1; k < more && falls.length; k++) { var f = makeFalls(r2, clusters, boulders, falls); if (f) falls.push(f); }
+    return { clusters: clusters, boulders: boulders, waterfall: falls[0] || null, waterfalls: falls };
   }
 
   function get() { return cached || (cached = layout()); }
@@ -9899,14 +9919,14 @@
   function solids() {
     if (cachedSolids) return cachedSolids;
     var L = get(), out = L.boulders.map(function (b) { return [b.x, b.z, b.r, b.h]; });
-    if (L.waterfall) { out.push(L.waterfall.poolSolid); Array.prototype.push.apply(out, L.waterfall.cliffSolids); }   // the pool is water and the cliff is rock: neither can be jumped
+    L.waterfalls.forEach(function (w) { out.push(w.poolSolid); Array.prototype.push.apply(out, w.cliffSolids); });   // the pool is water and the cliff is rock: neither can be jumped
     return (cachedSolids = out);
   }
 
   /** True within pad of a boulder cluster or the waterfall (animals and pickups keep out of the field, but may walk the trail). */
   function inField(x, z, pad) {
     var p = pad || 0, L = get(), w = L.waterfall;
-    if (w && Math.hypot(x - w.x, z - w.z) < w.r + p) return true;
+    for (var j = 0; j < L.waterfalls.length; j++) if (Math.hypot(x - L.waterfalls[j].x, z - L.waterfalls[j].z) < L.waterfalls[j].r + p) return true;
     if (w && SA.grottoPlan && SA.grottoPlan.near(x, z, p)) return true;   // the grotto behind the fall (AS-0174)
     for (var i = 0; i < L.clusters.length; i++) if (Math.hypot(x - L.clusters[i].x, z - L.clusters[i].z) < L.clusters[i].r + p) return true;
     return false;
@@ -9917,8 +9937,7 @@
 
   /** True over the waterfall pool. */
   function inPool(x, z, pad) {
-    var w = get().waterfall;
-    return !!w && Math.hypot(x - w.x, z - w.z) < w.poolR + (pad || 0);
+    return get().waterfalls.some(function (w) { return Math.hypot(x - w.x, z - w.z) < w.poolR + (pad || 0); });
   }
 
   SA.mountainPlan = { SEED: SEED, layout: layout, get: get, solids: solids, near: near, inField: inField, inPool: inPool };
@@ -14614,7 +14633,7 @@
       if (!SA.junglePlan) return;
       var L = SA.junglePlan.get();
       L.giants.forEach(function (g) { circle('giant', g.x, g.z, Math.max(g.solidR || 0, (g.trunkR || 0) * GIANT_ROOT)); });
-      if (L.waterfall) circles('boulder', L.waterfall.cliffSolids);
+      L.waterfalls.forEach(function (w) { circles('boulder', w.cliffSolids); });
     });
     safe(function () { if (SA.peaks) SA.peaks.LIST.forEach(function (p) { circle('peak', p.x, p.z, SA.peaks.SOLID_R); }); });   // the climbable grey peaks: the walking player stops at their foot (AS-0723)
     safe(function () { if (SA.grottoPlan) circles('grotto', SA.grottoPlan.solids()); });
@@ -14622,7 +14641,7 @@
       if (!SA.mountainPlan) return;
       var L = SA.mountainPlan.get();
       L.boulders.forEach(function (b) { circle('boulder', b.x, b.z, b.r, b.h); });
-      if (L.waterfall) { circles('boulder', L.waterfall.cliffSolids); circles('pool', L.waterfall.poolSolid ? [L.waterfall.poolSolid] : []); }
+      L.waterfalls.forEach(function (w) { circles('boulder', w.cliffSolids); circles('pool', w.poolSolid ? [w.poolSolid] : []); });
     });
     safe(function () { if (SA.fallenLogs) circles('log', SA.fallenLogs.solids()); });
     safe(function () { if (SA.forestStreams && SA.forestStreams.stoneSolids) circles('rock', SA.forestStreams.stoneSolids()); });
@@ -44662,6 +44681,14 @@
     if (SA.render.createJungleWaterfall && SA.junglePlan) {
       try { jungleFall = SA.render.createJungleWaterfall(THREE, { scene: scene, grotto: SA.grottoPlan ? SA.grottoPlan.get('selva') : null }); } catch (e) { if (root.SAT && root.SAT.error) root.SAT.error('jungleWaterfall.create', e); }
     }
+    var scenicFalls = [];   // AS-0734: the extra waterfalls of the bigger map (no grotto behind them): the same builder, one per extra site of each plan
+    [SA.mountainPlan, SA.junglePlan].forEach(function (plan) {
+      if (!plan || !SA.render.createWaterfall) return;
+      (plan.get().waterfalls || []).forEach(function (site) {
+        if (!site.extra) return;
+        try { var f = SA.render.createWaterfall(THREE, { scene: scene, site: site }); if (f) scenicFalls.push(f); } catch (e) { if (root.SAT && root.SAT.error) root.SAT.error('scenicWaterfall.create', e); }
+      });
+    });
     var grotto = null;   // the hidden grottos behind both falls (AS-0174): crystals, an old chest; update(dt, player) opens it when you walk up
     if (SA.render.createGrotto && SA.grottoPlan) {
       try { grotto = SA.render.createGrotto(THREE, { scene: scene, container: container, reachCue: reachCue, falls: { montana: waterfall, selva: jungleFall } }); } catch (e) { if (root.SAT && root.SAT.error) root.SAT.error('grotto.create', e); }
@@ -44691,7 +44718,7 @@
       missionGroups: function () { return [missionAnimals, missionHatch, missionNest, missionPantry].filter(function (m) { return m && m.group; }).map(function (m) { return m.group; }); },
       // AS-0363: extra things the album picture's crop must include (the race medal hanging over the player).
       photoExtras: function () { var m = missionRace && missionRace.medalNode ? missionRace.medalNode() : null; return m ? [m] : []; },
-      render: function (dt) { if (station && station.userData.badgesBoard) station.userData.badgesBoard.update(); if (station && station.userData.photoBoard) station.userData.photoBoard.update(photoBoardActive()); if (station && station.userData.fotosPoster) station.userData.fotosPoster.update(rig.getPlayer()); if (station && station.userData.vistosPoster) station.userData.vistosPoster.update(rig.getPlayer()); if (station && station.userData.amigosBoard) station.userData.amigosBoard.update(); if (station && station.userData.grownupPoster) station.userData.grownupPoster.update(); rig.update(dt); if (station && station.userData.wallFade) { try { station.userData.wallFade.update(dt, rig.getPlayer(), camera); } catch (e) { station.userData.wallFade = null; if (root.SAT && root.SAT.error) root.SAT.error('wallFade.update', e); } } if (wadeRipple) wadeRipple.update(dt); avatar.update(dt, rig.getPlayer()); cullScientist(); if (scientist) scientist.update(dt, rig.getPlayer()); if (handItem) handItem.update(); if (pickups) pickups.update(dt); picking.update(dt); if (careAvoid) { try { careAvoid.update(); } catch (e) { careAvoid = null; if (root.SAT && root.SAT.error) root.SAT.error('careAvoid.update', e); } } if (spaceUse) spaceUse.update(); if (props.frontGhost) { try { props.frontGhost(rig.getPlayer()); } catch (e) { props.frontGhost = null; if (root.SAT && root.SAT.error) root.SAT.error('props.frontGhost', e); } } if (outline) outline.update(dt); if (autoRing) autoRing.update(dt); if (reachCue) reachCue.update(dt); if (clickFx) clickFx.update(dt); if (farCue) { try { farCue.update(dt); } catch (e) { farCue = null; if (root.SAT && root.SAT.error) root.SAT.error('farCue.update', e); } } treeTap.update(dt); ambient.update(dt); if (missionAnimals) { try { missionAnimals.update(dt); } catch (e) { missionAnimals = null; if (root.SAT && root.SAT.error) root.SAT.error('missionSpawn.update', e); } } if (missionCarry) { try { missionCarry.update(dt, rig.getPlayer()); } catch (e) { missionCarry = null; if (root.SAT && root.SAT.error) root.SAT.error('missionCarry.update', e); } } if (missionHatch) { try { missionHatch.update(dt); } catch (e) { missionHatch = null; if (root.SAT && root.SAT.error) root.SAT.error('missionHatch.update', e); } } if (missionLog) { try { missionLog.update(dt); } catch (e) { missionLog = null; if (root.SAT && root.SAT.error) root.SAT.error('missionLog.update', e); } } if (missionBananas) { try { missionBananas.update(dt); } catch (e) { missionBananas = null; if (root.SAT && root.SAT.error) root.SAT.error('missionBananas.update', e); } } if (missionGather) { try { missionGather.update(dt); } catch (e) { missionGather = null; if (root.SAT && root.SAT.error) root.SAT.error('missionGather.update', e); } } if (missionFriends) { try { missionFriends.update(dt); } catch (e) { missionFriends = null; if (root.SAT && root.SAT.error) root.SAT.error('missionFriends.update', e); } } if (missionParty) { try { missionParty.update(dt); } catch (e) { missionParty = null; if (root.SAT && root.SAT.error) root.SAT.error('missionParty.update', e); } } if (missionDoctor) { try { missionDoctor.update(dt, rig.getPlayer()); } catch (e) { missionDoctor = null; if (root.SAT && root.SAT.error) root.SAT.error('missionDoctor.update', e); } } if (missionNest) { try { missionNest.update(dt); } catch (e) { missionNest = null; if (root.SAT && root.SAT.error) root.SAT.error('missionNest.update', e); } } if (missionPantry) { try { missionPantry.update(dt); } catch (e) { missionPantry = null; if (root.SAT && root.SAT.error) root.SAT.error('missionPantry.update', e); } } if (missionHome) { try { missionHome.update(dt); } catch (e) { missionHome = null; if (root.SAT && root.SAT.error) root.SAT.error('missionHome.update', e); } } if (missionRace) { try { missionRace.update(dt); } catch (e) { missionRace = null; if (root.SAT && root.SAT.error) root.SAT.error('missionRace.update', e); } } if (missionLetter) { try { missionLetter.update(dt); } catch (e) { missionLetter = null; if (root.SAT && root.SAT.error) root.SAT.error('missionLetter.update', e); } } if (missionTrail) { try { missionTrail.update(dt); } catch (e) { missionTrail = null; if (root.SAT && root.SAT.error) root.SAT.error('missionTrail.update', e); } } if (friend) { try { friend.update(dt); } catch (e) { friend = null; if (root.SAT && root.SAT.error) root.SAT.error('friend.update', e); } } if (friendTwin) { try { friendTwin.update(); } catch (e) { friendTwin = null; if (root.SAT && root.SAT.error) root.SAT.error('friendTwin.update', e); } } if (treetop) treetop.update(dt); fx.update(dt); careFx.update(dt); if (partHintFx) { try { partHintFx.update(dt); } catch (e) { partHintFx = null; if (root.SAT && root.SAT.error) root.SAT.error('partHintFx.update', e); } } if (stuckFx) { try { stuckFx.update(dt); } catch (e) { stuckFx = null; if (root.SAT && root.SAT.error) root.SAT.error('stuckFx.update', e); } }if (shineFx) { try { shineFx.update(dt); } catch (e) { shineFx = null; if (root.SAT && root.SAT.error) root.SAT.error('shineFx.update', e); } } if (shineSparkles) { try { shineSparkles.update(dt); } catch (e) { shineSparkles = null; if (root.SAT && root.SAT.error) root.SAT.error('shineSparkles.update', e); } } if (biomeGlow) biomeGlow.update(dt); if (daynightView) { try { daynightView.update(dt); } catch (e) { daynightView = null; if (root.SAT && root.SAT.error) root.SAT.error('daynight.update', e); } } if (sunShadow) sunShadow.update(); if (decor.userData.update) { try { decor.userData.update(dt); } catch (e) { decor.userData.update = null; if (root.SAT && root.SAT.error) root.SAT.error('decor.update', e); } } if (world.userData.update) world.userData.update(dt); if (ropeBridge) { try { ropeBridge.update(dt, rig.getPlayer()); } catch (e) { ropeBridge = null; if (root.SAT && root.SAT.error) root.SAT.error('ropeBridge.update', e); } } if (waterfall) { try { waterfall.update(dt); } catch (e) { waterfall = null; if (root.SAT && root.SAT.error) root.SAT.error('waterfall.update', e); } } if (jungleFall) { try { jungleFall.update(dt); } catch (e) { jungleFall = null; if (root.SAT && root.SAT.error) root.SAT.error('jungleWaterfall.update', e); } } if (grotto) { try { grotto.update(dt, rig.getPlayer()); } catch (e) { grotto = null; if (root.SAT && root.SAT.error) root.SAT.error('grotto.update', e); } } if (undergrowth) undergrowth.update(dt); if (clearings) clearings.update(dt);if (groundCover) { try { groundCover.update(dt); } catch (e) { groundCover = null; if (root.SAT && root.SAT.error) root.SAT.error('groundCover.update', e); } } if (taskRing) { try { taskRing.update(dt, stageApi.getTask ? stageApi.getTask() : null); } catch (e) { taskRing = null; if (root.SAT && root.SAT.error) root.SAT.error('taskRing.update', e); } } if (needIcons) { try { needIcons.update(dt, stageApi.getNeeds ? stageApi.getNeeds() : null); } catch (e) { needIcons = null; if (root.SAT && root.SAT.error) root.SAT.error('needIcons.update', e); } } if (needHelpBubble) { try { needHelpBubble.update(dt, rig.getPlayer(), stageApi.getNeeds ? stageApi.getNeeds() : null); } catch (e) { needHelpBubble = null; if (root.SAT && root.SAT.error) root.SAT.error('needHelpBubble.update', e); } } if (nameLabels) { try { nameLabels.update(dt, rig.getPlayer()); } catch (e) { nameLabels = null; if (root.SAT && root.SAT.error) root.SAT.error('nameLabels.update', e); } } if (sleepFx) { try { sleepFx.update(dt); } catch (e) { sleepFx = null; if (root.SAT && root.SAT.error) root.SAT.error('sleepFx.update', e); } } if (skyView && skyView.active()) { try { skyView.render(); } catch (e) { skyView = null; if (root.SAT && root.SAT.error) root.SAT.error('skyView.render', e); renderer.render(scene, camera); } } else renderer.render(scene, camera); },
+      render: function (dt) { if (station && station.userData.badgesBoard) station.userData.badgesBoard.update(); if (station && station.userData.photoBoard) station.userData.photoBoard.update(photoBoardActive()); if (station && station.userData.fotosPoster) station.userData.fotosPoster.update(rig.getPlayer()); if (station && station.userData.vistosPoster) station.userData.vistosPoster.update(rig.getPlayer()); if (station && station.userData.amigosBoard) station.userData.amigosBoard.update(); if (station && station.userData.grownupPoster) station.userData.grownupPoster.update(); rig.update(dt); if (station && station.userData.wallFade) { try { station.userData.wallFade.update(dt, rig.getPlayer(), camera); } catch (e) { station.userData.wallFade = null; if (root.SAT && root.SAT.error) root.SAT.error('wallFade.update', e); } } if (wadeRipple) wadeRipple.update(dt); avatar.update(dt, rig.getPlayer()); cullScientist(); if (scientist) scientist.update(dt, rig.getPlayer()); if (handItem) handItem.update(); if (pickups) pickups.update(dt); picking.update(dt); if (careAvoid) { try { careAvoid.update(); } catch (e) { careAvoid = null; if (root.SAT && root.SAT.error) root.SAT.error('careAvoid.update', e); } } if (spaceUse) spaceUse.update(); if (props.frontGhost) { try { props.frontGhost(rig.getPlayer()); } catch (e) { props.frontGhost = null; if (root.SAT && root.SAT.error) root.SAT.error('props.frontGhost', e); } } if (outline) outline.update(dt); if (autoRing) autoRing.update(dt); if (reachCue) reachCue.update(dt); if (clickFx) clickFx.update(dt); if (farCue) { try { farCue.update(dt); } catch (e) { farCue = null; if (root.SAT && root.SAT.error) root.SAT.error('farCue.update', e); } } treeTap.update(dt); ambient.update(dt); if (missionAnimals) { try { missionAnimals.update(dt); } catch (e) { missionAnimals = null; if (root.SAT && root.SAT.error) root.SAT.error('missionSpawn.update', e); } } if (missionCarry) { try { missionCarry.update(dt, rig.getPlayer()); } catch (e) { missionCarry = null; if (root.SAT && root.SAT.error) root.SAT.error('missionCarry.update', e); } } if (missionHatch) { try { missionHatch.update(dt); } catch (e) { missionHatch = null; if (root.SAT && root.SAT.error) root.SAT.error('missionHatch.update', e); } } if (missionLog) { try { missionLog.update(dt); } catch (e) { missionLog = null; if (root.SAT && root.SAT.error) root.SAT.error('missionLog.update', e); } } if (missionBananas) { try { missionBananas.update(dt); } catch (e) { missionBananas = null; if (root.SAT && root.SAT.error) root.SAT.error('missionBananas.update', e); } } if (missionGather) { try { missionGather.update(dt); } catch (e) { missionGather = null; if (root.SAT && root.SAT.error) root.SAT.error('missionGather.update', e); } } if (missionFriends) { try { missionFriends.update(dt); } catch (e) { missionFriends = null; if (root.SAT && root.SAT.error) root.SAT.error('missionFriends.update', e); } } if (missionParty) { try { missionParty.update(dt); } catch (e) { missionParty = null; if (root.SAT && root.SAT.error) root.SAT.error('missionParty.update', e); } } if (missionDoctor) { try { missionDoctor.update(dt, rig.getPlayer()); } catch (e) { missionDoctor = null; if (root.SAT && root.SAT.error) root.SAT.error('missionDoctor.update', e); } } if (missionNest) { try { missionNest.update(dt); } catch (e) { missionNest = null; if (root.SAT && root.SAT.error) root.SAT.error('missionNest.update', e); } } if (missionPantry) { try { missionPantry.update(dt); } catch (e) { missionPantry = null; if (root.SAT && root.SAT.error) root.SAT.error('missionPantry.update', e); } } if (missionHome) { try { missionHome.update(dt); } catch (e) { missionHome = null; if (root.SAT && root.SAT.error) root.SAT.error('missionHome.update', e); } } if (missionRace) { try { missionRace.update(dt); } catch (e) { missionRace = null; if (root.SAT && root.SAT.error) root.SAT.error('missionRace.update', e); } } if (missionLetter) { try { missionLetter.update(dt); } catch (e) { missionLetter = null; if (root.SAT && root.SAT.error) root.SAT.error('missionLetter.update', e); } } if (missionTrail) { try { missionTrail.update(dt); } catch (e) { missionTrail = null; if (root.SAT && root.SAT.error) root.SAT.error('missionTrail.update', e); } } if (friend) { try { friend.update(dt); } catch (e) { friend = null; if (root.SAT && root.SAT.error) root.SAT.error('friend.update', e); } } if (friendTwin) { try { friendTwin.update(); } catch (e) { friendTwin = null; if (root.SAT && root.SAT.error) root.SAT.error('friendTwin.update', e); } } if (treetop) treetop.update(dt); fx.update(dt); careFx.update(dt); if (partHintFx) { try { partHintFx.update(dt); } catch (e) { partHintFx = null; if (root.SAT && root.SAT.error) root.SAT.error('partHintFx.update', e); } } if (stuckFx) { try { stuckFx.update(dt); } catch (e) { stuckFx = null; if (root.SAT && root.SAT.error) root.SAT.error('stuckFx.update', e); } }if (shineFx) { try { shineFx.update(dt); } catch (e) { shineFx = null; if (root.SAT && root.SAT.error) root.SAT.error('shineFx.update', e); } } if (shineSparkles) { try { shineSparkles.update(dt); } catch (e) { shineSparkles = null; if (root.SAT && root.SAT.error) root.SAT.error('shineSparkles.update', e); } } if (biomeGlow) biomeGlow.update(dt); if (daynightView) { try { daynightView.update(dt); } catch (e) { daynightView = null; if (root.SAT && root.SAT.error) root.SAT.error('daynight.update', e); } } if (sunShadow) sunShadow.update(); if (decor.userData.update) { try { decor.userData.update(dt); } catch (e) { decor.userData.update = null; if (root.SAT && root.SAT.error) root.SAT.error('decor.update', e); } } if (world.userData.update) world.userData.update(dt); if (ropeBridge) { try { ropeBridge.update(dt, rig.getPlayer()); } catch (e) { ropeBridge = null; if (root.SAT && root.SAT.error) root.SAT.error('ropeBridge.update', e); } } if (waterfall) { try { waterfall.update(dt); } catch (e) { waterfall = null; if (root.SAT && root.SAT.error) root.SAT.error('waterfall.update', e); } } if (jungleFall) { try { jungleFall.update(dt); } catch (e) { jungleFall = null; if (root.SAT && root.SAT.error) root.SAT.error('jungleWaterfall.update', e); } } for (var sf = 0; sf < scenicFalls.length; sf++) { try { scenicFalls[sf].update(dt); } catch (e) { scenicFalls.splice(sf--, 1); if (root.SAT && root.SAT.error) root.SAT.error('scenicWaterfall.update', e); } } if (grotto) { try { grotto.update(dt, rig.getPlayer()); } catch (e) { grotto = null; if (root.SAT && root.SAT.error) root.SAT.error('grotto.update', e); } } if (undergrowth) undergrowth.update(dt); if (clearings) clearings.update(dt);if (groundCover) { try { groundCover.update(dt); } catch (e) { groundCover = null; if (root.SAT && root.SAT.error) root.SAT.error('groundCover.update', e); } } if (taskRing) { try { taskRing.update(dt, stageApi.getTask ? stageApi.getTask() : null); } catch (e) { taskRing = null; if (root.SAT && root.SAT.error) root.SAT.error('taskRing.update', e); } } if (needIcons) { try { needIcons.update(dt, stageApi.getNeeds ? stageApi.getNeeds() : null); } catch (e) { needIcons = null; if (root.SAT && root.SAT.error) root.SAT.error('needIcons.update', e); } } if (needHelpBubble) { try { needHelpBubble.update(dt, rig.getPlayer(), stageApi.getNeeds ? stageApi.getNeeds() : null); } catch (e) { needHelpBubble = null; if (root.SAT && root.SAT.error) root.SAT.error('needHelpBubble.update', e); } } if (nameLabels) { try { nameLabels.update(dt, rig.getPlayer()); } catch (e) { nameLabels = null; if (root.SAT && root.SAT.error) root.SAT.error('nameLabels.update', e); } } if (sleepFx) { try { sleepFx.update(dt); } catch (e) { sleepFx = null; if (root.SAT && root.SAT.error) root.SAT.error('sleepFx.update', e); } } if (skyView && skyView.active()) { try { skyView.render(); } catch (e) { skyView = null; if (root.SAT && root.SAT.error) root.SAT.error('skyView.render', e); renderer.render(scene, camera); } } else renderer.render(scene, camera); },
     };
     return stageApi;
   };

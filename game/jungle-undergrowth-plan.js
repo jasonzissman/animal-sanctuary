@@ -46,7 +46,7 @@
     L.giants.forEach(function (g) { out.push({ id: g.id, x: g.x, z: g.z }); });
     var ang = Math.atan2(ez - P.z, range.lo + ENTRANCE_INSET - P.x);   // the pond's shore that faces the entrance
     out.push({ id: 'estanque', x: P.x + Math.cos(ang) * (P.radius + 2.8), z: P.z + Math.sin(ang) * (P.radius + 2.8) });
-    if (L.waterfall) out.push({ id: 'cascada', x: L.waterfall.cx, z: L.waterfall.cz });
+    L.waterfalls.forEach(function (w, i) { out.push({ id: i ? 'cascada' + (i + 1) : 'cascada', x: w.cx, z: w.cz }); });
     return out;
   }
 

@@ -72,7 +72,8 @@
     BIOMES.forEach(function (biome) {
       var r = M.biomeRange(biome);
       if (!r) return;
-      for (var t = 0; t < 300; t++) {
+      var want = M.scaleCount(1, biome);   // AS-0734: one tower per baseline strip; a bigger strip gets more at the same density
+      for (var n = 0, t = 0; n < want && t < 300 * want; t++) {
         var x = r.lo + 10 + rand() * (r.hi - r.lo - 20), z = M.BOUNDS.minZ + 8 + rand() * (M.BOUNDS.maxZ - M.BOUNDS.minZ - 16);
         var face = FACES[Math.floor(rand() * FACES.length) % FACES.length];
         if (M.biomeAt(x) !== biome || !siteOk(x, z, face)) continue;
@@ -80,7 +81,7 @@
         var sp = spread(x, z, BASE / 2);
         out.push({ id: 'torre' + (out.length + 1), biome: biome, x: x, z: z, face: { x: face.x, z: face.z }, groundY: sp.hi, topY: sp.hi + HEIGHT,
           base: BASE, platform: PLATFORM, railH: RAIL_H });
-        break;
+        n++;
       }
     });
     return out;

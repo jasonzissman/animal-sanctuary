@@ -71,12 +71,14 @@
   }
 
   /** The waterfall: the flattest seeded site that stands clear of everything else on the mountain. */
-  function makeFalls(rand, clusters, boulders) {
+  function makeFalls(rand, clusters, boulders, taken) {
     var M = SA.map, range = M.biomeRange('montana'), B = M.BOUNDS, best = null, bestScore = Infinity, found = 0;
+    taken = taken || [];
     for (var t = 0; t < FALL_TRIES && found < 10; t++) {
       var x = range.lo + rand() * (range.hi - range.lo), z = B.minZ + rand() * (B.maxZ - B.minZ);
       if (!siteOk(x, z, FALL_R, FALL_BORDER)) continue;
       if (M.groundHeight(x - 4, z) - M.groundHeight(x + 2, z) < 0.4) continue;   // the cliff backs into a slope that rises uphill (-x)
+      if (taken.some(function (w) { return Math.hypot(x - w.x, z - w.z) < 2 * FALL_R + 6; })) continue;   // AS-0734: the extra falls keep clear of each other
       if (clusters.some(function (c) { return Math.hypot(x - c.x, z - c.z) < c.r + FALL_R + 1; })) continue;
       if (boulders.some(function (b) { return Math.hypot(x - b.x, z - b.z) < b.r + FALL_R + 0.5; })) continue;
       var s = spread(x, z, FALL_R - 0.6);
@@ -89,10 +91,11 @@
     var cliff = zs.map(function (dz, i) {   // left, middle (a notch for the water), right
       return { x: fx - (i === 1 ? 1.2 : 1.0), z: best.z + dz, w: i === 1 ? 1.6 : 1.7, d: i === 1 ? 2.4 : 2.8, y: baseY, h: topY - (i === 1 ? 0.5 : i * 0.2) - baseY };
     });
-    return { x: best.x, z: best.z, poolR: POOL_R, poolY: pool.hi + 0.05, lowY: pool.lo, topY: topY, fx: fx, sheetW: 1.5, r: FALL_R, cliff: cliff,
+    var extra = taken.length > 0;   // AS-0734: a scenic fall (no grotto behind it): its middle block is solid too
+    return { id: extra ? 'montana-' + (taken.length + 1) : 'montana', extra: extra, x: best.x, z: best.z, poolR: POOL_R, poolY: pool.hi + 0.05, lowY: pool.lo, topY: topY, fx: fx, sheetW: 1.5, r: FALL_R, cliff: cliff,
       // The pool's deep middle is solid; its shallow west rim is a wading lane to the curtain and the grotto behind it (AS-0174). The cliff has two side walls: the middle block is the tunnel.
       poolSolid: [best.x + 1.4, best.z, POOL_R - 1.4, 99],
-      cliffSolids: [-2.0, 2.0].map(function (dz) { return [fx - 1.2, best.z + dz, 1.0, 99]; }) };
+      cliffSolids: (extra ? [-2.0, 0, 2.0] : [-2.0, 2.0]).map(function (dz) { return [fx - 1.2, best.z + dz, 1.0, 99]; }) };
   }
 
   function layout(seed) {
@@ -111,7 +114,11 @@
         if (b) boulders.push(b);
       }
     });
-    return { clusters: clusters, boulders: boulders, waterfall: makeFalls(rand, clusters, boulders) };
+    var falls = [makeFalls(rand, clusters, boulders)].filter(Boolean);
+    // AS-0734: the bigger montaña holds more waterfalls at the same density (scaleCount); the extras use their own seed so the first fall and the rest never move.
+    var more = M.scaleCount(1, 'montana'), r2 = M.rng((seed === undefined ? SEED : seed) + 1);
+    for (var k = 1; k < more && falls.length; k++) { var f = makeFalls(r2, clusters, boulders, falls); if (f) falls.push(f); }
+    return { clusters: clusters, boulders: boulders, waterfall: falls[0] || null, waterfalls: falls };
   }
 
   function get() { return cached || (cached = layout()); }
@@ -119,14 +126,14 @@
   function solids() {
     if (cachedSolids) return cachedSolids;
     var L = get(), out = L.boulders.map(function (b) { return [b.x, b.z, b.r, b.h]; });
-    if (L.waterfall) { out.push(L.waterfall.poolSolid); Array.prototype.push.apply(out, L.waterfall.cliffSolids); }   // the pool is water and the cliff is rock: neither can be jumped
+    L.waterfalls.forEach(function (w) { out.push(w.poolSolid); Array.prototype.push.apply(out, w.cliffSolids); });   // the pool is water and the cliff is rock: neither can be jumped
     return (cachedSolids = out);
   }
 
   /** True within pad of a boulder cluster or the waterfall (animals and pickups keep out of the field, but may walk the trail). */
   function inField(x, z, pad) {
     var p = pad || 0, L = get(), w = L.waterfall;
-    if (w && Math.hypot(x - w.x, z - w.z) < w.r + p) return true;
+    for (var j = 0; j < L.waterfalls.length; j++) if (Math.hypot(x - L.waterfalls[j].x, z - L.waterfalls[j].z) < L.waterfalls[j].r + p) return true;
     if (w && SA.grottoPlan && SA.grottoPlan.near(x, z, p)) return true;   // the grotto behind the fall (AS-0174)
     for (var i = 0; i < L.clusters.length; i++) if (Math.hypot(x - L.clusters[i].x, z - L.clusters[i].z) < L.clusters[i].r + p) return true;
     return false;
@@ -137,8 +144,7 @@
 
   /** True over the waterfall pool. */
   function inPool(x, z, pad) {
-    var w = get().waterfall;
-    return !!w && Math.hypot(x - w.x, z - w.z) < w.poolR + (pad || 0);
+    return get().waterfalls.some(function (w) { return Math.hypot(x - w.x, z - w.z) < w.poolR + (pad || 0); });
   }
 
   SA.mountainPlan = { SEED: SEED, layout: layout, get: get, solids: solids, near: near, inField: inField, inPool: inPool };

@@ -123,6 +123,7 @@
         w: a.perch === 'tree' && SA.perch ? perchWalker(a, g, i, key) : SA.wander.create({
           movement: a.traits.movement, biome: a.biome, home: { x: g.position.x, z: g.position.z },
           seed: 100 + i, radius: g.userData.wanderRadius, avoid: opts.avoid, others: othersOf(key), bodyRadius: SA.spacing ? SA.spacing.bodyRadius(a) : 0,
+          footprint: SA.footprint && SA.animalPlan ? SA.footprint.of(a) : null,   // AS-0721: head, neck and tail stay out of trunks too
         }),
       };
       if (a.perch === 'tree' && SA.perch) g.userData.perched = true;   // up in a canopy: never blocks the walking player

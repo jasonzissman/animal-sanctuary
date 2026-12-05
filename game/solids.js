@@ -155,5 +155,5 @@
     return worst;
   }
 
-  SA.solids = { CELL: CELL, build: build, list: list, query: query, blocked: blocked, depth: depth, overlaps: overlaps };
+  SA.solids = { CELL: CELL, build: build, list: list, query: query, blocked: blocked, depth: depth, overlaps: overlaps, penetration: penetration };
 })(typeof window !== 'undefined' ? window : globalThis);

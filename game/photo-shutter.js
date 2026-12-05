@@ -11,7 +11,10 @@
  *                                       is answered by SA.photoMissions.ids() first; its hit is finished by SA.photoMissions.take (route) so the
  *                                       mission's own sticker / log / say run. On the census step `many` is on: every listed animal in range ticks.
  *   SA.photoShutter.obstacles(solids)   [[x, z, r(, h)]] walk list -> SA.photo.subjects obstacles (boxes when tall, else a ball)
- *   SA.photoShutter.create({ camera(), animals(), obstacles?(), flash?(subject), sfx?(name), cue?(), emit?, targets? }) -> { shoot(), onKey(e) }
+ *   SA.photoShutter.create({ camera(), animals(), obstacles?(), occluders?(), ground?(x, z), flash?(subject), sfx?(name), cue?(), emit?, targets? }) -> { shoot(), onKey(e) }
+ *       AS-0708: occluders() = the real 3D volumes (SA.photoOccluders.build: trunks + canopies, rocks, buildings), ground(x, z) = the terrain
+ *       height (a hill between the eye and the animal hides it). Both rays (camera -> animal, player -> animal) must be clear. Photo missions
+ *       go through the same shoot(), so they use the same occluders; a hidden subject is simply not in view: no photo announcement, no cue.
  *       camera() { position, forward, fov, aspect, player? }   animals() [{ id, size?, position: { x, y, z } }]   obstacles() the walk list
  *       AS-0707: `player` { x, y, z } is the avatar: a photo counts only when the animal is within its size tier's range of the PLAYER
  *       (3D) and big enough on screen (SA.photo.SIZE_TIERS / MIN_SCREEN_HEIGHT); otherwise "¡Acércate!" and no photo is announced.
@@ -85,7 +88,11 @@
       var cam = null, animals = [];
       try { cam = o.camera(); animals = o.animals ? o.animals() : []; } catch (e) { cam = null; }
       var subs = [];
-      try { subs = cam ? SA.photo.subjects(cam, animals, o.obstacles ? obstacles(o.obstacles()) : []) : []; } catch (e) { subs = []; }
+      try {
+        // AS-0708: real 3D volumes (o.occluders: trunks + canopies, rocks, buildings) plus the walk-list footprints and the terrain (o.ground).
+        var vols = (o.occluders ? o.occluders() : []).concat(o.obstacles ? obstacles(o.obstacles()) : []);
+        subs = cam ? SA.photo.subjects(cam, animals, vols, { ground: o.ground }) : [];
+      } catch (e) { subs = []; }
       try { if (o.sfx) o.sfx('shutter'); } catch (e) { /* sound is best effort */ }
       try { if (o.flash) o.flash(subs[0] || null); } catch (e) { /* the flash is decoration */ }
       var tg = null;

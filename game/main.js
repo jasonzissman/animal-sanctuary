@@ -288,7 +288,8 @@
             var out = []; listed(out, stage.animals); listed(out, stage.missionGroup && stage.missionGroup());
             return SA.photoMissions ? SA.photoMissions.merge(out) : out;
           },
-          obstacles: stage.obstacles,
+          // AS-0708: real 3D occluders (trees' trunks + canopies, rocks, buildings), the moving footprints, and the terrain for ridge blocking.
+          occluders: stage.photoOccluders, obstacles: stage.photoObstacles, ground: SA.map ? SA.map.groundHeight : undefined,
           sfx: function (n) { if (SA.audio && SA.audio.sfx) SA.audio.sfx(n); },
           flash: function (s) {
             var a = s && SA.data.get('animals', s.id);

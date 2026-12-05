@@ -25,6 +25,9 @@
  *       screen = projected height / frame height, judged from the PLAYER's spot (the chase camera trails ~8.6 m behind and would make a
  *       frog 3 m ahead a speck); without a `player` the camera depth is used; inRange = dist <= its own range AND screen >= MIN_SCREEN_HEIGHT. Animals behind the
  *       camera, outside the central frame, or hidden behind an obstacle are left out. Never throws; junk entries are skipped.
+ *       AS-0708: the animal's centre must be visible from the camera AND from the player (both rays clear of every obstacle). 4th argument
+ *       opts { ground: (x, z) -> terrain height }: a hill / ridge / peak above either ray hides the animal too (SA.photo.terrainBlocks).
+ *       The volumes themselves (trunks + canopies, rocks, buildings) come from SA.photoOccluders.build (game/photo-occluders.js).
  *   SA.photo.frameVerdict(subjects, subjectIds) -> 'hit' (a listed subject is in range) | 'far' (listed, in view, all too far or too
  *       small: the gentle "¡Acércate!" cue, never a photo announcement) | 'none'
  */
@@ -37,6 +40,7 @@
     'mediano': { range: 6, height: 1.4 }, 'grande': { range: 9, height: 2.4 }
   };
   var DEFAULT_TIER = 'mediano', MIN_SCREEN_HEIGHT = 0.12, FRAME_FRACTION = 0.7, RAD = Math.PI / 180;
+  var TERRAIN_STEP = 0.5, TERRAIN_SKIP = 0.6;
   var PHOTO_RANGE = SIZE_TIERS[DEFAULT_TIER].range;
 
   function tierOf(an) { return SIZE_TIERS[an && an.size] || SIZE_TIERS[DEFAULT_TIER]; }
@@ -89,7 +93,26 @@
     return dot(q, q) < r * r;
   }
 
-  function subjects(cam, animals, obstacles) {
+  /** AS-0708: true when the terrain (a hill, a ridge, a peak) rises above the segment a -> b. `ground` is (x, z) -> height. Sampled every
+   *  TERRAIN_STEP metres; the first and last TERRAIN_SKIP metres are ignored (the animal's own slope, the player's own feet). */
+  function terrainBlocks(ground, a, b) {
+    if (typeof ground !== 'function') return false;
+    var dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (!(len > 2 * TERRAIN_SKIP)) return false;
+    var n = Math.min(200, Math.ceil(len / TERRAIN_STEP)), t0 = TERRAIN_SKIP / len;
+    for (var i = 0; i <= n; i++) {
+      var t = t0 + (1 - 2 * t0) * i / n, h = ground(a.x + dx * t, a.z + dz * t);
+      if (typeof h === 'number' && h > a.y + dy * t) return true;
+    }
+    return false;
+  }
+
+  /** The line of sight from `from` to `to` is hidden by an obstacle volume or by the terrain. */
+  function hidden(obs, ground, from, to) {
+    return obs.some(function (ob) { return blocks(ob, from, to); }) || terrainBlocks(ground, from, to);
+  }
+
+  function subjects(cam, animals, obstacles, opts) {
     var eye = cam && vec(cam.position), fwd = cam && norm(vec(cam.forward) || { x: 0, y: 0, z: 0 });
     if (!eye || !fwd || !Array.isArray(animals)) return [];
     var tanV = Math.tan(Math.max(1, Math.min(170, num(cam.fov, 60))) * RAD / 2);
@@ -97,7 +120,7 @@
     var right = norm(cross(fwd, { x: 0, y: 1, z: 0 })) || { x: 1, y: 0, z: 0 };   // looking straight up/down: any right will do
     var up = cross(right, fwd);
     var who = vec(cam.player) || eye;                              // distance is from the PLAYER; the camera only frames and occludes
-    var obs = Array.isArray(obstacles) ? obstacles : [];
+    var obs = Array.isArray(obstacles) ? obstacles : [], ground = opts && opts.ground;
     var out = [];
     animals.forEach(function (an) {
       var p = posOf(an);
@@ -107,7 +130,8 @@
       if (depth <= 1e-6) return;                                   // behind (or level with) the camera
       var nx = Math.abs(dot(d, right) / (depth * tanH)), ny = Math.abs(dot(d, up) / (depth * tanV));
       if (nx > FRAME_FRACTION || ny > FRAME_FRACTION) return;      // outside the central frame
-      if (obs.some(function (ob) { return blocks(ob, eye, p); })) return;
+      if (hidden(obs, ground, eye, p)) return;                     // the camera's line of sight (AS-0708: real 3D volumes + the terrain)
+      if (cam.player && hidden(obs, ground, who, p)) return;       // and the PLAYER's: a tree between you and the frog never counts
       var dp = { x: p.x - who.x, y: p.y - who.y, z: p.z - who.z };
       var dist = Math.sqrt(dot(dp, dp));
       var tier = tierOf(an), range = num(an.range, tier.range) > 0 ? num(an.range, tier.range) : tier.range;
@@ -139,5 +163,7 @@
   P.PHOTO_RANGE = PHOTO_RANGE;
   P.FRAME_FRACTION = FRAME_FRACTION;
   P.subjects = subjects;
+  P.terrainBlocks = terrainBlocks;
+  P.blocks = blocks;
   P.frameVerdict = frameVerdict;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -44,14 +44,11 @@ const wait = (ctx, p, sec) => { for (let i = 0; i < Math.round(sec * 10); i++) {
 // Stand at the start line until the countdown is over and the race runs.
 const startRace = (ctx) => { const s = ctx.race.current().start; wait(ctx, { x: s.x, z: s.z, y: s.y }, 4); assert.equal(ctx.race.view().race.state, 'running'); };
 
-test('data: mission 10 follows mission 9, one intro line of <= 4 words, steps talk -> goTo -> photo; it validates', () => {
+test('data: mission 10 follows mission 9, steps talk -> goTo -> photo; it validates', () => {
   const { SA } = setup();
   const m = SA.data.all('missions')[9];
   assert.equal(m.n, 10);
   assert.equal(m.id, 'carrera');
-  assert.equal(typeof m.intro, 'object');
-  assert.ok(m.intro.es.split(/\s+/).length <= 4);
-  assert.equal(m.intro.es, '¡Una carrera!');
   assert.deepEqual(Array.from(m.steps.map((s) => s.kind)), ['talk', 'goTo', 'photo']);
   assert.equal(m.steps[0].who, m.race.rabbit);
   assert.equal(m.steps[1].place, m.race.place);
@@ -69,7 +66,7 @@ test('data: the race field is validated with clear errors', () => {
   const { SA } = setup();
   const good = { place: 'arbol-grande', rabbit: 'conejo' };
   let n = 0;
-  const row = (race) => ({ id: 'x10' + (n++), n: 99, es: 'X', en: 'X', icon: '🏁', intro: { es: 'Hola', key: 'phrase:vamos', icon: '🏁' }, race,
+  const row = (race) => ({ id: 'x10' + (n++), n: 99, es: 'X', en: 'X', icon: '🏁', race,
     steps: [{ kind: 'photo', line: { es: 'Foto', key: 'phrase:vamos', icon: '📷' } }], reward: { stars: 1 } });
   assert.doesNotThrow(() => SA.data.register('missions', [row({ ...good, biome: 'bosque', flags: 4, say: { talk: 'thing:carrera', flag: 'thing:bandera', arrive: 'thing:arbol', photo: 'thing:carrera' } })]));
   assert.doesNotThrow(() => SA.data.register('missions', [row(good)]), 'biome, flags and say are optional');

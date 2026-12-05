@@ -47,13 +47,11 @@ const step = (ctx) => ctx.missions.active().stepData;
 const frame = (ctx, p) => { ctx.pantry.update(p); return ctx.rt.update(p); };
 const json = (v) => JSON.parse(JSON.stringify(v));
 
-test('data: mission 8 follows mission 7, one intro line of <= 4 words, steps trail -> goTo -> collect -> give -> photo; it validates', () => {
+test('data: mission 8 follows mission 7, steps trail -> goTo -> collect -> give -> photo; it validates', () => {
   const { SA } = setup();
   const m = SA.data.all('missions')[7];
   assert.equal(m.n, 8);
   assert.equal(m.id, 'ladrones');
-  assert.equal(typeof m.intro, 'object');
-  assert.ok(m.intro.es.split(/\s+/).length <= 4);
   assert.deepEqual(Array.from(m.steps.map((s) => s.kind)), ['trail', 'goTo', 'collect', 'give', 'photo']);
   assert.equal(m.steps[0].trail, m.pantry.trail.id, 'AS-0347: the first step follows the footprints');
   assert.equal(m.steps[1].place, 'despensa');
@@ -86,7 +84,7 @@ test('data: validation rejects a bad pantry spec', () => {
   const { SA } = setup();
   const good = { tree: 'arbolhueco', place: 'despensa', family: { mama: 'ratoncampo', papa: 'ratoncampo', baby: 'ratoncito', babies: 3 } };
   let n = 0;
-  const row = (pantry) => ({ id: 'x8' + (n++), n: 99, es: 'X', en: 'X', icon: '🍓', intro: { es: 'Hola', key: 'phrase:vamos', icon: '🍓' }, pantry,
+  const row = (pantry) => ({ id: 'x8' + (n++), n: 99, es: 'X', en: 'X', icon: '🍓', pantry,
     steps: [{ kind: 'photo', line: { es: 'Foto', key: 'phrase:vamos', icon: '📷' } }], reward: { stars: 1 } });
   assert.doesNotThrow(() => SA.data.register('missions', [row({ ...good, say: { arrive: 'thing:ratones' } })]));
   assert.throws(() => SA.data.register('missions', [row({ ...good, tree: 'Arbol' })]), /pantry\.tree/);

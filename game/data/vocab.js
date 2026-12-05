@@ -305,17 +305,10 @@
     ['mira-el-telescopio', 'Mira el telescopio', 'Look through the telescope'], ['busca-las-constelaciones', 'Busca las constelaciones', 'Find the constellations'],
     ['foto-del-cielo', 'Foto del cielo', 'Photo of the sky']].forEach(function (p) { add('phrase', 'paso-' + p[0], p[1], p[2]); });
 
-  // Mission intro lines and the scientist's board lines (AS-0496): the text equals each mission's `intro.es` (game/data/missions.js) and the
-  // strings in SA.missionsDialogue (VAMOS, BRAVO; NUEVA is phrase:nuevamision), so SA.vocab.keyForText finds the key, the recorded clip
-  // plays, and the voice generator (scripts/voices.js) records them. test/missions-dialogue.test.js fails when an intro line has no key.
-  [['ayuda-al-cerdito', '¡Ayuda al cerdito!', 'Help the piglet!'], ['salva-el-huevo', '¡Salva el huevo!', 'Save the egg!'],
-    ['salva-al-perrito', '¡Salva al perrito!', 'Save the puppy!'], ['feliz-cumpleanos-mono', '¡Feliz cumpleaños, mono!', 'Happy birthday, monkey!'],
-    ['camello-enfermo', '¡El camello está enfermo!', 'The camel is sick!'], ['busca-la-pluma', '¡Busca la pluma!', 'Find the feather!'],
-    ['cuenta-los-animales', '¡Cuenta los animales!', 'Count the animals!'], ['faltan-fresas', '¡Faltan fresas!', 'Strawberries are missing!'],
-    ['construye-una-casa', 'Construye una casa', 'Build a house'], ['una-carrera', '¡Una carrera!', 'A race!'],
-    ['lleva-la-carta', '¡Lleva la carta!', 'Deliver the letter!'], ['mira-las-estrellas', '¡Mira las estrellas!', 'Look at the stars!']
-  ].forEach(function (p) { add('phrase', 'intro-' + p[0], p[1], p[2]); });
-  add('phrase', 'vamos', '¡Vamos!', "Let's go!");   // the start button of the scientist's intro card (SA.missionsDialogue.VAMOS)
+  // The celebration strip's lines (AS-0496; the per-mission intro lines were removed in AS-0718): the text equals the strings in
+  // SA.missionsDialogue (BRAVO; NUEVA is phrase:nuevamision), so SA.vocab.keyForText finds the key, the recorded clip plays, and the voice
+  // generator (scripts/voices.js) records them.
+  add('phrase', 'vamos', '¡Vamos!', "Let's go!");   // the next mission card's button (SA.missionsBoard.VAMOS)
   add('phrase', 'lograste', '¡Lo lograste!', 'You did it!');   // the celebration strip (SA.missionsDialogue.BRAVO)
 
   // The Misiones board's spoken strings (AS-0586): each mission's name (`es` in game/data/missions.js) and SA.missionsBoard's CONTINUAR,
@@ -331,9 +324,8 @@
   add('phrase', 'cambiar-mision', '¿Cambiar de misión?', 'Switch mission?');   // the gentle confirm (SA.missionsBoard.CAMBIAR)
   add('phrase', 'espera-noche', 'Espera a la noche', 'Wait for night');   // a night mission tapped by day (SA.missionsBoard.ESPERA_NOCHE)
   // AS-0612: the rest of the board's labels. A locked row says only "Misión N" (1..15: the built missions plus headroom for new ones; a test
-  // fails when a row's number has no key) and the buttons/cards say Empezar, Otra vez and Próximamente (the board's "Otra vez ↻" is keyed by its word).
+  // fails when a row's number has no key) and the buttons/cards say Otra vez and Próximamente (the board's "Otra vez ↻" is keyed by its word).
   for (var mn = 1; mn <= 15; mn++) add('phrase', 'mision-numero-' + mn, 'Misión ' + mn, 'Mission ' + mn);
-  add('phrase', 'empezar', 'Empezar', 'Start');
   add('phrase', 'otra-vez-mision', 'Otra vez', 'Again');
   add('phrase', 'proximamente', 'Próximamente', 'Coming soon');
   // AS-0647: the name card's two fixed lines (game/ui/name-card.js) spoke raw text; now they have keys like every other line.

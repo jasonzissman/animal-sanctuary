@@ -42,14 +42,11 @@ const kind = (ctx) => ctx.missions.active().stepData;
 // One frame: the nest module sees the player, then the runtime checks the goTo places (exactly the order of SA.missionRuntime.update).
 const frame = (ctx, p) => { ctx.nest.update(p); return ctx.rt.update(p); };
 
-test('data: mission 6 follows mission 5, a one-line intro of <= 4 words, steps feather -> summit -> nest; it validates', () => {
+test('data: mission 6 follows mission 5, steps feather -> summit -> nest; it validates', () => {
   const { SA } = setup();
   const m = SA.data.all('missions')[5];
   assert.equal(m.n, 6);
   assert.equal(m.id, 'aguila');
-  assert.equal(m.intro.es, '¡Busca la pluma!');
-  assert.ok(m.intro.es.split(/\s+/).length <= 4);
-  assert.equal(typeof m.intro, 'object');
   assert.deepEqual(Array.from(m.steps.map((s) => s.kind + ':' + (s.item || s.place))), ['collect:pluma', 'goTo:cima', 'goTo:nido-aguila', 'give:pluma', 'photo:undefined']);
   assert.equal(m.steps[4].target, 'nido-aguila', 'a place, so a wild eagle photo never completes it');
   m.steps.forEach((s) => assert.ok(s.line.es.split(/\s+/).length <= 4));
@@ -65,7 +62,7 @@ test('data: validation rejects a bad nest spec', () => {
   const { SA } = setup();
   const good = { item: 'pluma', summit: 'pico-n1', peak: 'pico-n2', summitPlace: 'cima', nestPlace: 'nido-aguila', chick: 'aguila', mama: 'aguila' };
   let n = 0;
-  const row = (nest) => ({ id: 'x6' + (n++), n: 99, es: 'X', en: 'X', icon: '🦅', intro: { es: 'Hola', key: 'phrase:vamos', icon: '🦅' }, nest,
+  const row = (nest) => ({ id: 'x6' + (n++), n: 99, es: 'X', en: 'X', icon: '🦅', nest,
     steps: [{ kind: 'photo', line: { es: 'Foto', key: 'phrase:vamos', icon: '📷' } }], reward: { stars: 1 } });
   assert.doesNotThrow(() => SA.data.register('missions', [row({ ...good, say: { feather: 'item:pluma', summit: ['phrase:arriba'] } })]));
   assert.throws(() => SA.data.register('missions', [row({ ...good, item: 'Pluma' })]), /nest\.item/);

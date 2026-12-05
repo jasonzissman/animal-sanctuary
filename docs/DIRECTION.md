@@ -236,12 +236,10 @@ current; when your change sets or changes something future tickets must follow, 
   for night), locked = dimmed 🔒 with no title. `layout()` returns the one-column width and a ≥64px row height; the list scrolls inside
   the station card (never outside the board). Every row speaks via `SA.audio.say`.
   **Every prompt needs at most one press; one short line per prompt (AS-0220).** No "Siguiente" steps anywhere. The mission start is
-  ONE card: mission icon, title, one spoken line and a big "¡Vamos!" (tap, Enter or E) that calls `SA.missions.start` at once; 🔊
-  replays, ✕ goes back to the board. The finish cheer is one strip with no button. Data: `intro: { es, icon, en? }` (one object, ≤ 4
-  words, validated at load; arrays are rejected). New prompts must follow this rule.
+  ONE card (replaced by the board's own ¡Vamos! card, AS-0714; the per-mission `intro` data, `begin/view` and their keys/clips were deleted in AS-0718). The finish cheer is one strip with no button. Step lines stay one short object `{ es, key, icon, en? }` (≤ 4 words). New prompts must follow this rule.
   **Scientist on the board (AS-0198, simplified by AS-0220):** tapping the glowing next card no longer starts it: the scientist
   shows the start card above (a done card still replays at once). The talk replaces the grid inside the same station
-  card (never a second overlay). `SA.missionsDialogue` (`missions-dialogue.js`, pure): `begin/view` build the single card;
+  card (never a second overlay). `SA.missionsDialogue` (`missions-dialogue.js`, pure): `begin/view` are gone (AS-0718);
   `celebration()` / `markSeen()` give the one-time cheer (fanfare + "¡Lo lograste! ¡Nueva misión!") the first station visit after a
   mission is finished, pointing 👇 at the unlocked card; "seen" is `missions.celebrated: [id]` in the save, so replays never re-cheer.
   **No startup greeting (AS-0715, slice 3/4 of AS-0699; replaces the AS-0213 greeting card and the AS-0202 first-run intro):** nothing is shown or
@@ -1136,7 +1134,7 @@ current; when your change sets or changes something future tickets must follow, 
   Missions are data rows on a step runner (AS-0178). Order: 1 ¿Dónde está mamá? (piglet), 2 El huevo perdido, 3 Rescate en
   el río, 4 Cumpleaños del mono, 5 Doctor del santuario, 6 El nido del águila, 7 Censo de animales, 8 Los ladrones de fresas,
   9 Construir un hogar, 10 La carrera, 11 Mensaje perdido, 12 Noche de estrellas (AS-0173, AS-0181 to AS-0191).
-  Built (AS-0177): rows are data in `game/data/missions.js` (kind `missions`: `{ id, n, es, en, icon, intro, steps, reward }`; n contiguous
+  Built (AS-0177): rows are data in `game/data/missions.js` (kind `missions`: `{ id, n, es, en, icon, steps, reward }`; n contiguous
   from 1; a new mission = a new row). `SA.missions` (`game/missions.js`, pure) keeps progress in the save as optional
   `missions: { done: [id], active: { id, step, seed, replay } | null }` (no version bump). `list()` gives each row a status
   `done | active | available | locked`; `start(id)` (called only by the station board, gated by `create({ canStart })`) refuses

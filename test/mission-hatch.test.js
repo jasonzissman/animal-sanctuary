@@ -63,7 +63,7 @@ test('data: the hatch row is on mission 2, the duckling is a story baby of the d
 
 test('data: a bad carry.hatch row is rejected with a clear error', () => {
   const { SA } = setup();
-  const row = (hatch) => ({ id: 'x', n: 9, es: 'X', en: 'X', icon: '🥚', intro: { es: 'Hola', key: 'phrase:vamos', icon: '🥚' }, carry: { item: 'a', to: 'b', hatch },
+  const row = (hatch) => ({ id: 'x', n: 9, es: 'X', en: 'X', icon: '🥚', carry: { item: 'a', to: 'b', hatch },
     steps: [{ kind: 'find', target: 'pato', line: { es: 'Busca', key: 'phrase:vamos', icon: '🥚' } }], reward: { stars: 1 } });
   assert.throws(() => SA.data.register('missions', [row({ baby: 'patito' })]), /carry\.hatch\.mama/);
   assert.throws(() => SA.data.register('missions', [row({ baby: 'a', mama: 'b', seconds: 99 })]), /carry\.hatch\.seconds/);

@@ -39,7 +39,7 @@ function fakeExec({ failPiperOn = null } = {}) {
 test('--engine piper renders each key via piper (text on stdin) then afconvert to assets/voice/<file>.m4a', () => {
   const root = tempRoot();
   const { exec, calls } = fakeExec();
-  const only = ['phrase:empezar', 'part:orejas'];
+  const only = ['phrase:vamos', 'part:orejas'];
   const r = generate({ root, exec, engine: 'piper', piper: PIPER, model: MODEL, force: true, only });
   assert.equal(r.rendered, 2);
   assert.equal(r.voice, 'piper es_MX-claude-high');
@@ -61,7 +61,7 @@ test('--engine piper renders each key via piper (text on stdin) then afconvert t
 test('piper options: --length-scale and --sentence-silence reach the command; header names the engine', () => {
   const root = tempRoot();
   const { exec, calls } = fakeExec();
-  generate({ root, exec, engine: 'piper', piper: PIPER, model: MODEL, lengthScale: '1.3', sentenceSilence: '0.4', only: ['phrase:empezar'] });
+  generate({ root, exec, engine: 'piper', piper: PIPER, model: MODEL, lengthScale: '1.3', sentenceSilence: '0.4', only: ['phrase:vamos'] });
   const args = calls.find((c) => c.cmd === PIPER).args;
   assert.deepEqual(args.slice(-4), ['--length-scale', '1.3', '--sentence-silence', '0.4']);
   const js = fs.readFileSync(path.join(root, CLIPS_FILE), 'utf8');
@@ -77,7 +77,7 @@ test('the default engine is still macOS say, and its header is unchanged', () =>
     if (cmd === 'say') fs.writeFileSync(args[args.indexOf('-o') + 1], 'AAC');
     return '';
   };
-  generate({ root, exec, only: ['phrase:empezar'] });
+  generate({ root, exec, only: ['phrase:vamos'] });
   assert.ok(calls.includes('say'));
   assert.equal(calls.includes(PIPER), false);
   assert.match(fs.readFileSync(path.join(root, CLIPS_FILE), 'utf8').split('\n')[0], /\(macOS `say`\)/);
@@ -96,10 +96,10 @@ test('--engine piper without --piper/--model, or an unknown engine, is a clear e
 
 test('a piper failure fails only that key and leaves no partial files', () => {
   const root = tempRoot();
-  const es = loadManifest(root).find((e) => e.key === 'phrase:empezar').es;
+  const es = loadManifest(root).find((e) => e.key === 'phrase:vamos').es;
   const { exec } = fakeExec({ failPiperOn: es });
-  const r = generate({ root, exec, engine: 'piper', piper: PIPER, model: MODEL, only: ['phrase:empezar', 'part:orejas'] });
-  assert.deepEqual(r.failed, ['phrase:empezar']);
+  const r = generate({ root, exec, engine: 'piper', piper: PIPER, model: MODEL, only: ['phrase:vamos', 'part:orejas'] });
+  assert.deepEqual(r.failed, ['phrase:vamos']);
   assert.equal(r.rendered, 1);
   assert.deepEqual(fs.readdirSync(path.join(root, 'assets/voice')), ['part-orejas.m4a']);
 });
@@ -107,10 +107,10 @@ test('a piper failure fails only that key and leaves no partial files', () => {
 test('piper clips keep the file names and voice-clips.js format, so the bundler inlines them unchanged', () => {
   const root = tempRoot();
   const { exec } = fakeExec();
-  const r = generate({ root, exec, engine: 'piper', piper: PIPER, model: MODEL, only: ['phrase:empezar'] });
-  assert.deepEqual(r.clips, { 'phrase:empezar': 'assets/voice/' + clipName('phrase:empezar') + '.m4a' });
+  const r = generate({ root, exec, engine: 'piper', piper: PIPER, model: MODEL, only: ['phrase:vamos'] });
+  assert.deepEqual(r.clips, { 'phrase:vamos': 'assets/voice/' + clipName('phrase:vamos') + '.m4a' });
   const js = fs.readFileSync(path.join(root, CLIPS_FILE), 'utf8');
-  assert.match(js, /applyClips\(\{\n {4}"phrase:empezar": "assets\/voice\/phrase-empezar\.m4a"\n {2}\}\);/);
+  assert.match(js, /applyClips\(\{\n {4}"phrase:vamos": "assets\/voice\/phrase-vamos\.m4a"\n {2}\}\);/);
   const inlined = inlineVoiceClips(js, root);
   assert.match(inlined, new RegExp('"data:audio/mp4;base64,' + Buffer.from('AAC').toString('base64') + '"'));
 });

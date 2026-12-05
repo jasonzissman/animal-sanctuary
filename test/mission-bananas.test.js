@@ -33,13 +33,11 @@ function startFiesta(ctx) {
 }
 const on = (b) => ({ x: b.x, z: b.z, y: b.y });
 
-test('data: mission 4 follows mission 3, a one-line intro of <= 4 words, steps collect 3 bananas then ask for the crown', () => {
+test('data: mission 4 follows mission 3, steps collect 3 bananas then ask for the crown', () => {
   const { SA } = setup();
   const m = SA.data.all('missions')[3];
   assert.equal(m.n, 4);
   assert.equal(m.id, 'fiesta');
-  assert.ok(m.intro.es.split(/\s+/).length <= 4);
-  assert.equal(m.intro.es, '¡Feliz cumpleaños, mono!');
   assert.deepEqual(Array.from(m.steps.map((s) => s.kind)).slice(0, 2), ['collect', 'talk']);   // AS-0327 adds the invite steps after the crown
   assert.deepEqual([m.steps[0].item, m.steps[0].n, m.bananas.item, m.bananas.n], ['platano', 3, 'platano', 3]);
   assert.equal(m.steps[0].line.es, 'Recoge 3 plátanos');
@@ -50,7 +48,7 @@ test('data: mission 4 follows mission 3, a one-line intro of <= 4 words, steps c
 
 test('data: validation rejects a bad bananas spec and a bad gives', () => {
   const { SA } = setup();
-  const row = (extra, stepExtra) => ({ id: 'x', n: 9, es: 'X', en: 'X', icon: '🍌', intro: { es: 'Hola', key: 'phrase:vamos', icon: '🍌' },
+  const row = (extra, stepExtra) => ({ id: 'x', n: 9, es: 'X', en: 'X', icon: '🍌',
     steps: [Object.assign({ kind: 'collect', item: 'a', n: 1, line: { es: 'Recoge', key: 'phrase:vamos', icon: '🍌' } }, stepExtra)], reward: { stars: 1 }, ...extra });
   assert.throws(() => SA.data.register('missions', [row({ bananas: { item: 'a', n: 0 } })]), /bananas\.n/);
   assert.throws(() => SA.data.register('missions', [row({ bananas: { item: 'A b', n: 2 } })]), /bananas\.item/);

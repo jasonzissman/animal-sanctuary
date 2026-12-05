@@ -163,7 +163,7 @@ test('the back wall has no board (AS-0716): the Insignias board stands clear of 
   assert.ok(S.collisionBoxes().filter((c) => c.z1 >= back - 0.2 && c.z0 > L.cz).every((c) => c.x1 - c.x0 > 6 || c.x0 < L.cx - 1 || c.x1 > L.cx + 1), 'no board slab on the back wall');
 });
 
-test('the Insignias board model: medal doodles, a one-line title (Insignias <-> Badges), turned to face into the room (AS-0239)', () => {
+test('the Insignias board model: medal doodles, title (Insignias <-> Badges), turned to face into the room (AS-0239)', () => {
   const ctx = vm.createContext({ console });
   ctx.window = ctx; ctx.self = ctx;
   for (const f of ['game/vendor/three.min.js', 'game/sa.js', 'game/data-registry.js', 'game/map.js', 'game/station.js', 'game/poster-layout.js', 'game/render/block-text.js', 'game/render/station-board.js']) {

@@ -39,12 +39,11 @@ const step = (ctx) => ctx.missions.active().stepData;
 const frame = (ctx, p) => { ctx.letter.update(p); return ctx.rt.update(p); };
 const json = (v) => JSON.parse(JSON.stringify(v));
 
-test('data: mission 11 follows mission 10, one intro line of <= 4 words, spoken legs, no-arrow steps; it validates', () => {
+test('data: mission 11 follows mission 10, spoken legs, no-arrow steps; it validates', () => {
   const { SA } = setup();
   const m = SA.data.all('missions')[10];
   assert.equal(m.n, 11);
   assert.equal(m.id, 'mensaje');
-  assert.ok(m.intro.es.split(/\s+/).length <= 4 && m.intro.icon);
   assert.deepEqual(Array.from(m.steps.map((s) => s.kind)), ['talk', 'goTo', 'goTo', 'goTo', 'goTo', 'goTo', 'goTo', 'give', 'photo']);
   m.steps.forEach((s) => assert.ok(s.line.es.split(/\s+/).length <= 6 && s.line.icon, s.line.es));
   assert.deepEqual(Array.from(m.steps.slice(1).map((s) => s.noArrow === true)), [true, true, true, true, true, true, false, false], 'the legs and the climb have no compass arrow');
@@ -72,7 +71,7 @@ test('data: the letter field and the noArrow flag are validated with clear error
   const { SA } = setup();
   const good = { item: 'carta', place: 'torre', box: 'buzon', legs: [{ place: 'puente', bridge: 'near' }] };
   let n = 0;
-  const row = (letter, extra = {}) => ({ id: 'x11' + (n++), n: 99, es: 'X', en: 'X', icon: '✉️', intro: { es: 'Hola', key: 'phrase:vamos', icon: '✉️' }, letter,
+  const row = (letter, extra = {}) => ({ id: 'x11' + (n++), n: 99, es: 'X', en: 'X', icon: '✉️', letter,
     steps: [{ kind: 'goTo', place: 'puente', line: { es: 'Ve', key: 'phrase:vamos', icon: '🌉' }, ...extra }], reward: { stars: 1 } });
   assert.doesNotThrow(() => SA.data.register('missions', [row({ ...good, biome: 'bosque', say: { give: 'thing:carta', photo: 'thing:torre' } })]));
   assert.doesNotThrow(() => SA.data.register('missions', [row({ ...good, legs: [{ place: 'puente', at: 0.4, turn: 'right' }] }, { noArrow: true })]));

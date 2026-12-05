@@ -1,43 +1,26 @@
-/* SA.missionsDialogue: the scientist's talk on the Misiones board (pure; no THREE, no DOM; unit-tested in node:vm).
- * The intro is ONE line on each mission row (game/data/missions.js: intro = { es, icon, en? }, es <= 4 words). Every prompt needs at
- * most one press (AS-0220).
+/* SA.missionsDialogue: the scientist's celebration strip after a mission (pure; no THREE, no DOM; unit-tested in node:vm).
+ * AS-0718: the per-mission intro line and begin()/view() are gone (AS-0714 starts a mission in one tap from the Misiones board).
  *
- *   SA.missionsDialogue.begin(row)   -> state | null     row = a mission row (null when it has no line)
- *   SA.missionsDialogue.view(state)  -> { id, title, icon, line: { es, icon, en? }, button: 'start', label: '¡Vamos!' }
- *       ONE picture card (mission icon + title + the short line) with a Replay button (the view calls SA.audio.say(line.es)).
- *       The only button is 'start': pressing it (tap, Enter or E) calls SA.missions.start at once.
  *   SA.missionsDialogue.create({ save?, missions? }) -> { celebration(), markSeen() }  (SA.missionsDialogue has a default instance)
- *       celebration() -> { id, unlockedId | null, icon, lines: [es, ...], sfx } | null: the highest mission finished
+ *       celebration() -> { id, unlockedId | null, icon, lines: [es, ...], keys, sfx } | null: the highest mission finished
  *       that the scientist has not celebrated yet (so a replay never celebrates again), with the card it unlocked.
  *       It shows on one strip with no button (it needs no press at all).
  *       markSeen() records every finished mission as celebrated in the save (missions.celebrated), so it plays once.
- *   SA.missionsDialogue.VAMOS / BRAVO / NUEVA   the short Spanish phrases.
- *   SA.missionsDialogue.keyFor(es) -> the vocab key of VAMOS / BRAVO / NUEVA (else null) (AS-0496, AS-0649): what the views pass to
- *       SA.audio.say so the recorded clip plays. view().key is the intro line's own `key` (game/data/missions.js validates it) and
- *       celebration().keys are BRAVO's and NUEVA's keys; scripts/voices.js records them (phrase group). Raw text is never spoken.
+ *   SA.missionsDialogue.BRAVO / NUEVA   the short Spanish phrases.
+ *   SA.missionsDialogue.keyFor(es) -> the vocab key of BRAVO / NUEVA (else null) (AS-0496, AS-0649): celebration().keys are what the view
+ *       passes to SA.audio.say so the recorded clip plays; scripts/voices.js records them (phrase group). Raw text is never spoken.
  */
 (function (root) {
   'use strict';
   var SA = root.SA;
 
-  var VAMOS = '¡Vamos!', BRAVO = '¡Lo lograste!', NUEVA = '¡Nueva misión!';
+  var BRAVO = '¡Lo lograste!', NUEVA = '¡Nueva misión!';
   // AS-0649: the spoken key of each fixed phrase (game/data/vocab.js); nothing here ever speaks raw text.
   var KEYS = {};
-  KEYS[VAMOS] = 'phrase:vamos'; KEYS[BRAVO] = 'phrase:lograste'; KEYS[NUEVA] = 'phrase:nuevamision';
+  KEYS[BRAVO] = 'phrase:lograste'; KEYS[NUEVA] = 'phrase:nuevamision';
 
-  // The vocab key for one of the fixed phrases (VAMOS / BRAVO / NUEVA), else null.
+  // The vocab key for one of the fixed phrases (BRAVO / NUEVA), else null.
   function keyFor(es) { return Object.prototype.hasOwnProperty.call(KEYS, es) ? KEYS[es] : null; }
-
-  function begin(row) {
-    var l = row && row.intro;
-    if (!l || typeof l !== 'object' || Array.isArray(l) || typeof l.es !== 'string' || !l.es) return null;
-    return { id: row.id, title: row.es || '', icon: row.icon || l.icon, line: l };
-  }
-
-  function view(state) {
-    if (!state) return null;
-    return { id: state.id, title: state.title, icon: state.icon, line: state.line, key: state.line.key || null, button: 'start', label: VAMOS };
-  }
 
   function create(opts) {
     opts = opts || {};
@@ -72,6 +55,6 @@
   }
 
   var def = create();
-  SA.missionsDialogue = { begin: begin, view: view, create: create, celebration: def.celebration, markSeen: def.markSeen, keyFor: keyFor,
-    VAMOS: VAMOS, BRAVO: BRAVO, NUEVA: NUEVA };
+  SA.missionsDialogue = { create: create, celebration: def.celebration, markSeen: def.markSeen, keyFor: keyFor,
+    BRAVO: BRAVO, NUEVA: NUEVA };
 })(typeof window !== 'undefined' ? window : globalThis);

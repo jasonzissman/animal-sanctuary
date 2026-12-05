@@ -12764,8 +12764,9 @@
       mesh.setMatrixAt(i, dummy.matrix);
     });
     mesh.instanceMatrix.needsUpdate = true;
-    mesh.frustumCulled = false;   // the instances lie outside the unit geometry's bounding sphere
     mesh.userData = { animalId: tag.animalId, instanceId: tag.instanceId, decor: true, markings: plan.type };
+    // The instances lie outside the unit geometry's bounding sphere: give the mesh a sphere that really holds them (AS-0731), so it stays culled-correct.
+    SA.render.chunkedInstances.fitInstances(THREE, mesh, 0.05);
     return mesh;
   }
 
@@ -42246,6 +42247,7 @@
  *     pad     metres added to every sphere (vertex-shader sway moves vertices outside the geometry's box).
  *   mesh.userData.chunk = { ix, iz, total }   total = instances in the cell (mesh.count may be lowered later by SA.qualityDetail).
  *   SA.render.chunkedInstances.setSphere(THREE, mesh, sphere)   give a mesh its own geometry (shared attributes) with this bounding sphere.
+ *   SA.render.chunkedInstances.fitInstances(THREE, mesh, pad?)   setSphere from the mesh's own instance matrices (AS-0731: small local meshes).
  */
 (function (root) {
   'use strict';
@@ -42304,7 +42306,16 @@
     return { meshes: meshes, cells: cells };
   }
 
-  SA.render.chunkedInstances = { build: build, setSphere: setSphere };
+  /** For one SMALL local InstancedMesh (an oasis' palms, an animal's markings): fits the mesh's bounding sphere to its first `count` instance matrices. */
+  function fitInstances(THREE, mesh, pad) {
+    var box = boxOf(mesh.userData.chunkSource || mesh.geometry), a = mesh.instanceMatrix.array, n = Math.min(mesh.count, a.length / 16), spheres = [], i;
+    for (i = 0; i < n; i++) spheres.push(SA.chunks.boxSphere(box.min, box.max, a.subarray(i * 16, i * 16 + 16)));
+    var s = SA.chunks.union(spheres, pad || 0);
+    if (s) setSphere(THREE, mesh, s);
+    return s;
+  }
+
+  SA.render.chunkedInstances = { build: build, setSphere: setSphere, fitInstances: fitInstances };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -42619,11 +42630,11 @@
 /* SA.render.createWaterBanks(THREE, { scene, world }): the edges of the streams and the pond (AS-0298).
  *   - Foam: a pale ribbon along the river's two shores and a ring round the pond, riding the same shader wave as the water surface
  *     (SA.render.applyWaterWave, game/render/world.js) so it never floats off it.
- *   - Pebbles and reeds: ONE InstancedMesh each, placed once by the pure, seeded SA.waterBanks.plan() (game/water-banks-plan.js).
+ *   - Pebbles and reeds: one InstancedMesh per ground cell each (AS-0731, SA.render.chunkedInstances), placed once by the pure, seeded SA.waterBanks.plan() (game/water-banks-plan.js).
  * Everything is static geometry built once; the only per-frame work is the world's wave clock (world.userData.update), so nothing allocates.
  * Pebbles and reeds are soft: they are in no obstacle list, so walking through the shallows (AS-0109) is unchanged.
  *
- *   wb.group     THREE.Group (already added to the scene)        wb.meshes   [foam, pebbles, reeds]; foam mesh name 'water-foam'
+ *   wb.group     THREE.Group (already added to the scene)        wb.meshes   [foam, ...pebble cells, ...reed cells]; foam mesh name 'water-foam'
  *   wb.stats()   { pebbles, reeds, foamTriangles }
  */
 (function (root) {
@@ -42685,23 +42696,20 @@
     return S.merge(THREE, parts);
   }
 
-  function instanced(THREE, name, geo, entries, lo, hi, flat) {
-    var mesh = new THREE.InstancedMesh(geo, new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: !!geo.attributes.color, flatShading: true, specular: 0x000000 }), Math.max(1, entries.length));
-    var o = new THREE.Object3D(), a = new THREE.Color(lo), b = new THREE.Color(hi), c = new THREE.Color();
-    entries.forEach(function (e, i) {
-      o.position.set(e.x, e.y - (flat ? 0.04 : 0.03), e.z);
-      o.rotation.set(0, e.rot, 0);
-      if (flat) o.scale.set(e.scale, e.scale * (0.8 + e.tone * 0.5), e.scale); else o.scale.set(e.scale, e.scale, e.scale);
-      o.updateMatrix();
-      mesh.setMatrixAt(i, o.matrix);
-      mesh.setColorAt(i, c.copy(a).lerp(b, e.tone));
-    });
-    mesh.count = entries.length;
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.name = name;
-    mesh.userData.waterBank = true;
-    return mesh;
+  /** One InstancedMesh per ground cell (AS-0731: SA.render.chunkedInstances), each culled by a real bounding sphere. */
+  function instanced(THREE, group, name, geo, entries, lo, hi, flat) {
+    var a = new THREE.Color(lo), b = new THREE.Color(hi);
+    var meshes = SA.render.chunkedInstances.build(THREE, { group: group, items: entries, layers: [{
+      name: name, geometry: geo, material: new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: !!geo.attributes.color, flatShading: true, specular: 0x000000 }),
+      place: function (e, i, o) {
+        o.position.set(e.x, e.y - (flat ? 0.04 : 0.03), e.z);
+        o.rotation.set(0, e.rot, 0);
+        if (flat) o.scale.set(e.scale, e.scale * (0.8 + e.tone * 0.5), e.scale); else o.scale.set(e.scale, e.scale, e.scale);
+      },
+      color: function (e, i, c) { c.copy(a).lerp(b, e.tone); },
+    }] }).meshes;
+    meshes.forEach(function (m) { m.userData.waterBank = true; });
+    return meshes;
   }
 
   SA.render.createWaterBanks = function (THREE, opts) {
@@ -42712,15 +42720,13 @@
     var foam = new THREE.Mesh(ribbon(THREE, foamStrips()), foamMat);
     foam.name = 'water-foam';
     foam.renderOrder = 1;
-    foam.frustumCulled = false;
+    group.add(foam);   // (the foam ribbon is a plain mesh: three.js computes its bounding sphere from the vertices, so it stays frustum culled)
     var plan = SA.waterBanks.plan();
-    var pebbles = instanced(THREE, 'water-pebbles', pebbleGeometry(THREE), plan.pebbles, '#8d8982', '#cfc4a8', true);
-    var reeds = instanced(THREE, 'water-reeds', reedGeometry(THREE), plan.reeds, '#5f8f3f', '#b3b256', false);
-    pebbles.frustumCulled = reeds.frustumCulled = false;
-    group.add(foam, pebbles, reeds);
+    var pebbles = instanced(THREE, group, 'water-pebbles', pebbleGeometry(THREE), plan.pebbles, '#8d8982', '#cfc4a8', true);
+    var reeds = instanced(THREE, group, 'water-reeds', reedGeometry(THREE), plan.reeds, '#5f8f3f', '#b3b256', false);
     opts.scene.add(group);
     return {
-      group: group, meshes: [foam, pebbles, reeds],
+      group: group, meshes: [foam].concat(pebbles, reeds),
       stats: function () { return { pebbles: plan.pebbles.length, reeds: plan.reeds.length, foamTriangles: foam.geometry.index.count / 3 }; },
     };
   };
@@ -42731,11 +42737,12 @@
  *   - Water: ONE merged ribbon mesh for every stream (3 vertices across, a vertex per metre along), laid on the terrain (each vertex sits a hand
  *     above SA.map.groundHeight, so it follows the slopes) and ending inside the river. It uses the same shader wave as the river and pond
  *     (SA.render.applyWaterWave, game/render/world.js) on the world's shared clock, so the surface moves with no per-frame allocation.
- *   - Stones: ONE InstancedMesh of flat-topped stones. A stone's top is `h` above the ground, exactly what SA.forestStreams.stoneSolids()
+ *   - Stones: flat-topped stones, one InstancedMesh per 64 m ground cell (SA.render.chunkedInstances, AS-0731). A stone's top is `h` above the ground, exactly what SA.forestStreams.stoneSolids()
  *     tells SA.player (a low solid: hop onto it and stand on top, AS-0176).
  * The layout is the pure, seeded SA.forestStreams (game/forest-streams.js). The ground is not carved, so wading is the existing shallows rule (AS-0109).
  *
- *   fs.group  THREE.Group (already added to the scene)     fs.meshes  [water, stones]; names 'forest-stream-water', 'forest-stream-stones'
+ *   fs.group  THREE.Group (already added to the scene)     fs.meshes  [water, ...stone cells, foam]; names 'forest-stream-water', 'forest-stream-stones@ix,iz'
+ *   fs.stoneMeshes  the stone cell meshes only
  *   fs.stats() { streams, stones, waterTriangles }
  */
 (function (root) {
@@ -42795,24 +42802,18 @@
     return g;
   }
 
-  function stoneMesh(THREE, stones) {
-    var mesh = new THREE.InstancedMesh(stoneGeometry(THREE), new THREE.MeshPhongMaterial({ color: 0xffffff, flatShading: true, specular: 0x000000 }), Math.max(1, stones.length));
-    var o = new THREE.Object3D(), lo = new THREE.Color('#8a8d86'), hi = new THREE.Color('#bdb59c'), c = new THREE.Color();
-    stones.forEach(function (s, i) {
-      var y = SA.map.groundHeight(s.x, s.z);
-      o.position.set(s.x, y - 0.06, s.z);                    // sunk a little so the foot never floats on a slope
-      o.rotation.set(0, s.rot, 0);
-      o.scale.set(s.r, s.h + 0.06, s.r);
-      o.updateMatrix();
-      mesh.setMatrixAt(i, o.matrix);
-      mesh.setColorAt(i, c.copy(lo).lerp(hi, s.tone));
-    });
-    mesh.count = stones.length;
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.name = 'forest-stream-stones';
-    mesh.frustumCulled = false;
-    return mesh;
+  /** The stepping stones, one InstancedMesh per ground cell (AS-0731: chunked, so each is culled by a real bounding sphere). */
+  function stoneMeshes(THREE, stones, group) {
+    var lo = new THREE.Color('#8a8d86'), hi = new THREE.Color('#bdb59c');
+    return SA.render.chunkedInstances.build(THREE, { group: group, items: stones, layers: [{
+      name: 'forest-stream-stones', geometry: stoneGeometry(THREE), material: new THREE.MeshPhongMaterial({ color: 0xffffff, flatShading: true, specular: 0x000000 }),
+      place: function (s, i, o) {
+        o.position.set(s.x, SA.map.groundHeight(s.x, s.z) - 0.06, s.z);   // sunk a little so the foot never floats on a slope
+        o.rotation.set(0, s.rot, 0);
+        o.scale.set(s.r, s.h + 0.06, s.r);
+      },
+      color: function (s, i, c) { c.copy(lo).lerp(hi, s.tone); },
+    }] }).meshes;
   }
 
   SA.render.createForestStreams = function (THREE, opts) {
@@ -42823,19 +42824,17 @@
     var water = new THREE.Mesh(waterGeometry(THREE, list), mat);
     water.name = 'forest-stream-water';
     water.renderOrder = 1;
-    water.frustumCulled = false;
-    var stones = [];
+    var stones = [];   // (the ribbons are plain meshes: three.js computes their bounding sphere from the vertices, so they stay frustum culled)
     list.forEach(function (st) { stones = stones.concat(st.stones); });
-    var stoneM = stoneMesh(THREE, stones);
     var foam = new THREE.Mesh(foamGeometry(THREE, list), new THREE.MeshBasicMaterial({ color: '#f4fbff', transparent: true, opacity: 0.85, side: THREE.DoubleSide,
       depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     foam.name = 'forest-stream-foam';
     foam.renderOrder = 2;
-    foam.frustumCulled = false;
-    group.add(water, foam, stoneM);
+    group.add(water, foam);
+    var stoneM = stoneMeshes(THREE, stones, group);
     opts.scene.add(group);
     return {
-      group: group, meshes: [water, stoneM, foam],
+      group: group, meshes: [water].concat(stoneM, [foam]), stoneMeshes: stoneM,
       stats: function () { return { streams: list.length, stones: stones.length, waterTriangles: water.geometry.index.count / 3, foamTriangles: foam.geometry.index.count / 3 }; },
     };
   };
@@ -42893,7 +42892,7 @@
     var mesh = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, specular: 0x000000 }));
     mesh.name = 'fallen-logs';
     mesh.castShadow = true;
-    mesh.frustumCulled = false;
+    // frustumCulled stays true (AS-0731): the bounding sphere comes from the merged vertices, which already hold every log.
     group.add(mesh);
     opts.scene.add(group);
     return { group: group, mesh: mesh, stats: function () { return { logs: list.length, triangles: out.idx.length / 3 }; } };
@@ -42966,7 +42965,6 @@
       var arch = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, specular: 0x000000 }));
       arch.name = 'desert-arch';
       arch.castShadow = true;
-      arch.frustumCulled = false;
       group.add(arch);
       archTris = out.idx.length / 3;
       draw++;
@@ -43004,7 +43002,9 @@
       trunks.name = 'oasis-palm-trunks';
       fronds.name = 'oasis-palm-fronds';
       trunks.castShadow = fronds.castShadow = true;
-      trunks.frustumCulled = fronds.frustumCulled = false;
+      // AS-0731: the palms are local to the oasis, so each mesh gets a bounding sphere fitted to its own instances (the unit geometry's is wrong).
+      SA.render.chunkedInstances.fitInstances(THREE, trunks, 0.1);
+      SA.render.chunkedInstances.fitInstances(THREE, fronds, 0.1);
       group.add(trunks);
       group.add(fronds);
       draw += 2;
@@ -43444,7 +43444,8 @@
       blob.instanceMatrix.needsUpdate = true;
     }
     blob.name = 'waterfall-spray';
-    blob.frustumCulled = false;
+    // AS-0731: the blobs hop about the foot of the sheet (a ~1.8 m x 3 m x 3 m puff, group-local), so give the mesh that sphere instead of opting out of culling.
+    SA.render.chunkedInstances.setSphere(THREE, blob, { x: baseX + 0.9, y: baseY + 0.8, z: zl, r: 3 });
     blob.renderOrder = 5;
     group.add(blob);
     drawCalls++;
@@ -43758,7 +43759,7 @@
     mesh.name = 'bridges';
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
+    // frustumCulled stays true (AS-0731): a plain merged mesh gets its bounding sphere from its vertices, which already hold every bridge.
     group.add(mesh);
     opts.scene.add(group);
     return { group: group, mesh: mesh, stats: function () { return { bridges: list.length, triangles: out.idx.length / 3 }; } };
@@ -43827,7 +43828,9 @@
     mesh.name = 'rope-bridge';
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
+    // frustumCulled stays true (AS-0731): the sphere comes from the vertices (pivot-relative, the group's sway moves it with the mesh); pad it for the roll.
+    geo.computeBoundingSphere();
+    geo.boundingSphere.radius += 1;
     group.add(mesh);
     group.position.set(pivot[0], pivot[1], pivot[2]);
     opts.scene.add(group);
@@ -43927,7 +43930,7 @@
     var mesh = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, specular: 0x000000 }));
     mesh.name = 'lookouts';
     mesh.castShadow = true;
-    mesh.frustumCulled = false;
+    // frustumCulled stays true (AS-0731): the bounding sphere comes from the merged vertices, which already hold every tower.
     group.add(mesh);
     var scopes = 0;
     if (SA.render.buildTelescope) {   // a small telescope on each platform, visual only (AS-0306): no pick volume, no collision
@@ -43962,7 +43965,6 @@
       proxyMat = proxyMat || new THREE.MeshBasicMaterial({ visible: false });
       var p = new THREE.Mesh(g, proxyMat);
       p.name = 'lookout-outline-' + id;
-      p.frustumCulled = false;
       p.raycast = function () {};
       group.add(p);
       proxies[id] = p;

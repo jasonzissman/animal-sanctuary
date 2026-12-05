@@ -1,11 +1,11 @@
 /* SA.render.createWaterBanks(THREE, { scene, world }): the edges of the streams and the pond (AS-0298).
  *   - Foam: a pale ribbon along the river's two shores and a ring round the pond, riding the same shader wave as the water surface
  *     (SA.render.applyWaterWave, game/render/world.js) so it never floats off it.
- *   - Pebbles and reeds: ONE InstancedMesh each, placed once by the pure, seeded SA.waterBanks.plan() (game/water-banks-plan.js).
+ *   - Pebbles and reeds: one InstancedMesh per ground cell each (AS-0731, SA.render.chunkedInstances), placed once by the pure, seeded SA.waterBanks.plan() (game/water-banks-plan.js).
  * Everything is static geometry built once; the only per-frame work is the world's wave clock (world.userData.update), so nothing allocates.
  * Pebbles and reeds are soft: they are in no obstacle list, so walking through the shallows (AS-0109) is unchanged.
  *
- *   wb.group     THREE.Group (already added to the scene)        wb.meshes   [foam, pebbles, reeds]; foam mesh name 'water-foam'
+ *   wb.group     THREE.Group (already added to the scene)        wb.meshes   [foam, ...pebble cells, ...reed cells]; foam mesh name 'water-foam'
  *   wb.stats()   { pebbles, reeds, foamTriangles }
  */
 (function (root) {
@@ -67,23 +67,20 @@
     return S.merge(THREE, parts);
   }
 
-  function instanced(THREE, name, geo, entries, lo, hi, flat) {
-    var mesh = new THREE.InstancedMesh(geo, new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: !!geo.attributes.color, flatShading: true, specular: 0x000000 }), Math.max(1, entries.length));
-    var o = new THREE.Object3D(), a = new THREE.Color(lo), b = new THREE.Color(hi), c = new THREE.Color();
-    entries.forEach(function (e, i) {
-      o.position.set(e.x, e.y - (flat ? 0.04 : 0.03), e.z);
-      o.rotation.set(0, e.rot, 0);
-      if (flat) o.scale.set(e.scale, e.scale * (0.8 + e.tone * 0.5), e.scale); else o.scale.set(e.scale, e.scale, e.scale);
-      o.updateMatrix();
-      mesh.setMatrixAt(i, o.matrix);
-      mesh.setColorAt(i, c.copy(a).lerp(b, e.tone));
-    });
-    mesh.count = entries.length;
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.name = name;
-    mesh.userData.waterBank = true;
-    return mesh;
+  /** One InstancedMesh per ground cell (AS-0731: SA.render.chunkedInstances), each culled by a real bounding sphere. */
+  function instanced(THREE, group, name, geo, entries, lo, hi, flat) {
+    var a = new THREE.Color(lo), b = new THREE.Color(hi);
+    var meshes = SA.render.chunkedInstances.build(THREE, { group: group, items: entries, layers: [{
+      name: name, geometry: geo, material: new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: !!geo.attributes.color, flatShading: true, specular: 0x000000 }),
+      place: function (e, i, o) {
+        o.position.set(e.x, e.y - (flat ? 0.04 : 0.03), e.z);
+        o.rotation.set(0, e.rot, 0);
+        if (flat) o.scale.set(e.scale, e.scale * (0.8 + e.tone * 0.5), e.scale); else o.scale.set(e.scale, e.scale, e.scale);
+      },
+      color: function (e, i, c) { c.copy(a).lerp(b, e.tone); },
+    }] }).meshes;
+    meshes.forEach(function (m) { m.userData.waterBank = true; });
+    return meshes;
   }
 
   SA.render.createWaterBanks = function (THREE, opts) {
@@ -94,15 +91,13 @@
     var foam = new THREE.Mesh(ribbon(THREE, foamStrips()), foamMat);
     foam.name = 'water-foam';
     foam.renderOrder = 1;
-    foam.frustumCulled = false;
+    group.add(foam);   // (the foam ribbon is a plain mesh: three.js computes its bounding sphere from the vertices, so it stays frustum culled)
     var plan = SA.waterBanks.plan();
-    var pebbles = instanced(THREE, 'water-pebbles', pebbleGeometry(THREE), plan.pebbles, '#8d8982', '#cfc4a8', true);
-    var reeds = instanced(THREE, 'water-reeds', reedGeometry(THREE), plan.reeds, '#5f8f3f', '#b3b256', false);
-    pebbles.frustumCulled = reeds.frustumCulled = false;
-    group.add(foam, pebbles, reeds);
+    var pebbles = instanced(THREE, group, 'water-pebbles', pebbleGeometry(THREE), plan.pebbles, '#8d8982', '#cfc4a8', true);
+    var reeds = instanced(THREE, group, 'water-reeds', reedGeometry(THREE), plan.reeds, '#5f8f3f', '#b3b256', false);
     opts.scene.add(group);
     return {
-      group: group, meshes: [foam, pebbles, reeds],
+      group: group, meshes: [foam].concat(pebbles, reeds),
       stats: function () { return { pebbles: plan.pebbles.length, reeds: plan.reeds.length, foamTriangles: foam.geometry.index.count / 3 }; },
     };
   };

@@ -59,7 +59,9 @@
     mesh.name = 'rope-bridge';
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
+    // frustumCulled stays true (AS-0731): the sphere comes from the vertices (pivot-relative, the group's sway moves it with the mesh); pad it for the roll.
+    geo.computeBoundingSphere();
+    geo.boundingSphere.radius += 1;
     group.add(mesh);
     group.position.set(pivot[0], pivot[1], pivot[2]);
     opts.scene.add(group);

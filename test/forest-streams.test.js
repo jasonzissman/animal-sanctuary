@@ -115,7 +115,7 @@ test('scripts load in order and the renderer is wired in', () => {
 test('with the real three.js: one water ribbon on the wave shader and one InstancedMesh of stones build', () => {
   const ctx = vm.createContext({ console });
   ctx.window = ctx; ctx.self = ctx;
-  for (const f of ['game/vendor/three.min.js', ...BASE, 'game/forest-streams.js', 'game/terrain-color.js', 'game/render/world.js', 'game/render/forest-streams.js']) {
+  for (const f of ['game/vendor/three.min.js', ...BASE, 'game/forest-streams.js', 'game/terrain-color.js', 'game/render/world.js', 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/forest-streams.js']) {
     vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
   }
   const { THREE } = ctx, world = ctx.SA.render.buildWorld(THREE), scene = new THREE.Scene();
@@ -124,9 +124,12 @@ test('with the real three.js: one water ribbon on the wave shader and one Instan
   assert.equal(st.streams, streams.length);
   assert.equal(st.stones, streams.reduce((n, s) => n + s.stones.length, 0));
   assert.ok(st.waterTriangles > 60);
-  const [water, stones] = r.meshes;
+  const water = r.meshes[0];
   assert.equal(water.name, 'forest-stream-water');
-  assert.ok(stones.isInstancedMesh && stones.count === st.stones);
+  // AS-0731: the stones are chunked per ground cell; the instance counts still add up and every mesh is culled by a real sphere.
+  assert.ok(r.stoneMeshes.length >= 1 && r.stoneMeshes.every((m) => m.isInstancedMesh && m.frustumCulled === true && m.geometry.boundingSphere.radius > 0));
+  assert.equal(r.stoneMeshes.reduce((n, m) => n + m.count, 0), st.stones);
+  assert.ok(r.meshes.every((m) => m.frustumCulled !== false), 'nothing opts out of frustum culling');
   assert.ok(scene.children.includes(r.group));
   const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>' };
   water.material.onBeforeCompile(shader);
@@ -196,7 +199,7 @@ test('the wet-bank tint fades smoothly past a stream\'s bounding box and source 
 test('with the real three.js: a thin foam strip hugs both banks of every stream', () => {
   const ctx = vm.createContext({ console });
   ctx.window = ctx; ctx.self = ctx;
-  for (const f of ['game/vendor/three.min.js', ...BASE, 'game/forest-streams.js', 'game/terrain-color.js', 'game/render/world.js', 'game/render/forest-streams.js']) {
+  for (const f of ['game/vendor/three.min.js', ...BASE, 'game/forest-streams.js', 'game/terrain-color.js', 'game/render/world.js', 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/forest-streams.js']) {
     vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
   }
   const { THREE } = ctx, world = ctx.SA.render.buildWorld(THREE), scene = new THREE.Scene();

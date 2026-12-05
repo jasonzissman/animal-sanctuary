@@ -72,7 +72,7 @@
     var mesh = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, specular: 0x000000 }));
     mesh.name = 'lookouts';
     mesh.castShadow = true;
-    mesh.frustumCulled = false;
+    // frustumCulled stays true (AS-0731): the bounding sphere comes from the merged vertices, which already hold every tower.
     group.add(mesh);
     var scopes = 0;
     if (SA.render.buildTelescope) {   // a small telescope on each platform, visual only (AS-0306): no pick volume, no collision
@@ -107,7 +107,6 @@
       proxyMat = proxyMat || new THREE.MeshBasicMaterial({ visible: false });
       var p = new THREE.Mesh(g, proxyMat);
       p.name = 'lookout-outline-' + id;
-      p.frustumCulled = false;
       p.raycast = function () {};
       group.add(p);
       proxies[id] = p;

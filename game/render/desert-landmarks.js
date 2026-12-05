@@ -63,7 +63,6 @@
       var arch = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, specular: 0x000000 }));
       arch.name = 'desert-arch';
       arch.castShadow = true;
-      arch.frustumCulled = false;
       group.add(arch);
       archTris = out.idx.length / 3;
       draw++;
@@ -101,7 +100,9 @@
       trunks.name = 'oasis-palm-trunks';
       fronds.name = 'oasis-palm-fronds';
       trunks.castShadow = fronds.castShadow = true;
-      trunks.frustumCulled = fronds.frustumCulled = false;
+      // AS-0731: the palms are local to the oasis, so each mesh gets a bounding sphere fitted to its own instances (the unit geometry's is wrong).
+      SA.render.chunkedInstances.fitInstances(THREE, trunks, 0.1);
+      SA.render.chunkedInstances.fitInstances(THREE, fronds, 0.1);
       group.add(trunks);
       group.add(fronds);
       draw += 2;

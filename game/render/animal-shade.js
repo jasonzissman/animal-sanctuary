@@ -54,8 +54,9 @@
       mesh.setMatrixAt(i, dummy.matrix);
     });
     mesh.instanceMatrix.needsUpdate = true;
-    mesh.frustumCulled = false;   // the instances lie outside the unit geometry's bounding sphere
     mesh.userData = { animalId: tag.animalId, instanceId: tag.instanceId, decor: true, markings: plan.type };
+    // The instances lie outside the unit geometry's bounding sphere: give the mesh a sphere that really holds them (AS-0731), so it stays culled-correct.
+    SA.render.chunkedInstances.fitInstances(THREE, mesh, 0.05);
     return mesh;
   }
 

@@ -142,7 +142,8 @@
       blob.instanceMatrix.needsUpdate = true;
     }
     blob.name = 'waterfall-spray';
-    blob.frustumCulled = false;
+    // AS-0731: the blobs hop about the foot of the sheet (a ~1.8 m x 3 m x 3 m puff, group-local), so give the mesh that sphere instead of opting out of culling.
+    SA.render.chunkedInstances.setSphere(THREE, blob, { x: baseX + 0.9, y: baseY + 0.8, z: zl, r: 3 });
     blob.renderOrder = 5;
     group.add(blob);
     drawCalls++;

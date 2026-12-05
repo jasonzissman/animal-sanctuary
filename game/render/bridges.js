@@ -73,7 +73,7 @@
     mesh.name = 'bridges';
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
+    // frustumCulled stays true (AS-0731): a plain merged mesh gets its bounding sphere from its vertices, which already hold every bridge.
     group.add(mesh);
     opts.scene.add(group);
     return { group: group, mesh: mesh, stats: function () { return { bridges: list.length, triangles: out.idx.length / 3 }; } };

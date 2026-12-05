@@ -44,14 +44,11 @@ const buildAll = (ctx) => { while (step(ctx).kind === 'place') ctx.rt.report({ t
 const frame = (ctx, p) => { ctx.home.update(p); return ctx.rt.update(p); };
 const json = (v) => JSON.parse(JSON.stringify(v));
 
-test('data: mission 9 follows mission 8, one intro line of <= 4 words, steps collect x3 -> goTo -> place x3 -> photo; it validates', () => {
+test('data: mission 9 follows mission 8, steps collect x3 -> goTo -> place x3 -> photo; it validates', () => {
   const { SA } = setup();
   const m = SA.data.all('missions')[8];
   assert.equal(m.n, 9);
   assert.equal(m.id, 'hogar');
-  assert.equal(typeof m.intro, 'object');
-  assert.ok(m.intro.es.split(/\s+/).length <= 4);
-  assert.equal(m.intro.es, 'Construye una casa');
   assert.deepEqual(Array.from(m.steps.map((s) => s.kind)), ['collect', 'collect', 'collect', 'goTo', 'place', 'place', 'place', 'photo']);
   assert.equal(m.steps[3].place, m.home.place);
   assert.equal(m.steps[7].target, m.home.place, 'a place, so a photo of some wild rabbit never completes it');
@@ -78,7 +75,7 @@ test('data: the home field is validated with clear errors', () => {
   const { SA } = setup();
   const good = { place: 'hogar', biome: 'bosque', family: { adult: 'conejo', baby: 'conejito', babies: 3 } };
   let n = 0;
-  const row = (home) => ({ id: 'x9' + (n++), n: 99, es: 'X', en: 'X', icon: '🏡', intro: { es: 'Hola', key: 'phrase:vamos', icon: '🏡' }, home,
+  const row = (home) => ({ id: 'x9' + (n++), n: 99, es: 'X', en: 'X', icon: '🏡', home,
     steps: [{ kind: 'photo', line: { es: 'Foto', key: 'phrase:vamos', icon: '📷' } }], reward: { stars: 1 } });
   assert.doesNotThrow(() => SA.data.register('missions', [row({ ...good, say: { arrive: 'thing:casa', photo: 'thing:familia' } })]));
   assert.doesNotThrow(() => SA.data.register('missions', [row({ place: 'hogar', family: good.family })]), 'biome and say are optional');

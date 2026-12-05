@@ -27,7 +27,7 @@ Agents cannot download models, so this is run by hand on the Mac.
 
    Optional: `--length-scale 1.1` (speaking speed, >1 is slower; default 1.1, a touch slow for kids) and
    `--sentence-silence 0.15` (seconds of pause after a sentence; default 0.15). Try a few keys first with
-   `--only phrase:empezar,animal:*`.
+   `--only phrase:vamos,animal:*`.
 3. The summary prints the voice (`piper es_MX-claude-high`), the clip count and the total size. Keep the set under
    `SIZE_BUDGET` (3 MB, `scripts/voices.js`); the single HTML must stay under about 12 MB.
 4. `npm run bundle`, commit `assets/voice/`, `game/data/voice-clips.js` and `dist/santuario.html`.

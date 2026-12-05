@@ -118,7 +118,7 @@ test('target is null without a spawn, an `at`, or a running mission', () => {
 
 test('mission data: spawn and `at` are validated', () => {
   const SA = setup();
-  const row = (extra, stepExtra) => Object.assign({ id: 'x1', n: 9, es: 'X', en: 'X', icon: '1', intro: { es: 'Hola', key: 'phrase:vamos', icon: '1' }, reward: { stars: 1 },
+  const row = (extra, stepExtra) => Object.assign({ id: 'x1', n: 9, es: 'X', en: 'X', icon: '1', reward: { stars: 1 },
     steps: [Object.assign({ kind: 'find', target: 'a', line: { es: 'Hola', key: 'phrase:vamos', icon: '1' } }, stepExtra)] }, extra);
   assert.throws(() => SA.data.register('missions', [row({ spawn: { baby: 'cerdito' } })]), /spawn\.mama/);
   assert.throws(() => SA.data.register('missions', [row({ spawn: { baby: 'a', mama: 'b', minApart: 0 } })]), /minApart/);

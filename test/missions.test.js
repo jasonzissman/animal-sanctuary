@@ -6,7 +6,7 @@ import { seededRng } from './helpers/rng.js';
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/save.js', 'game/data/missions.js', 'game/missions.js'];
 
 function row(n, extra = {}) {
-  return { id: 'm' + n, n, es: 'Misión ' + n, en: 'Mission ' + n, icon: '⭐', intro: { es: 'Hola.', key: 'phrase:vamos', icon: '👋' },
+  return { id: 'm' + n, n, es: 'Misión ' + n, en: 'Mission ' + n, icon: '⭐',
     steps: [{ kind: 'find', line: { es: 'Busca', key: 'phrase:vamos', icon: '🔍' } }, { kind: 'photo', line: { es: 'Toma una foto', key: 'phrase:vamos', icon: '📷' } }], reward: { stars: n }, ...extra };
 }
 
@@ -170,15 +170,6 @@ test('mission rows are validated with clear errors', () => {
   bad({ es: '' }, 'es');
   bad({ en: 3 }, 'en');
   bad({ icon: '' }, 'icon');
-  bad({ intro: [] }, 'intro');
-  bad({ intro: [{ es: 'Hola.', icon: '👋' }] }, 'intro');
-  bad({ intro: [{ es: 'Hola.', icon: '👋' }, { es: 'Vamos.', icon: '🚶' }] }, 'intro');
-  bad({ intro: 'Hola.' }, 'intro');
-  bad({ intro: undefined }, 'intro');
-  bad({ intro: { es: '', key: 'phrase:vamos', icon: '👋' } }, 'intro.es');
-  bad({ intro: { es: 'Uno dos tres cuatro cinco.', key: 'phrase:vamos', icon: '👋' } }, 'intro.es');
-  bad({ intro: { es: 'Hola.', key: 'phrase:vamos', icon: '' } }, 'intro.icon');
-  bad({ intro: { es: 'Hola.', key: 'phrase:vamos', icon: '👋', en: '' } }, 'intro.en');
   bad({ steps: [] }, 'steps');
   bad({ steps: [{}] }, 'steps[0]');
   // AS-0223: every step needs ONE short line for the prompt pill.

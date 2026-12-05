@@ -35,13 +35,11 @@ function startDoctor(ctx) {
 const at = (o) => ({ x: o.x, z: o.z, y: o.y, heading: 0 });
 const step = (ctx) => ctx.missions.active().stepData.kind;
 
-test('data: mission 5 follows mission 4, a one-line intro of <= 4 words, steps in order: check, water, medicine, shade; it validates', () => {
+test('data: mission 5 follows mission 4, steps in order: check, water, medicine, shade; it validates', () => {
   const { SA } = setup();
   const m = SA.data.all('missions')[4];
   assert.equal(m.n, 5);
   assert.equal(m.id, 'doctor');
-  assert.ok(m.intro.es.split(/\s+/).length <= 4);
-  assert.equal(m.intro.es, '¡El camello está enfermo!');
   assert.deepEqual(Array.from(m.steps.map((s) => s.kind + ':' + (s.item || s.part))),
     ['touch:frente', 'carry:cubo', 'fill:cubo', 'deliver:cubo', 'carry:medicina', 'deliver:medicina', 'carry:sombrilla', 'deliver:sombrilla', 'recover:undefined', 'photo:undefined']);
   assert.equal(SA.data.get('props', m.doctor.shade).builder, 'umbrella');   // the umbrella is a registered prop row
@@ -54,7 +52,7 @@ test('data: mission 5 follows mission 4, a one-line intro of <= 4 words, steps i
 
 test('data: validation rejects a bad doctor spec', () => {
   const { SA } = setup();
-  const row = (doctor) => ({ id: 'x5', n: 99, es: 'X', en: 'X', icon: '🩺', intro: { es: 'Hola', key: 'phrase:vamos', icon: '🩺' }, doctor,
+  const row = (doctor) => ({ id: 'x5', n: 99, es: 'X', en: 'X', icon: '🩺', doctor,
     steps: [{ kind: 'photo', line: { es: 'Foto', key: 'phrase:vamos', icon: '📷' } }], reward: { stars: 1 } });
   assert.throws(() => SA.data.register('missions', [row({ animal: 'Camello', part: 'frente', item: 'cubo' })]), /doctor\.animal/);
   assert.throws(() => SA.data.register('missions', [row({ animal: 'camello', part: 'frente' })]), /doctor\.item/);
@@ -62,7 +60,7 @@ test('data: validation rejects a bad doctor spec', () => {
   assert.throws(() => SA.data.register('missions', [row('camello')]), /doctor/);
 });
 
-test('mission 5 is locked until mission 4 is done, then starts like any other (one-line intro)', () => {
+test('mission 5 is locked until mission 4 is done, then starts like any other', () => {
   const { SA, missions } = setup();
   assert.equal(missions.start('doctor').ok, false);
   for (const id of ['mama', 'huevo', 'rio']) { missions.start(id); missions.complete(); }

@@ -51,12 +51,11 @@ function finishList(ctx) {
   return last;
 }
 
-test('the Mission 7 row validates, follows Mission 6 and has a single short intro line', () => {
+test('the Mission 7 row validates, follows Mission 6', () => {
   const { SA, missions } = setup();
   const row = SA.data.get('missions', 'censo');
   assert.equal(row.n, 7);
   assert.equal(SA.data.all('missions').find((m) => m.n === 6).id, 'aguila');
-  assert.ok(!Array.isArray(row.intro) && row.intro.es.split(/\s+/).length <= 4 && row.intro.icon);
   assert.equal(row.steps.map((s) => s.kind).join(), 'census');
   SA.missionRun.validate(row.steps);
   assert.equal(missions.status('censo'), 'locked');

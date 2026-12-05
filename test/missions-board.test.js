@@ -5,7 +5,7 @@ import { loadGame } from './helpers/vm.js';
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/save.js', 'game/data/vocab.js', 'game/map.js', 'game/station.js', 'game/station-board.js', 'game/data/missions.js', 'game/missions.js',
   'game/missions-board.js', 'game/missions-dialogue.js', 'game/ui/station-menu-view.js', 'game/ui/missions-board-view.js'];
 
-const row = (n) => ({ id: 'm' + n, n, es: 'Misión ' + n + ' nombre', en: 'Mission ' + n, icon: '🐷', intro: { es: 'Hola ' + n + '.', key: 'phrase:vamos', icon: '👋', en: 'Hi ' + n },
+const row = (n) => ({ id: 'm' + n, n, es: 'Misión ' + n + ' nombre', en: 'Mission ' + n, icon: '🐷',
   steps: [{ kind: 'find' }, { kind: 'photo' }], reward: { stars: n } });
 const plain = (o) => JSON.parse(JSON.stringify(o));
 
@@ -97,7 +97,7 @@ function board(count) {
   const view = SA.missionsBoardView.create(doc, { body: menu.body });
   return { SA, said, menu, view, keys, cards: () => view.element.children };   // one list of rows (AS-0445)
 }
-// the row's button (Empezar / Otra vez ↻ / 🌙): the first clickable child of a non-running row
+// the row's button (¡Vamos! / Otra vez ↻ / 🌙): the first clickable child of a non-running row
 const go = (row) => find({ children: row.children, listeners: {}, textContent: '' }, (n) => n.listeners.click).listeners.click({ stopPropagation() {} });
 
 // a row's children: 0 number, 1 glyph, 2 icon, 3 text, then its button(s)

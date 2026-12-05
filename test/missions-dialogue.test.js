@@ -6,8 +6,7 @@ import { seededRng } from './helpers/rng.js';
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/save.js', 'game/data/vocab.js', 'game/data/missions.js', 'game/missions.js', 'game/missions-dialogue.js'];
 const plain = (o) => JSON.parse(JSON.stringify(o));
 
-const row = (n, lines = 3) => ({ id: 'm' + n, n, es: 'Misión ' + n, en: 'Mission ' + n, icon: '⭐',
-  intro: { es: 'Línea ' + lines + '.', key: 'phrase:test-linea', icon: '🙂' },
+const row = (n) => ({ id: 'm' + n, n, es: 'Misión ' + n, en: 'Mission ' + n, icon: '⭐',
   steps: [{ kind: 'find' }], reward: { stars: 1 } });
 
 function setup(count = 3) {
@@ -20,63 +19,35 @@ function setup(count = 3) {
   return { SA, rows, missions, dlg, finish };
 }
 
-test('the shipped missions have ONE intro line of at most 4 words, with a picture', () => {
+test('no mission row carries an intro line any more, and the dialogue has no begin/view (AS-0718)', () => {
   const SA = loadGame(FILES);
   const all = SA.data.all('missions');
   assert.ok(all.length >= 1);
-  for (const m of all) {
-    assert.equal(Array.isArray(m.intro), false, m.id);
-    assert.ok(m.intro.es.split(/\s+/).length <= 4, m.intro.es);
-    assert.ok(m.intro.icon);
-    assert.ok(m.intro.en, 'English toggle text');
-  }
-  assert.equal(all[0].intro.es, '¡Ayuda al cerdito!');
+  for (const m of all) assert.equal('intro' in m, false, m.id);
+  assert.equal(SA.missionsDialogue.begin, undefined);
+  assert.equal(SA.missionsDialogue.view, undefined);
+  assert.equal(SA.missionsDialogue.VAMOS, undefined);
 });
 
-test('every shipped intro line, ¡Vamos!, ¡Lo lograste! and ¡Nueva misión! has a vocab phrase: key (AS-0496)', () => {
+test('¡Lo lograste! and ¡Nueva misión! have a vocab phrase: key (AS-0496)', () => {
   const SA = loadGame(FILES);
   const D = SA.missionsDialogue;
-  for (const m of SA.data.all('missions')) {
-    const k = m.intro.key;
-    assert.match(k || '', /^phrase:/, 'no vocab key for intro: ' + m.id + ' ' + m.intro.es);
-    assert.equal(D.view(D.begin(m)).key, k, 'the card speaks the key');
-    assert.equal(SA.vocab.get(k).es, m.intro.es);
-  }
-  for (const t of [D.VAMOS, D.BRAVO, D.NUEVA]) {
+  for (const t of [D.BRAVO, D.NUEVA]) {
     assert.match(D.keyFor(t) || '', /^phrase:/, t);
     assert.equal(SA.vocab.get(D.keyFor(t)).es, t);
   }
   assert.equal(D.keyFor('Sin clave'), null, 'unknown text has no key and is never spoken raw (AS-0649)');
 });
 
-test('data validation fails clearly when a mission intro or step line has no voice key (AS-0649)', () => {
+test('data validation fails clearly when a mission step line has no voice key (AS-0649)', () => {
   const SA = loadGame(FILES.slice(0, 5));
-  const good = { id: 'zz', n: 99, es: 'Prueba', en: 'Test', icon: '⭐', intro: { es: '¡Vamos!', key: 'phrase:vamos', icon: '🙂' },
+  const good = { id: 'zz', n: 99, es: 'Prueba', en: 'Test', icon: '⭐',
     steps: [{ kind: 'find', line: { es: 'Toma una foto', key: 'phrase:paso-toma-una-foto', icon: '📷' } }], reward: { stars: 1 } };
   const clone = (f) => { const m = JSON.parse(JSON.stringify(good)); f(m); return m; };
   const reg = (m) => SA.data.register('missions', [m]);
-  assert.throws(() => reg(clone((m) => { delete m.intro.key; })), /intro\.key.*phrase:/);
   assert.throws(() => reg(clone((m) => { delete m.steps[0].line.key; })), /steps\[0\]\.line\.key.*required/);
   assert.throws(() => reg(clone((m) => { m.steps[0].line.key = 'phrase:no-existe'; })), /unknown vocab key/);
   assert.throws(() => reg(clone((m) => { m.steps[0].line.key = 'part:cola'; })), /required/);
-});
-
-test('begin -> view is one card with the start button only (no next step)', () => {
-  const { SA, rows } = setup();
-  const D = SA.missionsDialogue;
-  const v = D.view(D.begin(rows[0]));
-  assert.deepEqual(plain(v), { id: 'm1', title: 'Misión 1', icon: '⭐', line: { es: 'Línea 3.', key: 'phrase:test-linea', icon: '🙂' }, key: 'phrase:test-linea', button: 'start', label: '¡Vamos!' });
-  assert.equal(D.advance, undefined);
-  assert.equal(D.SIGUIENTE, undefined);
-  assert.equal(D.EMPEZAR, undefined);
-});
-
-test('a row without a line (or no row) has no talk', () => {
-  const { SA } = setup();
-  assert.equal(SA.missionsDialogue.begin({ id: 'x', intro: [] }), null);
-  assert.equal(SA.missionsDialogue.begin({ id: 'x' }), null);
-  assert.equal(SA.missionsDialogue.begin(null), null);
-  assert.equal(SA.missionsDialogue.view(null), null);
 });
 
 test('no start or finish prompt in the game steps through lines with Siguiente', async () => {

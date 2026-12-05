@@ -428,12 +428,11 @@ test('the census tick keys add only a small slice of the clip size budget (AS-05
   assert.ok(CENSUS_TICK_KEYS.length * worstClip <= SIZE_BUDGET / 4, 'the 24 tick clips must stay under a quarter of SIZE_BUDGET');
 });
 
-test('every mission intro line and the scientist board lines are planned core clips (AS-0496)', () => {
+test('the scientist celebration lines and the next card button are planned core clips (AS-0496)', () => {
   const SA = loadGame(['game/sa.js', 'game/data-registry.js', 'game/data/vocab.js', 'game/data/missions.js', 'game/missions-dialogue.js']);
   const planned = generate({ root: ROOT, exec: () => { throw new Error('must not run'); }, listOnly: true, core: true });
   const es = new Map(loadManifest(ROOT).map((e) => [e.key, e.es]));
-  const texts = [...SA.data.all('missions').map((m) => m.intro.es), SA.missionsDialogue.VAMOS, SA.missionsDialogue.BRAVO, SA.missionsDialogue.NUEVA];
-  assert.ok(texts.length >= 15);
+  const texts = ['¡Vamos!', SA.missionsDialogue.BRAVO, SA.missionsDialogue.NUEVA];
   for (const t of texts) {
     const k = SA.vocab.keyForText(t);
     assert.ok(k && planned.clips[k], 'no planned clip for: ' + t);
@@ -503,14 +502,14 @@ test('renderClip strips the free padding box say leaves in the AAC file (AS-0588
 test('--only renders just the matching keys (exact or prefix*) and leaves others alone', () => {
   const root = tempRoot();
   const { exec } = fakeExec();
-  const r = generate({ root, exec, only: ['phrase:mision-numero-*', 'phrase:empezar'] });
+  const r = generate({ root, exec, only: ['phrase:mision-numero-*', 'phrase:vamos'] });
   assert.equal(r.rendered, 16);
-  const want = [...Array.from({ length: 15 }, (_, i) => 'phrase:mision-numero-' + (i + 1)), 'phrase:empezar'];
+  const want = [...Array.from({ length: 15 }, (_, i) => 'phrase:mision-numero-' + (i + 1)), 'phrase:vamos'];
   assert.deepEqual(Object.keys(r.clips).sort(), want.sort());
 });
 
-test('Misión N, Empezar, Otra vez and Próximamente phrase keys have committed clips that applyClips attaches (AS-0623)', () => {
-  const keys = [...Array.from({ length: 15 }, (_, i) => 'phrase:mision-numero-' + (i + 1)), 'phrase:empezar', 'phrase:otra-vez-mision', 'phrase:proximamente'];
+test('Misión N, ¡Vamos!, Otra vez and Próximamente phrase keys have committed clips that applyClips attaches (AS-0623)', () => {
+  const keys = [...Array.from({ length: 15 }, (_, i) => 'phrase:mision-numero-' + (i + 1)), 'phrase:vamos', 'phrase:otra-vez-mision', 'phrase:proximamente'];
   const SA = loadGame(['game/sa.js', 'game/data-registry.js', 'game/data/vocab.js', 'game/data/voice-clips.js']);
   for (const k of keys) {
     assert.ok(isCoreKey(k), k + ' is core');

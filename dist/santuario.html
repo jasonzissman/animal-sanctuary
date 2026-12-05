@@ -16863,7 +16863,8 @@
  *           (`position`/`center` are accepted for `centre`). One that contains the camera or the animal's centre never blocks
  *           (an animal standing in a bush is still seen).
  *       dist = distance player (else camera) -> animal; offCentre = 0 at the frame centre, 1 at the frame edge (max of the two axes);
- *       screen = projected height / frame height; inRange = dist <= its own range AND screen >= MIN_SCREEN_HEIGHT. Animals behind the
+ *       screen = projected height / frame height, judged from the PLAYER's spot (the chase camera trails ~8.6 m behind and would make a
+ *       frog 3 m ahead a speck); without a `player` the camera depth is used; inRange = dist <= its own range AND screen >= MIN_SCREEN_HEIGHT. Animals behind the
  *       camera, outside the central frame, or hidden behind an obstacle are left out. Never throws; junk entries are skipped.
  *   SA.photo.frameVerdict(subjects, subjectIds) -> 'hit' (a listed subject is in range) | 'far' (listed, in view, all too far or too
  *       small: the gentle "¡Acércate!" cue, never a photo announcement) | 'none'
@@ -16952,7 +16953,8 @@
       var dist = Math.sqrt(dot(dp, dp));
       var tier = tierOf(an), range = num(an.range, tier.range) > 0 ? num(an.range, tier.range) : tier.range;
       var h = num(an.height, tier.height) > 0 ? num(an.height, tier.height) : tier.height;
-      var screen = h / (2 * depth * tanV);                         // projected height as a fraction of the frame height
+      var seen = cam.player ? Math.max(0.5, dist) : depth;         // size is judged from the PLAYER's spot: the chase camera trails ~8.6 m behind and would shrink every frog
+      var screen = h / (2 * seen * tanV);                          // projected height as a fraction of the frame height
       out.push({ id: an.id, dist: dist, offCentre: Math.max(nx, ny), screen: screen, inRange: dist <= range && screen >= MIN_SCREEN_HEIGHT });
     });
     out.sort(function (a, b) { return a.offCentre - b.offCentre || a.dist - b.dist; });

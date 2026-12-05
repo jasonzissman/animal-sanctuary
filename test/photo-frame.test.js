@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGame } from './helpers/vm.js';
 
-const SA = loadGame(['game/sa.js', 'game/photo.js', 'game/photo-frame.js']);
+const SA = loadGame(['game/sa.js', 'game/photo.js', 'game/photo-frame.js', 'game/chase-cam.js']);
 const plain = (o) => JSON.parse(JSON.stringify(o));
 // Camera at eye height 1.5 looking down +z; vertical fov 60, 16:9.
 const cam = { position: { x: 0, y: 1.5, z: 0 }, forward: { x: 0, y: 0, z: 1 }, fov: 60, aspect: 16 / 9 };
@@ -87,9 +87,28 @@ test('AS-0707 a speck never counts: the projected height must be at least 12% of
   assert.equal(speck.inRange, false);
   // a zoomed-out camera (narrow fov) makes the same close animal bigger, a wide one smaller
   assert.equal(first({ ...cam, fov: 20 }, [withSize('a', 0, 5, 'mediano', { height: 0.3 })]).inRange, true);
-  // the on-screen size uses the camera depth even when the player is close
+  // the on-screen size is judged from the player's spot, not from a camera far behind; without a player the camera depth is used
   const back = { ...cam, position: { x: 0, y: 1.5, z: -60 }, player: { x: 0, y: 1.5, z: 0 } };
-  assert.equal(first(back, [withSize('a', 0, 3, 'mediano')]).inRange, false, 'seen from 63 m back it is a speck');
+  assert.equal(first(back, [withSize('a', 0, 3, 'mediano')]).inRange, true, 'the player is 3 m from it');
+  assert.equal(first({ ...back, player: undefined }, [withSize('a', 0, 3, 'mediano')]).inRange, false, 'no player: 63 m from the camera is a speck');
+});
+
+test('AS-0707 real chase-camera geometry: a tiny animal a few metres ahead of the player counts', () => {
+  const D = SA.chaseCam.DEFAULTS, fov = 45;
+  const { eye, look } = SA.chaseCam.pose({ x: 0, z: 0 }, 0, 0, fov);   // the camera sits behind the avatar
+  assert.ok(Math.hypot(eye.x, eye.z) > D.back * 0.9, 'the camera trails the avatar');
+  const f = { x: look.x - eye.x, y: look.y - eye.y, z: look.z - eye.z };
+  const l = Math.hypot(f.x, f.y, f.z);
+  const chase = { position: eye, forward: { x: f.x / l, y: f.y / l, z: f.z / l }, fov, aspect: 16 / 9, player: { x: 0, y: 0, z: 0 } };
+  const back = Math.hypot(eye.x, eye.z);
+  const ahead = (n) => ({ x: (-eye.x / back) * n, z: (-eye.z / back) * n });   // n metres in front of the avatar, along the camera's heading
+  for (const [size, d] of [['diminuto', 3], ['diminuto', 3.9], ['pequeño', 4.5], ['mediano', 5.5], ['grande', 8.5]]) {
+    const p = ahead(d), r = first(chase, [{ id: 'a', position: { x: p.x, y: 0.4, z: p.z }, size }]);
+    assert.ok(r, size + ' ' + d + ' m ahead is in the frame');
+    assert.equal(r.inRange, true, size + ' ' + d + ' m ahead of the avatar counts (screen ' + r.screen.toFixed(2) + ')');
+  }
+  const p = ahead(5), far = first(chase, [{ id: 'a', position: { x: p.x, y: 0.4, z: p.z }, size: 'diminuto' }]);
+  assert.equal(far.inRange, false, 'a frog 5 m ahead is too far');
 });
 
 test('AS-0707 frameVerdict: a far or too-small subject is "far" (¡Acércate!), never a hit', () => {

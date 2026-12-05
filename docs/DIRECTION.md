@@ -359,6 +359,11 @@ current; when your change sets or changes something future tickets must follow, 
   prop tray uses the `feedTray` slot and its messages the `toast` slot, and the roaming hint arrow is nudged clear of every rect
   (`SA.hud.nudge`). A test greps `game/ui/*.js` for numeric top/left/right/bottom on `position:fixed` elements: add a new HUD
   element as an id + size in `hud.js` and register it, never a CSS offset.
+- **Care text never covers the animal (AS-0703).** While a care task is on, `game/render/care-avoid.js` projects the helped animal's drawn body to
+  the screen every frame and gives the box to `SA.hudAvoid` (`game/hud-avoid.js`, pure). `SA.hud.layout` then moves the task card (`prompt`),
+  `stepTop`, `toast` and the part pill (`pickingChip`, "🐾 las patas") the shortest way clear of that box, of each other and of the hotbar, stars and
+  snapshot (touch controls too when there is room; on a cramped phone the animal and the essentials win). No box (no task) = the layout is unchanged;
+  moves under 24 px are ignored so the HUD does not jitter. `prompt.js` and `hud-place.js` re-place on `SA.hudAvoid.onChange`. Test: `test/hud-avoid.test.js`.
 - **Messages always win (AS-0121).** No HUD element may cover a message, animal name or part label. The equipped-item
   name chip only flashes for ~1.5 s on equip and hides while a message shows; the highlighted hotbar slot is the lasting cue.
 - **No modes: keys always move the player.** Arrow keys/WASD only ever walk the player; nothing (finding an animal,

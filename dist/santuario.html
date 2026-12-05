@@ -15826,6 +15826,66 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
+/* SA.render.createCareAvoid(THREE, { camera, animals, canvas }) -> { update() }  (AS-0703)
+ * While a care task is on (SA.picking.activeTask()), projects the helped animal's drawn body (never its enlarged pick volumes) to the screen and
+ * hands that box to SA.hudAvoid, so the task card, toast and "🐾 las patas" pill sit beside the animal instead of on its head. Without a task
+ * (or an animal off-screen) it clears the box. Call update() every frame; SA.hudAvoid ignores moves under 24 px, so the HUD does not jitter.
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA;
+  SA.render = SA.render || {};
+
+  SA.render.createCareAvoid = function (THREE, opts) {
+    var camera = opts.camera, animals = opts.animals, canvas = opts.canvas;
+    var box = new THREE.Box3(), part = new THREE.Box3(), v = new THREE.Vector3();
+
+    // The task's animal group: its pinned herd instance, else the nearest group of that species.
+    function groupOf(task) {
+      var pinned = SA.picking.pinnedInstance && SA.picking.pinnedInstance(), best = null, bd = Infinity;
+      animals.children.forEach(function (g) {
+        if (g.visible === false || !g.userData || (g.userData.animalId || g.name) !== task.animalId) return;
+        if (pinned && g.name === pinned) { best = g; bd = -1; return; }
+        var d = camera.position.distanceTo(g.position);
+        if (bd >= 0 && d < bd) { best = g; bd = d; }
+      });
+      return best;
+    }
+
+    function screenBox(g) {
+      var r = canvas.getBoundingClientRect(), pts = [];
+      if (!r.width || !r.height) return null;
+      g.updateMatrixWorld(true); camera.updateMatrixWorld();
+      box.makeEmpty();
+      g.children.forEach(function (m) {
+        if (!m.visible || (m.userData && m.userData.pick)) return;
+        part.makeEmpty(); part.expandByObject(m);
+        if (!part.isEmpty()) box.union(part);
+      });
+      if (box.isEmpty()) return null;
+      [box.min.x, box.max.x].forEach(function (x) {
+        [box.min.y, box.max.y].forEach(function (y) {
+          [box.min.z, box.max.z].forEach(function (z) {
+            v.set(x, y, z).project(camera);
+            if (v.z > 1 || v.z < -1) return;      // behind the camera
+            pts.push({ x: (v.x * 0.5 + 0.5) * r.width, y: (-v.y * 0.5 + 0.5) * r.height });
+          });
+        });
+      });
+      return SA.hudAvoid.bounds(pts, { width: r.width, height: r.height });
+    }
+
+    return {
+      update: function () {
+        if (!SA.hudAvoid) return;
+        var task = SA.picking && SA.picking.activeTask ? SA.picking.activeTask() : null, g = task ? groupOf(task) : null;
+        SA.hudAvoid.set(g ? screenBox(g) : null);
+      },
+    };
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
 /* SA.render.createTreeTap(THREE, { canvas, camera, decor, hitsAnimal, onTap }): tapping a tree in the decor.
  * A tap (pointerdown + pointerup without dragging) that does not land on an animal makes the tree wobble and calls
  * onTap({ id, biome }) where id is the tree's stable index in the decor group and biome the biome id under it.
@@ -17506,7 +17566,8 @@
     if (Array.isArray(visibleIds)) visibleIds.forEach(function (id) { on[id] = true; }); else on = all;
     var full = compute(size, all), vis = compute(size, on), res = {};
     IDS.forEach(function (id) { res[id] = on[id] ? vis[id] : full[id]; });
-    return res;
+    // AS-0703: during a care task the task card, step pill, toast and part pill steer clear of the animal's on-screen bounds
+    return SA.hudAvoid ? SA.hudAvoid.apply(res, size, Array.isArray(visibleIds) ? visibleIds : null) : res;
   }
 
   // A copy of `r` kept on-screen (inside the margin) and moved the shortest way (left/right/up/down) clear of every rect in `others`.
@@ -17553,6 +17614,95 @@
   }
 
   SA.hud = { slotSize: slotSize, hotbarRows: hotbarRows, IDS: IDS, ZONES: ZONES, SIZES: SIZES, COMPACT_BELOW: COMPACT_BELOW, mode: mode, layout: layout, nudge: nudge, overlaps: hit, onScreen: inside };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* SA.hudAvoid: keeps the care HUD text off the animal being helped (AS-0703). Pure (no THREE, no DOM; loadable in node:vm).
+ *
+ *   SA.hudAvoid.IDS                      the HUD ids that move: prompt (the task card), stepTop, toast and pickingChip (the "🐾 las patas" pill)
+ *   SA.hudAvoid.set(rect|null) -> bool   the animal's on-screen bounds (CSS px { left, top, width, height }) or null when no care task is on.
+ *                                        Returns true when the change is big enough (STEP px) that the HUD must be laid out again; listeners are told too.
+ *   SA.hudAvoid.get()                    the current bounds or null          SA.hudAvoid.onChange(fn)  fn() runs after each effective change
+ *   SA.hudAvoid.bounds(points, size, pad?) -> rect|null   the screen box of projected points [{x, y}] (clamped to the screen, grown by pad px)
+ *   SA.hudAvoid.apply(layout, size, visibleIds?) -> layout   (called by SA.hud.layout) a copy where every shown id of IDS that overlaps the bounds
+ *                                        is moved the shortest way clear of the bounds and the controls (SA.hud.nudge); other rects are untouched.
+ * Order matters (prompt, stepTop, toast, pickingChip): a later one also steers clear of the earlier ones, so the card and the pill never overlap
+ * each other either. Without bounds the layout is returned as is, so nothing changes outside a care task.
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA = root.SA || {};
+
+  var IDS = ['prompt', 'stepTop', 'toast', 'pickingChip'];
+  var STEP = 24;          // a smaller move of the animal on screen does not re-lay-out the HUD (no flicker while it wiggles)
+  var ESSENTIAL = ['hotbar', 'snapshot', 'stars'];      // never covered, whatever else gives way
+  var NEVER_OBSTACLES = { stepCentre: 1, hintArrow: 1, clickFx: 1 };
+  var current = null, listeners = [];
+
+  function same(a, b) {
+    if (!a || !b) return !a && !b;
+    return Math.abs(a.left - b.left) < STEP && Math.abs(a.top - b.top) < STEP && Math.abs(a.width - b.width) < STEP && Math.abs(a.height - b.height) < STEP;
+  }
+
+  function set(rect) {
+    var next = rect ? { left: Math.round(rect.left), top: Math.round(rect.top), width: Math.round(rect.width), height: Math.round(rect.height) } : null;
+    if (same(current, next)) return false;
+    current = next;
+    listeners.slice().forEach(function (fn) { try { fn(); } catch (e) { /* a listener never breaks play */ } });
+    return true;
+  }
+
+  function bounds(points, size, pad) {
+    if (!points || !points.length) return null;
+    var p = pad == null ? 8 : pad, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    points.forEach(function (q) {
+      if (!q || !isFinite(q.x) || !isFinite(q.y)) return;
+      x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y);
+    });
+    if (x0 === Infinity) return null;
+    x0 = Math.max(0, x0 - p); y0 = Math.max(0, y0 - p); x1 = Math.min(size.width, x1 + p); y1 = Math.min(size.height, y1 + p);
+    if (x1 <= x0 || y1 <= y0) return null;      // entirely off-screen: nothing to avoid
+    return { left: Math.round(x0), top: Math.round(y0), width: Math.round(x1 - x0), height: Math.round(y1 - y0) };
+  }
+
+  function apply(layout, size, visibleIds) {
+    if (!current || !SA.hud) return layout;
+    var explicit = Array.isArray(visibleIds), out = {};
+    // Three obstacle sets, tried in turn (a small phone has little free screen): A = the animal + every control's reserved slot, B = only controls
+    // that are really on screen (explicit list), C = the animal + the always-visible essentials. A message that fits nowhere better keeps C's spot.
+    var tiers = [[current], [current], [current]];
+    Object.keys(layout).forEach(function (id) {
+      out[id] = layout[id];
+      if (IDS.indexOf(id) >= 0 || NEVER_OBSTACLES[id]) return;
+      var shown = explicit && visibleIds.indexOf(id) >= 0;
+      if (SA.hud.ZONES.transient.indexOf(id) >= 0) { if (shown) { tiers[0].push(layout[id]); tiers[1].push(layout[id]); } return; }
+      tiers[0].push(layout[id]);
+      var essential = ESSENTIAL.indexOf(id) >= 0;
+      if (shown || essential) tiers[1].push(layout[id]);
+      if (essential) tiers[2].push(layout[id]);
+    });
+    function clear(r, list) { return !list.some(function (o) { return SA.hud.overlaps(r, o); }); }
+    var pair = [];      // the prompt and the step pill share one place and are never on screen together: not obstacles for each other
+    IDS.forEach(function (id) {
+      if (!layout[id] || (explicit && visibleIds.indexOf(id) < 0)) return;
+      var r = layout[id], isPair = id === 'prompt' || id === 'stepTop';
+      if (!isPair && pair.length) { var flush = pair; pair = []; tiers.forEach(function (t) { flush.forEach(function (p) { t.push(p); }); }); }
+      if (SA.hud.overlaps(r, current)) {      // else already clear: stays put
+        var pick = null;
+        for (var i = 0; i < tiers.length && !pick; i++) {
+          var cand = SA.hud.nudge(r, tiers[i], size.width, size.height);
+          if (clear(cand, tiers[i])) pick = cand;
+          else if (i === tiers.length - 1) pick = cand;
+        }
+        r = pick; out[id] = r;
+      }
+      if (isPair) pair.push(r); else tiers.forEach(function (t) { t.push(r); });
+    });
+    return out;
+  }
+
+  SA.hudAvoid = { IDS: IDS, STEP: STEP, set: set, get: function () { return current; }, bounds: bounds, apply: apply,
+    onChange: function (fn) { if (typeof fn === 'function') listeners.push(fn); } };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -17682,6 +17832,8 @@
     });
     return last;
   }
+
+  if (SA.hudAvoid) SA.hudAvoid.onChange(function () { refresh(); });   // AS-0703: the animal moved on screen: messages re-place clear of it
 
   function register(id, el, opts) {
     var none = { refresh: function () {} };
@@ -18148,6 +18300,7 @@
     }
     reflow();
     if (typeof root.addEventListener === 'function') root.addEventListener('resize', reflow);
+    if (SA.hudAvoid) SA.hudAvoid.onChange(reflow);      // AS-0703: the helped animal moved on screen: card and toast re-place clear of it
 
     function setIcon(emoji, silhouette) {
       if (SA.icons) SA.icons.set(icon, emoji); else icon.textContent = emoji;   // AS-0461: a drawn icon (las pinzas) is an inline SVG
@@ -43147,6 +43300,8 @@
     var clickFx = SA.render.createClickFx ? SA.render.createClickFx({ container: container }) : null;   // ripple where a click found nothing
     picking = SA.render.createPicking(THREE, { canvas: renderer.domElement, camera: camera, animals: animals, container: container,
       getPlayer: rig.getPlayer, reachCue: reachCue, clickFx: clickFx });
+    // AS-0703: the task card, toast and part pill keep off the animal being helped (SA.hudAvoid gets its on-screen box every frame).
+    var careAvoid = SA.render.createCareAvoid ? SA.render.createCareAvoid(THREE, { camera: camera, animals: animals, canvas: renderer.domElement }) : null;
 
     var treeTap = SA.render.createTreeTap(THREE, { canvas: renderer.domElement, camera: camera, decor: decor,
       hitsAnimal: function (x, y) { return !!picking.pickAt(x, y); },
@@ -43508,7 +43663,7 @@
       missionGroups: function () { return [missionAnimals, missionHatch, missionNest, missionPantry].filter(function (m) { return m && m.group; }).map(function (m) { return m.group; }); },
       // AS-0363: extra things the album picture's crop must include (the race medal hanging over the player).
       photoExtras: function () { var m = missionRace && missionRace.medalNode ? missionRace.medalNode() : null; return m ? [m] : []; },
-      render: function (dt) { if (station && station.userData.board) station.userData.board.update(); if (station && station.userData.badgesBoard) station.userData.badgesBoard.update(); if (station && station.userData.photoBoard) station.userData.photoBoard.update(photoBoardActive()); if (station && station.userData.fotosPoster) station.userData.fotosPoster.update(rig.getPlayer()); if (station && station.userData.vistosPoster) station.userData.vistosPoster.update(rig.getPlayer()); if (station && station.userData.amigosBoard) station.userData.amigosBoard.update(); if (station && station.userData.grownupPoster) station.userData.grownupPoster.update(); rig.update(dt); if (station && station.userData.wallFade) { try { station.userData.wallFade.update(dt, rig.getPlayer(), camera); } catch (e) { station.userData.wallFade = null; if (root.SAT && root.SAT.error) root.SAT.error('wallFade.update', e); } } if (wadeRipple) wadeRipple.update(dt); avatar.update(dt, rig.getPlayer()); cullScientist(); if (scientist) scientist.update(dt, rig.getPlayer()); if (handItem) handItem.update(); if (pickups) pickups.update(dt); picking.update(dt); if (spaceUse) spaceUse.update(); if (props.frontGhost) { try { props.frontGhost(rig.getPlayer()); } catch (e) { props.frontGhost = null; if (root.SAT && root.SAT.error) root.SAT.error('props.frontGhost', e); } } if (outline) outline.update(dt); if (autoRing) autoRing.update(dt); if (reachCue) reachCue.update(dt); if (clickFx) clickFx.update(dt); if (farCue) { try { farCue.update(dt); } catch (e) { farCue = null; if (root.SAT && root.SAT.error) root.SAT.error('farCue.update', e); } } treeTap.update(dt); ambient.update(dt); if (missionAnimals) { try { missionAnimals.update(dt); } catch (e) { missionAnimals = null; if (root.SAT && root.SAT.error) root.SAT.error('missionSpawn.update', e); } } if (missionCarry) { try { missionCarry.update(dt, rig.getPlayer()); } catch (e) { missionCarry = null; if (root.SAT && root.SAT.error) root.SAT.error('missionCarry.update', e); } } if (missionHatch) { try { missionHatch.update(dt); } catch (e) { missionHatch = null; if (root.SAT && root.SAT.error) root.SAT.error('missionHatch.update', e); } } if (missionLog) { try { missionLog.update(dt); } catch (e) { missionLog = null; if (root.SAT && root.SAT.error) root.SAT.error('missionLog.update', e); } } if (missionBananas) { try { missionBananas.update(dt); } catch (e) { missionBananas = null; if (root.SAT && root.SAT.error) root.SAT.error('missionBananas.update', e); } } if (missionGather) { try { missionGather.update(dt); } catch (e) { missionGather = null; if (root.SAT && root.SAT.error) root.SAT.error('missionGather.update', e); } } if (missionFriends) { try { missionFriends.update(dt); } catch (e) { missionFriends = null; if (root.SAT && root.SAT.error) root.SAT.error('missionFriends.update', e); } } if (missionParty) { try { missionParty.update(dt); } catch (e) { missionParty = null; if (root.SAT && root.SAT.error) root.SAT.error('missionParty.update', e); } } if (missionDoctor) { try { missionDoctor.update(dt, rig.getPlayer()); } catch (e) { missionDoctor = null; if (root.SAT && root.SAT.error) root.SAT.error('missionDoctor.update', e); } } if (missionNest) { try { missionNest.update(dt); } catch (e) { missionNest = null; if (root.SAT && root.SAT.error) root.SAT.error('missionNest.update', e); } } if (missionPantry) { try { missionPantry.update(dt); } catch (e) { missionPantry = null; if (root.SAT && root.SAT.error) root.SAT.error('missionPantry.update', e); } } if (missionHome) { try { missionHome.update(dt); } catch (e) { missionHome = null; if (root.SAT && root.SAT.error) root.SAT.error('missionHome.update', e); } } if (missionRace) { try { missionRace.update(dt); } catch (e) { missionRace = null; if (root.SAT && root.SAT.error) root.SAT.error('missionRace.update', e); } } if (missionLetter) { try { missionLetter.update(dt); } catch (e) { missionLetter = null; if (root.SAT && root.SAT.error) root.SAT.error('missionLetter.update', e); } } if (missionTrail) { try { missionTrail.update(dt); } catch (e) { missionTrail = null; if (root.SAT && root.SAT.error) root.SAT.error('missionTrail.update', e); } } if (friend) { try { friend.update(dt); } catch (e) { friend = null; if (root.SAT && root.SAT.error) root.SAT.error('friend.update', e); } } if (friendTwin) { try { friendTwin.update(); } catch (e) { friendTwin = null; if (root.SAT && root.SAT.error) root.SAT.error('friendTwin.update', e); } } if (treetop) treetop.update(dt); fx.update(dt); careFx.update(dt); if (partHintFx) { try { partHintFx.update(dt); } catch (e) { partHintFx = null; if (root.SAT && root.SAT.error) root.SAT.error('partHintFx.update', e); } } if (stuckFx) { try { stuckFx.update(dt); } catch (e) { stuckFx = null; if (root.SAT && root.SAT.error) root.SAT.error('stuckFx.update', e); } }if (shineFx) { try { shineFx.update(dt); } catch (e) { shineFx = null; if (root.SAT && root.SAT.error) root.SAT.error('shineFx.update', e); } } if (shineSparkles) { try { shineSparkles.update(dt); } catch (e) { shineSparkles = null; if (root.SAT && root.SAT.error) root.SAT.error('shineSparkles.update', e); } } if (biomeGlow) biomeGlow.update(dt); if (daynightView) { try { daynightView.update(dt); } catch (e) { daynightView = null; if (root.SAT && root.SAT.error) root.SAT.error('daynight.update', e); } } if (sunShadow) sunShadow.update(); if (decor.userData.update) { try { decor.userData.update(dt); } catch (e) { decor.userData.update = null; if (root.SAT && root.SAT.error) root.SAT.error('decor.update', e); } } if (world.userData.update) world.userData.update(dt); if (ropeBridge) { try { ropeBridge.update(dt, rig.getPlayer()); } catch (e) { ropeBridge = null; if (root.SAT && root.SAT.error) root.SAT.error('ropeBridge.update', e); } } if (waterfall) { try { waterfall.update(dt); } catch (e) { waterfall = null; if (root.SAT && root.SAT.error) root.SAT.error('waterfall.update', e); } } if (jungleFall) { try { jungleFall.update(dt); } catch (e) { jungleFall = null; if (root.SAT && root.SAT.error) root.SAT.error('jungleWaterfall.update', e); } } if (grotto) { try { grotto.update(dt, rig.getPlayer()); } catch (e) { grotto = null; if (root.SAT && root.SAT.error) root.SAT.error('grotto.update', e); } } if (undergrowth) undergrowth.update(dt); if (clearings) clearings.update(dt);if (groundCover) { try { groundCover.update(dt); } catch (e) { groundCover = null; if (root.SAT && root.SAT.error) root.SAT.error('groundCover.update', e); } } if (taskRing) { try { taskRing.update(dt, stageApi.getTask ? stageApi.getTask() : null); } catch (e) { taskRing = null; if (root.SAT && root.SAT.error) root.SAT.error('taskRing.update', e); } } if (needIcons) { try { needIcons.update(dt, stageApi.getNeeds ? stageApi.getNeeds() : null); } catch (e) { needIcons = null; if (root.SAT && root.SAT.error) root.SAT.error('needIcons.update', e); } } if (needHelpBubble) { try { needHelpBubble.update(dt, rig.getPlayer(), stageApi.getNeeds ? stageApi.getNeeds() : null); } catch (e) { needHelpBubble = null; if (root.SAT && root.SAT.error) root.SAT.error('needHelpBubble.update', e); } } if (nameLabels) { try { nameLabels.update(dt, rig.getPlayer()); } catch (e) { nameLabels = null; if (root.SAT && root.SAT.error) root.SAT.error('nameLabels.update', e); } } if (sleepFx) { try { sleepFx.update(dt); } catch (e) { sleepFx = null; if (root.SAT && root.SAT.error) root.SAT.error('sleepFx.update', e); } } if (skyView && skyView.active()) { try { skyView.render(); } catch (e) { skyView = null; if (root.SAT && root.SAT.error) root.SAT.error('skyView.render', e); renderer.render(scene, camera); } } else renderer.render(scene, camera); },
+      render: function (dt) { if (station && station.userData.board) station.userData.board.update(); if (station && station.userData.badgesBoard) station.userData.badgesBoard.update(); if (station && station.userData.photoBoard) station.userData.photoBoard.update(photoBoardActive()); if (station && station.userData.fotosPoster) station.userData.fotosPoster.update(rig.getPlayer()); if (station && station.userData.vistosPoster) station.userData.vistosPoster.update(rig.getPlayer()); if (station && station.userData.amigosBoard) station.userData.amigosBoard.update(); if (station && station.userData.grownupPoster) station.userData.grownupPoster.update(); rig.update(dt); if (station && station.userData.wallFade) { try { station.userData.wallFade.update(dt, rig.getPlayer(), camera); } catch (e) { station.userData.wallFade = null; if (root.SAT && root.SAT.error) root.SAT.error('wallFade.update', e); } } if (wadeRipple) wadeRipple.update(dt); avatar.update(dt, rig.getPlayer()); cullScientist(); if (scientist) scientist.update(dt, rig.getPlayer()); if (handItem) handItem.update(); if (pickups) pickups.update(dt); picking.update(dt); if (careAvoid) { try { careAvoid.update(); } catch (e) { careAvoid = null; if (root.SAT && root.SAT.error) root.SAT.error('careAvoid.update', e); } } if (spaceUse) spaceUse.update(); if (props.frontGhost) { try { props.frontGhost(rig.getPlayer()); } catch (e) { props.frontGhost = null; if (root.SAT && root.SAT.error) root.SAT.error('props.frontGhost', e); } } if (outline) outline.update(dt); if (autoRing) autoRing.update(dt); if (reachCue) reachCue.update(dt); if (clickFx) clickFx.update(dt); if (farCue) { try { farCue.update(dt); } catch (e) { farCue = null; if (root.SAT && root.SAT.error) root.SAT.error('farCue.update', e); } } treeTap.update(dt); ambient.update(dt); if (missionAnimals) { try { missionAnimals.update(dt); } catch (e) { missionAnimals = null; if (root.SAT && root.SAT.error) root.SAT.error('missionSpawn.update', e); } } if (missionCarry) { try { missionCarry.update(dt, rig.getPlayer()); } catch (e) { missionCarry = null; if (root.SAT && root.SAT.error) root.SAT.error('missionCarry.update', e); } } if (missionHatch) { try { missionHatch.update(dt); } catch (e) { missionHatch = null; if (root.SAT && root.SAT.error) root.SAT.error('missionHatch.update', e); } } if (missionLog) { try { missionLog.update(dt); } catch (e) { missionLog = null; if (root.SAT && root.SAT.error) root.SAT.error('missionLog.update', e); } } if (missionBananas) { try { missionBananas.update(dt); } catch (e) { missionBananas = null; if (root.SAT && root.SAT.error) root.SAT.error('missionBananas.update', e); } } if (missionGather) { try { missionGather.update(dt); } catch (e) { missionGather = null; if (root.SAT && root.SAT.error) root.SAT.error('missionGather.update', e); } } if (missionFriends) { try { missionFriends.update(dt); } catch (e) { missionFriends = null; if (root.SAT && root.SAT.error) root.SAT.error('missionFriends.update', e); } } if (missionParty) { try { missionParty.update(dt); } catch (e) { missionParty = null; if (root.SAT && root.SAT.error) root.SAT.error('missionParty.update', e); } } if (missionDoctor) { try { missionDoctor.update(dt, rig.getPlayer()); } catch (e) { missionDoctor = null; if (root.SAT && root.SAT.error) root.SAT.error('missionDoctor.update', e); } } if (missionNest) { try { missionNest.update(dt); } catch (e) { missionNest = null; if (root.SAT && root.SAT.error) root.SAT.error('missionNest.update', e); } } if (missionPantry) { try { missionPantry.update(dt); } catch (e) { missionPantry = null; if (root.SAT && root.SAT.error) root.SAT.error('missionPantry.update', e); } } if (missionHome) { try { missionHome.update(dt); } catch (e) { missionHome = null; if (root.SAT && root.SAT.error) root.SAT.error('missionHome.update', e); } } if (missionRace) { try { missionRace.update(dt); } catch (e) { missionRace = null; if (root.SAT && root.SAT.error) root.SAT.error('missionRace.update', e); } } if (missionLetter) { try { missionLetter.update(dt); } catch (e) { missionLetter = null; if (root.SAT && root.SAT.error) root.SAT.error('missionLetter.update', e); } } if (missionTrail) { try { missionTrail.update(dt); } catch (e) { missionTrail = null; if (root.SAT && root.SAT.error) root.SAT.error('missionTrail.update', e); } } if (friend) { try { friend.update(dt); } catch (e) { friend = null; if (root.SAT && root.SAT.error) root.SAT.error('friend.update', e); } } if (friendTwin) { try { friendTwin.update(); } catch (e) { friendTwin = null; if (root.SAT && root.SAT.error) root.SAT.error('friendTwin.update', e); } } if (treetop) treetop.update(dt); fx.update(dt); careFx.update(dt); if (partHintFx) { try { partHintFx.update(dt); } catch (e) { partHintFx = null; if (root.SAT && root.SAT.error) root.SAT.error('partHintFx.update', e); } } if (stuckFx) { try { stuckFx.update(dt); } catch (e) { stuckFx = null; if (root.SAT && root.SAT.error) root.SAT.error('stuckFx.update', e); } }if (shineFx) { try { shineFx.update(dt); } catch (e) { shineFx = null; if (root.SAT && root.SAT.error) root.SAT.error('shineFx.update', e); } } if (shineSparkles) { try { shineSparkles.update(dt); } catch (e) { shineSparkles = null; if (root.SAT && root.SAT.error) root.SAT.error('shineSparkles.update', e); } } if (biomeGlow) biomeGlow.update(dt); if (daynightView) { try { daynightView.update(dt); } catch (e) { daynightView = null; if (root.SAT && root.SAT.error) root.SAT.error('daynight.update', e); } } if (sunShadow) sunShadow.update(); if (decor.userData.update) { try { decor.userData.update(dt); } catch (e) { decor.userData.update = null; if (root.SAT && root.SAT.error) root.SAT.error('decor.update', e); } } if (world.userData.update) world.userData.update(dt); if (ropeBridge) { try { ropeBridge.update(dt, rig.getPlayer()); } catch (e) { ropeBridge = null; if (root.SAT && root.SAT.error) root.SAT.error('ropeBridge.update', e); } } if (waterfall) { try { waterfall.update(dt); } catch (e) { waterfall = null; if (root.SAT && root.SAT.error) root.SAT.error('waterfall.update', e); } } if (jungleFall) { try { jungleFall.update(dt); } catch (e) { jungleFall = null; if (root.SAT && root.SAT.error) root.SAT.error('jungleWaterfall.update', e); } } if (grotto) { try { grotto.update(dt, rig.getPlayer()); } catch (e) { grotto = null; if (root.SAT && root.SAT.error) root.SAT.error('grotto.update', e); } } if (undergrowth) undergrowth.update(dt); if (clearings) clearings.update(dt);if (groundCover) { try { groundCover.update(dt); } catch (e) { groundCover = null; if (root.SAT && root.SAT.error) root.SAT.error('groundCover.update', e); } } if (taskRing) { try { taskRing.update(dt, stageApi.getTask ? stageApi.getTask() : null); } catch (e) { taskRing = null; if (root.SAT && root.SAT.error) root.SAT.error('taskRing.update', e); } } if (needIcons) { try { needIcons.update(dt, stageApi.getNeeds ? stageApi.getNeeds() : null); } catch (e) { needIcons = null; if (root.SAT && root.SAT.error) root.SAT.error('needIcons.update', e); } } if (needHelpBubble) { try { needHelpBubble.update(dt, rig.getPlayer(), stageApi.getNeeds ? stageApi.getNeeds() : null); } catch (e) { needHelpBubble = null; if (root.SAT && root.SAT.error) root.SAT.error('needHelpBubble.update', e); } } if (nameLabels) { try { nameLabels.update(dt, rig.getPlayer()); } catch (e) { nameLabels = null; if (root.SAT && root.SAT.error) root.SAT.error('nameLabels.update', e); } } if (sleepFx) { try { sleepFx.update(dt); } catch (e) { sleepFx = null; if (root.SAT && root.SAT.error) root.SAT.error('sleepFx.update', e); } } if (skyView && skyView.active()) { try { skyView.render(); } catch (e) { skyView = null; if (root.SAT && root.SAT.error) root.SAT.error('skyView.render', e); renderer.render(scene, camera); } } else renderer.render(scene, camera); },
     };
     return stageApi;
   };

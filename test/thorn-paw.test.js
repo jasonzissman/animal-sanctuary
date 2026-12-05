@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { loadGame } from './helpers/vm.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
-  'game/data/vocab.js', 'game/data/foods.js', 'game/data/clues.js', 'game/clues.js', 'game/save.js', 'game/audio.js', 'game/picking.js',
+  'game/data/vocab.js', 'game/data/foods.js', 'game/data/props.js', 'game/data/clues.js', 'game/clues.js', 'game/save.js', 'game/audio.js', 'game/picking.js',
   'game/data/items.js', 'game/inventory.js', 'game/hotbar.js', 'game/tool-hint.js', 'game/data/actions.js', 'game/data/care.js', 'game/care.js', 'game/ui/care-flow.js',
   'game/map.js', 'game/animal-plan.js', 'game/wander.js', 'game/gait.js', 'game/render/instances.js', 'game/render/ambient.js'];
 
@@ -98,10 +98,55 @@ test('flow: with pinzas, after 2 tugs the cue is freed, the phrase plays and no 
   assert.ok(calls.some((c) => c[0] === 'toast' && /Ya camina bien/.test(c[1])));
 });
 
+test('AS-0700: starting a thorn task puts las pinzas in hand; a paw tap with them counts as a tug', () => {
+  const { SA, flow, care, walkers } = setup();
+  const id = walkers[0].id;
+  assert.equal(SA.inventory.equipped(), null, 'the hand is selected by default');
+  assert.equal(SA.inventory.count('pinzas'), 1);
+  assert.equal(flow.offer(id), true);
+  assert.equal(SA.inventory.equipped(), 'pinzas', 'selected for the child');
+  assert.equal(SA.hotbar.slots().find((s) => s.id === 'pinzas').equipped, true, 'the hotbar shows the same selection the picking uses');
+  assert.equal(SA.hotbar.slots().find((s) => s.id === 'mano').equipped, false);
+  // what SA.picking sends: the equipped item
+  const res = flow.onPick({ animalId: id, part: 'patas', item: SA.inventory.equipped() });
+  assert.equal(res.status, 'scrub');
+  assert.equal(care.current().remaining, 1);
+});
+
+test('AS-0700: a camera in hand is swapped for las pinzas, but a habitat prop being placed is left alone', () => {
+  const { SA, flow, walkers } = setup();
+  const id = walkers[0].id;
+  SA.inventory.equip('camara');
+  assert.equal(flow.offer(id), true);
+  assert.equal(SA.inventory.equipped(), 'pinzas');
+  flow.cancel();
+  SA.inventory.equip('arbol');
+  assert.equal(flow.offer(id), true);
+  assert.equal(SA.hotbar.armedProp(), 'arbol', 'placing a tree is not interrupted');
+});
+
+test('AS-0700: the first empty-hand tap on the thorny paw picks las pinzas up and counts; other parts do not', () => {
+  const { SA, flow, care, calls, walkers } = setup();
+  const id = walkers[0].id;
+  assert.equal(flow.offer(id), true);
+  SA.inventory.unequip();           // the child went back to ✋
+  const miss = flow.onPick({ animalId: id, part: 'cola' });
+  assert.equal(miss.status, 'wrong');
+  assert.equal(SA.inventory.equipped(), null, 'a wrong part picks nothing up');
+  assert.equal(flow.onPick({ animalId: id, part: 'patas' }).status, 'scrub');
+  assert.equal(SA.inventory.equipped(), 'pinzas');
+  assert.equal(care.current().remaining, 1, 'that tap counted as a tug');
+  assert.ok(!calls.some((c) => c[0] === 'toast' && /Usa las pinzas/.test(c[1])), 'no hint: it just worked');
+  assert.equal(flow.onPick({ animalId: id, part: 'patas' }).status, 'done');
+});
+
 test('flow: empty hands on the thorny paw show "Usa las pinzas" with the icon, light the pinzas slot, and never remove the thorn', () => {
   const { SA, flow, care, calls, walkers } = setup();
   const id = walkers[0].id;
   assert.equal(flow.offer(id), true);
+  // the hint is for a child who does not own las pinzas (AS-0700: with them, the tap picks them up instead)
+  SA.inventory.remove('pinzas', 1);
+  SA.inventory.unequip();
   for (let i = 0; i < 3; i++) {
     const r = flow.onPick({ animalId: id, part: 'patas' });
     assert.deepEqual([r.status, r.reason], ['wrong', 'tool']);
@@ -112,9 +157,11 @@ test('flow: empty hands on the thorny paw show "Usa las pinzas" with the icon, l
   assert.deepEqual(toasts, Array(3).fill(SA.data.get('items', 'pinzas').icon + ' Usa las pinzas'));
   assert.ok(calls.some((c) => c[0] === 'react' && c[2] === 'wobble'), 'a gentle wobble, no penalty');
   assert.ok(calls.some((c) => c[0] === 'say' && c[1] === 'item:pinzas'));
+  assert.equal(SA.toolHint.current().item, 'pinzas', 'the hint is live (no slot to light: they are not in the bag)');
+  assert.equal(SA.toolHint.current({ now: () => Date.now() + SA.toolHint.SHOW_MS + 1 }).item, null, 'the hint fades');
+  SA.inventory.add('pinzas', 1);
   const slot = SA.hotbar.slots().find((s) => s.id === 'pinzas').slot;
-  assert.equal(SA.toolHint.current().highlightSlot, slot, 'the pinzas slot is lit');
-  assert.equal(SA.toolHint.current({ now: () => Date.now() + SA.toolHint.SHOW_MS + 1 }).highlightSlot, null, 'the hint fades');
+  assert.equal(SA.toolHint.current().highlightSlot, slot, 'once owned, the pinzas slot is lit');
   SA.inventory.equip('pinzas');
   assert.equal(SA.toolHint.current().highlightSlot, null, 'picking the pinzas up ends it');
   // a wrong tool (not empty hands) keeps the old funny names, and a wrong part with empty hands is not a tool hint
@@ -131,7 +178,9 @@ test('AS-0251: a wrong tool pulses the needed tool slot for ~2 s, purely visual,
   assert.equal(flow.offer(id), true);
   const wrong = SA.data.all('items').find((i) => i.id !== 'pinzas' && i.kind === 'tool');
   assert.ok(wrong, 'a different tool exists');
-  const r = flow.onPick({ animalId: id, part: 'patas', item: wrong.id });
+  SA.inventory.equip(wrong.id);      // the child swapped las pinzas for another tool (AS-0700: offer() had picked las pinzas up)
+  assert.equal(SA.inventory.equipped(), wrong.id);
+  const r =flow.onPick({ animalId: id, part: 'patas', item: wrong.id });
   assert.deepEqual([r.status, r.reason], ['wrong', 'tool']);
   assert.ok(care.active(), 'no penalty: the task continues');
   const slot = SA.hotbar.slots().find((s) => s.id === 'pinzas').slot;

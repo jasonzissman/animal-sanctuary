@@ -185,6 +185,7 @@ globalThis.SA_MANIFEST = {
     'game/photo-hint.js',
     'game/tool-hint.js',
     'game/part-hint.js',
+    'game/thorn-paw.js',
     'game/data/stuck-nudge.js',
     'game/stuck-nudge.js',
     'game/data/actions.js',

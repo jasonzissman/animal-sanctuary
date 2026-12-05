@@ -1253,6 +1253,7 @@
   add('phrase', 'ayuda-sed', 'Tiene sed', 'It is thirsty');
   add('phrase', 'ayuda-agua', 'Dale agua', 'Give it water');
   add('phrase', 'ayuda-espina', 'Tiene una espina', 'It has a thorn');
+  add('phrase', 'estapata', '¡Esta pata!', 'This paw!');   // AS-0701: a tap on another paw during the thorn task points at the thorny one (SA.thornPaw)
   add('phrase', 'ayuda-pinzas', 'Usa las pinzas', 'Use the tweezers');
   add('phrase', 'ayuda-hoja', 'Tiene una hoja', 'It has a leaf');
   add('phrase', 'ayuda-quitahoja', 'Quita la hoja', 'Take the leaf off');
@@ -14985,6 +14986,7 @@
     var out = { animalId: pick.animalId };
     if (typeof pick.part === 'string' && pick.part) out.part = pick.part;   // a whole-animal pick (no task) carries no part
     if (typeof pick.item === 'string' && pick.item) out.item = pick.item;   // the equipped item used on the part (Space / click / tap)
+    if (typeof pick.index === 'number' && out.part) { out.index = pick.index; if (pick.side) out.side = pick.side; }   // AS-0701: which mesh of the part (SA.thornPaw tells the paws apart)
     if (pick.shutter === true) { out.shutter = true; out.recorded = pick.recorded === true; }   // a shutter shot (AS-0416): sound, flash and album are done
     listeners.slice().forEach(function (cb) {
       try { cb(out); } catch (e) { if (root.SAT && root.SAT.error) root.SAT.error(e); }
@@ -15754,7 +15756,7 @@
       if (label && SA.picking.labelVisible(hit, chipCtx(hit))) { chipHit = hit; showChip(label); }
       SA.picking.speakPart(hit.part);
       var item = SA.inventory && SA.inventory.equipped ? SA.inventory.equipped() : null;
-      SA.picking.emit({ animalId: hit.animalId, part: hit.part, item: item || undefined });
+      SA.picking.emit({ animalId: hit.animalId, part: hit.part, index: hit.index, side: hit.side || undefined, item: item || undefined });
     }
 
     // Rubbing a care target: one rub per RUB_PX of travel over the part (quiet: no chip or part reaction).
@@ -15769,7 +15771,7 @@
         if (hit.mesh) setGlow(hit.mesh, 1);
         if (hit.instanceId) SA.render.instances.tapped(hit.animalId, hit.instanceId);
         var held = SA.inventory && SA.inventory.equipped ? SA.inventory.equipped() : null;
-        SA.picking.emit({ animalId: hit.animalId, part: hit.part, item: held || undefined });   // rubbing counts with the tool in hand
+        SA.picking.emit({ animalId: hit.animalId, part: hit.part, index: hit.index, side: hit.side || undefined, item: held || undefined });   // rubbing counts with the tool in hand
       }
     }
 
@@ -21035,6 +21037,67 @@
   }
 
   SA.partHint = { HINT_MS: HINT_MS, PULSE_HZ: PULSE_HZ, decide: decide, trigger: trigger, current: current, clear: function () { hint = null; } };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* SA.thornPaw: which paw of the animal has the thorn (AS-0701). Pure (no THREE, no DOM; unit-tested in node:vm). Load after game/animal-plan.js.
+ * The thorn sits on ONE leg: the first `patas` piece of the animal's plan (game/render/care-fx.js puts the thorn bits on that mesh).
+ * Its foot and any other pieces tagged `patas` that belong to that leg are the same paw, so a tap on the leg OR its foot counts.
+ *
+ *   SA.thornPaw.thorny(animalId) -> { index, side } | null     the thorny leg's part-mesh userData (null: the animal has no patas)
+ *   SA.thornPaw.paw(animalId, hit) -> 'thorny' | 'other' | 'unknown'
+ *        hit = { part, index, side } as the renderer sends it. 'unknown' = not a patas piece, or no index (a caller that cannot tell paws apart).
+ *   SA.thornPaw.owns(animalId, hit) -> bool   true unless the tap is clearly on ANOTHER paw (so 'unknown' still counts: never punish)
+ *   SA.thornPaw.nudge() -> { key, text, icon }   the gentle "this one" cue: a short Spanish phrase (vocab key, clipless until the next Piper render)
+ *   SA.thornPaw.GROW        pick volumes of the thorny paw are enlarged by this factor while the task runs (care-fx.js)
+ */
+(function (root) {
+  'use strict';
+  var SA = root.SA;
+  var GROW = 1.5;
+  var NUDGE = { key: 'phrase:estapata', icon: '👆' };
+
+  // The paw each `patas` piece belongs to: a leg is its own paw; an extra piece (foot, knee) belongs to the nearest leg (same side first).
+  function pieces(animalId) {
+    var animal = SA.data.get('animals', animalId);
+    if (!animal || !SA.animalPlan) return [];
+    var specs = SA.animalPlan.plan(animal).filter(function (s) { return s.part === 'patas'; });
+    var legs = specs.filter(function (s) { return !s.extra; });
+    return specs.map(function (s) {
+      var leg = s;
+      if (s.extra) {
+        var best = Infinity;
+        legs.forEach(function (l) {
+          var d = Math.hypot(l.position[0] - s.position[0], l.position[2] - s.position[2]) + (l.side === s.side ? 0 : 10);
+          if (d < best) { best = d; leg = l; }
+        });
+      }
+      return { index: s.index, side: s.side, leg: leg.index };
+    });
+  }
+
+  function thorny(animalId) {
+    var p = pieces(animalId)[0];
+    return p ? { index: p.index, side: p.side } : null;
+  }
+
+  function paw(animalId, hit) {
+    if (!hit || hit.part !== 'patas' || typeof hit.index !== 'number') return 'unknown';
+    var all = pieces(animalId);
+    if (!all.length) return 'unknown';
+    var mine = all.filter(function (p) { return p.index === hit.index; })[0];
+    if (!mine) return 'unknown';
+    return mine.leg === all[0].leg ? 'thorny' : 'other';
+  }
+
+  function owns(animalId, hit) { return paw(animalId, hit) !== 'other'; }
+
+  function nudge() {
+    var v = SA.vocab && SA.vocab.get(NUDGE.key);
+    return { key: NUDGE.key, text: v ? v.es : '¡Esta pata!', icon: NUDGE.icon };
+  }
+
+  SA.thornPaw = { GROW: GROW, thorny: thorny, paw: paw, owns: owns, nudge: nudge };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>
@@ -26500,6 +26563,8 @@
  *   fx.show(task)        spots (red scrape, brush tangles, leaf, thorn by the task) on every instance of task.part
  *   fx.scrub(spotsLeft)  keeps only the first `spotsLeft` spots; each removed spot bursts into sparkles
  *                        -> number removed; the spots that stay loosen (leaf tilts, thorn slides out) (AS-0542)
+ *   fx.point()           AS-0701: the thorn bits bob for ~1 s ("this one", after a tap on a paw without the thorn). A thorn task also
+ *                        enlarges the thorny paw's pick volumes (SA.thornPaw.GROW) until hide()/the next show()
  *   fx.sparkle()         a sparkle burst on the task's part (a pet takes no bit off)
  *   fx.hide()            removes any leftover spots
  *   fx.free(animalId, cue)  a cue task finished: clears the animal's cue (ambient.setCue null); cue 'tangled' also starts the
@@ -26519,6 +26584,7 @@
 
   var SPARK = [0xffffff, 0xfff2a8, 0x9fdcff];
   var LIFE = 0.8;
+  var POINT_S = 1;      // AS-0701: seconds the thorny paw's thorn bobs after a tap on another paw
 
   SA.render.createCareFx = function (THREE, opts) {
     var animals = opts.animals, ambient = opts.ambient || null, held = null;
@@ -26531,7 +26597,31 @@
     var seed = 1;
     function rand() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
 
+    // AS-0701: while a thorn task runs, the thorny paw's invisible pick volumes (leg + foot) are enlarged so a tap on or near it counts.
+    // The base size picking re-fits from (userData.basePick) is grown too, and put back by clear().
+    var grown = [], pointT = 0;
+    function growPaw(g, animalId) {
+      var vols = (g.userData && g.userData.pickVolumes) || [], grow = SA.thornPaw ? SA.thornPaw.GROW : 1;
+      vols.forEach(function (v) {
+        var u = v.userData;
+        if (!SA.thornPaw || u.part !== 'patas' || SA.thornPaw.paw(animalId, u) !== 'thorny') return;
+        var base = u.basePick || [v.scale.x, v.scale.y, v.scale.z];
+        grown.push({ v: v, base: base.slice(), had: !!u.basePick });
+        u.basePick = base.map(function (n) { return n * grow; });
+        v.scale.set(u.basePick[0], u.basePick[1], u.basePick[2]);
+      });
+    }
+    function ungrowPaws() {
+      grown.forEach(function (e) {
+        if (e.had) e.v.userData.basePick = e.base; else delete e.v.userData.basePick;
+        e.v.scale.set(e.base[0], e.base[1], e.base[2]);
+      });
+      grown = [];
+    }
+
     function clear() {
+      ungrowPaws();
+      pointT = 0;
       spots.forEach(function (s) { if (s.parent) s.parent.remove(s); });
       spots = [];
       lastSpot = null;
@@ -26573,6 +26663,7 @@
         group.add(spot);
         spots.push(spot);
       }
+      if (cue === 'limp') growPaw(group, task.animalId);
       if (ambient) { if (held) ambient.release(held); held = group.name; ambient.hold(held); }
       return true;
     }
@@ -26634,7 +26725,16 @@
       if (ambient && held) { uncue(held); ambient.release(held); held = null; }
     }
 
+    // AS-0701: "this one": the thorn bits on the thorny paw bob up and down for ~1 s (thin: update() does the animating).
+    function point() { if (spots.length) pointT = POINT_S; }
+
     function update(dt) {
+      if (pointT > 0) {
+        pointT = Math.max(0, pointT - dt);
+        var lift = pointT > 0 ? Math.abs(Math.sin((POINT_S - pointT) * Math.PI * 4)) * 0.12 : 0;
+        spots.forEach(function (s) { if (s.userData.baseY === undefined) s.userData.baseY = s.position.y; s.position.y = s.userData.baseY + lift; });
+        if (!pointT) spots.forEach(function (s) { delete s.userData.baseY; });
+      }
       bits = bits.filter(function (b) {
         var d = b.userData;
         d.t += dt;
@@ -26646,7 +26746,7 @@
       });
     }
 
-    return { show: show, scrub: scrub, sparkle: sparkle, fly: fly, free: free, hide: hide, update: update, spotCount: function () { return spots.length; } };
+    return { show: show, scrub: scrub, sparkle: sparkle, point: point, fly: fly, free: free, hide: hide, update: update, spotCount: function () { return spots.length; } };
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -29674,6 +29774,8 @@
  *                                     the part rub-able); false when no task was started
  *                                     AS-0700: offer() puts the task's tool in hand when the child owns it (las pinzas for a thorn; not over a placed prop), and an
  *                                     empty-hand tap on the task's part equips it and counts that tap, so the hotbar selection always matches what the care logic uses.
+ *                                     AS-0701: in a thorn task (cue 'limp') only the thorny paw counts (SA.thornPaw: its leg or foot; a pick without an index counts);
+ *                                     a tap on another paw returns { status: 'nudge' }: wobble + "¡Esta pata!" + fx.point(), no tug, no miss, no penalty.
  *   flow.active()                   a task is in progress     flow.current() the task | null     flow.nudge() counts one stuck-nudge hint (SA.stuckFlow, AS-0513)
  *   flow.peek(animalId, kind?)        AS-0477: the upcoming task { text, kind, ... } without starting it (SA.care.peek); the task that then starts is that one.
  *                                     mission-flow's Replay in the gap between two help tasks speaks its text
@@ -29827,6 +29929,20 @@
       return true;
     }
 
+    // AS-0701: a tap on a paw WITHOUT the thorn. No tug, no miss counted (the task is untouched), no telemetry: a funny wobble, "¡Esta pata!"
+    // (spoken) and the thorny paw bobs (fx.point, optional). Returns { status: 'nudge' } so callers can tell it from a miss.
+    var lastNudgeSay = -1e9;
+    function nudgePaw(task) {
+      var n = SA.thornPaw.nudge();
+      sfx('boing');
+      react(task.animalId, 'wobble');
+      view.toast(n.icon + ' ' + n.text);
+      var t = clockNow();
+      if (t - lastNudgeSay >= REBRUSH_SAY_MS) { lastNudgeSay = t; say(n.key); }   // the spoken line at most every 3 s on rapid taps
+      if (fx && fx.point) { try { fx.point(); } catch (e) { /* the cue never breaks play */ } }
+      return { status: 'nudge', animalId: task.animalId, part: task.part };
+    }
+
     // AS-0251: after the funny wrong-tool reaction, the hotbar slot of the tool the task needs pulses for ~2 s (purely visual, no text).
     function pulseNeeded(task, res) {
       if (res.reason !== 'tool' || !SA.toolHint || !SA.toolHint.neededItem) return;
@@ -29854,10 +29970,15 @@
     function onPick(p) {
       var cur = care.current();
       if (cur && cur.kind === 'alimentar') return onFeedPick(cur, p);
+      // AS-0701: another paw of the same animal (any item, or empty hands): a gentle "this one", not a tug and not a miss. This runs BEFORE
+      // the AS-0700 auto-equip so an empty-hand tap on the wrong paw never picks up the tool or counts.
+      if (cur && !cur.done && cur.cue === 'limp' && p && p.animalId === cur.animalId && p.part === cur.part && SA.thornPaw && !SA.thornPaw.owns(cur.animalId, p)) {
+        return nudgePaw(cur);
+      }
       // AS-0700: empty hands on the right part of a tool task while the child owns the tool: pick it up and count this very tap
       // (a pre-reader never has to find the hotbar slot). Without the tool in the bag the gentle "Usa ..." hint below still shows.
       if (cur && !cur.done && p && p.animalId === cur.animalId && !p.item && p.part === cur.part && equipNeeded(cur)) {
-        p = { animalId: p.animalId, part: p.part, item: SA.toolHint.neededItem(cur) };
+        p = { animalId: p.animalId, part: p.part, side: p.side, index: p.index, item: SA.toolHint.neededItem(cur) };
       }
       var res = care.tap(p);
       if (res.status === 'scrub') {

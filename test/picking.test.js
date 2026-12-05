@@ -146,7 +146,7 @@ test('tapping the middle of the screen picks the part, glows it, reacts, shows t
   s.handlers.pointerdown(ev(400, 300));
   s.handlers.pointerup(ev(402, 301));
   assert.deepEqual(said, ['part:' + hit.part], 'tapping a part speaks its Spanish label');
-  assert.deepEqual(picks.map((p) => ({ ...p })), [{ animalId: hit.animalId, part: hit.part }]);
+  assert.deepEqual(picks.map((p) => ({ ...p })), [{ animalId: hit.animalId, part: hit.part, index: hit.index, ...(hit.side ? { side: hit.side } : {}) }]);   // AS-0701: the mesh index/side ride along
   assert.notEqual(hit.mesh.material, hit.mesh.userData.baseMaterial, 'glowing material swapped in');
   assert.ok(hit.mesh.material.emissiveIntensity > 0);
   const chip = s.ctx.document.body.children[0];
@@ -213,11 +213,11 @@ test('forgiving aim: the pointer a few pixels off the part still highlights it, 
   s.SA.picking.onPick((p) => picks.push(p));
   assert.equal(s.handlers.keydown, undefined, 'no Space key here: SA.spaceUse calls useTarget');
   assert.equal(s.picking.useTarget(), true);
-  assert.deepEqual({ ...picks[0] }, { animalId: part.animalId, part: part.part, item: 'pinzas' });
+  assert.deepEqual({ ...picks[0] }, { animalId: part.animalId, part: part.part, index: part.index, ...(part.side ? { side: part.side } : {}), item: 'pinzas' });
   assert.equal(picks.length, 1);
   s.SA.inventory = { equipped: () => null };
   assert.equal(s.picking.useTarget(), true, 'the touch use button path');
-  assert.deepEqual({ ...picks[1] }, { animalId: part.animalId, part: part.part }, 'empty hands: no item, just pet/inspect');
+  assert.deepEqual({ ...picks[1] }, { animalId: part.animalId, part: part.part, index: part.index, ...(part.side ? { side: part.side } : {}) }, 'empty hands: no item, just pet/inspect');
 });
 
 test('a tap that misses every pick volume still picks the nearest in-reach part within the touch radius', () => {

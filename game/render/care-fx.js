@@ -3,6 +3,8 @@
  *   fx.show(task)        spots (red scrape, brush tangles, leaf, thorn by the task) on every instance of task.part
  *   fx.scrub(spotsLeft)  keeps only the first `spotsLeft` spots; each removed spot bursts into sparkles
  *                        -> number removed; the spots that stay loosen (leaf tilts, thorn slides out) (AS-0542)
+ *   fx.point()           AS-0701: the thorn bits bob for ~1 s ("this one", after a tap on a paw without the thorn). A thorn task also
+ *                        enlarges the thorny paw's pick volumes (SA.thornPaw.GROW) until hide()/the next show()
  *   fx.sparkle()         a sparkle burst on the task's part (a pet takes no bit off)
  *   fx.hide()            removes any leftover spots
  *   fx.free(animalId, cue)  a cue task finished: clears the animal's cue (ambient.setCue null); cue 'tangled' also starts the
@@ -22,6 +24,7 @@
 
   var SPARK = [0xffffff, 0xfff2a8, 0x9fdcff];
   var LIFE = 0.8;
+  var POINT_S = 1;      // AS-0701: seconds the thorny paw's thorn bobs after a tap on another paw
 
   SA.render.createCareFx = function (THREE, opts) {
     var animals = opts.animals, ambient = opts.ambient || null, held = null;
@@ -34,7 +37,31 @@
     var seed = 1;
     function rand() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
 
+    // AS-0701: while a thorn task runs, the thorny paw's invisible pick volumes (leg + foot) are enlarged so a tap on or near it counts.
+    // The base size picking re-fits from (userData.basePick) is grown too, and put back by clear().
+    var grown = [], pointT = 0;
+    function growPaw(g, animalId) {
+      var vols = (g.userData && g.userData.pickVolumes) || [], grow = SA.thornPaw ? SA.thornPaw.GROW : 1;
+      vols.forEach(function (v) {
+        var u = v.userData;
+        if (!SA.thornPaw || u.part !== 'patas' || SA.thornPaw.paw(animalId, u) !== 'thorny') return;
+        var base = u.basePick || [v.scale.x, v.scale.y, v.scale.z];
+        grown.push({ v: v, base: base.slice(), had: !!u.basePick });
+        u.basePick = base.map(function (n) { return n * grow; });
+        v.scale.set(u.basePick[0], u.basePick[1], u.basePick[2]);
+      });
+    }
+    function ungrowPaws() {
+      grown.forEach(function (e) {
+        if (e.had) e.v.userData.basePick = e.base; else delete e.v.userData.basePick;
+        e.v.scale.set(e.base[0], e.base[1], e.base[2]);
+      });
+      grown = [];
+    }
+
     function clear() {
+      ungrowPaws();
+      pointT = 0;
       spots.forEach(function (s) { if (s.parent) s.parent.remove(s); });
       spots = [];
       lastSpot = null;
@@ -76,6 +103,7 @@
         group.add(spot);
         spots.push(spot);
       }
+      if (cue === 'limp') growPaw(group, task.animalId);
       if (ambient) { if (held) ambient.release(held); held = group.name; ambient.hold(held); }
       return true;
     }
@@ -137,7 +165,16 @@
       if (ambient && held) { uncue(held); ambient.release(held); held = null; }
     }
 
+    // AS-0701: "this one": the thorn bits on the thorny paw bob up and down for ~1 s (thin: update() does the animating).
+    function point() { if (spots.length) pointT = POINT_S; }
+
     function update(dt) {
+      if (pointT > 0) {
+        pointT = Math.max(0, pointT - dt);
+        var lift = pointT > 0 ? Math.abs(Math.sin((POINT_S - pointT) * Math.PI * 4)) * 0.12 : 0;
+        spots.forEach(function (s) { if (s.userData.baseY === undefined) s.userData.baseY = s.position.y; s.position.y = s.userData.baseY + lift; });
+        if (!pointT) spots.forEach(function (s) { delete s.userData.baseY; });
+      }
       bits = bits.filter(function (b) {
         var d = b.userData;
         d.t += dt;
@@ -149,6 +186,6 @@
       });
     }
 
-    return { show: show, scrub: scrub, sparkle: sparkle, fly: fly, free: free, hide: hide, update: update, spotCount: function () { return spots.length; } };
+    return { show: show, scrub: scrub, sparkle: sparkle, point: point, fly: fly, free: free, hide: hide, update: update, spotCount: function () { return spots.length; } };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

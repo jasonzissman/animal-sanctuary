@@ -14590,6 +14590,9 @@
  *   SA.solids.blocked(x, z, r, skip?) -> true when any entry overlaps; skip(entry) -> true ignores that entry
  *   SA.solids.depth(x, z, r, skip?)  -> deepest overlap (0 = clear): a body already inside may walk out when this shrinks
  *   SA.solids.setPlaced(records)     -> AS-0726: the player's solid placed props (kind 'prop', radius from data) join the grid; not in list() (see below)
+ *   SA.solids.add(entry)             -> AS-0728: join the world at runtime (same entry shapes; copied, not kept); returns a stable id, or null for an invalid
+ *                                       entry. Found by query/blocked/depth and listed in list(). Survives build() and setPlaced(); ids are never reused.
+ *   SA.solids.remove(id)             -> take an added entry out of list() and the grid; an unknown id is a harmless no-op (returns false)
  *   SA.solids.build(src?)           -> rebuild from the plans (src is for tests: { entries: [...] } replaces the world); returns the list
  *   SA.solids.overlaps(entry, x, z, r)  the exact test; SA.solids.CELL the grid cell size
  */
@@ -14602,6 +14605,7 @@
   var MIN_R = 0.12, TALL = 99;   // a plan's 4th number >= TALL means too tall to jump (stored with no h)
 
   var entries = [], placed = [], grid = null, stamps = null, stamp = 0, out = [], built = false;
+  var runtime = new Map(), nextRid = 1, slots = 0, freeSlots = [];   // AS-0728: entries added at runtime (rid -> entry); grid slots (e.id) in use / released
 
   function num(v) { return typeof v === 'number' && isFinite(v); }
   function circle(kind, x, z, r, h) {
@@ -14675,21 +14679,28 @@
 
   function cellKey(ix, iz) { return (ix + OFF) * STRIDE + (iz + OFF); }
 
+  /** Visit every grid cell key an entry's bounding box touches. */
+  function eachCell(e, fn) {
+    var x0, x1, z0, z1;
+    if (e.shape === 'circle') { x0 = e.x - e.r; x1 = e.x + e.r; z0 = e.z - e.r; z1 = e.z + e.r; } else { x0 = e.x0; x1 = e.x1; z0 = e.z0; z1 = e.z1; }
+    for (var ix = Math.floor(x0 / CELL); ix <= Math.floor(x1 / CELL); ix++) {
+      for (var iz = Math.floor(z0 / CELL); iz <= Math.floor(z1 / CELL); iz++) fn(cellKey(ix, iz));
+    }
+  }
+
   function index() {
     grid = new Map();
     var all = placed.length ? entries.concat(placed) : entries;
     stamps = new Int32Array(all.length);
+    slots = all.length;
+    freeSlots = [];
     all.forEach(function (e, i) {
       e.id = i;
-      var x0, x1, z0, z1;
-      if (e.shape === 'circle') { x0 = e.x - e.r; x1 = e.x + e.r; z0 = e.z - e.r; z1 = e.z + e.r; } else { x0 = e.x0; x1 = e.x1; z0 = e.z0; z1 = e.z1; }
-      for (var ix = Math.floor(x0 / CELL); ix <= Math.floor(x1 / CELL); ix++) {
-        for (var iz = Math.floor(z0 / CELL); iz <= Math.floor(z1 / CELL); iz++) {
-          var k = cellKey(ix, iz), cell = grid.get(k);
-          if (!cell) grid.set(k, (cell = []));
-          cell.push(e);
-        }
-      }
+      eachCell(e, function (k) {
+        var cell = grid.get(k);
+        if (!cell) grid.set(k, (cell = []));
+        cell.push(e);
+      });
     });
     stamp = 0;
   }
@@ -14698,6 +14709,7 @@
     entries = [];
     if (src && src.entries) src.entries.forEach(function (e) { entries.push(e.shape === 'box' ? { kind: e.kind, shape: 'box', x0: e.x0, x1: e.x1, z0: e.z0, z1: e.z1 } : (e.h > 0 ? { kind: e.kind, shape: 'circle', x: e.x, z: e.z, r: e.r, h: e.h } : { kind: e.kind, shape: 'circle', x: e.x, z: e.z, r: e.r })); });
     else gatherWorld();
+    runtime.forEach(function (e) { entries.push(e); });   // AS-0728: runtime scenery outlives a rebuild
     index();
     built = true;
     return entries;
@@ -14724,6 +14736,51 @@
     placed = next;
     if (built) index();
     return placed;
+  }
+
+  /** AS-0728: add one solid at runtime. Returns its id (also e.rid on the stored entry), or null when the entry is not a valid circle / box. */
+  function add(spec) {
+    if (!spec || typeof spec !== 'object') return null;
+    var e;
+    if (spec.shape === 'box') {
+      if (!(num(spec.x0) && num(spec.x1) && num(spec.z0) && num(spec.z1) && spec.x1 > spec.x0 && spec.z1 > spec.z0)) return null;
+      e = { kind: spec.kind, shape: 'box', x0: spec.x0, x1: spec.x1, z0: spec.z0, z1: spec.z1 };
+    } else if (spec.shape === 'circle') {
+      if (!(num(spec.x) && num(spec.z) && num(spec.r) && spec.r > 0)) return null;
+      e = { kind: spec.kind, shape: 'circle', x: spec.x, z: spec.z, r: spec.r };
+      if (num(spec.h) && spec.h > 0 && spec.h < TALL) e.h = spec.h;
+    } else return null;
+    ensure();
+    var rid = nextRid++;
+    e.rid = rid;
+    e.id = freeSlots.length ? freeSlots.pop() : slots++;
+    if (e.id >= stamps.length) { var bigger = new Int32Array(Math.max(16, stamps.length * 2, e.id + 1)); bigger.set(stamps); stamps = bigger; }
+    eachCell(e, function (k) {
+      var cell = grid.get(k);
+      if (!cell) grid.set(k, (cell = []));
+      cell.push(e);
+    });
+    entries.push(e);
+    runtime.set(rid, e);
+    return rid;
+  }
+
+  /** AS-0728: remove a solid added with add(). Unknown ids (never issued, already removed, a static entry's id) do nothing and return false. */
+  function remove(rid) {
+    var e = runtime.get(rid);
+    if (!e) return false;
+    runtime.delete(rid);
+    var at = entries.indexOf(e);
+    if (at >= 0) entries.splice(at, 1);
+    eachCell(e, function (k) {
+      var cell = grid.get(k);
+      if (!cell) return;
+      var i = cell.indexOf(e);
+      if (i >= 0) cell.splice(i, 1);
+      if (!cell.length) grid.delete(k);
+    });
+    freeSlots.push(e.id);
+    return true;
   }
 
   function query(x, z, r) {
@@ -14763,7 +14820,7 @@
     return worst;
   }
 
-  SA.solids = { CELL: CELL, build: build, list: list, setPlaced: setPlaced, query: query, blocked: blocked, depth: depth, overlaps: overlaps, penetration: penetration };
+  SA.solids = { CELL: CELL, build: build, list: list, add: add, remove: remove, setPlaced: setPlaced, query: query, blocked: blocked, depth: depth, overlaps: overlaps, penetration: penetration };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
   <script>

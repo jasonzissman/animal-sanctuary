@@ -98,3 +98,79 @@ test('wander: an animal standing inside a solid may walk out', () => {
   assert.ok(outside, 'it walked out of the rock');
   SA.solids.build();
 });
+
+test('AS-0728: add / remove keep the list and the grid in sync (runtime scenery)', () => {
+  SA.solids.build({ entries: [{ kind: 'tree', shape: 'circle', x: 50, z: 50, r: 1 }] });
+  const before = SA.solids.list().length;
+  assert.equal(SA.solids.blocked(0, 0, 0.5), false);
+  const a = SA.solids.add({ kind: 'prop', shape: 'circle', x: 0, z: 0, r: 1, h: 0.8 });
+  const b = SA.solids.add({ kind: 'log', shape: 'box', x0: 10, x1: 14, z0: 0, z1: 1 });
+  assert.ok(a != null && b != null && a !== b, 'distinct ids');
+  assert.equal(SA.solids.list().length, before + 2);
+  assert.equal(SA.solids.blocked(0.5, 0, 0.3), true, 'found by blocked');
+  assert.ok(SA.solids.depth(0, 0, 0.3) > 0, 'found by depth');
+  const hit = SA.solids.query(12, 0.5, 0.2);
+  assert.equal(hit.length, 1);
+  assert.equal(hit[0].kind, 'log');
+  assert.equal(SA.solids.query(0, 0, 0.2)[0].h, 0.8, 'height kept');
+  assert.equal(SA.solids.blocked(20, 20, 1), false);
+
+  assert.equal(SA.solids.remove(a), true);
+  assert.equal(SA.solids.blocked(0.5, 0, 0.3), false, 'gone from the grid');
+  assert.equal(SA.solids.list().length, before + 1);
+  assert.equal(SA.solids.blocked(12, 0.5, 0.2), true, 'the other one stays');
+  assert.equal(SA.solids.remove(a), false, 'removing twice is a no-op');
+  assert.equal(SA.solids.remove(99999), false);
+  assert.equal(SA.solids.remove(undefined), false);
+  assert.equal(SA.solids.remove(0), false, 'a static entry id is not removable');
+  assert.equal(SA.solids.list().length, before + 1);
+  assert.equal(SA.solids.remove(b), true);
+  assert.equal(SA.solids.list().length, before);
+
+  const c = SA.solids.add({ kind: 'prop', shape: 'circle', x: 0, z: 0, r: 1 });
+  assert.notEqual(c, a, 'ids are never reused');
+  assert.equal(SA.solids.remove(c), true);
+  SA.solids.build();
+});
+
+test('AS-0728: add rejects invalid entries and survives rebuilds / setPlaced; static solids are untouched', () => {
+  SA.solids.build();
+  const base = SA.solids.list().map((e) => JSON.stringify(e));
+  for (const bad of [null, undefined, 5, {}, { shape: 'circle', x: 0, z: 0, r: 0 }, { shape: 'circle', x: NaN, z: 0, r: 1 }, { shape: 'box', x0: 2, x1: 1, z0: 0, z1: 1 }, { shape: 'blob', x: 0, z: 0, r: 1 }]) {
+    assert.equal(SA.solids.add(bad), null);
+  }
+  assert.equal(SA.solids.list().length, base.length);
+  const spec = { kind: 'prop', shape: 'circle', x: 1234, z: 1234, r: 1 };
+  const id = SA.solids.add(spec);
+  assert.equal(spec.rid, undefined, 'the caller entry is not mutated');
+  SA.solids.setPlaced([]);
+  assert.equal(SA.solids.blocked(1234, 1234, 0.2), true, 'setPlaced keeps it');
+  SA.solids.build();
+  assert.equal(SA.solids.blocked(1234, 1234, 0.2), true, 'a rebuild keeps it');
+  assert.equal(SA.solids.remove(id), true);
+  assert.equal(SA.solids.blocked(1234, 1234, 0.2), false);
+  assert.deepEqual(SA.solids.list().map((e) => JSON.stringify(e)), base, 'static solids unchanged (same entries, ids and order)');
+});
+
+test('AS-0728: many adds and removes match a brute-force scan (slot reuse, stamp growth)', () => {
+  const rand = SA.map.rng(11);
+  SA.solids.build({ entries: [{ kind: 'tree', shape: 'circle', x: -30, z: -30, r: 2 }] });
+  const live = new Map();
+  for (let i = 0; i < 600; i++) {
+    if (live.size && rand() < 0.4) {
+      const id = [...live.keys()][Math.floor(rand() * live.size)];
+      assert.equal(SA.solids.remove(id), true);
+      live.delete(id);
+    } else {
+      const x = -40 + rand() * 80, z = -40 + rand() * 80;
+      const spec = rand() < 0.3 ? { kind: 'wall', shape: 'box', x0: x, x1: x + 1 + rand() * 6, z0: z, z1: z + 1 + rand() * 3 } : { kind: 'prop', shape: 'circle', x, z, r: 0.3 + rand() * 2 };
+      live.set(SA.solids.add(spec), spec);
+    }
+    const x = -45 + rand() * 90, z = -45 + rand() * 90, r = rand() * 3;
+    const got = SA.solids.query(x, z, r).length;
+    const want = SA.solids.list().filter((e) => SA.solids.overlaps(e, x, z, r)).length;
+    assert.equal(got, want, `step ${i}`);
+  }
+  assert.equal(SA.solids.list().length, 1 + live.size);
+  SA.solids.build();
+});

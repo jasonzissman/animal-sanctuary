@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/foods.js', 'game/data/items.js', 'game/map.js', 'game/save.js', 'game/perch.js',
   'game/inventory.js', 'game/data/pickups.js', 'game/pickups.js'];
 
-function fresh() { const SA = loadGame(FILES); SA.save.reset(); return SA; }
+function fresh() { const SA = loadShipped(FILES); SA.save.reset(); return SA; }
 
 // A few trees per biome (what scene.js derives from the decor).
 function trees(SA) {
@@ -52,7 +52,7 @@ test('layout fills each rule per biome: canopy fruit, ground finds, bank fish', 
   for (const rule of SA.data.all('pickups')) {
     for (const biome of rule.biomes) {
       const mine = spots.filter((s) => s.rule === rule.id && s.biome === biome);
-      assert.equal(mine.length, rule.count, rule.id + ' in ' + biome);
+      assert.equal(mine.length, SA.map.scaleCount(rule.count, biome), rule.id + ' in ' + biome);   // rule.count is per baseline strip; it grows with the strip's area
     }
   }
   for (const s of spots) {
@@ -169,7 +169,7 @@ const THREE = {
 
 test('render: pickups are drawn, collected on contact with sound + speech, hidden, then pop back', () => {
   const log = [], listeners = {};
-  const SA = loadGame([...FILES, 'game/data/hand-models.js', (sa) => {
+  const SA = loadShipped([...FILES, 'game/data/hand-models.js', (sa) => {
     sa.audio = { sfx: (n) => log.push('sfx:' + n), say: (k) => log.push('say:' + k) };
   }, 'game/render/hand-item.js', 'game/render/pickups.js'], {
     addEventListener: (type, fn) => { listeners[type] = fn; },

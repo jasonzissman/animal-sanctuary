@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 
 // AS-0162: spawn placement, herds and tree perches respect SA.spacing.GAP (real animal + biome data).
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
@@ -23,7 +23,7 @@ function herd(SA, per) {
 }
 
 test('initial placements over real data: every pair keeps a body gap of at least 1.5', () => {
-  const SA = loadGame(FILES);
+  const SA = loadShipped(FILES);
   const animals = SA.data.all('animals');
   const b = bodies(SA, animals, SA.animalPlan.placements(animals, { avoid: [[-8, 4]] }));
   assert.ok(b.length >= 11);
@@ -31,7 +31,7 @@ test('initial placements over real data: every pair keeps a body gap of at least
 });
 
 test('herds of several per species also spawn with at least 1.5 gap, in every biome', () => {
-  const SA = loadGame(FILES);
+  const SA = loadShipped(FILES);
   for (const per of [2, 3]) {
     const animals = herd(SA, per);
     const spots = SA.animalPlan.placements(animals, {});
@@ -45,7 +45,7 @@ test('herds of several per species also spawn with at least 1.5 gap, in every bi
 });
 
 test('enlarged pick volumes of different animals do not overlap at spawn (single and herds)', () => {
-  const SA = loadGame(FILES);
+  const SA = loadShipped(FILES);
   for (const animals of [SA.data.all('animals'), herd(SA, 3)]) {
     const b = bodies(SA, animals, SA.animalPlan.placements(animals, {}));
     for (const a of b) assert.ok(a.pick > 0, a.id + ' has pick volumes');
@@ -77,7 +77,7 @@ function worstClaims(SA, hs) {
 }
 
 test('perchers (mono + tucan, real data) never sit on or land on spots closer than 1.5 for 120 s', () => {
-  const SA = loadGame(FILES);
+  const SA = loadShipped(FILES);
   const [mono, tucan] = ['mono', 'tucan'].map((id) => SA.data.get('animals', id));
   const specs = [mono, tucan].map((a) => ({ r: SA.spacing.bodyRadius(a), home: { x: 10, z: 0 } }));
   for (const seed of [1, 2, 3, 100, 101]) {
@@ -92,7 +92,7 @@ test('perchers (mono + tucan, real data) never sit on or land on spots closer th
 });
 
 test('several perchers in the same big tree keep 1.5 apart, and one in a crowd waits instead of landing too close', () => {
-  const SA = loadGame(FILES);
+  const SA = loadShipped(FILES);
   const big = [{ x: 10, z: 0, y: 0, scale: 3, kind: 'jungle' }, { x: 14, z: 2, y: 0, scale: 3, kind: 'jungle' }];
   const specs = [0.3, 0.3, 0.3].map((r) => ({ r, home: { x: 10, z: 0 } }));
   let sameTree = false;
@@ -119,7 +119,7 @@ test('several perchers in the same big tree keep 1.5 apart, and one in a crowd w
 });
 
 test('ambient: real mono and tucan perch apart through a 120 s simulation', () => {
-  const SA = loadGame(FILES);
+  const SA = loadShipped(FILES);
   SA.picking = { onPick() {} };
   const grp = (id) => {
     const s = SA.animalPlan.placements(SA.data.all('animals'), {})[id];

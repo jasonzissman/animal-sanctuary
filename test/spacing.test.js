@@ -1,19 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
   'game/map.js', 'game/animal-plan.js', 'game/spacing.js', 'game/wander.js', 'game/gait.js', 'game/render/instances.js', 'game/render/ambient.js'];
 const MOVES = ['salta', 'nada', 'trepa', 'camina lento', 'corre', 'repta', 'vuela'];
 const SIZES = ['pequeño', 'mediano', 'grande'];
-const BIOME = 'desierto';   // all dry land (x 56..112), so the walkers are never squeezed by water
+const BIOME = 'desierto';   // all dry land, so the walkers are never squeezed by water
 const DT = 1 / 30;
 const EPS = 1e-6;
+const DX = (SA, off) => SA.map.biomeRange(BIOME).lo + off;   // x `off` metres inside the desierto strip (BOUNDS-relative)
 
 // n walkers in one biome sharing live positions + radii (as SA.render.createAmbient does); homes default to a spread grid.
 function crowd(SA, n, { homes, holdIds = [], radius = 3 } = {}) {
   const ws = [];
-  const spots = homes || Array.from({ length: n }, (_, i) => ({ x: 62 + (i % 5) * 6, z: -12 + Math.floor(i / 5) * 6 }));
+  const spots = homes || Array.from({ length: n }, (_, i) => ({ x: DX(SA, 6 + (i % 5) * 6), z: -12 + Math.floor(i / 5) * 6 }));
   spots.forEach((home, i) => {
     const r = SA.spacing.RADIUS[SIZES[i % 3]];
     const w = SA.wander.create({
@@ -29,7 +30,7 @@ function crowd(SA, n, { homes, holdIds = [], radius = 3 } = {}) {
 }
 
 test('SA.spacing: GAP is 1.5, radius comes from the size trait, gap is distance minus both radii', () => {
-  const SA = loadGame(FILES);
+  const SA = loadShipped(FILES);
   assert.equal(SA.spacing.GAP, 1.5);
   const r = (size) => SA.spacing.bodyRadius({ traits: { size } });
   assert.ok(r('pequeño') < r('mediano') && r('mediano') < r('grande'));
@@ -43,7 +44,7 @@ test('SA.spacing: GAP is 1.5, radius comes from the size trait, gap is distance 
 });
 
 test('15 ground animals wandering 120 s never have a body gap below 1.5 after the first second', () => {
-  const SA = loadGame(FILES);
+  const SA = loadShipped(FILES);
   const ws = crowd(SA, 15);
   const start = ws.bodies();
   let minGap = Infinity;
@@ -57,8 +58,8 @@ test('15 ground animals wandering 120 s never have a body gap below 1.5 after th
 });
 
 test('a tight pack that starts inside the gap is separated and then stays apart', () => {
-  const SA = loadGame(FILES);
-  const homes = Array.from({ length: 12 }, (_, i) => ({ x: 70 + (i % 4) * 2, z: 5 + Math.floor(i / 4) * 2 }));
+  const SA = loadShipped(FILES);
+  const homes = Array.from({ length: 12 }, (_, i) => ({ x: DX(SA, 14 + (i % 4) * 2), z: 5 + Math.floor(i / 4) * 2 }));
   const ws = crowd(SA, 12, { homes, radius: 5 });
   let minGap = Infinity;
   for (let t = 0; t < 90; t += DT) {
@@ -69,8 +70,8 @@ test('a tight pack that starts inside the gap is separated and then stays apart'
 });
 
 test('animals spawned overlapping are pushed apart to the gap within about 1 s, smoothly (no teleport)', () => {
-  const SA = loadGame(FILES);
-  const ws = crowd(SA, 3, { homes: [{ x: 70, z: 10 }, { x: 70, z: 10 }, { x: 70.5, z: 10.2 }] });
+  const SA = loadShipped(FILES);
+  const ws = crowd(SA, 3, { homes: [{ x: DX(SA, 14), z: 10 }, { x: DX(SA, 14), z: 10 }, { x: DX(SA, 14.5), z: 10.2 }] });
   let prev = ws.bodies(), maxStep = 0, gapAt = null;
   for (let t = 0; t < 2.5; t += DT) {
     ws.forEach((w) => w.update(DT));
@@ -85,8 +86,8 @@ test('animals spawned overlapping are pushed apart to the gap within about 1 s, 
 });
 
 test('a held animal never moves, even when overlapped, and the others steer around it without breaking the gap', () => {
-  const SA = loadGame(FILES);
-  const homes = [{ x: 70, z: 10 }, { x: 70, z: 10.3 }, { x: 72, z: 10 }, { x: 68, z: 10 }, { x: 70, z: 8 }, { x: 70, z: 12 }];
+  const SA = loadShipped(FILES);
+  const homes = [{ x: DX(SA, 14), z: 10 }, { x: DX(SA, 14), z: 10.3 }, { x: DX(SA, 16), z: 10 }, { x: DX(SA, 12), z: 10 }, { x: DX(SA, 14), z: 8 }, { x: DX(SA, 14), z: 12 }];
   const ws = crowd(SA, 6, { homes, holdIds: [0], radius: 4 });
   const home = ws[0].state();
   let minGap = Infinity;
@@ -104,10 +105,10 @@ test('a held animal never moves, even when overlapped, and the others steer arou
 });
 
 test('a walker next to a held animal slides around it or pauses, never through the gap', () => {
-  const SA = loadGame(FILES);
-  const R = 0.6, blockers = [[72.8, 10, R]];
+  const SA = loadShipped(FILES);
+  const R = 0.6, blockers = [[DX(SA, 16.8), 10, R]];
   for (let seed = 1; seed <= 8; seed++) {
-    const w = SA.wander.create({ movement: 'corre', biome: BIOME, home: { x: 68, z: 10 }, seed, radius: 5, bodyRadius: R, others: () => blockers });
+    const w = SA.wander.create({ movement: 'corre', biome: BIOME, home: { x: DX(SA, 12), z: 10 }, seed, radius: 5, bodyRadius: R, others: () => blockers });
     let moved = false;
     for (let t = 0; t < 120; t += DT) {
       const p = w.update(DT);
@@ -119,13 +120,13 @@ test('a walker next to a held animal slides around it or pauses, never through t
 });
 
 test('AS-0500: ambient othersOf refills one scratch array per walker (no allocation per step) with the live others', () => {
-  const SA = loadGame(FILES);
+  const SA = loadShipped(FILES);
   SA.picking = { onPick() {} };
   const captured = [], create = SA.wander.create;
   SA.wander.create = function (o) { captured.push(o.others); return create.call(this, o); };
   const animals = SA.data.all('animals').filter((a) => !a.perch).slice(0, 3);
   const children = animals.map((a, i) => ({
-    name: a.id, userData: { animalId: a.id }, position: { x: 60 + i * 10, y: 0, z: 0 }, rotation: { y: 0 },
+    name: a.id, userData: { animalId: a.id }, position: { x: DX(SA, 4 + i * 10), y: 0, z: 0 }, rotation: { y: 0 },
     scale: { x: 1, y: 1, z: 1, set(x, y, z) { this.x = x; this.y = y; this.z = z; } }, children: [],
   }));
   SA.render.createAmbient({ animals: { children }, avoid: [] });
@@ -140,7 +141,7 @@ test('AS-0500: ambient othersOf refills one scratch array per walker (no allocat
 });
 
 test('ambient gives each ground walker the others\' radii: real animals at their placements keep the gap', () => {
-  const SA = loadGame(FILES);
+  const SA = loadShipped(FILES);
   SA.picking = { onPick() {} };
   const spots = SA.animalPlan.placements(SA.data.all('animals'), {});
   const children = SA.data.all('animals').map((a) => ({

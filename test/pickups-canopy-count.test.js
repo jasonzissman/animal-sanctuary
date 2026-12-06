@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 
 // AS-0478: the 'fresa-arbol' rule asks for N canopy strawberries per biome, but they only fit on tree branch spots. This builds the REAL pickup
 // plan (the real decor trees + the selva's giants, as scene.js derives them) over many seeds and checks bosque and selva get all N.
@@ -8,7 +8,7 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/data/foods.js', 'game/data/items.js', 'game/data/decor.js', 'game/map.js', 'game/peaks.js', 'game/save.js', 'game/station.js', 'game/player.js',
   'game/perch.js', 'game/inventory.js', 'game/data/pickups.js', 'game/pickups.js', 'game/jungle-plan.js', 'game/decor-plan.js'];
 
-const SA = loadGame(FILES);
+const SA = loadShipped(FILES);
 const SEEDS = Array.from({ length: 40 }, (_, i) => 80 + i);   // 80 is the seed scene.js passes; the rest prove the count is not luck
 const BIOMES = ['bosque', 'selva'];
 

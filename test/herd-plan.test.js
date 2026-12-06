@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 
 // AS-0254: pure per-instance herd spots (3-5 per regular species) with minimum spacing.
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
   'game/map.js', 'game/peaks.js', 'game/station.js', 'game/player.js', 'game/spacing.js', 'game/animal-plan.js'];
 const load = () => {
-  const SA = loadGame(FILES);
+  const SA = loadShipped(FILES);
   const animals = SA.data.all('animals');
   return { SA, animals, byId: Object.fromEntries(animals.map((a) => [a.id, a])), world: animals.filter((a) => !a.story && !a.easterEgg) };
 };
@@ -22,11 +22,12 @@ test('every regular species declares a herd of 3-5; story animals and easter egg
 test('herdPlacements: herd-count instances per species with distinct ids, in the species biome, on dry ground', () => {
   const { SA, byId, world } = load();
   const list = SA.animalPlan.herdPlacements(world, {});
-  assert.equal(list.length, world.reduce((n, a) => n + a.herd, 0));
+  const herdOf = (a) => SA.map.scaleCount(a.herd, a.biome);   // `herd` is the count per baseline strip; it grows with the strip's area
+  assert.equal(list.length, world.reduce((n, a) => n + herdOf(a), 0));
   assert.equal(new Set(list.map((s) => s.instanceId)).size, list.length);
   for (const a of world) {
     const mine = list.filter((s) => s.animalId === a.id);
-    assert.equal(mine.length, a.herd, a.id);
+    assert.equal(mine.length, herdOf(a), a.id);
     mine.forEach((s, n) => assert.equal(s.instanceId, a.id + '#' + n));
   }
   for (const s of list) {
@@ -95,6 +96,7 @@ test('AS-0284: no montana home (herd or single placement) lies on a climbable pe
 
 test('AS-0288: herd placement is independent of list order and of unrelated species', () => {
   const { SA, byId, world } = load();
+  const herdOf = (a) => SA.map.scaleCount(a.herd, a.biome);
   const key = (list) => {
     const m = {};
     for (const s of list) m[s.instanceId] = JSON.stringify(s);
@@ -104,7 +106,7 @@ test('AS-0288: herd placement is independent of list order and of unrelated spec
   // reversed and rotated lists: every instance lands exactly where it did, and the output follows the input order
   const reversed = SA.animalPlan.herdPlacements(world.slice().reverse(), {});
   assert.deepEqual(key(reversed), base);
-  assert.deepEqual(Array.from(reversed, (s) => s.animalId), Array.from(world).reverse().flatMap((a) => Array(a.herd).fill(a.id)));
+  assert.deepEqual(Array.from(reversed, (s) => s.animalId), Array.from(world).reverse().flatMap((a) => Array(herdOf(a)).fill(a.id)));
   assert.deepEqual(key(SA.animalPlan.herdPlacements(world.slice(3).concat(world.slice(0, 3)), {})), base);
   // a new species (a clone under a new id, listed first or last) leaves every other species where it was
   for (const front of [true, false]) {
@@ -112,7 +114,7 @@ test('AS-0288: herd placement is independent of list order and of unrelated spec
     const list = front ? [extra].concat(world) : world.concat([extra]);
     const got = key(SA.animalPlan.herdPlacements(list, {}));
     const others = Object.keys(base).filter((id) => !id.startsWith(extra.id));
-    assert.equal(Object.keys(got).length, others.length + extra.herd);
+    assert.equal(Object.keys(got).length, others.length + herdOf(extra));
     if (!front) others.forEach((id) => assert.equal(got[id], base[id], id));
     else assert.ok(Object.keys(got).filter((id) => !id.startsWith(extra.id)).length === others.length);
   }

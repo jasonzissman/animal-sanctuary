@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
   'game/data/vocab.js', 'game/data/clues.js', 'game/clues.js', 'game/data/clue-levels.js', 'game/clue-levels.js',
   'game/save.js', 'game/scaffold.js', 'game/map.js', 'game/picking.js', 'game/hint-stage.js', 'game/data/stuck-nudge.js', 'game/round.js',
   'game/render/biome-glow.js', 'game/ui/prompt.js'];
-const load = () => { const SA = loadGame(FILES); SA.save.reset(); return SA; };
+const load = () => { const SA = loadShipped(FILES); SA.save.reset(); return SA; };
 
 // ---- pure stage decision ----
 
@@ -207,7 +207,8 @@ test('biome glow: covers just that biome strip, pulses softly and hides cleanly'
   assert.equal(glow.show('desierto'), true);
   assert.equal(glow.visible(), true);
   const xs = added[0].geometry.xyz.map((p) => p[0]);
-  assert.ok(Math.min(...xs) >= 56 - 1e-6 && Math.max(...xs) <= 112 + 1e-6);
+  const strip = SA.map.biomeRange('desierto');
+  assert.ok(Math.min(...xs) >= strip.lo - 1e-6 && Math.max(...xs) <= strip.hi + 1e-6);
   const seen = new Set();
   for (let i = 0; i < 20; i++) { glow.update(0.1); seen.add(added[0].material.opacity); }
   assert.ok(seen.size > 3);

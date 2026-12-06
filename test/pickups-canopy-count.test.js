@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 
 // AS-0478: the 'fresa-arbol' rule asks for N canopy strawberries per biome, but they only fit on tree branch spots. This builds the REAL pickup
 // plan (the real decor trees + the selva's giants, as scene.js derives them) over many seeds and checks bosque and selva get all N.
@@ -8,7 +8,7 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/data/foods.js', 'game/data/items.js', 'game/data/decor.js', 'game/map.js', 'game/peaks.js', 'game/save.js', 'game/station.js', 'game/player.js',
   'game/perch.js', 'game/inventory.js', 'game/data/pickups.js', 'game/pickups.js', 'game/jungle-plan.js', 'game/decor-plan.js'];
 
-const SA = loadGame(FILES);
+const SA = loadShipped(FILES);
 const SEEDS = Array.from({ length: 40 }, (_, i) => 80 + i);   // 80 is the seed scene.js passes; the rest prove the count is not luck
 const BIOMES = ['bosque', 'selva'];
 
@@ -35,7 +35,8 @@ test('every seed gives bosque and selva the full requested number of canopy fres
       const mine = spots.filter((s) => s.where === 'tree' && s.biome === biome && s.rule === 'fresa-arbol');
       const n = mine.filter((s) => !s.id.includes('#g')).length;   // the rule's own dealt count; the selva giants' declared fruit ('#g') is extra
       observed[biome].push(n);
-      assert.ok(n >= rule.count, `seed ${seed}: ${biome} has ${n} canopy fresas, wants ${rule.count}`);
+      const want = SA.map.scaleCount(rule.count, biome);   // rule.count is per baseline strip; the shipped map's strips are bigger
+      assert.ok(n >= want, `seed ${seed}: ${biome} has ${n} canopy fresas, wants ${want}`);
     }
   }
   for (const b of BIOMES) console.log(`dealt canopy fresas (excluding giant fruit) in ${b} over ${SEEDS.length} seeds: min ${Math.min(...observed[b])}, max ${Math.max(...observed[b])}`);

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOGIC = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
@@ -12,18 +12,26 @@ const LOGIC = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/ui/sandbox-view.js'];
 
 function setup(stars = 10) {
-  const SA = loadGame(LOGIC);
+  const SA = loadShipped(LOGIC);
   SA.save.reset();
   SA.save.update({ stars });
   return SA;
 }
 
+// The middle of the map as grid cells (stepping by GRID): about a third of the width and 60% of the depth, BOUNDS-relative.
+function centreCells(SA) {
+  const G = SA.habitat.GRID, B = SA.map.BOUNDS, xs = [], zs = [];
+  for (let x = Math.ceil(B.minX * 0.34 / G) * G; x <= B.maxX * 0.34; x += G) xs.push(x);
+  for (let z = Math.ceil(B.minZ * 0.6 / G) * G; z <= B.maxZ * 0.6; z += G) zs.push(z);
+  return { xs, zs };
+}
+
 // First grid cell (stepping by GRID) inside `biome` where the prop is allowed.
 function spot(SA, propId, biome, skip = 0) {
-  const G = SA.habitat.GRID;
+  const { xs, zs } = centreCells(SA);
   let n = 0;
-  for (let x = -38; x <= 38; x += G) {
-    for (let z = -22; z <= 22; z += G) {
+  for (const x of xs) {
+    for (const z of zs) {
       if (SA.map.biomeAt(x) !== biome) continue;
       const c = SA.habitat.check(propId, x, z);
       if (c.ok || c.reason === 'stars' || c.reason === 'full') { if (n++ === skip) return { x, z }; }
@@ -65,7 +73,7 @@ test('check: snaps to the grid and reports stars, biome, terrain, bounds, occupi
   const c = SA.habitat.check('flores', s.x + 0.4, s.z - 0.3);
   assert.deepEqual([c.ok, c.x, c.z], [true, s.x, s.z]);
   assert.equal(SA.habitat.check('nope', s.x, s.z).reason, 'unknown');
-  assert.equal(SA.habitat.check('flores', -130, 0).reason, 'bounds');
+  assert.equal(SA.habitat.check('flores', SA.map.BOUNDS.minX - 20, 0).reason, 'bounds');
   assert.equal(SA.habitat.check('flores', NaN, 0).reason, 'bounds');
   // the river centre is water: land props cannot go there, a bridge can
   const wet = { x: SA.map.riverX(0), z: 0 };
@@ -117,13 +125,13 @@ test('remove refunds the stars; a second removal is "missing"; ids stay unique',
 test('placed props persist across a reload of the save (and survive a corrupt entry)', () => {
   const store = {};
   const localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
-  const a = loadGame(LOGIC, { localStorage });
+  const a = loadShipped(LOGIC, { localStorage });
   a.save.reset();
   a.save.update({ stars: 3 });
   const s = spot(a, 'arbol', 'selva');
   assert.equal(a.habitat.place('arbol', s.x, s.z).status, 'placed');
   a.save.flush();
-  const b = loadGame(LOGIC, { localStorage });
+  const b = loadShipped(LOGIC, { localStorage });
   b.save.load();
   assert.deepEqual(JSON.parse(JSON.stringify(b.habitat.list().map((r) => [r.prop, r.x, r.z]))), [['arbol', s.x, s.z]]);
   assert.equal(b.save.get().stars, 1);
@@ -183,7 +191,7 @@ test('sandbox: with nothing armed (or a non-habitat item) every tap is ignored',
 });
 
 test('sandbox: the real hotbar arms it (SA.hotbar.armedProp is the default) and a ground tap places and says the Spanish name', () => {
-  const SA = loadGame([...LOGIC, 'game/inventory.js', 'game/data/foods.js', 'game/data/items.js', 'game/hotbar.js']);
+  const SA = loadShipped([...LOGIC, 'game/inventory.js', 'game/data/foods.js', 'game/data/items.js', 'game/hotbar.js']);
   SA.save.reset();
   SA.save.update({ stars: 5 });
   const log = [], spoken = [];
@@ -230,7 +238,8 @@ test('sandbox: every habitat item places under the existing biome/terrain rules,
   }
   hand.id = 'puente';
   const shore = [];
-  for (let x = -38; x <= 38; x += 2) for (let z = -22; z <= 22; z += 2) if (SA.habitat.check('puente', x, z).ok) shore.push({ x, z });
+  const { xs, zs } = centreCells(SA);
+  for (const x of xs) for (const z of zs) if (SA.habitat.check('puente', x, z).ok) shore.push({ x, z });
   assert.ok(shore.length, 'a bridge has a legal shore spot');
   assert.equal(box.onGround(shore[0]).status, 'placed');
 });
@@ -491,7 +500,7 @@ test('render ghost: green on valid spots, red on invalid, hidden on touch releas
 
 // ---- ghost shows straight after tray selection (AS-0060) ----
 test('ghostRefresh.decide: show only when active, selected and a finite pointer position is known', () => {
-  const SA = loadGame(['game/sa.js', 'game/ghost-refresh.js']);
+  const SA = loadShipped(['game/sa.js', 'game/ghost-refresh.js']);
   const d = SA.ghostRefresh.decide;
   assert.deepEqual({ ...d({ active: true, selected: 'arbol', last: { x: 10, y: 20 } }) }, { show: true, propId: 'arbol', x: 10, y: 20 });
   assert.equal(d({ active: true, selected: 'arbol', last: null }).show, false, 'no known pointer (touch)');
@@ -561,7 +570,7 @@ test('render ghost: tray selection shows it at the last mouse position without a
 
 // ---- star cue on unaffordable ghost (AS-0061) ----
 test('ghostState.of: valid, blocked (not here) and unaffordable (not enough stars)', () => {
-  const SA = loadGame(['game/sa.js', 'game/ghost-state.js']);
+  const SA = loadShipped(['game/sa.js', 'game/ghost-state.js']);
   assert.equal(SA.ghostState.of({ x: 0, z: 0, valid: true }), 'valid');
   assert.equal(SA.ghostState.of({ x: 0, z: 0, valid: false, reason: 'stars' }), 'unaffordable');
   for (const reason of ['bounds', 'terrain', 'biome', 'occupied', 'full', 'unknown', undefined]) {
@@ -571,7 +580,7 @@ test('ghostState.of: valid, blocked (not here) and unaffordable (not enough star
 });
 
 test('ghostState.of agrees with habitat.preview for real spots', () => {
-  const SA = loadGame([...LOGIC.slice(0, -1), 'game/ghost-state.js']);
+  const SA = loadShipped([...LOGIC.slice(0, -1), 'game/ghost-state.js']);
   SA.save.reset();
   SA.save.update({ stars: 0 });
   const s = spot(SA, 'arbol', SA.data.get('props', 'arbol').biomes[0]);

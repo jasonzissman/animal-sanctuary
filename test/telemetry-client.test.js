@@ -285,3 +285,49 @@ test('feedback queues {text, kind, context} (validated kind) and flushes', async
   await new Promise((r) => setImmediate(r));
   assert.ok(calls.length >= 1);
 });
+
+// AS-0760: agent / headless browser runs are not play sessions.
+const AUTOMATED = {
+  'navigator.webdriver': { navigator: { webdriver: true, userAgent: 'Mozilla/5.0 Chrome/140.0' } },
+  'a HeadlessChrome user agent': { navigator: { webdriver: false, userAgent: 'Mozilla/5.0 HeadlessChrome/140.0' } },
+  'a page under /.agentic-sdlc/': { location: { pathname: '/Users/x/.agentic-sdlc/worktrees/animal-sanctuary/AS-0508/index.html' } },
+};
+
+for (const [signal, extra] of Object.entries(AUTOMATED)) {
+  test(`automated run (${signal}): nothing is sent or stored, the memory queue still works`, async () => {
+    const real = JSON.stringify([{ id: 'realevent1', type: 'part.tap', ts: '2026-01-01T00:00:00Z' }]);
+    const storage = fakeStorage({ [KEY]: real });
+    const writes = [];
+    const set = storage.setItem;
+    storage.setItem = (k, v) => (writes.push(k), set(k, v));
+    const { SAT, calls, listeners, intervals, advance } = setup({ storage, extra });
+    SAT.startSession();
+    const ev = SAT.track('part.tap', { part: 'cola', correct: true });
+    assert.ok(validEvent(ev));
+    assert.ok(SAT.feedback('hi'));
+    listeners.unhandledrejection({ reason: new Error('boom') });
+    advance(15_000);
+    for (const i of intervals) i.f();
+    assert.equal(await SAT.flush(), false);
+    listeners.pagehide();
+    assert.equal(await SAT.flush({ unloading: true }), false);
+    assert.equal(calls.length, 0);
+    assert.deepEqual(writes, []);
+    assert.equal(storage.getItem(KEY), real, 'events queued by real play are left alone');
+    assert.deepEqual(Array.from(SAT.queued(), (e) => e.type),
+      ['session.start', 'part.tap', 'feedback', 'error', 'session.tick', 'session.end']);
+  });
+}
+
+test('an ordinary browser navigator and location are not automated: events persist and flush', async () => {
+  const { SAT, storage, calls } = setup({
+    extra: {
+      navigator: { webdriver: false, userAgent: 'Mozilla/5.0 (Macintosh) Chrome/140.0 Safari/537.36' },
+      location: { pathname: '/Users/x/projects/animal-sanctuary/index.html' },
+    },
+  });
+  SAT.track('test.n');
+  assert.equal(stored(storage).length, 1);
+  assert.equal(await SAT.flush(), true);
+  assert.equal(calls.length, 1);
+});

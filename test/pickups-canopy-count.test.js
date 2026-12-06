@@ -35,7 +35,8 @@ test('every seed gives bosque and selva the full requested number of canopy fres
       const mine = spots.filter((s) => s.where === 'tree' && s.biome === biome && s.rule === 'fresa-arbol');
       const n = mine.filter((s) => !s.id.includes('#g')).length;   // the rule's own dealt count; the selva giants' declared fruit ('#g') is extra
       observed[biome].push(n);
-      assert.ok(n >= rule.count, `seed ${seed}: ${biome} has ${n} canopy fresas, wants ${rule.count}`);
+      const want = SA.map.scaleCount(rule.count, biome);   // rule.count is per baseline strip; the shipped map's strips are bigger
+      assert.ok(n >= want, `seed ${seed}: ${biome} has ${n} canopy fresas, wants ${want}`);
     }
   }
   for (const b of BIOMES) console.log(`dealt canopy fresas (excluding giant fruit) in ${b} over ${SEEDS.length} seeds: min ${Math.min(...observed[b])}, max ${Math.max(...observed[b])}`);

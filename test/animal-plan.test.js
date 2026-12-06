@@ -4,14 +4,14 @@ import vm from 'node:vm';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadGame, gameSource } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/map.js', 'game/animal-plan.js'];
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} !~ ${b}`);
 
 test('plan: part counts follow the data (4 patas, 2 orejas, 1 cola)', () => {
-  const SA = loadGame(DATA);
+  const SA = loadShipped(DATA);
   const rabbit = SA.animalPlan.plan(SA.data.get('animals', 'conejo'));
   const count = (k) => rabbit.filter((s) => s.part === k).length;
   assert.equal(rabbit.filter((s) => s.part === 'patas' && !s.extra).length, 4);
@@ -25,7 +25,7 @@ test('plan: part counts follow the data (4 patas, 2 orejas, 1 cola)', () => {
 });
 
 test('plan: every real animal expands from data alone, with sane numbers', () => {
-  const SA = loadGame(DATA);
+  const SA = loadShipped(DATA);
   for (const a of SA.data.all('animals')) {
     const specs = SA.animalPlan.plan(a);
     const meshes = (p) => p.count + (p.also || []).reduce((n, x) => n + x.count, 0) + (p.part === 'patas' && a.feet && a.feet !== 'none' ? p.count : 0);   // + one foot per leg
@@ -39,7 +39,7 @@ test('plan: every real animal expands from data alone, with sane numbers', () =>
 });
 
 test('plan: colours and scale overrides come from the animal data', () => {
-  const SA = loadGame(DATA);
+  const SA = loadShipped(DATA);
   const animal = {
     id: 'bicho', parts: [
       { part: 'cuerpo', color: '#112233', scale: 2, count: 1, offset: [0, 1, 0] },
@@ -56,7 +56,7 @@ test('plan: colours and scale overrides come from the animal data', () => {
 });
 
 test('plan: pick volumes are 1.6x the part', () => {
-  const SA = loadGame(DATA);
+  const SA = loadShipped(DATA);
   const eye = SA.animalPlan.plan(SA.data.get('animals', 'conejo')).find((s) => s.part === 'ojos');
   assert.equal(SA.animalPlan.PICK_SCALE, 1.6);
   near(eye.pickSize[0], 0.16 * 1.6);
@@ -64,7 +64,7 @@ test('plan: pick volumes are 1.6x the part', () => {
 });
 
 test('plan: beaks and tails point along z while keeping their world size', () => {
-  const SA = loadGame(DATA);
+  const SA = loadShipped(DATA);
   const beak = SA.animalPlan.plan(SA.data.get('animals', 'tucan')).find((s) => s.part === 'pico');
   near(beak.rotation[0], Math.PI / 2);
   assert.deepEqual(Array.from(beak.worldSize), [0.35, 0.3, 1.1]);
@@ -74,7 +74,7 @@ test('plan: beaks and tails point along z while keeping their world size', () =>
 });
 
 test('plan: a missing part definition fails with a clear error; custom defs are accepted', () => {
-  const SA = loadGame(DATA);
+  const SA = loadShipped(DATA);
   const a = { id: 'x', parts: [{ part: 'zzz', color: '#000000', scale: 1, count: 1, offset: [0, 0, 0] }] };
   assert.throws(() => SA.animalPlan.plan(a), /no part definition/);
   const def = { key: 'zzz', builder: 'box', anchor: 'center' };
@@ -85,7 +85,7 @@ test('plan: a missing part definition fails with a clear error; custom defs are 
 });
 
 test('plan: `rot` replaces the auto turn, `row` spreads count-4 rows, `also` pieces share the part key with unique indexes', () => {
-  const SA = loadGame(DATA);
+  const SA = loadShipped(DATA);
   const a = {
     id: 'x', parts: [
       { part: 'patas', color: '#445566', scale: [0.2, 1, 0.2], count: 4, offset: [0.3, 0.5, 0], row: 0.9,
@@ -111,7 +111,7 @@ test('plan: `rot` replaces the auto turn, `row` spreads count-4 rows, `also` pie
 });
 
 test('camello: long forward neck, head held high, hump on the back, thin legs with knees and flat feet', () => {
-  const SA = loadGame(DATA);
+  const SA = loadShipped(DATA);
   const specs = SA.animalPlan.plan(SA.data.get('animals', 'camello'));
   const of = (k) => specs.filter((s) => s.part === k);
   const body = of('cuerpo')[0], hump = of('joroba')[0], head = of('cabeza')[0];
@@ -138,7 +138,7 @@ test('camello: long forward neck, head held high, hump on the back, thin legs wi
 });
 
 test('camello (AS-0215): about 75% of its old height, a little taller than the player at the hump, not giraffe-tall', () => {
-  const SA = loadGame(DATA);
+  const SA = loadShipped(DATA);
   const specs = SA.animalPlan.plan(SA.data.get('animals', 'camello'));
   const of = (k) => specs.filter((s) => s.part === k);
   const top = (s) => s.position[1] + s.worldSize[1] / 2;
@@ -167,7 +167,7 @@ test('camello (AS-0215): about 75% of its old height, a little taller than the p
 });
 
 test('placements: deterministic, in the right biome, dry, spaced and clear of decor', () => {
-  const SA = loadGame(DATA);
+  const SA = loadShipped(DATA);
   const animals = SA.data.all('animals');
   const avoid = [[-8, 4]];
   const a = SA.animalPlan.placements(animals, { avoid });
@@ -186,15 +186,15 @@ test('buildAnimals: groups per animal; every part mesh and pick volume carries u
   ctx.window = ctx;
   ctx.self = ctx;
   for (const f of ['game/vendor/three.min.js', ...DATA, 'game/render/zigzag.js', 'game/render/instances.js', 'game/render/animals.js']) {
-    vm.runInContext(gameSource(f), ctx, { filename: f });
+    vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
   }
   const { SA, THREE } = ctx;
   const group = SA.render.buildAnimals(THREE);
   const species = SA.data.all('animals').filter((a) => !a.story);
-  assert.equal(group.children.length, species.reduce((n, a) => n + (a.herd || 1), 0), 'one group per herd instance (AS-0255)');
+  assert.equal(group.children.length, species.reduce((n, a) => n + (a.herd ? SA.map.scaleCount(a.herd, a.biome) : 1), 0), 'one group per herd instance (AS-0255)');
   for (const a of species) {
     const mine = SA.render.instances.of(group, a.id);
-    assert.equal(mine.length, a.herd || 1, `${a.id} appears herd-count times`);
+    assert.equal(mine.length, a.herd ? SA.map.scaleCount(a.herd, a.biome) : 1, `${a.id} appears herd-count times`);
     mine.forEach((g, n) => {
       assert.equal(g.name, `${a.id}#${n}`, 'the group name is the instanceId');
       assert.equal(g.userData.instanceId, g.name);
@@ -223,7 +223,7 @@ function pickerFor(animalId) {
   ctx.window = ctx;
   ctx.self = ctx;
   for (const f of ['game/vendor/three.min.js', ...DATA, 'game/render/zigzag.js', 'game/render/instances.js', 'game/render/animals.js']) {
-    vm.runInContext(gameSource(f), ctx, { filename: f });
+    vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
   }
   const { SA, THREE } = ctx;
   const group = SA.render.buildAnimals(THREE);
@@ -278,14 +278,14 @@ test('picking: tiny parts of mono and tucan are reachable from the front', () =>
 });
 
 test('choosePick: empty hits give null; hits without a pick volume fall back to the nearest', () => {
-  const SA = loadGame(DATA);
+  const SA = loadShipped(DATA);
   assert.equal(SA.animalPlan.choosePick([]), null);
   const h = [{ distance: 1, object: { userData: {} } }];
   assert.equal(SA.animalPlan.choosePick(h), h[0]);
 });
 
 test('plan: big masses get a 1.0x pick volume, small parts 1.6x, and pick volumes follow rotation', () => {
-  const SA = loadGame(DATA);
+  const SA = loadShipped(DATA);
   const specs = SA.animalPlan.plan(SA.data.get('animals', 'conejo'));
   const body = specs.find((s) => s.part === 'cuerpo');
   near(body.pickSize[0], 1.0);
@@ -299,7 +299,7 @@ test('pupils: the plan carries the data pupil colour; the renderer adds it as a 
   ctx.window = ctx;
   ctx.self = ctx;
   for (const f of ['game/vendor/three.min.js', ...DATA, 'game/render/zigzag.js', 'game/render/instances.js', 'game/render/animals.js']) {
-    vm.runInContext(gameSource(f), ctx, { filename: f });
+    vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
   }
   const { SA, THREE } = ctx;
   for (const a of SA.data.all('animals')) {
@@ -329,7 +329,7 @@ test('pupils: the plan carries the data pupil colour; the renderer adds it as a 
 });
 
 test('AS-0405: eyelid colour is the eye entry\'s own, else the head colour, else the body colour; non-eyes have none', () => {
-  const SA = loadGame(DATA);
+  const SA = loadShipped(DATA);
   for (const a of SA.data.all('animals')) {
     const head = a.parts.find((x) => x.part === 'cabeza') || a.parts.find((x) => x.part === 'cuerpo');
     const eyeEntry = a.parts.find((x) => x.part === 'ojos');
@@ -345,7 +345,7 @@ test('AS-0405: eyelid colour is the eye entry\'s own, else the head colour, else
 });
 
 test('placements keep every animal out of the spawn circle (and its 1-unit margin)', () => {
-  const SA = loadGame([...DATA, 'game/player.js']);
+  const SA = loadShipped([...DATA, 'game/player.js']);
   const s = SA.player.spawn();
   const spots = SA.animalPlan.placements(SA.data.all('animals'), {});
   for (const [id, p] of Object.entries(spots)) {
@@ -358,7 +358,7 @@ test('AS-0404: legs plan as tapered and necks as capsules; geometry is shared, m
   ctx.window = ctx;
   ctx.self = ctx;
   for (const f of ['game/vendor/three.min.js', ...DATA, 'game/render/zigzag.js', 'game/render/instances.js', 'game/render/animals.js']) {
-    vm.runInContext(gameSource(f), ctx, { filename: f });
+    vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
   }
   const { SA, THREE } = ctx;
   let legs = 0, necks = 0;
@@ -402,7 +402,7 @@ test('AS-0404: legs plan as tapered and necks as capsules; geometry is shared, m
 });
 
 test('AS-0406: feet by data: every animal declares feet; the plan emits one foot per leg with the matching builder', () => {
-  const SA = loadGame(DATA);
+  const SA = loadShipped(DATA);
   for (const a of SA.data.all('animals')) assert.ok(SA.animals.FEET.includes(a.feet), `${a.id} has a feet value`);
   const leg = { part: 'patas', color: '#445566', scale: [0.2, 1, 0.2], count: 4, offset: [0.3, 0.5, 0], row: 0.5 };
   const body = { part: 'cuerpo', color: '#112233', scale: 1, count: 1, offset: [0, 1, 0] };
@@ -435,7 +435,7 @@ test('AS-0406: the renderer draws paws, hooves and claws from the plan; claws ge
   ctx.window = ctx;
   ctx.self = ctx;
   for (const f of ['game/vendor/three.min.js', ...DATA, 'game/render/zigzag.js', 'game/render/instances.js', 'game/render/animals.js']) {
-    vm.runInContext(gameSource(f), ctx, { filename: f });
+    vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
   }
   const { SA, THREE } = ctx;
   const group = SA.render.buildAnimals(THREE);

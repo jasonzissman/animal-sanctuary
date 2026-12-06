@@ -2,19 +2,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 import { ChunkObj, UnitGeom, chunkStubs } from './helpers/chunk-stubs.js';
 
 const BASE = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/mountain-trail.js', 'game/map.js',
   'game/peaks.js', 'game/save.js', 'game/station.js', 'game/player.js', 'game/forest-streams.js', 'game/surfaces.js', 'game/lookouts.js', 'game/perch.js',
   'game/climb.js', 'game/jungle-plan.js', 'game/decor-plan.js'];
-const SA = loadGame(BASE);
+const SA = loadShipped(BASE);
 const M = SA.map, JP = SA.junglePlan;
 const selva = M.biomeRange('selva');
-const giants = JP.get().giants;
+const giants = JP.get().giants, falls = JP.get().waterfalls, cliffCount = falls.reduce((n, f) => n + f.cliffSolids.length, 0);
 
-test('3-4 giants stand inside the selva, deterministically', () => {
-  assert.ok(giants.length >= 3 && giants.length <= 4, 'count ' + giants.length);
+test('3-4 giants per baseline strip (scaled with the selva area) stand inside the selva, deterministically', () => {
+  assert.ok(giants.length >= JP.MIN_COUNT && giants.length <= M.scaleCount(JP.COUNT, 'selva'), 'count ' + giants.length);   // JP.COUNT is per baseline strip; the shipped selva holds proportionally more
   for (const g of giants) {
     assert.equal(M.biomeAt(g.x), 'selva');
     assert.ok(g.x > selva.lo + 6 && g.x < selva.hi - 6 && g.z > M.BOUNDS.minZ + 6 && g.z < M.BOUNDS.maxZ - 6, `${g.id} well inside`);
@@ -48,10 +48,10 @@ test('every giant has a tall trunk, a wide canopy and seeded hanging vines under
 });
 
 test('trunks block the player, and decor and plants keep off them', () => {
-  assert.equal(JP.solids().length, giants.length + JP.get().waterfall.cliffSolids.length);   // + the waterfall cliff (AS-0389)
+  assert.equal(JP.solids().length, giants.length + cliffCount);   // + every waterfall cliff (AS-0389)
   for (const [x, z, r, h] of JP.solids().slice(0, giants.length)) assert.ok(r >= 2 && h > 10, 'a tall solid, never jumped');
   for (const g of giants) assert.ok(JP.near(g.x, g.z) && JP.near(g.x + g.solidR + 0.5, g.z, 1) && !JP.near(g.x + g.solidR + 3, g.z, 1));
-  assert.ok(JP.avoidPoints().length === giants.length + 1, 'the trunks plus the waterfall');
+  assert.ok(JP.avoidPoints().length === giants.length + falls.length, 'the trunks plus the waterfalls');
   for (const d of SA.decorPlan.plan()) assert.ok(!JP.near(d.x, d.z), `decor on a trunk at ${d.x},${d.z}`);
 });
 
@@ -118,8 +118,8 @@ test('the renderer builds shared InstancedMeshes (stub THREE) and allocates noth
     InstancedMesh: class extends Obj { constructor(g, m, n) { super(); this.count = n; this.geometry = g; calls.inst.push({ n, name: '' }); this.instanceMatrix = {}; }
       setMatrixAt() {} setColorAt() { this.instanceColor = {}; } },
   };
-  loadGame([...BASE, 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/jungle-giants.js']);   // loads cleanly without THREE
-  const SA2 = loadGame([...BASE, 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/jungle-giants.js']);
+  loadShipped([...BASE, 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/jungle-giants.js']);   // loads cleanly without THREE
+  const SA2 = loadShipped([...BASE, 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/jungle-giants.js']);
   const scene = new Obj();
   const view = SA2.render.createJungleGiants(T, { scene });
   assert.equal(scene.children.length, 1);
@@ -174,7 +174,7 @@ test('waterfall: clear of the giants, spawn, station, lookouts and bridges (chec
 
 test('waterfall: the cliff blocks the player (never jumped) and scenery, animals and pickups keep out; no solid out over the pond', () => {
   const sol = JP.solids();
-  assert.equal(sol.length, giants.length + W.cliffSolids.length);
+  assert.equal(sol.length, giants.length + cliffCount);
   W.cliffSolids.forEach((s, i) => {
     assert.ok(s[3] > 10 && s[2] >= 1);
     const w = worldOf({ x: W.cliff[i * 2].x, z: W.cliff[i * 2].z });   // the two side blocks: the middle one is the grotto's tunnel (AS-0174)
@@ -201,7 +201,7 @@ function stubTHREE() {
 }
 
 test('waterfall render: mossy cliff, scrolling sheet and ONE instanced spray at the site; no pool; update() allocates nothing', () => {
-  const R = loadGame([...BASE, 'game/rocks.js', 'game/mountain-plan.js', 'game/render/waterfall.js']);
+  const R = loadShipped([...BASE, 'game/rocks.js', 'game/mountain-plan.js', 'game/render/waterfall.js']);
   R.render.chunkedInstances = { setSphere: (t, m, s) => { m.sphere = s; } };   // AS-0731: the real helper is tested against real three.js (test/chunks*.test.js)
   const { T, log } = stubTHREE(), added = [];
   const f = R.render.createJungleWaterfall(T, { scene: { add: (g) => added.push(g) } });

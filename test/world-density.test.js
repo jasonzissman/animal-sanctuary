@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGame, loadShipped } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
+import { loadBaseline, BASELINE_SIZE } from './helpers/baseline-world.js';
 
 // AS-0736: placement counts are densities x area (SA.map.scaleCount), so a bigger map holds proportionally more at the same density.
 // This test builds the world plan, reports the area and the counts per area, and pins today's densities as BASELINE so the slice that grows the
@@ -28,24 +29,25 @@ function census(SA) {
   return { area, trees, rocks, streams, animals, logs, giants, density: { trees: per(trees), rocks: per(rocks), streams: per(streams), animals: per(animals) } };
 }
 
-// Today's world (224 x 72 = 16128 m^2), recorded by this test. A later slice that grows the map to ~2x keeps each density within +-10% of these.
+// The pre-growth baseline world (SA.map.BASE), recorded by this test. The shipped map keeps each density within +-10% of these.
 export const BASELINE = {
-  area: 224 * 72,
+  area: BASELINE_SIZE.width * BASELINE_SIZE.depth,
   counts: { trees: 191, rocks: 67, streams: 1, animals: 78 },   // streams: 2 are asked for, the path-fed layout finds 1 on today's map
 };
 
-/** A fresh game with BOUNDS set to the 224 x 72 baseline map (AS-0739 grew the shipped map to 320 x 100). */
-function baselineGame() { return loadGame(FILES); }   // loadGame swaps in the 224 x 72 BOUNDS (test/helpers/vm.js)
-const now = census(baselineGame());   // the 224 x 72 baseline
+/** A fresh game with BOUNDS set to the baseline map (AS-0739 grew the shipped map; test/helpers/baseline-world.js). */
+function baselineGame() { return loadBaseline(FILES); }
+const now = census(baselineGame());   // the baseline
 const grown = census(loadShipped(FILES));   // the shipped map
 
 test('world density: reports the area and the counts per 1000 m^2', () => {
   console.log('world density', JSON.stringify(now));
-  assert.equal(now.area, BASELINE.area, 'baseline BOUNDS are 224 x 72');
-  assert.equal(grown.area, 320 * 100, 'the shipped BOUNDS are 320 x 100');
+  assert.equal(now.area, BASELINE.area, 'baseline BOUNDS are SA.map.BASE');
+  const B = loadShipped(FILES).map.BOUNDS;
+  assert.equal(grown.area, (B.maxX - B.minX) * (B.maxZ - B.minZ), 'the shipped BOUNDS');
 });
 
-test('the shipped map is ~2x the baseline area (320 x 100), with the same density of trees, rocks, streams and animals', () => {
+test('the shipped map is ~2x the baseline area, with the same density of trees, rocks, streams and animals', () => {
   console.log('grown world', JSON.stringify(grown));
   const ratio = grown.area / BASELINE.area;
   assert.ok(ratio >= 1.8 && ratio <= 2.2, 'area ratio ' + ratio);
@@ -68,7 +70,7 @@ test('scaleCount: unchanged at the baseline area, proportional to the area other
   assert.equal(M.areaScale(), 1);
   for (const s of M.STRIPS) assert.equal(M.areaScale(s.id), 1, s.id);
   for (const n of [1, 3, 20, 4000]) assert.equal(M.scaleCount(n), n);
-  M.BOUNDS.minZ = -72; M.BOUNDS.maxZ = 72;   // twice the depth = twice the area
+  M.BOUNDS.minZ *= 2; M.BOUNDS.maxZ *= 2;   // twice the depth = twice the area
   assert.equal(M.areaScale(), 2);
   assert.equal(M.scaleCount(20), 40);
   assert.equal(M.scaleCount(3, 'selva'), 6);
@@ -77,7 +79,7 @@ test('scaleCount: unchanged at the baseline area, proportional to the area other
 
 test('a ~2x-area stub BOUNDS gives ~2x trees, rocks, streams and animals at the same density', () => {
   const SA = baselineGame();
-  SA.map.BOUNDS.minZ = -72; SA.map.BOUNDS.maxZ = 72;
+  SA.map.BOUNDS.minZ *= 2; SA.map.BOUNDS.maxZ *= 2;
   const big = census(SA);
   assert.equal(big.area, 2 * now.area);
   for (const k of ['trees', 'rocks', 'animals']) {

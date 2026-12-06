@@ -1,11 +1,11 @@
 // AS-0160: lookout towers with a ladder: seeded layout, a 'ladder' climb target as data, the same climb flow as trees, railings that block.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/map.js', 'game/peaks.js', 'game/station.js', 'game/camera.js', 'game/player.js',
   'game/forest-paths.js', 'game/forest-streams.js', 'game/fallen-logs.js', 'game/surfaces.js', 'game/lookouts.js', 'game/perch.js', 'game/jump.js', 'game/climb.js'];
-const SA = loadGame(FILES);
+const SA = loadShipped(FILES);
 const K = SA.climb, LO = SA.lookouts, DT = 1 / 60;
 const towers = LO.towers(), targets = LO.targets();
 
@@ -14,7 +14,8 @@ function faceHeading(t) { return Math.atan2(-t.face.x, -t.face.z); }   // lookin
 
 test('layout: 2+ towers, one per biome (forest and desert), deterministic, on dry flat ground clear of the station', () => {
   assert.ok(towers.length >= 2);
-  assert.deepEqual(towers.map((t) => t.biome), LO.BIOMES);
+  assert.deepEqual([...new Set(towers.map((t) => t.biome))], [...LO.BIOMES]);   // one tower per baseline strip, so a bigger strip holds more (AS-0734)
+  LO.BIOMES.forEach((b) => assert.equal(towers.filter((t) => t.biome === b).length, SA.map.scaleCount(1, b), b));
   assert.deepEqual(LO.layout(), LO.layout());
   assert.equal(new Set(towers.map((t) => t.id)).size, towers.length);
   towers.forEach((t) => {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 
 // AS-0721: SA.footprint derives a capsule along the heading from model data; wander checks the WHOLE body against SA.solids.
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js',
@@ -21,7 +21,7 @@ const CROC = { id: 'cocodrilo-test', traits: { size: 'grande' }, parts: [
   part('cola', '#456c33', [0.5, 0.5, 1.8], 1, [0, 0.3, -2.0], { builder: 'tube' })] };
 
 function world() {
-  const SA = loadGame(FILES);
+  const SA = loadShipped(FILES);
   return SA;
 }
 
@@ -84,7 +84,7 @@ function walkBy(SA, animal, withFootprint, seed, trunk) {
 
 test('wander: a long animal beside a jungle-giant trunk never turns its head into it nor takes a step that does', () => {
   const SA = world();
-  const trunk = { x: 70, z: -8, r: 1.6 };   // a buttressed giant (about 1.55 x its trunk radius)
+  const trunk = { x: SA.map.biomeRange('desierto').centerX, z: -8, r: 1.6 };   // a buttressed giant (about 1.55 x its trunk radius)
   for (const animal of [GIRAFFE, CROC]) {
     let violations = 0, moved = 0;
     for (let seed = 1; seed <= 8; seed++) {
@@ -101,11 +101,11 @@ test('wander: a long animal beside a jungle-giant trunk never turns its head int
 
 test('wander: a start heading that points the head into a trunk is turned to a clear one, and a turn in place that would hit is held', () => {
   const SA = world();
-  const trunk = { x: 70, z: -8, r: 1.0 };
+  const trunk = { x: SA.map.biomeRange('desierto').centerX, z: -8, r: 1.0 };
   SA.solids.build({ entries: [{ kind: 'giant', shape: 'circle', ...trunk }] });
   const fp = SA.footprint.of(GIRAFFE);
   for (let seed = 1; seed <= 12; seed++) {
-    const w = SA.wander.create({ movement: 'camina lento', biome: 'desierto', home: { x: 70, z: -10.4 }, seed, radius: 3, bodyRadius: 1.0, footprint: fp });
+    const w = SA.wander.create({ movement: 'camina lento', biome: 'desierto', home: { x: trunk.x, z: -10.4 }, seed, radius: 3, bodyRadius: 1.0, footprint: fp });
     for (let i = 0; i < 40; i++) {
       const p = w.update(1 / 20);
       assert.ok(SA.footprint.depth(fp, p.x, p.z, p.heading) < 1e-6, `seed ${seed} frame ${i}: head in the trunk`);

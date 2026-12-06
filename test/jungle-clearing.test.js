@@ -2,14 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 import { ChunkObj, UnitGeom, BufferGeom, Sphere, Vec3 } from './helpers/chunk-stubs.js';
 
 const BASE = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/mountain-trail.js', 'game/map.js',
   'game/peaks.js', 'game/save.js', 'game/station.js', 'game/player.js', 'game/forest-streams.js', 'game/forest-paths.js', 'game/fallen-logs.js', 'game/surfaces.js',
   'game/lookouts.js', 'game/perch.js', 'game/climb.js', 'game/jungle-plan.js', 'game/jungle-undergrowth-plan.js', 'game/jungle-flowers-plan.js', 'game/decor-plan.js',
   'game/terrain-color.js'];
-const SA = loadGame(BASE);
+const SA = loadShipped(BASE);
 const M = SA.map, JP = SA.junglePlan, L = JP.get(), clearings = L.clearings;
 
 test('the selva has 1-2 sunny clearings: round, dry, deterministic, clear of everything', () => {
@@ -69,7 +69,8 @@ test('bright flowers in several colours fill the clearings, ring them and edge t
 test('the clearing is walkable: the player crosses it with the real obstacle list, nothing blocks', () => {
   const c = clearings[0], solids = JP.solids();
   let s = { x: c.x - c.r * 0.8, z: c.z, heading: Math.PI / 2 };   // heading PI/2 walks toward +x
-  for (let i = 0; i < 24; i++) s = SA.player.step(s, { forward: 1 }, 0.05, solids);
+  for (let i = 0; i < 200 && s.x <= c.x; i++) s = SA.player.step(s, { forward: 1 }, 0.05, solids);   // until it is past the middle (the radius depends on the map size)
+  s = SA.player.step(s, { forward: 1 }, 0.05, solids);
   assert.ok(s.x > c.x, `crossed the middle: ${s.x} vs ${c.x}`);
   assert.ok(Math.abs(s.z - c.z) < 0.01, 'never pushed aside');
   assert.ok(JP.solids().every(([x, z, r]) => Math.hypot(x - c.x, z - c.z) > c.r + r), 'no solid inside');
@@ -86,7 +87,7 @@ test('renderers: InstancedMesh flowers with shared materials and one shaft mater
   const T = { Group: Obj, Object3D: Obj, Color, InstancedMesh: Inst, Mesh, MeshPhongMaterial: class { constructor(o) { Object.assign(this, o); } },
     MeshBasicMaterial: class { constructor(o) { Object.assign(this, o); } }, CylinderGeometry: geo, SphereGeometry: geo, DoubleSide: 2, AdditiveBlending: 2,
     Vector3: Vec3, Sphere, BufferGeometry: BufGeo, BufferAttribute: class { constructor(a, n) { this.array = a; this.itemSize = n; } } };
-  const R = loadGame([...BASE, 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/jungle-flowers.js', 'game/render/jungle-clearing.js', 'game/daynight.js']);
+  const R = loadShipped([...BASE, 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/jungle-flowers.js', 'game/render/jungle-clearing.js', 'game/daynight.js']);
   const scene = new Obj(), fv = R.render.createJungleFlowers(T, { scene }), cv = R.render.createJungleClearings(T, { scene });
   assert.equal(scene.children.length, 2);
   assert.ok(log.inst.length >= 3 && log.inst.length % 3 === 0, 'three looks per ground cell');
@@ -119,7 +120,7 @@ test('renderers: InstancedMesh flowers with shared materials and one shaft mater
 });
 
 test('sun rays: slanted toward the sun, fade to zero at the top and across the edges, under the canopy', () => {
-  const R = loadGame([...BASE, 'game/render/jungle-clearing.js']);
+  const R = loadShipped([...BASE, 'game/render/jungle-clearing.js']);
   const sun = { x: -30, y: 50, z: 20 };
   const giantH = Math.min(...R.junglePlan.get().giants.map((g) => g.height));
   for (const c of clearings) {

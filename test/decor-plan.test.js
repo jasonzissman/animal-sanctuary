@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 
 // Decor plan + pickup layout over the whole 2x map (AS-0248): every quadrant of every biome is filled, nothing is out of bounds, wet or on the spawn/station.
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
   'game/data/foods.js', 'game/data/items.js', 'game/map.js', 'game/peaks.js', 'game/save.js', 'game/station.js', 'game/player.js', 'game/perch.js',
   'game/inventory.js', 'game/data/pickups.js', 'game/pickups.js', 'game/decor-plan.js'];
 
-const SA = loadGame(FILES);
+const SA = loadShipped(FILES);
 const B = SA.map.BOUNDS;
 const BIOMES = SA.map.STRIPS.map((s) => s.id);
 
@@ -92,6 +92,6 @@ test('pickups: every quadrant of every biome has a find, none out of bounds, in 
   }
   for (const s of spots) legal(s.x, s.z, s.id);
   for (const rule of SA.data.all('pickups')) for (const biome of rule.biomes) {
-    assert.equal(spots.filter((s) => s.rule === rule.id && s.biome === biome).length, rule.count, rule.id + ' in ' + biome);
+    assert.equal(spots.filter((s) => s.rule === rule.id && s.biome === biome).length, SA.map.scaleCount(rule.count, biome), rule.id + ' in ' + biome);
   }
 });

@@ -43,6 +43,25 @@ test('create: overlay + window.SA_STATS refresh at most every 500 ms, so at leas
   assert.ok(R.EVERY_MS <= 1000);
 });
 
+test('create turns autoReset off and begin() resets once per call so the shadow pass is counted', () => {
+  const R = load();
+  let resets = 0;
+  const renderer = { info: { autoReset: true, reset() { resets++; }, render: { calls: 5, triangles: 50 }, memory: {} } };
+  const s = R.create({ renderer, document: null, window: {} });
+  assert.equal(renderer.info.autoReset, false);
+  assert.equal(resets, 0, 'creating does not reset');
+  s.begin(); s.begin();
+  assert.equal(resets, 2);
+  assert.doesNotThrow(() => R.create({ renderer: {}, document: null, window: {} }).begin());
+});
+
+test('without create() the renderer is left alone (no hash, no cost)', () => {
+  const R = load();
+  const renderer = { info: { autoReset: true } };
+  R.wanted('#at=1,2');
+  assert.equal(renderer.info.autoReset, true);
+});
+
 test('create works without a DOM (values only) and survives a renderer without info', () => {
   const R = load(), win = {};
   const s = R.create({ renderer: {}, document: null, window: win });

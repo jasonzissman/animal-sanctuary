@@ -453,6 +453,7 @@
       if (SA.carry) { try { SA.carry.update(dt, stage.rig.getPlayer()); } catch (e) { SA.carry = null; report('carry.update', e); } }
       if (fragileWatch) { try { fragileWatch.update(dt, stage.rig.getPlayer()); } catch (e) { fragileWatch = null; report('missionFragile.update', e); } }
       if (clock) { try { clock.update(dt); } catch (e) { clock = null; report('daynight.update', e); } }
+      if (stats) { try { stats.begin(); } catch (e) { stats = null; report('debug.stats', e); } }
       stage.render(dt);
       if (stats) { try { stats.update(now); } catch (e) { stats = null; report('debug.stats', e); } }
       if (hotbar) { try { hotbar.update(); } catch (e) { hotbar = null; report('hotbar.update', e); } }

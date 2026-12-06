@@ -67,6 +67,22 @@ test('a need icon never blocks picking and changes picture when the need changes
   assert.equal(icons.group.children.length, 1);
 });
 
+// AS-0729: there is no minimap and the compass is the mission arrow; need icons are floating sprites over the animals. The feed
+// (encounterFlow.needs() -> stage.getNeeds -> icons.update) has no distance cap, so a far need gets its icon like a near one.
+test('AS-0729: three needs, one very far away, all get an icon at their own animal', () => {
+  const SA = loadGame(['game/sa.js', 'game/render/instances.js', 'game/render/need-icons.js']);
+  const { THREE } = stubThree();
+  const scene = new THREE.Group(), animals = new THREE.Group();
+  scene.add(animals);
+  const spots = { pato: [4, 6], cerdo: [-30, 20], rana: [180, -170] };
+  for (const [id, [x, z]] of Object.entries(spots)) { const g = new THREE.Group(); g.name = id; g.position.set(x, 0, z); animals.add(g); }
+  const icons = SA.render.createNeedIcons(THREE, { scene, animals, doc });
+  icons.update(0.1, Object.keys(spots).map((id) => ({ animalId: id, icon: '🍓' })));
+  assert.equal(icons.count(), 3, 'near and far alike');
+  const xs = icons.group.children.filter((s) => s.visible).map((s) => s.position.x).sort((a, b) => a - b);
+  assert.deepEqual(xs, [-30, 4, 180], 'each icon sits over its own animal, including the far one');
+});
+
 test('without a canvas it quietly shows nothing', () => {
   const { icons } = setup({ createElement: () => ({}) });
   icons.update(0, [{ animalId: 'pato', icon: '🍓' }]);

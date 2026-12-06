@@ -6,6 +6,8 @@
  * back off exponentially and nothing is thrown. No names or identifiers: `sid` is random per page load.
  * Classroom build: scripts/bundle.js sets window.SA_CLASSROOM = true before this file loads. Then flush() never
  * touches the network (no fetch, no flush timer); events still queue locally.
+ * Automated runs (webdriver, headless Chrome, a page under a /.agentic-sdlc/ worktree) are not play sessions: events
+ * stay in memory only (the stored queue is neither read nor written) and nothing is ever sent.
  * Pure logic: no THREE, no DOM beyond optional window/document hooks, so it loads in node:vm for tests.
  */
 (function (root) {
@@ -35,6 +37,16 @@
   var fpsTime = 0;
   var fpsHidden = false;
   var ended = false;
+  var automated = isAutomated();
+
+  function isAutomated() {
+    try {
+      var nav = root.navigator;
+      var loc = root.location;
+      if (nav && (nav.webdriver === true || String(nav.userAgent || '').indexOf('HeadlessChrome') >= 0)) return true;
+      return !!loc && String(loc.pathname || '').indexOf('/.agentic-sdlc/') >= 0;
+    } catch (e) { return false; }
+  }
 
   function rid() {
     var s = '';
@@ -50,7 +62,7 @@
   }
 
   function storage() {
-    if (!storageOk) return null;
+    if (automated || !storageOk) return null;
     try { return root.localStorage || null; } catch (e) { storageOk = false; return null; }
   }
 
@@ -93,7 +105,7 @@
   function flush(opts) {
     var unloading = !!(opts && opts.unloading);
     try {
-      if (root.SA_CLASSROOM) return Promise.resolve(false); // classroom build: no network at all
+      if (root.SA_CLASSROOM || automated) return Promise.resolve(false); // classroom build / automated run: no network at all
       if (inFlight || !queue.length || typeof root.fetch !== 'function') return Promise.resolve(false);
       if (clock() < retryAt) return Promise.resolve(false); // receiver known to be down: stay quiet
       var batch = queue.slice(0, unloading ? UNLOAD_BATCH : BATCH);
@@ -148,7 +160,7 @@
     track('session.start', {});
     if (typeof root.setInterval === 'function') {
       timers.push(root.setInterval(tick, TICK_MS));
-      if (!root.SA_CLASSROOM) timers.push(root.setInterval(function () { flush(); }, FLUSH_MS));
+      if (!root.SA_CLASSROOM && !automated) timers.push(root.setInterval(function () { flush(); }, FLUSH_MS));
     }
     return sid;
   }

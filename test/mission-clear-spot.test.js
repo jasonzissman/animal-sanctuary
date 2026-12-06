@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 
 // AS-0727 (follow-up of AS-0722 / AS-0704): the composed mission arrangements (home and pantry family rings, the race rabbit, the log pup, the eagle
 // nest, the hatch family) choose their spot against SA.solids footprints, so no animal starts inside a tree, rock, log or building.
@@ -11,18 +11,18 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/mountain-plan.js', 'game/grotto-plan.js', 'game/animal-plan.js', 'game/solids.js', 'game/footprint.js', 'game/clear-spot.js', 'game/spacing.js', 'game/data/step-kinds.js',
   'game/mission-run.js', 'game/data/missions.js', 'game/missions.js', 'game/mission-bananas.js', 'game/mission-gather.js', 'game/carry.js', 'game/mission-carry.js',
   'game/mission-home.js', 'game/mission-pantry.js', 'game/mission-race.js', 'game/mission-log.js', 'game/mission-nest.js', 'game/mission-hatch.js'];
-const SA = loadGame(FILES);
+const SA = loadShipped(FILES);
 const mission = (id) => SA.data.get('missions', id);
 const clear = (id, x, z, h) => SA.clearSpot.isClear(SA.data.get('animals', id), x, z, h);
 const SEEDS = Array.from({ length: 40 }, (_, i) => i * 7919 + 3);
 
 test('allClear: a trunk under an animal fails, a clear spot passes, a missing world passes', () => {
-  const S = loadGame(FILES);
+  const S = loadShipped(FILES);
   S.solids.build({ entries: [{ kind: 'tree', shape: 'circle', x: 0, z: 0, r: 0.6 }] });
   assert.equal(S.clearSpot.allClear([{ animal: 'conejo', x: 30, z: 30, rotY: 0 }]), true);
   assert.equal(S.clearSpot.allClear([{ animal: 'conejo', x: 30, z: 30, rotY: 0 }, { animal: 'conejo', x: 0.1, z: 0.1, rotY: 0 }]), false);
   assert.equal(S.clearSpot.allClear([{ animal: 'no-such', x: 0, z: 0, rotY: 0 }]), true, 'unknown animal: nothing to check');
-  const bare = loadGame(['game/sa.js', 'game/clear-spot.js']);
+  const bare = loadShipped(['game/sa.js', 'game/clear-spot.js']);
   assert.equal(bare.clearSpot.allClear([{ animal: 'conejo', x: 0, z: 0, rotY: 0 }]), true);
 });
 
@@ -90,8 +90,10 @@ test('missionNest: mamá and the chick in the bowl start clear of solids', () =>
 test('missionHatch: mamá and the hatchling beside the nest start clear of solids, whatever the seed', () => {
   const spec = mission('huevo');
   let checked = 0;
+  // Like the game, the nest is placed against the world's circular solids (on the shipped map an unchecked nest can land inside a thicket with no clear angle round it).
+  const world = SA.solids.list().filter((e) => e.shape === 'circle').map((e) => [e.x, e.z, e.r]);
   for (const seed of SEEDS) {
-    const c = SA.missionCarry.place(spec.carry, seed, { solids: [] });
+    const c = SA.missionCarry.place(spec.carry, seed, { solids: world });
     if (!c) continue;
     const f = SA.missionHatch.family(c.to, seed * 31, spec.carry.hatch);
     checked++;

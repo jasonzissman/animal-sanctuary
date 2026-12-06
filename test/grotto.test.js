@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { gameSource } from './helpers/vm.js';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -18,7 +17,7 @@ function boot(extra = []) {
   ctx.window = ctx;
   for (const f of ['game/vendor/three.min.js', ...FILES, ...extra]) {
     const abs = path.resolve(ROOT, f);
-    vm.runInContext(gameSource(abs), ctx, { filename: abs });
+    vm.runInContext(fs.readFileSync(abs, 'utf8'), ctx, { filename: abs });
   }
   return { SA: ctx.window.SA, THREE: ctx.THREE };
 }
@@ -143,7 +142,8 @@ test('sealed: even a small follower (0.3 m) cannot reach the tunnel, cave or che
       for (const [lx, lz] of [[-1.5, 0], [-2.2, 0], [s.chamber.lx, s.chamber.lz], [s.chest.lx, s.chest.lz]]) assert.ok(!reach(lx, lz), `${s.id} r=${radius}: local (${lx.toFixed(1)}, ${lz.toFixed(1)}) is walled off`);
     }
     // control: the montaña's cave sits bent aside, and without the tunnel walls it can be reached from the side (the straight selva ring already touches the cliff)
-    if (s.id === 'montana') assert.ok(reachable(s, cliffOf(s).concat(s.ring), 0.3)(s.chamber.lx, s.chamber.lz), 'the fill really finds a side way in when the walls are missing');
+    // (on the shipped map the trail leaves room for a straight montaña cave, whose ring already touches the cliff like the selva's, so the control only applies to a bent cave)
+    if (s.chamber.lz !== 0) assert.ok(reachable(s, cliffOf(s).concat(s.ring), 0.3)(s.chamber.lx, s.chamber.lz), 'the fill really finds a side way in when the walls are missing');
   }
 });
 

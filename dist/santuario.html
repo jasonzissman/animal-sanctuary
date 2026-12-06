@@ -30327,7 +30327,7 @@
 (function (root) {
   'use strict';
   var SA = root.SA;
-  var LEG_R = 4, TURN_R = 3, BRIDGE_GAP = 6, TURN_GAP = 3.5, END_OFF = 1.5, EDGE = 6, GIVE_REACH = 2.4, PHOTO_REACH = 5, BOX_BACK = 1.2;
+  var LEG_R = 4, TURN_R = 3, BRIDGE_GAP = 6, TURN_GAP = 3.5, END_OFF = 1.5, EDGE = 6, BRIDGE_EDGE = 3, TURN_SWING = 4, GIVE_REACH = 2.4, PHOTO_REACH = 5, BOX_BACK = 1.2;
   var RINGS = [0, 2, 4, 6, 9], BRIDGE_RINGS = [0, 1.5, 3], ANGLES = 12;
 
   function startPoint() {
@@ -30335,9 +30335,9 @@
     return { x: 0, z: 0 };
   }
 
-  function dryOk(x, z, margin) {     // margin: how far above the water level the ground must be (a bridge's bank end is a low, wet-edged slope)
-    var M = SA.map, B = M.BOUNDS;
-    if (x < B.minX + EDGE || x > B.maxX - EDGE || z < B.minZ + EDGE || z > B.maxZ - EDGE) return false;
+  function dryOk(x, z, margin, edge) {     // margin: how far above the water level the ground must be (a bridge's bank end is a low, wet-edged slope); edge: keep-out from the map edge
+    var M = SA.map, B = M.BOUNDS, e = edge === undefined ? EDGE : edge;
+    if (x < B.minX + e || x > B.maxX - e || z < B.minZ + e || z > B.maxZ - e) return false;
     if (M.isWater(x, z) || M.groundHeight(x, z) < M.WATER_LEVEL + (margin === undefined ? 0.3 : margin)) return false;
     if (SA.station && SA.station.inFootprint && SA.station.inFootprint(x, z, 3)) return false;
     return true;
@@ -30349,29 +30349,32 @@
   }
 
   // The first free dry spot at or around `base` (searching outward by `rings`), at least `gap` from every point in `avoid`.
-  function spotFor(base, rings, avoid, gap, margin) {
+  function spotFor(base, rings, avoid, gap, margin, edge) {
     for (var r = 0; r < rings.length; r++) {
       for (var k = 0; k < (rings[r] ? ANGLES : 1); k++) {
         var a = k * Math.PI * 2 / ANGLES, x = base.x + Math.cos(a) * rings[r], z = base.z + Math.sin(a) * rings[r];
-        if (dryOk(x, z, margin) && !avoid.some(function (q) { return Math.hypot(q.x - x, q.z - z) < gap; })) return { x: x, z: z };
+        if (dryOk(x, z, margin, edge) && !avoid.some(function (q) { return Math.hypot(q.x - x, q.z - z) < gap; })) return { x: x, z: z };
       }
     }
     return null;
   }
 
-  // The real river bridge to cross on the way from s to the tower t: the shortest walk s -> near end, far end -> t.
-  // -> { near: { x, z }, far: { x, z }, dx, dz } (dx, dz: the crossing direction, near -> far) | null
-  function crossing(s, t) {
-    var decks = (SA.surfaces && SA.surfaces.bridges && SA.surfaces.bridges()) || [], best = null;
+  // The real river bridges to cross on the way from s to the tower t, shortest walk first (s -> near end, far end -> t).
+  // -> [{ near: { x, z }, far: { x, z }, dx, dz }] (dx, dz: the crossing direction, near -> far); empty when there is none
+  function crossings(s, t) {
+    var decks = (SA.surfaces && SA.surfaces.bridges && SA.surfaces.bridges()) || [], all = [];
     decks.forEach(function (d) {
       var e = d.halfLen + END_OFF;
       [1, -1].forEach(function (sg) {
         var n = { x: d.x - d.dx * e * sg, z: d.z - d.dz * e * sg }, f = { x: d.x + d.dx * e * sg, z: d.z + d.dz * e * sg };
+        if (!spotFor(n, BRIDGE_RINGS, [], 0, 0, BRIDGE_EDGE) || !spotFor(f, BRIDGE_RINGS, [], 0, 0, BRIDGE_EDGE)) return;     // an end with no dry spot (past the map edge, in water) cannot hold a leg: take another bridge
+        var bank = function (p) { return p.x < SA.map.riverX(p.z); };
+        if (bank(n) !== bank(s) || bank(f) !== bank(t)) return;     // near end on the start's bank, far end on the tower's: the river really is crossed
         var cost = Math.hypot(n.x - s.x, n.z - s.z) + Math.hypot(t.x - f.x, t.z - f.z);
-        if (!best || cost < best.cost) best = { cost: cost, near: n, far: f, dx: d.dx * sg, dz: d.dz * sg };
+        all.push({ cost: cost, near: n, far: f, dx: d.dx * sg, dz: d.dz * sg });
       });
     });
-    return best;
+    return all.sort(function (a, b) { return a.cost - b.cost; });
   }
 
   /** Is q on the left of a walker at `from` heading (hx, hz)? (heading +z: the right hand is -x, so the left is +x) */
@@ -30393,26 +30396,39 @@
     }
     var t = towers[(((typeof seed === 'number' ? seed : 1) >>> 0) % Math.max(1, towers.length))];
     if (!t) return null;
-    var X = wantsBridge ? crossing(S, t) : null;
-    if (wantsBridge && !X) return null;
+    if (!wantsBridge) return layout(spec, S, t, null);
+    // The shortest bridge first; if its layout cannot say "left" truthfully (or has no room), the next bridge that can wins (the cheapest layout is the fallback).
+    var first = null, list = crossings(S, t);
+    for (var c = 0; c < list.length; c++) {
+      var L = layout(spec, S, t, list[c]);
+      if (L && L.turnsOk) return L;
+      if (L && !first) first = L;
+    }
+    return first;
+  }
+
+  function layout(spec, S, t, X) {
     var avoid = [{ x: S.x, z: S.z }, { x: t.x, z: t.z }], legs = [], prev = S, heading = { x: t.x - S.x, z: t.z - S.z }, turnsOk = true;
     for (var i = 0; i < spec.legs.length; i++) {
       var g = spec.legs[i], base, p;
       if (g.bridge) {
         base = g.bridge === 'far' ? X.far : X.near;
-        p = spotFor(base, BRIDGE_RINGS, avoid, BRIDGE_GAP, 0);
+        p = spotFor(base, BRIDGE_RINGS, avoid, BRIDGE_GAP, 0, BRIDGE_EDGE);
         heading = { x: X.dx, z: X.dz };
       } else {
         var at = typeof g.at === 'number' ? g.at : 0.5;
         var dx = t.x - prev.x, dz = t.z - prev.z, dl = Math.hypot(dx, dz) || 1;
         base = { x: prev.x + dx * at, z: prev.z + dz * at };
         if (typeof g.closeTo === 'number') base = { x: t.x - dx / dl * g.closeTo, z: t.z - dz / dl * g.closeTo };     // "cerca": this close to the tower
-        if (g.turn && g.swing) {     // a real turn: the point is shifted to that hand of the way you were walking
+        // A turn leg with no `swing` is true when the tower is on that hand; when it is not (the shipped map's only tower across the river lies straight ahead of the
+        // bridge), the point itself is shifted TURN_SWING m to that hand instead, like a `swing` leg, so "a la izquierda" is still said truthfully.
+        var swing = g.swing || (g.turn && leftOf(prev, heading.x, heading.z, t) !== (g.turn === 'left') ? TURN_SWING : 0);
+        if (g.turn && swing) {     // a real turn: the point is shifted to that hand of the way you were walking
           var hl = Math.hypot(heading.x, heading.z) || 1, sg = g.turn === 'left' ? 1 : -1;
-          base = { x: base.x + sg * heading.z / hl * g.swing, z: base.z - sg * heading.x / hl * g.swing };
+          base = { x: base.x + sg * heading.z / hl * swing, z: base.z - sg * heading.x / hl * swing };
         }
         p = spotFor(base, RINGS, avoid, TURN_GAP);
-        if (g.turn) turnsOk = turnsOk && (g.swing ? !!p && leftOf(prev, heading.x, heading.z, p) : leftOf(prev, heading.x, heading.z, t)) === (g.turn === 'left');
+        if (g.turn) turnsOk = turnsOk && (swing ? !!p && leftOf(prev, heading.x, heading.z, p) : leftOf(prev, heading.x, heading.z, t)) === (g.turn === 'left');
         if (p) heading = { x: p.x - prev.x, z: p.z - prev.z };
       }
       if (!p) return null;

@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGame, loadShipped } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
+import { loadBaseline, BASELINE_SIZE } from './helpers/baseline-world.js';
 
-// AS-0734: the hand-placed landmarks (river bridges, waterfalls, lookout towers) grow with the map. Same density per area as the 224 x 72
-// baseline (within +-10%), spread over the biomes, and the compass / hint pointer / mission spawns reach every part of the new land.
+// AS-0734 / AS-0755: the hand-placed landmarks (river bridges, waterfalls, lookout towers) grow with the map. Same density per area as the pre-growth
+// baseline map (SA.map.BASE, within +-10%), spread over the biomes, and the compass / hint pointer / mission spawns reach every part of the new land.
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/animals.js', 'game/data/vocab.js',
   'game/data/foods.js', 'game/data/items.js', 'game/data/plants.js', 'game/data/decor.js', 'game/mountain-trail.js', 'game/map.js', 'game/peaks.js',
   'game/save.js', 'game/station.js', 'game/player.js', 'game/rocks.js', 'game/forest-paths.js', 'game/forest-streams.js', 'game/fallen-logs.js',
@@ -21,14 +22,18 @@ function landmarks(SA) {
     density: { bridges: per(bridges), towers: per(towers), falls: per(falls) } };
 }
 
-const before = landmarks(loadGame(FILES));   // 224 x 72, the pre-growth world
-const after = landmarks(loadShipped(FILES));   // 320 x 100
+const baseSA = loadBaseline(FILES), BASE_B = baseSA.map.BOUNDS;
+const before = landmarks(baseSA);   // the pre-growth baseline world (SA.map.BASE)
+const afterSA = loadShipped(FILES), SHIP_B = afterSA.map.BOUNDS;
+const after = landmarks(afterSA);   // the shipped map
 
-test('landmark density: bridges, waterfalls and lookouts per area stay within +-10% of the 224 x 72 world', () => {
+test('landmark density: bridges, waterfalls and lookouts per area stay within +-10% of the baseline world', () => {
   console.log('landmarks', JSON.stringify({ before: { area: before.area, bridges: before.bridges.length, towers: before.towers.length, falls: before.falls.length },
     after: { area: after.area, bridges: after.bridges.length, towers: after.towers.length, falls: after.falls.length } }));
-  assert.equal(before.area, 224 * 72);
-  assert.equal(after.area, 320 * 100);
+  assert.equal(before.area, BASELINE_SIZE.width * BASELINE_SIZE.depth);
+  assert.equal(before.area, baseSA.map.BASE.width * baseSA.map.BASE.depth, 'the baseline world is SA.map.BASE');
+  assert.equal(after.area, (SHIP_B.maxX - SHIP_B.minX) * (SHIP_B.maxZ - SHIP_B.minZ));
+  assert.ok(after.area > before.area, 'the shipped map is bigger');
   for (const k of ['bridges', 'towers', 'falls']) {
     assert.ok(before.density[k] > 0, `${k} exist in the baseline`);
     assert.ok(Math.abs(after.density[k] / before.density[k] - 1) <= 0.1, `${k} density ${after.density[k]} vs ${before.density[k]}`);
@@ -48,8 +53,8 @@ test('the new landmarks are more instances, not a stretched layout: extras sit i
   }
 });
 
-test('the added land has landmarks: some stand beyond the old 224 x 72 bounds', () => {
-  const outside = after.all.filter((l) => Math.abs(l.x) > 112 || Math.abs(l.z) > 36);
+test('the added land has landmarks: some stand beyond the old baseline bounds', () => {
+  const outside = after.all.filter((l) => Math.abs(l.x) > BASE_B.maxX || Math.abs(l.z) > BASE_B.maxZ);
   assert.ok(outside.length >= 2, 'landmarks in the added land: ' + outside.length);
 });
 
@@ -78,7 +83,7 @@ test('the same seed gives the same landmarks, and the first fall of each biome d
   assert.equal(J(a.junglePlan.get().waterfalls), J(b.junglePlan.get().waterfalls));
   assert.equal(J(a.surfaces.layout()), J(b.surfaces.layout()));
   assert.equal(J(a.lookouts.layout()), J(b.lookouts.layout()));
-  const base = loadGame(FILES);   // the 224 x 72 map keeps exactly one fall per biome and the first fall is the same layout call as before
+  const base = loadBaseline(FILES);   // the baseline map keeps exactly one fall per biome and the first fall is the same layout call as before
   assert.equal(base.mountainPlan.get().waterfalls.length, 1);
   assert.equal(base.junglePlan.get().waterfalls.length, 1);
 });
@@ -110,5 +115,5 @@ test('compass, hint pointer and mission spawns reach every part of the new bound
     }
   }
   assert.ok(xs.length >= 100, 'spots were found: ' + xs.length);
-  assert.ok(Math.min(...zs) < -36 || Math.max(...zs) > 36, 'mission spots reach the added depth (|z| > 36)');
+  assert.ok(Math.min(...zs) < BASE_B.minZ || Math.max(...zs) > BASE_B.maxZ, 'mission spots reach the added depth (beyond the baseline |z|)');
 });

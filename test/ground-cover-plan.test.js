@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 
 // Ground cover (AS-0294): seeded, legal placement per biome, density that thins with distance, and soft (never an obstacle).
 const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/data/decor.js', 'game/map.js', 'game/peaks.js', 'game/save.js',
   'game/station.js', 'game/player.js', 'game/decor-plan.js', 'game/ground-cover-plan.js'];
 
-const SA = loadGame(FILES);
+const SA = loadShipped(FILES);
 const G = SA.groundCoverPlan;
 const B = SA.map.BOUNDS;
 const BIOMES = SA.map.STRIPS.map((s) => s.id);
@@ -78,7 +78,8 @@ test('AS-0297: nudging plants out of solids keeps plant density roughly unchange
 });
 
 test('AS-0297: a plant on a made-up trunk is nudged to its edge (data radius times size); a soft item never moves it', () => {
-  const bare = G.plan({ decor: [] }), target = bare.find((e) => e.kind === 'plant');
+  const bare = G.plan({ decor: [] }), inner = 10;   // well inside BOUNDS (not on an edge, where a nudged plant is dropped as unusable)
+  const target = bare.find((e) => e.kind === 'plant' && e.x > B.minX + inner && e.x < B.maxX - inner && e.z > B.minZ + inner && e.z < B.maxZ - inner);
   const has = (p, e) => p.some((q) => q.kind === 'plant' && q.x === e.x && q.z === e.z);
   const trunk = { decor: 'roble', x: target.x + 0.5, z: target.z, size: 1.2 };
   const near = G.plan({ decor: [trunk] });

@@ -2,13 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 import { ChunkObj, UnitGeom, chunkStubs } from './helpers/chunk-stubs.js';
 
 const BASE = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'game/data/biomes.js', 'game/data/plants.js', 'game/mountain-trail.js', 'game/map.js',
   'game/peaks.js', 'game/save.js', 'game/station.js', 'game/player.js', 'game/forest-streams.js', 'game/forest-paths.js', 'game/fallen-logs.js', 'game/surfaces.js',
   'game/lookouts.js', 'game/perch.js', 'game/climb.js', 'game/jungle-plan.js', 'game/jungle-undergrowth-plan.js'];
-const SA = loadGame(BASE);
+const SA = loadShipped(BASE);
 const M = SA.map, JP = SA.junglePlan, U = JP.undergrowthGet(), HALF = JP.CORRIDOR_HALF;
 const giants = JP.get().giants;
 
@@ -67,8 +67,9 @@ test('clear corridors join the entrance to every giant tree, the pond and the wa
 });
 
 test('the undergrowth adds no colliders: solids are unchanged and the player walks straight through a dense patch', () => {
-  assert.equal(JP.solids().length, giants.length + JP.get().waterfall.cliffSolids.length, 'only trunks and the cliff');
-  assert.equal(JP.avoidPoints().length, giants.length + 1);
+  const falls = JP.get().waterfalls;
+  assert.equal(JP.solids().length, giants.length + falls.reduce((n, f) => n + f.cliffSolids.length, 0), 'only trunks and the cliffs');
+  assert.equal(JP.avoidPoints().length, giants.length + falls.length);
   const solids = JP.solids();
   // Pick the plant whose patch is densest, face it and walk 6 m through it with the real obstacle list.
   const dense = U.plants.map((p) => ({ p, n: U.plants.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < 2).length })).sort((a, b) => b.n - a.n)[0].p;
@@ -85,7 +86,7 @@ test('the renderer builds two shared InstancedMeshes, adds no collider and alloc
   class Color { set() { return this; } lerpColors() { return this; } }
   class Inst extends Obj { constructor(g, m, n) { super(); Object.assign(this, { count: n, geometry: g, material: m, instanceMatrix: {} }); log.inst.push(this); } setMatrixAt() {} setColorAt() { this.instanceColor = {}; } }
   const T = { ...chunkStubs(), Group: Obj, Object3D: Obj, Color, InstancedMesh: Inst, MeshPhongMaterial: class { constructor(o) { Object.assign(this, o); } } };
-  const R = loadGame([...BASE, 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/jungle-undergrowth.js']);
+  const R = loadShipped([...BASE, 'game/chunks.js', 'game/render/chunked-instances.js', 'game/render/jungle-undergrowth.js']);
   R.render.plantShapes = { SHAPES: { fern: () => new UnitGeom(), bigleaf: () => new UnitGeom() } };
   const scene = new Obj(), view = R.render.createJungleUndergrowth(T, { scene });
   assert.deepEqual(scene.children, [view.group]);

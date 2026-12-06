@@ -382,6 +382,7 @@ globalThis.SA_MANIFEST = {
     'game/render/bridges.js',
     'game/render/rope-bridge.js',
     'game/render/lookouts.js',
+    'game/render/render-stats.js',
     'game/render/scene.js',
     'game/data/voice-clips.js',   // after every vocab registrar (items, pickups, foods, props...) so applyClips sees all keys
     'game/main.js',

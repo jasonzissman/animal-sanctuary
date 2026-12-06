@@ -1228,6 +1228,13 @@ night and station gates (a first, real debug write: no hash, no change). Like `#
 rock pair (unless `#at=` is given) and `SA.missionFriends.debugGather` puts the friends the chosen step already invited beside
 that wall. No UI or network calls.
 
+`index.html#stats` (AS-0735, `game/render/render-stats.js`, combinable: `#at=1,2&stats`) shows a small bottom-left overlay with the last
+frame's draw calls and triangles (`renderer.info.render`) and sets `window.SA_STATS = { calls, triangles,
+points, lines, geometries, textures, frame, updatedAt }`, refreshed every 500 ms. Browser tools read it for true perf numbers (AS-0734).
+In three.js r128 `render()` draws the shadow map before it auto-resets `info`, so the stats module sets `renderer.info.autoReset = false`
+and calls `info.reset()` once per frame just before `stage.render` (`stats.begin()`): the counts then include the shadow pass (and any other
+`renderer.render` in that frame, e.g. a photo capture). Without the hash `main.js` never creates it: no overlay, no per-frame work. `#stats=0|off|false` is off.
+
 ## Chunked instancing (AS-0730, slice 1/5 of AS-0698)
 
 World-spanning InstancedMeshes must not set `frustumCulled = false`: r128 culls by the GEOMETRY's bounding sphere, which for an instanced unit

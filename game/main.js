@@ -440,6 +440,11 @@
       }
       if (SA.sleepView) SA.sleepView.create(root.document);
     } catch (e) { report('daynight.start', e); }
+    // AS-0735 debug: index.html#stats shows the live draw calls and triangles (also window.SA_STATS). Without the hash `stats` stays null: no cost.
+    var stats = null;
+    try {
+      if (SA.renderStats && SA.renderStats.wanted(root.location && root.location.hash)) stats = SA.renderStats.create({ renderer: stage.renderer, document: root.document, window: root });
+    } catch (e) { report('debug.stats', e); }
     var last = null;
     function loop(now) {
       var dt = last === null ? 0 : Math.min((now - last) / 1000, 0.25);
@@ -448,7 +453,9 @@
       if (SA.carry) { try { SA.carry.update(dt, stage.rig.getPlayer()); } catch (e) { SA.carry = null; report('carry.update', e); } }
       if (fragileWatch) { try { fragileWatch.update(dt, stage.rig.getPlayer()); } catch (e) { fragileWatch = null; report('missionFragile.update', e); } }
       if (clock) { try { clock.update(dt); } catch (e) { clock = null; report('daynight.update', e); } }
+      if (stats) { try { stats.begin(); } catch (e) { stats = null; report('debug.stats', e); } }
       stage.render(dt);
+      if (stats) { try { stats.update(now); } catch (e) { stats = null; report('debug.stats', e); } }
       if (hotbar) { try { hotbar.update(); } catch (e) { hotbar = null; report('hotbar.update', e); } }
       if (habitatBox) { try { habitatBox.sync(); } catch (e) { habitatBox = null; report('sandbox.sync', e); } }
       if (shutterBtn) { try { shutterBtn.update(); } catch (e) { shutterBtn = null; report('shutterButton.update', e); } }

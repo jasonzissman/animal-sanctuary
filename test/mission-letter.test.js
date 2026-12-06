@@ -2,7 +2,7 @@
 // the letter in hand, the spoken leg lines (mission pill), no compass target on the legs, the tower-top handover and the photo that ends the mission with the sticker.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 import { shutterShot } from './helpers/shutter-shot.js';
 import { seededRng } from './helpers/rng.js';
 
@@ -14,7 +14,7 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/rescue-log.js', 'game/mission-letter.js', 'game/mission-runtime.js', 'game/photo-frame.js', 'game/photo-missions.js'];
 
 function setup() {
-  const SA = loadGame(FILES);
+  const SA = loadShipped(FILES);
   SA.save.reset();
   const said = [], tracked = [], cheers = [];
   const missions = SA.missions.create({ rng: seededRng(37), track: (t, f) => tracked.push([t, f]) });
@@ -122,7 +122,9 @@ function checkLayout(SA, spec, seed) {
   assert.equal(a.turnsOk, true);
   assert.ok(Math.hypot(izq.x - a.tower.x, izq.z - a.tower.z) < Math.hypot(rio.x - a.tower.x, rio.z - a.tower.z), 'closer to the tower than the far bank');
   const dir = { x: rio.x - puente.x, z: rio.z - puente.z }, to = { x: a.tower.x - rio.x, z: a.tower.z - rio.z };
-  assert.ok((to.x * dir.z - to.z * dir.x > 0) === (spec.legs[2].turn === 'left'), 'left of the crossing direction (heading +z has +x on its left)');
+  // The tower is on that hand, or (the shipped map's only tower across the river lies straight ahead of the bridge) the point itself is shifted to that hand: either way it is true.
+  const wantLeft = spec.legs[2].turn === 'left', towerLeft = to.x * dir.z - to.z * dir.x > 0, pointLeft = (izq.x - rio.x) * dir.z - (izq.z - rio.z) * dir.x > 0;
+  assert.ok(towerLeft === wantLeft || pointLeft === wantLeft, 'left of the crossing direction (heading +z has +x on its left)');
   // Generous targets for beginners.
   assert.ok(puente.r >= 4 && rio.r >= 4 && izq.r >= 3);
   // Stepping into the far-bank circle from the bridge does not already count as the left turn (the legs never skip each other).

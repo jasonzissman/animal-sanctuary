@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 
-const SA = loadGame(['game/sa.js', 'game/map.js', 'game/camera.js']);
+const SA = loadShipped(['game/sa.js', 'game/map.js', 'game/camera.js']);
 const C = SA.camera;
 const B = SA.map.BOUNDS;
 const start = { x: 0, z: 0, dist: 30 };
@@ -139,14 +139,14 @@ test('map: four biome strips, dry dunes and snowy peaks, river and pond are wate
   const M = SA.map;
   assert.equal(M.biomeAt(-5), 'bosque');
   assert.equal(M.biomeAt(5), 'selva');
-  assert.equal(M.biomeAt(-90), 'montana');
-  assert.equal(M.biomeAt(90), 'desierto');
-  assert.equal(M.biomeAt(-111.9), 'montana');
-  assert.equal(M.biomeAt(500), 'desierto');
+  assert.equal(M.biomeAt(M.biomeRange('montana').centerX), 'montana');
+  assert.equal(M.biomeAt(M.biomeRange('desierto').centerX), 'desierto');
+  assert.equal(M.biomeAt(M.BOUNDS.minX + 0.1), 'montana');
+  assert.equal(M.biomeAt(M.BOUNDS.maxX * 5), 'desierto');
   assert.equal(M.biomeRange('desierto').centerX, M.BOUNDS.maxX - (M.BOUNDS.maxX - M.BOUNDS.minX) / 8);
   assert.equal(M.biomeRange('luna'), null);
-  // AS-0247: about 2x the area; four strips, each 56 wide, tile the bounds in x
-  assert.deepEqual([M.BOUNDS.minX, M.BOUNDS.maxX, M.BOUNDS.minZ, M.BOUNDS.maxZ], [-112, 112, -36, 36]);
+  // four equal strips tile the bounds in x (nothing here pins the map size)
+  assert.ok(M.BOUNDS.minX < 0 && M.BOUNDS.maxX > 0 && M.BOUNDS.minZ < 0 && M.BOUNDS.maxZ > 0);
   assert.deepEqual(Array.from(M.STRIPS, (s) => s.id), ['montana', 'bosque', 'selva', 'desierto']);
   M.STRIPS.forEach((s, i) => {
     assert.equal(s.hi - s.lo, (M.BOUNDS.maxX - M.BOUNDS.minX) / 4);
@@ -180,9 +180,10 @@ test('map: four biome strips, dry dunes and snowy peaks, river and pond are wate
   assert.ok(M.isWater(M.riverX(0), 0));
   assert.ok(M.isWater(M.POND.x, M.POND.z));
   assert.ok(!M.isWater(M.riverX(M.FORD.z), M.FORD.z), 'the ford is dry');
-  assert.ok(!M.isWater(-45, -20));
+  const dryX = M.biomeRange('montana').centerX, dryZ = M.BOUNDS.minZ * 0.55;   // well inside the montaña, away from the river and pond
+  assert.ok(!M.isWater(dryX, dryZ));
   assert.ok(M.nearWater(M.riverX(5) + 3, 5, 2.5) && M.nearWater(M.POND.x, M.POND.z, 1));
-  assert.ok(!M.nearWater(-50, -20, 2.5) && !M.nearWater(10, -20, 2.5));
+  assert.ok(!M.nearWater(dryX, dryZ, 2.5) && !M.nearWater(M.biomeRange('selva').lo + 10, dryZ, 2.5));
   const a = M.rng(1), b = M.rng(1);
   assert.equal(a(), b());
 });

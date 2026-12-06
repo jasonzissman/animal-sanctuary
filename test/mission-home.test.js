@@ -3,7 +3,7 @@
 // in node:vm, no THREE.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGame } from './helpers/vm.js';
+import { loadShipped } from './helpers/vm.js';
 import { shutterShot } from './helpers/shutter-shot.js';
 import { seededRng } from './helpers/rng.js';
 
@@ -14,7 +14,7 @@ const FILES = ['game/sa.js', 'game/data-registry.js', 'game/data/parts.js', 'gam
   'game/rescue-log.js', 'game/mission-home.js', 'game/mission-runtime.js', 'game/photo-frame.js', 'game/photo-missions.js'];
 
 function setup() {
-  const SA = loadGame(FILES);
+  const SA = loadShipped(FILES);
   SA.save.reset();
   const said = [], tracked = [], cheers = [], photos = [];
   const missions = SA.missions.create({ rng: seededRng(37), track: (t, f) => tracked.push([t, f]) });
@@ -200,7 +200,9 @@ test('place: seeds that placed before AS-0611 place at identical coordinates (th
   const { SA } = setup();
   const spec = SA.data.get('missions', 'hogar').home, M = SA.map, B = M.BOUNDS, solidRng = seededRng(489), solids = [], range = M.biomeRange('bosque');
   for (let i = 0; i < 30; i++) solids.push([range.lo + solidRng() * (range.hi - range.lo), B.minZ + solidRng() * (B.maxZ - B.minZ), 0.6 + solidRng() * 2.4]);
-  const expected = { 733592: [-10.602, -17.226], 105218: [-12.948, -17.489], 314676: [-8.262, 21.429], 628863: [-40.392, -8.802] };   // captured from the code before AS-0611
+  // Pins for the shipped map (BOUNDS-derived scatter above): the spots the code before AS-0611 gave for these seeds, re-captured when AS-0757 moved this test off the 224 x 72 baseline
+  // (the early full-gap tail is unchanged by AS-0611, so a drift here means the first tries moved). Re-capture them whenever BOUNDS changes.
+  const expected = { 733592: [-61.149, 13.218], 105218: [-15.058, -22.218], 314676: [-8.721, -25.462], 628863: [-51.822, 36.713] };
   for (const [seed, [x, z]] of Object.entries(expected)) {
     const r = SA.missionHome.place(spec, Number(seed), { solids });
     assert.ok(r, 'seed ' + seed);
